@@ -23,11 +23,15 @@ interface Profile {
 const alice: Profile = { id: 'alice' };
 const unauthorized = (): Promise<Response> => Promise.resolve(new Response(null, { status: 401 }));
 
-function signedInBridge(options: Parameters<typeof createAuthBridge<Profile>>[0] = {}) {
-  const bridge = createAuthBridge<Profile>({ getIdentity: (user) => user.id, ...options });
-  bridge.publishSession({ status: AuthStatus.Authenticated, user: alice });
-  return bridge;
+const identity = (user: Profile): string => user.id;
+
+function signedIn(options: Partial<Parameters<typeof createAuthBridge<Profile>>[0]> = {}) {
+  const bridge = createAuthBridge<Profile>({ getIdentity: identity, ...options });
+  const owner = bridge.attach();
+  owner.publishSession({ status: AuthStatus.Authenticated, user: alice });
+  return { bridge, owner };
 }
+const signedInBridge = (options: Parameters<typeof signedIn>[0] = {}) => signedIn(options).bridge;
 
 describe('session expiry', () => {
   it('expires a bare signed-in bridge once across parallel 401s and cancels every request of it', async () => {
@@ -62,14 +66,15 @@ describe('session expiry', () => {
   });
 
   it('settles an unsettled first resolve through the provider seam without calling it an expiry', () => {
-    const bridge = createAuthBridge<Profile>();
+    const bridge = createAuthBridge<Profile>({ getIdentity: identity });
+    const owner = bridge.attach();
     const forwarded = vi.fn();
     const expired = vi.fn();
     bridge.subscribeUnauthorized(forwarded);
     bridge.subscribeExpired(expired);
 
     bridge.onUnauthorized('first resolve');
-    bridge.publishSession({ status: AuthStatus.Anonymous, user: null });
+    owner.publishSession({ status: AuthStatus.Anonymous, user: null });
     bridge.onUnauthorized('signed out');
     bridge.expire('signed out');
 
@@ -79,7 +84,7 @@ describe('session expiry', () => {
   });
 
   it('treats expire() as the same single path and re-arms after the next sign-in', () => {
-    const bridge = signedInBridge({ getReturnUrl: () => '/deployments' });
+    const { bridge, owner } = signedIn({ getReturnUrl: () => '/deployments' });
     const expired = vi.fn();
     bridge.subscribeExpired(expired);
 
@@ -89,8 +94,8 @@ describe('session expiry', () => {
     expect(expired).toHaveBeenCalledOnce();
     expect(expired).toHaveBeenCalledWith({ returnUrl: '/deployments', error: 'token lifetime' });
 
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: alice });
-    bridge.publishSession({ status: AuthStatus.Resolving, user: null });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: alice });
+    owner.publishSession({ status: AuthStatus.Resolving, user: null });
     bridge.onUnauthorized('refresh 401');
     expect(expired).toHaveBeenCalledTimes(2);
     expect(expired).toHaveBeenLastCalledWith({ returnUrl: '/deployments', error: 'refresh 401' });

@@ -7,6 +7,18 @@ the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; 
 continues the same `0.0.y` sequence from `0.0.89`. React is parked and has a different public API; importing the Vue
 package is not a symbol-for-symbol package swap.
 
+## Next release — audit fixes: app layer (F4)
+
+Measured against `0.0.102`. Contracts: [AuthBridge.spec.md](src/auth/AuthBridge.spec.md).
+
+Breaks:
+
+| Was (`0.0.102`) | Now |
+| --- | --- |
+| `createAuthBridge({ getIdentity })` was optional and returned `unknown`; without it the bridge compared the user object with `Object.is`, so every re-read user (a BFF wake, a refresh, a peer hint) invalidated the scope: it cleared the query client and reset pending mutations | `getIdentity` is required and returns a `string \| number` key, compared by value: pass `BffSessionExtensions.identity`, or `(user) => user.id` for a plain user. A bare `createAuthBridge()` and a `getIdentity` that returns the user object no longer compile |
+| `AuthBridge.publishSession(session)` published straight to the bridge, past the owner lease | Removed: the owner is the only writer. An app without an `AuthProvider` calls `const owner = bridge.attach()` once and publishes through `owner.publishSession(session)`; a provider attaches itself |
+| A 401 during a bridge's unsettled first read, with no owner listening (no provider, or no `subscribeUnauthorized`), reached nobody: the session stayed `unknown` and `isAuthenticated()` waited unbounded | The bridge settles itself anonymous, so waiting guards resolve `false`; no `subscribeExpired` listener runs, as before for a first read |
+
 ## Next release — audit fixes: overlays and actions (F3b)
 
 Measured against `0.0.98`. `ButtonSize` is now a value as well as a type, exported from `presentation/actions`; `AvatarSize` is one too,

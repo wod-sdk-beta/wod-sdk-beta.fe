@@ -189,11 +189,12 @@ describe('BFF session read', () => {
 
     const bridge = createAuthBridge<BffUser>({ getIdentity: BffSessionExtensions.identity });
     const invalidated = vi.fn();
+    const owner = bridge.attach();
     bridge.scope.subscribe(invalidated);
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: first });
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: refreshed });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: first });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: refreshed });
     expect(invalidated).toHaveBeenCalledTimes(1);
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: switched });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: switched });
     expect(invalidated).toHaveBeenCalledTimes(2);
   });
 
@@ -259,6 +260,7 @@ describe('401 sends the person to sign-in', () => {
       getIdentity: BffSessionExtensions.identity,
       getReturnUrl: () => '/servers?env=prod',
     });
+    const owner = bridge.attach();
     bridge.subscribeExpired(bff.redirectToSignIn);
     bridge.subscribeUnauthorized(() => bff.onUnauthorized?.());
     const http = createApiClient({
@@ -267,13 +269,13 @@ describe('401 sends the person to sign-in', () => {
       onUnauthorized: bridge.onUnauthorized,
       antiforgery: bff.antiforgery,
     });
-    return { server, bff, bridge, http, navigate };
+    return { server, bff, bridge, owner, http, navigate };
   }
 
   it('navigates once to /api/identity/sign-in with the page as returnUrl across parallel 401s', async () => {
-    const { server, bff, bridge, http, navigate } = signedInApp();
+    const { server, bff, bridge, owner, http, navigate } = signedInApp();
     server.signIn();
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: await user(bff) });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: await user(bff) });
 
     server.endSession();
     const outcomes = await Promise.all(Array.from({ length: 4 }, (_, index) => http.get(`/api/items/${index}`)));
@@ -286,8 +288,8 @@ describe('401 sends the person to sign-in', () => {
   });
 
   it('does not navigate for a 401 while signed out', async () => {
-    const { bridge, http, navigate } = signedInApp();
-    bridge.publishSession({ status: AuthStatus.Anonymous, user: null });
+    const { owner, http, navigate } = signedInApp();
+    owner.publishSession({ status: AuthStatus.Anonymous, user: null });
     expect(await http.get('/api/items')).toMatchObject({ ok: false, failure: { status: 401 } });
     expect(navigate).not.toHaveBeenCalled();
   });

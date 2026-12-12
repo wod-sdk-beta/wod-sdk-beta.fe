@@ -48,7 +48,8 @@ describe('auth sequencing', () => {
     expect(strategy.getAuthToken()).toBe('new');
   });
   it('finishes bridge listeners and waiters even if a callback throws', async () => {
-    const bridge = createAuthBridge();
+    const bridge = createAuthBridge<string>({ getIdentity: (user) => user });
+    const owner = bridge.attach();
     const last = vi.fn();
     bridge.subscribeUnauthorized(() => {
       throw new Error('callback');
@@ -56,11 +57,13 @@ describe('auth sequencing', () => {
     bridge.subscribeUnauthorized(last);
     expect(() => bridge.onUnauthorized()).toThrow(AggregateError);
     expect(last).toHaveBeenCalledOnce();
+    // The 401 settled the unsettled session anonymous; open it again so a waiter can wait on the next publish.
+    owner.publishSession({ status: AuthStatus.Resolving, user: null });
     const pending = bridge.isAuthenticated();
     bridge.subscribeSession(() => {
       throw new Error('callback');
     });
-    expect(() => bridge.publishSession({ status: AuthStatus.Anonymous, user: null })).toThrow(AggregateError);
+    expect(() => owner.publishSession({ status: AuthStatus.Anonymous, user: null })).toThrow(AggregateError);
     await expect(pending).resolves.toBe(false);
   });
   it('accepts local return paths and rejects remote or malformed defaults', async () => {

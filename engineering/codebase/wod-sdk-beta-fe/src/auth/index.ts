@@ -1,8 +1,9 @@
 // @wod-sdk-beta/fe/auth — headless session client over the WoD backend identity baseline.
 // `AuthProvider` owns the session state machine (unknown → resolving → authenticated | anonymous):
 // me-resolve on mount (deduped through a shared in-flight promise), signIn / signOut / refresh /
-// setUser actions, generic `TUser` typing. `createAuthBridge` is the app-owned hub for the
-// non-Vue seams — feed `bridge.scope` and `bridge.onUnauthorized` to `createApiClient` so a 401 flips the session, and
+// setUser actions, generic `TUser` typing. `createAuthBridge({ getIdentity })` is the app-owned hub for the
+// non-Vue seams — the provider (or an app's own `bridge.attach()`) is its one writer; feed `bridge.scope` and
+// `bridge.onUnauthorized` to `createApiClient` so a 401 flips the session, and
 // `bridge.isAuthenticated` to the router's `requireAuth(...)` guard so protected routes await the
 // resolve before redirecting. A signed-in session's first 401 (or `bridge.expire()`) expires it once:
 // anonymous, scope invalidated, then `bridge.subscribeExpired` listeners route to sign-in.

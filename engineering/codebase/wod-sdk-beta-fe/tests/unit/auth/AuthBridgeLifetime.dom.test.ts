@@ -16,20 +16,21 @@ function deferred<T>() {
 describe('auth bridge ownership', () => {
   it('invalidates exactly once per identity change and keeps refreshes within their identity', () => {
     const bridge = createAuthBridge<{ id: string; name: string }>({ getIdentity: (user) => user.id });
+    const owner = bridge.attach();
     const invalidate = vi.fn();
     bridge.scope.subscribe(invalidate);
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: { id: 'a', name: 'A' } });
-    bridge.publishSession({ status: AuthStatus.Resolving, user: null });
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: { id: 'a', name: 'Updated' } });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: { id: 'a', name: 'A' } });
+    owner.publishSession({ status: AuthStatus.Resolving, user: null });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: { id: 'a', name: 'Updated' } });
     expect(invalidate).toHaveBeenCalledTimes(1);
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: { id: 'b', name: 'B' } });
-    bridge.publishSession({ status: AuthStatus.Anonymous, user: null });
-    bridge.publishSession({ status: AuthStatus.Anonymous, user: null });
+    owner.publishSession({ status: AuthStatus.Authenticated, user: { id: 'b', name: 'B' } });
+    owner.publishSession({ status: AuthStatus.Anonymous, user: null });
+    owner.publishSession({ status: AuthStatus.Anonymous, user: null });
     expect(invalidate).toHaveBeenCalledTimes(3);
   });
 
   it('detaches only its own provider and settles unresolved guards on teardown', async () => {
-    const bridge = createAuthBridge<string>();
+    const bridge = createAuthBridge<string>({ getIdentity: (user) => user });
     const first = bridge.attach();
     first.publishSession({ status: AuthStatus.Authenticated, user: 'alice' });
     const second = bridge.attach();
@@ -43,7 +44,7 @@ describe('auth bridge ownership', () => {
   });
 
   it('supports cancelling an unresolved guard without changing the app session', async () => {
-    const bridge = createAuthBridge();
+    const bridge = createAuthBridge({ getIdentity: (user: unknown) => String(user) });
     const abort = new AbortController();
     const waiting = bridge.isAuthenticated(abort.signal);
     abort.abort();
@@ -52,7 +53,7 @@ describe('auth bridge ownership', () => {
   });
 
   it('keeps Bob authenticated when an Alice request returns 401 and detaches on provider disposal', async () => {
-    const bridge = createAuthBridge<string>();
+    const bridge = createAuthBridge<string>({ getIdentity: (user) => user });
     let auth!: AuthApi<string, string>;
     const Child = defineComponent({
       setup() {
@@ -84,7 +85,7 @@ describe('auth bridge ownership', () => {
 
   it('settles an ignored strategy abort promptly when its provider unmounts', async () => {
     let auth!: AuthApi;
-    const bridge = createAuthBridge();
+    const bridge = createAuthBridge({ getIdentity: (user: unknown) => String(user) });
     const Child = defineComponent({
       setup() {
         auth = useAuth();

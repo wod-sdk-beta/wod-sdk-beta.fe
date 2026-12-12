@@ -37,17 +37,21 @@ describe('createMemoryTokenStorage', () => {
   });
 });
 
+const identity = (user: { id: string }): string => user.id;
+
 describe('createAuthBridge', () => {
   it('is inert with no listener attached', () => {
-    expect(() => createAuthBridge().onUnauthorized(new Error('401'))).not.toThrow();
+    expect(() =>
+      createAuthBridge<{ id: string }>({ getIdentity: identity }).onUnauthorized(new Error('401')),
+    ).not.toThrow();
   });
 
   it('reports an unknown session until a provider publishes one', () => {
-    expect(createAuthBridge().getSession().status).toBe(AuthStatus.Unknown);
+    expect(createAuthBridge<{ id: string }>({ getIdentity: identity }).getSession().status).toBe(AuthStatus.Unknown);
   });
 
   it('fans a 401 out to its subscribers, and stops on unsubscribe', () => {
-    const bridge = createAuthBridge();
+    const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
     const seen: unknown[] = [];
     const unsubscribe = bridge.subscribeUnauthorized((error) => seen.push(error));
 
@@ -59,28 +63,29 @@ describe('createAuthBridge', () => {
   });
 
   it('publishes a session snapshot to its subscribers and to `getSession`', () => {
-    const bridge = createAuthBridge<{ id: string }>();
+    const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
     const seen: string[] = [];
     bridge.subscribeSession((session) => seen.push(session.status));
 
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: { id: 'u1' } });
+    bridge.attach().publishSession({ status: AuthStatus.Authenticated, user: { id: 'u1' } });
 
     expect(seen).toEqual([AuthStatus.Authenticated]);
     expect(bridge.getSession().status).toBe(AuthStatus.Authenticated);
   });
 
   it('waits for an unsettled session before answering isAuthenticated', async () => {
-    const bridge = createAuthBridge<{ id: string }>();
+    const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
+    const owner = bridge.attach();
     const verdict = bridge.isAuthenticated();
 
-    bridge.publishSession({ status: AuthStatus.Anonymous, user: null });
+    owner.publishSession({ status: AuthStatus.Anonymous, user: null });
 
     await expect(verdict).resolves.toBe(false);
   });
 
   it('answers immediately once the session has settled', async () => {
-    const bridge = createAuthBridge<{ id: string }>();
-    bridge.publishSession({ status: AuthStatus.Authenticated, user: { id: 'u1' } });
+    const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
+    bridge.attach().publishSession({ status: AuthStatus.Authenticated, user: { id: 'u1' } });
 
     await expect(bridge.isAuthenticated()).resolves.toBe(true);
   });

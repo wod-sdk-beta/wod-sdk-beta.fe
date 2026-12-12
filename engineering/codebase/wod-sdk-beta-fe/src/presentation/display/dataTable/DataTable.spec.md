@@ -23,7 +23,7 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
 | `columns` | `ReadonlyArray<DataTableColumn<T>>` | yes | — | Declared by the source contract. |
 | `data` | `ReadonlyArray<T>` | yes | — | Declared by the source contract. |
 | `rowKey` | `(row: T, index: number) => string \| number` | no | `undefined` | Declared by the source contract. |
-| `onRowClick` | `(row: T, index: number) => void` | no | `undefined` | Fires with the clicked row and its index. Kept a prop rather than an emit because its *presence* is load-bearing — it seeds `isHoverable` and the `cursor-pointer` class, and Vue strips declared emit listeners out of `useAttrs()`. |
+| `onRowClick` | `(row: T, index: number) => void` | no | `undefined` | Fires with the clicked row and its index in `data`. Kept a prop rather than an emit because its *presence* is load-bearing — it seeds `isHoverable` and the `cursor-pointer` class, and Vue strips declared emit listeners out of `useAttrs()`. |
 | `sortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
 | `defaultSortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
 | `isStriped` | `boolean` | no | `undefined` | Declared by the source contract. |

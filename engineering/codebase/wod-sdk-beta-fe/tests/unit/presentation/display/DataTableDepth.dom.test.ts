@@ -179,7 +179,7 @@ describe('DataTable expansion, pinning and loading', () => {
     const nameLine = cells[1]!.querySelector('[data-skeleton-line]') as HTMLElement;
     const ageLine = cells[2]!.querySelector('[data-skeleton-line]') as HTMLElement;
     expect(nameLine.getAttribute('aria-hidden')).toBe('true');
-    expect(cells[2]!.className).toContain('text-right');
+    expect(cells[2]!.className).toContain('text-end');
     expect(ageLine.style.paddingInlineEnd).toBe('3ch');
     const nextRowLine = rows[1]!.querySelectorAll('td')[1]!.querySelector('[data-skeleton-line]') as HTMLElement;
     expect(nameLine.style.paddingInlineEnd).not.toBe(nextRowLine.style.paddingInlineEnd);

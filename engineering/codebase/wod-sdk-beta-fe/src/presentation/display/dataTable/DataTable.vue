@@ -59,7 +59,7 @@ export interface DataTableProps<T> {
   readonly data: ReadonlyArray<T>;
   readonly rowKey?: (row: T, index: number) => string | number;
   /**
-   * Fires with the clicked row and its index.
+   * Fires with the clicked row and its index in `data`.
    *
    * Kept a prop rather than an emit because its *presence* is load-bearing — it
    * seeds `isHoverable` and the `cursor-pointer` class, and Vue strips declared
@@ -300,12 +300,13 @@ const sortedRows = computed(() => {
 });
 
 const rows = computed(() =>
-  sortedRows.value.map(({ row, key, dataIndex }, index) => {
+  sortedRows.value.map(({ row, key, dataIndex }) => {
     const isRowSelected = selectedLookup.value.has(key);
     return {
       key,
       row,
-      index,
+      /* The row's index in `data`, never its position after sorting. */
+      index: dataIndex,
       isSelected: isRowSelected,
       isSelectable: hasSelection.value && (props.isRowSelectable?.(row, dataIndex) ?? true),
       isExpandable: hasExpansion.value && (props.isRowExpandable?.(row, dataIndex) ?? true),
@@ -321,7 +322,7 @@ const rows = computed(() =>
               tabindex: 0,
               onClick: (event: MouseEvent): void => {
                 if (event.defaultPrevented || (event.target as Element | null)?.closest('[data-row-control]')) return;
-                props.onRowClick?.(row, index);
+                props.onRowClick?.(row, dataIndex);
               },
               onKeydown: (event: KeyboardEvent): void => {
                 if (
@@ -331,7 +332,7 @@ const rows = computed(() =>
                 )
                   return;
                 event.preventDefault();
-                props.onRowClick?.(row, index);
+                props.onRowClick?.(row, dataIndex);
               },
             }
           : {}),
@@ -377,9 +378,9 @@ function cycleSort(columnKey: string): void {
 }
 
 function alignClass(align: DataTableColumn<T>['align']): string {
-  if (align === DataTableColumnAlign.Right) return 'text-right';
+  if (align === DataTableColumnAlign.Right) return 'text-end';
   if (align === DataTableColumnAlign.Center) return 'text-center';
-  return 'text-left';
+  return 'text-start';
 }
 
 /** A loading cell's bar width: the column's own, else a varied share of the cell. The cell's alignment places it. */

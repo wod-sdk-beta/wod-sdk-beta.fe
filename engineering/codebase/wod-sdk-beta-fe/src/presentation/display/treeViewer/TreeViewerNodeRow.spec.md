@@ -20,11 +20,12 @@ Internal implementation: compose through the family’s public exports in [index
 | `isExpanded` | `boolean` | no | `undefined` | The expanded state — only meaningful when `hasChildren`. |
 | `hasChildren` | `boolean` | yes | — | Whether the row owns a child group. |
 | `isDisabled` | `boolean` | yes | — | The disabled state. |
-| `onActivate` | `() => void` | yes | — | Toggles a branch or selects a leaf. Required, so it stays a prop rather than an emit. |
 
 ## Emits
 
-None declared.
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `activate` | none | Fires when the row is activated by click, Enter, Space or an arrow: toggles a branch or selects a leaf. |
 
 ## Slots
 

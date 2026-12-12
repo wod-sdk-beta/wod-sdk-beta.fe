@@ -45,12 +45,6 @@ export interface StatCardProps {
   /** Makes the tile a link to this URL; the label is the link text and the whole tile is its target. */
   readonly href?: string;
 
-  /**
-   * Makes the tile a button; the label is its name and the whole tile is its target. A prop, not an emit, because
-   * its presence picks the element.
-   */
-  readonly onClick?: (event: MouseEvent) => void;
-
   /** Keeps the tile's size and masks the label, value, trend and helper; defaults to the nearest `DataRegion`. */
   readonly isSkeleton?: boolean;
 }
@@ -64,6 +58,7 @@ const ValueSize: Record<StatCardSize, '2xl' | '3xl' | '4xl'> = {
 
 <script setup lang="ts">
 import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
+import { useHasListener } from '../../../foundation/dom';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-vue-next';
 import { cn } from '../../../foundation/styles';
 import { useId } from '../../../foundation/identifiers';
@@ -91,7 +86,6 @@ const props = withDefaults(defineProps<StatCardProps>(), {
   helper: undefined,
   size: 'md',
   href: undefined,
-  onClick: undefined,
   isSkeleton: undefined,
 });
 
@@ -102,8 +96,14 @@ provideSkeletonState(skeleton);
 /** A value that has not arrived yet draws a short bar rather than the heading's long empty-line default. */
 const valueSkeletonWidth = computed(() => (props.value === '' ? '4ch' : undefined));
 
+const emit = defineEmits<{
+  /** Fires when the tile is clicked; a bound `@click` makes the tile a button named by its label. */
+  click: [event: MouseEvent];
+}>();
+
 const attrs = useAttrs();
 const slots = useSlots();
+const hasClick = useHasListener('click');
 const el = useTemplateRef<HTMLDivElement>('el');
 const detailId = useId();
 
@@ -126,7 +126,7 @@ const trendReadout = computed(() => {
 
 const hasHelper = computed(() => props.helper !== undefined || Boolean(slots.helper));
 
-const controlTag = computed(() => (props.href !== undefined ? 'a' : props.onClick ? 'button' : undefined));
+const controlTag = computed(() => (props.href !== undefined ? 'a' : hasClick.value ? 'button' : undefined));
 
 /* A clickable tile keeps its block content outside the control: the label is the control, stretched over the tile. */
 const classes = computed(() =>
@@ -169,7 +169,7 @@ defineExpose({ el });
         :type="controlTag === 'button' ? 'button' : undefined"
         :aria-describedby="detailId"
         :class="ControlClass"
-        @click="props.onClick?.($event)"
+        @click="emit('click', $event)"
         ><slot name="label">{{ props.label }}</slot></component
       ><slot v-else name="label">{{ props.label }}</slot>
     </Text>

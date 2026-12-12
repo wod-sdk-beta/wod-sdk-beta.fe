@@ -17,21 +17,13 @@ export interface ListGroupItemProps {
 
   /** Marks the row as the current one — `aria-current="true"` and the brand's soft fill. */
   readonly isSelected?: boolean;
-
-  /**
-   * Makes the whole row a button that selects it — a list that navigates a detail pane.
-   *
-   * Kept a PROP, not an emit: its presence turns the row into a button, which an emit cannot signal. `@select` binds
-   * it all the same.
-   */
-  readonly onSelect?: () => void;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef } from 'vue';
 import { Check } from 'lucide-vue-next';
-import { ButtonType } from '../../../foundation/dom';
+import { ButtonType, useHasListener } from '../../../foundation/dom';
 import { cn } from '../../../foundation/styles';
 import { listItemVariants } from './ListGroup.variants';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
@@ -57,8 +49,13 @@ const props = withDefaults(defineProps<ListGroupItemProps>(), {
   hasCheckMarker: undefined,
   description: undefined,
   isSelected: false,
-  onSelect: undefined,
 });
+
+/** A bound `@select` makes the whole row a button that selects it — a list that navigates a detail pane. */
+const emit = defineEmits<{
+  /** Fires when the row is selected. */
+  select: [];
+}>();
 
 const attrs = useAttrs();
 const el = useTemplateRef<HTMLLIElement>('el');
@@ -71,7 +68,7 @@ const showCheck = computed(() => props.hasCheckMarker ?? list.marker === 'check'
    into bars, components in it draw their own shapes, and the check marker keeps its space but hides. */
 const skeleton = useSkeletonState();
 
-const isAction = computed(() => props.onSelect !== undefined);
+const isAction = useHasListener('select');
 
 /* A selectable row moves the layout onto its button, so the whole row is the hit area; the item keeps the class. */
 const classes = computed(() => cn(!isAction.value && listItemVariants(), attrs.class as string | undefined));
@@ -98,7 +95,7 @@ const rest = computed(() => {
 /** Selects the row unless it is still a placeholder. */
 function select(): void {
   if (skeleton.isSkeleton.value) return;
-  props.onSelect?.();
+  emit('select');
 }
 
 defineExpose({ el });

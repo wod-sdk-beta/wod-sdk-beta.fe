@@ -31,20 +31,13 @@ export interface ScheduleViewProps {
   readonly date?: Temporal.ZonedDateTime;
   readonly hourRange?: [number, number];
   readonly slotMinutes?: number;
-  /**
-   * Handles a click on an empty slot.
-   *
-   * Kept a PROP rather than an emit: its presence is what renders the slot overlay at
-   * all, and Vue strips a declared emit's listener out of `useAttrs()` — an emit could
-   * never be detected, so the overlay would either always or never render.
-   */
-  readonly onSlotClick?: (resourceId: string, time: Temporal.ZonedDateTime) => void;
 }
 </script>
 
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
 import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
+import { useHasListener } from '../../../foundation/dom';
 import type { ClassValue } from 'clsx';
 import { cn } from '../../../foundation/styles';
 import { readableForeground } from '../../../foundation/themes';
@@ -72,6 +65,9 @@ const props = withDefaults(defineProps<ScheduleViewProps>(), {
 });
 
 const emit = defineEmits<{
+  /** Fires when an empty slot is clicked; a bound `@slot-click` renders the slot overlay. */
+  'slot-click': [resourceId: string, time: Temporal.ZonedDateTime];
+
   /** Fires when a booking is clicked. Replaces React's `onBookingClick`. */
   'booking-click': [booking: ScheduleBooking];
 }>();
@@ -136,8 +132,11 @@ function slotLabel(index: number): string {
   return `Empty slot at ${formatZonedTime(slotTime(index))}`;
 }
 
+/** Whether `@slot-click` is bound: the slot overlay renders only then. */
+const hasSlotClick = useHasListener('slotClick');
+
 function onSlot(resourceId: string, index: number): void {
-  props.onSlotClick?.(resourceId, slotTime(index));
+  emit('slot-click', resourceId, slotTime(index));
 }
 
 function onBooking(event: MouseEvent, booking: ScheduleBooking): void {
@@ -225,7 +224,7 @@ defineExpose({ el: root });
           <div v-for="i in hourCount" :key="i" class="border-l border-border" />
         </div>
         <!-- Slot click overlay -->
-        <div v-if="onSlotClick" class="absolute inset-0 grid" :style="slotColumns">
+        <div v-if="hasSlotClick" class="absolute inset-0 grid" :style="slotColumns">
           <button
             v-for="i in slotCount"
             :key="i"

@@ -41,16 +41,7 @@ export interface AudioWaveformPreviewProps {
   readonly gap?: number;
   /** The color tone. Default `brand`. */
   readonly tone?: AudioWaveformPreviewTone;
-  /**
-   * Fires with the seeked progress in 0..1.
-   *
-   * Kept a prop rather than an emit because its *presence* is load-bearing —
-   * it decides `role="slider"` vs `role="img"` when `isInteractive` is omitted,
-   * and Vue strips declared emit listeners out of `useAttrs()`, leaving no way
-   * to observe them.
-   */
-  readonly onSeek?: (progress: number) => void;
-  /** The interactive state. Defaults to whether `onSeek` was supplied. */
+  /** The interactive state. Defaults to whether `@seek` is bound. */
   readonly isInteractive?: boolean;
 }
 
@@ -85,6 +76,7 @@ interface Bar {
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
 import { computed, useAttrs, useTemplateRef } from 'vue';
+import { useHasListener } from '../../../foundation/dom';
 import { cn } from '../../../foundation/styles';
 
 const locale = useLocale();
@@ -92,7 +84,7 @@ const locale = useLocale();
 /**
  * Renders an SVG bar waveform from per-bin `peaks` amplitudes, seekable by click and arrow keys.
  *
- * `peaks` are amplitudes in 0..1. Seeking is live only when `onSeek` is provided.
+ * `peaks` are amplitudes in 0..1. Seeking is live only while `@seek` is bound.
  */
 defineOptions({ name: 'AudioWaveformPreview', inheritAttrs: false });
 
@@ -107,14 +99,19 @@ const props = withDefaults(defineProps<AudioWaveformPreviewProps>(), {
   barWidth: 2,
   gap: 1,
   tone: 'brand',
-  onSeek: undefined,
-  // `undefined` is meaningful — it falls back to `onSeek != null`. Without an
+  // `undefined` is meaningful — it falls back to whether `@seek` is bound. Without an
   // explicit default Vue would cast the absent Boolean prop to `false`.
   isInteractive: undefined,
 });
 
+const emit = defineEmits<{
+  /** Fires with the seeked progress in 0..1; a bound `@seek` makes the waveform a slider. */
+  seek: [progress: number];
+}>();
+
 const attrs = useAttrs();
 const el = useTemplateRef<SVGSVGElement>('el');
+const hasSeek = useHasListener('seek');
 
 const positive = (value: number, fallback: number): number => (Number.isFinite(value) && value > 0 ? value : fallback);
 const resolvedWidth = computed(() => positive(props.width, 320));
@@ -129,7 +126,7 @@ const resolvedProgress = computed(() =>
   Number.isFinite(props.progress) ? Math.max(0, Math.min(1, props.progress)) : 0,
 );
 const playedBars = computed(() => Math.round(resolvedProgress.value * barCount.value));
-const resolvedInteractive = computed(() => props.isInteractive ?? props.onSeek != null);
+const resolvedInteractive = computed(() => props.isInteractive ?? hasSeek.value);
 
 const bars = computed<ReadonlyArray<Bar>>(() =>
   sampleTo(props.peaks, barCount.value).map((amp, index) => {
@@ -150,7 +147,7 @@ const bars = computed<ReadonlyArray<Bar>>(() =>
 function seekFromX(clientX: number, rect: DOMRect): void {
   if (!Number.isFinite(clientX) || !Number.isFinite(rect.width) || rect.width <= 0) return;
   const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-  props.onSeek?.(x / rect.width);
+  emit('seek', x / rect.width);
 }
 
 function onClick(event: MouseEvent): void {
@@ -160,8 +157,8 @@ function onClick(event: MouseEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const seek = props.onSeek;
-  if (!seek || !resolvedInteractive.value || event.defaultPrevented || event.isComposing) return;
+  const seek = (progress: number): void => emit('seek', progress);
+  if (!hasSeek.value || !resolvedInteractive.value || event.defaultPrevented || event.isComposing) return;
   if (event.key === 'ArrowRight') {
     event.preventDefault();
     seek(Math.min(1, resolvedProgress.value + 0.05));

@@ -11,7 +11,7 @@ Public import: `import { NotificationCenterGroupItem } from '@wod-sdk-beta/fe/pr
 ## Contract
 
 - `isUnread` renders a leading dot (a `Highlight` fill in forced colors) and visually hidden "Unread" text.
-- An explicit `severity` supplies its glyph unless an icon is supplied. `onDelete` (a `@delete` binding) renders an accessible icon-only Delete control; omission hides it. `onSelect` makes the row interactive (`role="button"`, `tabindex="0"`) and `onDismiss` renders the hover Dismiss button.
+- An explicit `severity` supplies its glyph unless an icon is supplied. A bound `@delete` renders an accessible icon-only Delete control; omission hides it. A bound `@select` makes the row interactive (`role="button"`, `tabindex="0"`) and a bound `@dismiss` renders the hover Dismiss button.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -26,13 +26,14 @@ Public import: `import { NotificationCenterGroupItem } from '@wod-sdk-beta/fe/pr
 | `timestamp`   | `string`     | no       | —       | The timestamp / relative time label. Rich content → the `timestamp` slot.                         |
 | `isUnread`    | `boolean`    | no       | —       | The unread flag: bold title, leading dot and visually hidden "Unread" text.                       |
 | `actions`     | `string`     | no       | —       | The trailing actions. Rich content → the `actions` slot.                                          |
-| `onSelect`    | `() => void` | no       | —       | Fires when the row is activated by click, Enter or Space; supplying it makes the row interactive. |
-| `onDismiss`   | `() => void` | no       | —       | Fires when the dismiss button is pressed; the button renders on hover only when supplied.         |
-| `onDelete`    | `() => void` | no       | —       | Fires when the delete button is pressed; the button renders only when supplied.                   |
 
 ## Emits
 
-None declared. `select`, `dismiss` and `delete` are the `onSelect`, `onDismiss` and `onDelete` props above: their presence picks what renders, and a `@select` binding reaches the prop, not the native `select` event.
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `select` | none | Fires when the row is activated by click, Enter or Space; a bound `@select` makes the row interactive. |
+| `dismiss` | none | Fires when the dismiss button is pressed; the button renders on hover only while `@dismiss` is bound. |
+| `delete` | none | Fires when the delete button is pressed; the button renders only while `@delete` is bound. |
 
 ## Slots
 

@@ -33,9 +33,6 @@ export interface NotificationCenterGroupProps {
 
   /** Shows the "Clear all" header action for the supplied bus. Default `true`. */
   readonly canClear?: boolean;
-
-  /** Fires when the close button is activated; the button renders only when this is supplied. Never clears. */
-  readonly onClose?: () => void;
 }
 
 /** @internal The progress a history row's bar renders — `max` repaired, `value` clamped. */
@@ -78,6 +75,7 @@ const NoticeNodeView = defineComponent({
 <script setup lang="ts">
 import { Bell, CheckCheck, ListX, X } from 'lucide-vue-next';
 
+import { useHasListener } from '../../../foundation/dom';
 import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { renderableChildren } from '../../../foundation/primitives';
@@ -107,6 +105,12 @@ defineSlots<{
   footer?(): unknown;
 }>();
 
+const emit = defineEmits<{
+  /** Fires when the close button is activated; the button renders only while `@close` is bound. Never clears. */
+  close: [];
+}>();
+
+const hasClose = useHasListener('close');
 const locale = useLocale();
 const attrs = useAttrs();
 const slots = useSlots();
@@ -280,7 +284,7 @@ function runHeaderAction(event: Event, action: () => void): void {
         </span>
       </div>
       <div
-        v-if="$slots.headerActions || canMarkRead || canClearAll || props.onClose"
+        v-if="$slots.headerActions || canMarkRead || canClearAll || hasClose"
         class="flex shrink-0 items-center gap-1"
       >
         <slot name="headerActions" />
@@ -305,11 +309,11 @@ function runHeaderAction(event: Event, action: () => void): void {
           <Icon :icon="ListX" :size="14" />
         </button>
         <button
-          v-if="props.onClose"
+          v-if="hasClose"
           type="button"
           :aria-label="locale.t('NotificationCenterGroup.closeNotifications', undefined, 'Close notifications')"
           :class="HeaderActionClasses"
-          @click="props.onClose()"
+          @click="emit('close')"
         >
           <Icon :icon="X" :size="14" />
         </button>

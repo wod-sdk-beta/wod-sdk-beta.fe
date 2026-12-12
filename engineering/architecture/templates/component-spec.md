@@ -74,3 +74,9 @@ borrowed or rejected, with why.}
 
 *Inline citations point at specific rule URLs. See linked standard's `Related`
 section for broad references.*
+
+## Events as emits
+
+- Fire-and-forget events are `defineEmits`, never `onX` callback props, so `@row-click` and `v-on` type-check and `wrapper.emitted()` sees them.
+- A component whose behaviour depends on a bound listener (a clickable row, a button, a tab stop) reads it with `useHasListener('rowClick')`; the affordance follows the binding.
+- Keep a callback prop only where the returned value is used, such as an `onConfirm` whose promise drives the pending state.

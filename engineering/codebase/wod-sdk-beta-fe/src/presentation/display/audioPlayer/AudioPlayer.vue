@@ -261,7 +261,7 @@ defineExpose({ el });
         v-if="peaks"
         :peaks="peaks"
         :progress="progress"
-        :on-seek="seekProgress"
+        @seek="seekProgress"
         :width="isCompact ? 200 : 320"
         :height="isCompact ? 32 : 40"
       />

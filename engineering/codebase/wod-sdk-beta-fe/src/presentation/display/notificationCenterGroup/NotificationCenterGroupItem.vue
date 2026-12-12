@@ -23,15 +23,6 @@ export interface NotificationCenterGroupItemProps {
 
   /** The trailing actions. Rich content → the `actions` slot. */
   readonly actions?: string;
-
-  /** Fires when the row is activated by click, Enter or Space; supplying it makes the row interactive. */
-  readonly onSelect?: () => void;
-
-  /** Fires when the dismiss button is pressed; the button renders on hover only when this is supplied. */
-  readonly onDismiss?: () => void;
-
-  /** Fires when the delete button is pressed; the button renders only when this is supplied. */
-  readonly onDelete?: () => void;
 }
 
 /** @internal The dismiss button's resting classes — corner placement, box, and the hidden-until-hover opacity. */
@@ -53,7 +44,7 @@ const DeleteButtonClasses =
 import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
 import { Trash2, X } from 'lucide-vue-next';
 
-import { dataAttr, Key } from '../../../foundation/dom';
+import { dataAttr, Key, useHasListener } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
 import { Icon, SeverityIcons, SeverityIconClasses } from '../../../foundation/icons';
 
@@ -61,6 +52,15 @@ import { Icon, SeverityIcons, SeverityIconClasses } from '../../../foundation/ic
 defineOptions({ name: 'NotificationCenterGroupItem', inheritAttrs: false });
 
 const props = defineProps<NotificationCenterGroupItemProps>();
+
+const emit = defineEmits<{
+  /** Fires when the row is activated by click, Enter or Space; a bound `@select` makes the row interactive. */
+  select: [];
+  /** Fires when the dismiss button is pressed; the button renders on hover only while `@dismiss` is bound. */
+  dismiss: [];
+  /** Fires when the delete button is pressed; the button renders only while `@delete` is bound. */
+  delete: [];
+}>();
 
 defineSlots<{
   /** The leading icon. Falls back to the `icon` prop. */
@@ -83,7 +83,9 @@ const slots = useSlots();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 /** Whether the row is interactive — it has a select handler. */
-const isInteractive = computed(() => Boolean(props.onSelect));
+const isInteractive = useHasListener('select');
+const hasDismiss = useHasListener('dismiss');
+const hasDelete = useHasListener('delete');
 const severityIcon = computed(() => (props.severity ? SeverityIcons[props.severity] : null));
 
 const classes = computed(() =>
@@ -130,18 +132,23 @@ function hasActions(): boolean {
 
 /** Selects an interactive row on Enter or Space pressed on the row itself. */
 function onKeyDown(event: KeyboardEvent): void {
-  if (!props.onSelect) return;
+  if (!isInteractive.value) return;
   if (event.target !== event.currentTarget) return;
   if (event.key === Key.Enter || event.key === Key.Space) {
     event.preventDefault();
-    props.onSelect();
+    emit('select');
   }
+}
+
+/** Selects an interactive row on click. */
+function onClick(): void {
+  if (isInteractive.value) emit('select');
 }
 
 /** Dismisses the row without also selecting it. */
 function onDismissClick(event: MouseEvent): void {
   event.stopPropagation();
-  props.onDismiss?.();
+  emit('dismiss');
 }
 </script>
 
@@ -153,7 +160,7 @@ function onDismissClick(event: MouseEvent): void {
     :data-unread="dataAttr(props.isUnread)"
     v-bind="rest"
     :class="classes"
-    @click="props.onSelect?.()"
+    @click="onClick"
     @keydown="onKeyDown"
   >
     <span
@@ -188,16 +195,16 @@ function onDismissClick(event: MouseEvent): void {
       </div>
     </div>
     <button
-      v-if="props.onDelete"
+      v-if="hasDelete"
       type="button"
       :aria-label="locale.t('NotificationItem.deleteNotification', undefined, 'Delete notification')"
       :class="DeleteButtonClasses"
-      @click.stop="props.onDelete()"
+      @click.stop="emit('delete')"
     >
       <Icon :icon="Trash2" :size="14" />
     </button>
     <button
-      v-if="props.onDismiss"
+      v-if="hasDismiss"
       type="button"
       :aria-label="locale.t('NotificationItem.dismissNotification', undefined, 'Dismiss notification')"
       :class="

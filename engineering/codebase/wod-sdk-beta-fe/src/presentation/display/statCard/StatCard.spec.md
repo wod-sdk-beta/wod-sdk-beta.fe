@@ -12,7 +12,7 @@ Public import: `import { StatCard } from '@wod-sdk-beta/fe/presentation/display'
   unless `isLowerBetter`. Zero reads neutral (muted, flat glyph).
 - `trend.text` replaces the signed-percentage readout; `trend.label` follows it as a muted caption.
 - The helper (prop or slot) renders under the trend; both show together.
-- `href` or `onClick` makes the tile interactive: the label becomes the link or button, stretched over the whole
+- `href` or a bound `@click` makes the tile interactive: the label becomes the link or button, stretched over the whole
   tile, and describes itself with the value, trend and helper. Block content stays outside the control.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -28,12 +28,13 @@ Public import: `import { StatCard } from '@wod-sdk-beta/fe/presentation/display'
 | `helper` | `string \| number` | no | — | The supporting text under the trend. Rich content goes through the `helper` slot. |
 | `size` | `StatCardSize` | no | `'md'` | The visual size. Default `md`. The value renders 30px at `sm` and `md`, 48px at `lg`. |
 | `href` | `string` | no | — | Makes the tile a link. |
-| `onClick` | `(event: MouseEvent) => void` | no | — | Makes the tile a button; a prop because its presence picks the element. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps the tile's size and draws the label, value, trend and helper as bars; an empty value draws a short bar. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
 
-None declared.
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `click` | `(event: MouseEvent)` | Fires when the tile is clicked; a bound `@click` makes the tile a button. |
 
 ## Slots
 

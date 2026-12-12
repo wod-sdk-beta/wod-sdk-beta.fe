@@ -32,12 +32,13 @@ Regression: `tests/unit/presentation/display/DiffAndWaveform.dom.test.ts`.
 | `barWidth` | `number` | no | `2` | The width of a single bar in px. Default `2`. |
 | `gap` | `number` | no | `1` | The gap between bars in px. Default `1`. |
 | `tone` | `AudioWaveformPreviewTone` | no | `'brand'` | The color tone. Default `brand`. |
-| `onSeek` | `(progress: number) => void` | no | `undefined` | Fires with the seeked progress in 0..1. Kept a prop rather than an emit because its *presence* is load-bearing — it decides `role="slider"` vs `role="img"` when `isInteractive` is omitted, and Vue strips declared emit listeners out of `useAttrs()`, leaving no way to observe them. |
-| `isInteractive` | `boolean` | no | `undefined` | The interactive state. Defaults to whether `onSeek` was supplied. |
+| `isInteractive` | `boolean` | no | `undefined` | The interactive state. Defaults to whether `@seek` is bound. |
 
 ## Emits
 
-None declared.
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `seek` | `(progress: number)` | Fires with the seeked progress in 0..1; a bound `@seek` makes the waveform a slider when `isInteractive` is omitted. |
 
 ## Slots
 

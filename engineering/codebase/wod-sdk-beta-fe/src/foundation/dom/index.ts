@@ -18,6 +18,7 @@ export * from './hooks/UseFocusTrap';
 export * from './hooks/UseScrollLock';
 export * from './hooks/UseScrollActivity';
 export * from './hooks/UseHideOnScroll';
+export * from './hooks/UseHasListener';
 
 export { DomOrderExtensions } from './DomOrderExtensions';
 export { resolveElement } from './ResolveElement';

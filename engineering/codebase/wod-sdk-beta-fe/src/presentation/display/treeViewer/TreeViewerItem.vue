@@ -50,7 +50,7 @@ defineExpose({ el });
       :is-selected="isSelected"
       :has-children="false"
       :is-disabled="isDisabled"
-      :on-activate="activate"
+      @activate="activate"
     >
       <slot />
     </TreeViewerNodeRow>

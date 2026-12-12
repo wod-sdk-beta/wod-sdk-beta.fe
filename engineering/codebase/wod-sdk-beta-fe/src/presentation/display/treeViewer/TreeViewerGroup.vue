@@ -62,7 +62,7 @@ defineExpose({ el });
       :is-expanded="isExpanded"
       has-children
       :is-disabled="isDisabled"
-      :on-activate="activate"
+      @activate="activate"
     >
       <slot name="label">{{ label }}</slot>
     </TreeViewerNodeRow>

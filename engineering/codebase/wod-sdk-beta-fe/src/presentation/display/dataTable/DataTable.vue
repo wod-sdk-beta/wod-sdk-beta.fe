@@ -58,14 +58,6 @@ export interface DataTableProps<T> {
   readonly columns: ReadonlyArray<DataTableColumn<T>>;
   readonly data: ReadonlyArray<T>;
   readonly rowKey?: (row: T, index: number) => string | number;
-  /**
-   * Fires with the clicked row and its index in `data`.
-   *
-   * Kept a prop rather than an emit because its *presence* is load-bearing — it
-   * seeds `isHoverable` and the `cursor-pointer` class, and Vue strips declared
-   * emit listeners out of `useAttrs()`.
-   */
-  readonly onRowClick?: (row: T, index: number) => void;
   readonly sortBy?: DataTableSort | null;
   readonly defaultSortBy?: DataTableSort | null;
   readonly isStriped?: boolean;
@@ -141,6 +133,7 @@ function sameKeys(a: ReadonlyArray<SelectionKey>, b: ReadonlyArray<SelectionKey>
 <script setup lang="ts" generic="T">
 import { computed, isVNode, toDisplayString, type FunctionalComponent, type VNodeChild } from 'vue';
 import { useLocale } from '../../../foundation/i18n';
+import { useHasListener } from '../../../foundation/dom';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-vue-next';
 import { useId } from '../../../foundation/identifiers';
 import {
@@ -177,7 +170,6 @@ defineOptions({ name: 'DataTable' });
 
 const props = withDefaults(defineProps<DataTableProps<T>>(), {
   rowKey: undefined,
-  onRowClick: undefined,
   sortBy: undefined,
   defaultSortBy: undefined,
   // Explicit `undefined` so an absent Boolean prop is not cast to `false` and
@@ -203,6 +195,9 @@ const props = withDefaults(defineProps<DataTableProps<T>>(), {
 });
 
 const emit = defineEmits<{
+  /** Fires with the clicked row and its index in `data`; a bound `@row-click` makes the rows clickable. */
+  'row-click': [row: T, index: number];
+
   /** Fires when the reader clicks a sortable header, with the next sort or `null` once cleared. */
   'update:sortBy': [sort: DataTableSort | null];
 
@@ -255,8 +250,9 @@ let selectionAnchor: SelectionKey | null = null;
 /** @internal Whether the pointer press that toggles a row checkbox held Shift. */
 let isRangeGesture = false;
 
-/** React seeded `isHoverable` from `!!onRowClick`; kept as an explicit fallback. */
-const resolvedHoverable = computed(() => props.isHoverable ?? props.onRowClick != null);
+/** Whether `@row-click` is bound: it makes the rows clickable, focusable and hoverable. */
+const hasRowClick = useHasListener('rowClick');
+const resolvedHoverable = computed(() => props.isHoverable ?? hasRowClick.value);
 
 const hasSelection = computed(() => props.selectionMode !== SelectionModeToken.None);
 const hasExpansion = computed(() => slots.expanded !== undefined);
@@ -312,17 +308,17 @@ const rows = computed(() =>
       isExpandable: hasExpansion.value && (props.isRowExpandable?.(row, dataIndex) ?? true),
       isExpanded: expandedLookup.value.has(key),
       detailId: `${tableId}-detail-${dataIndex}`,
-      /* `onClick` only exists when a handler was supplied — React's `onClick={onRowClick ? … : undefined}`. */
+      /* `onClick` only exists when `@row-click` is bound. */
       attrs: {
         ...(hasSelection.value
           ? { 'aria-selected': isRowSelected, 'data-selected': isRowSelected ? '' : undefined }
           : {}),
-        ...(props.onRowClick
+        ...(hasRowClick.value
           ? {
               tabindex: 0,
               onClick: (event: MouseEvent): void => {
                 if (event.defaultPrevented || (event.target as Element | null)?.closest('[data-row-control]')) return;
-                props.onRowClick?.(row, dataIndex);
+                emit('row-click', row, dataIndex);
               },
               onKeydown: (event: KeyboardEvent): void => {
                 if (
@@ -332,13 +328,13 @@ const rows = computed(() =>
                 )
                   return;
                 event.preventDefault();
-                props.onRowClick?.(row, dataIndex);
+                emit('row-click', row, dataIndex);
               },
             }
           : {}),
       },
       class: cn(
-        props.onRowClick &&
+        hasRowClick.value &&
           'cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2',
         isRowSelected && 'bg-primary-soft/40 hover:bg-primary-soft/60 active:bg-primary-soft/60',
       ),

@@ -11,8 +11,6 @@ export interface TreeViewerNodeRowProps {
   readonly hasChildren: boolean;
   /** The disabled state. */
   readonly isDisabled: boolean;
-  /** Toggles a branch or selects a leaf. Required, so it stays a prop rather than an emit. */
-  readonly onActivate: () => void;
 }
 
 /* DOM-walking targets for the APG horizontal arrows. Anatomy per branch:
@@ -49,6 +47,11 @@ const props = withDefaults(defineProps<TreeViewerNodeRowProps>(), {
   isExpanded: undefined,
 });
 
+const emit = defineEmits<{
+  /** Fires when the row is activated by click, Enter, Space or an arrow: toggles a branch or selects a leaf. */
+  activate: [];
+}>();
+
 // Reactive object: bound with `v-bind`, never destructured.
 const item = useRovingFocusItem();
 
@@ -61,7 +64,7 @@ function onKeydown(event: KeyboardEvent): void {
   const row = event.currentTarget as HTMLElement;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    props.onActivate();
+    emit('activate');
     return;
   }
   /* APG tree pattern — the vertical roving group above ignores the
@@ -69,13 +72,13 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'ArrowRight' && props.hasChildren) {
     event.preventDefault();
     if (props.isExpanded) focusFirstChildRow(row);
-    else props.onActivate(); // Expand; focus stays on the branch.
+    else emit('activate'); // Expand; focus stays on the branch.
     return;
   }
   if (event.key === 'ArrowLeft') {
     if (props.hasChildren && props.isExpanded) {
       event.preventDefault();
-      props.onActivate(); // Collapse; focus stays on the branch.
+      emit('activate'); // Collapse; focus stays on the branch.
       return;
     }
     // Leaf or collapsed branch: climb to the parent branch, if any.
@@ -88,7 +91,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onClick(): void {
-  if (!props.isDisabled) props.onActivate();
+  if (!props.isDisabled) emit('activate');
 }
 
 /** Vue does not append `px` to a numeric `:style` value — spelled out. */

@@ -23,7 +23,6 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
 | `columns` | `ReadonlyArray<DataTableColumn<T>>` | yes | — | Declared by the source contract. |
 | `data` | `ReadonlyArray<T>` | yes | — | Declared by the source contract. |
 | `rowKey` | `(row: T, index: number) => string \| number` | no | `undefined` | Declared by the source contract. |
-| `onRowClick` | `(row: T, index: number) => void` | no | `undefined` | Fires with the clicked row and its index in `data`. Kept a prop rather than an emit because its *presence* is load-bearing — it seeds `isHoverable` and the `cursor-pointer` class, and Vue strips declared emit listeners out of `useAttrs()`. |
 | `sortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
 | `defaultSortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
 | `isStriped` | `boolean` | no | `undefined` | Declared by the source contract. |
@@ -51,7 +50,7 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
 `DataTableColumn<T>.compare?: (left: T, right: T) => number` supplies a typed row comparator and
 works without an accessor. Otherwise each accessor runs once per row per sort; ExactNumber and bigint
 values compare numerically without conversion to native number. Strings use the active locale.
-Rows with `onRowClick` are keyboard focusable and activate through Enter/Space. Nested controls retain
+Rows with a bound `@row-click` are keyboard focusable and activate through Enter/Space. Nested controls retain
 their own keyboard behavior. Supply a stable `rowKey` for rows that reorder.
 Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts`.
 
@@ -67,7 +66,7 @@ Regression: `tests/unit/presentation/display/DataTableDepth.dom.test.ts`.
 - Row keys come from `rowKey(row, dataIndex)`, or the data index without one; sorting never changes a key.
 - Selection uses `foundation/selection`: select-all and Shift ranges cover the selectable rows in display order.
 - A declined controlled selection or expansion leaves the rendered state unchanged.
-- The checkbox and expand cells are row controls: they never trigger `onRowClick`.
+- The checkbox and expand cells are row controls: they never trigger `row-click`.
 - Selected rows carry `aria-selected` and `data-selected`; expand toggles carry `aria-expanded` and `aria-controls`.
 - The sticky header pins inside the table's own scroll container, so give it a height through `containerClassName`.
 - Loading sets `aria-busy` on the table; rows already present stay visible while it refreshes.
@@ -95,6 +94,7 @@ Regression: `tests/unit/presentation/display/TableStacking.dom.test.ts`,
 | `update:sortBy` | `'update:sortBy': [sort: DataTableSort \| null];` | Fires when the reader clicks a sortable header, with the next sort or `null` once cleared. |
 | `update:selection` | `'update:selection': [keys: SelectionKey[]];` | Fires when the reader selects or deselects rows, with every selected key. |
 | `update:expanded` | `'update:expanded': [keys: SelectionKey[]];` | Fires when the reader expands or collapses a row, with every expanded key. |
+| `row-click` | `(row: T, index: number)` | Fires with the clicked row and its index in `data`; a bound `@row-click` makes the rows clickable, focusable and hoverable. |
 
 ## Slots
 

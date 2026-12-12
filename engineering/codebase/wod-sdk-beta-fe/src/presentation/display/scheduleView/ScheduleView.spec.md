@@ -20,13 +20,13 @@ Public import: `import { ScheduleView } from '@wod-sdk-beta/fe/presentation/disp
 | `date` | `Temporal.ZonedDateTime` | no | — | The day to render; its calendar date + time zone anchor the grid. |
 | `hourRange` | `[number, number]` | no | `() => [8, 20]` | Declared by the source contract. |
 | `slotMinutes` | `number` | no | `30` | Declared by the source contract. |
-| `onSlotClick` | `(resourceId: string, time: Temporal.ZonedDateTime) => void` | no | — | Handles a click on an empty slot. Kept a PROP rather than an emit: its presence is what renders the slot overlay at all, and Vue strips a declared emit's listener out of `useAttrs()` — an emit could never be detected, so the overlay would either always or never render. |
 
 ## Emits
 
 | Event | Signature | Meaning |
 |---|---|---|
 | `booking-click` | `'booking-click': [booking: ScheduleBooking];` | Fires when a booking is clicked. Replaces the legacy `onBookingClick`. |
+| `slot-click` | `(resourceId: string, time: Temporal.ZonedDateTime)` | Fires when an empty slot is clicked; the slot overlay renders only while `@slot-click` is bound. |
 
 ## Slots
 

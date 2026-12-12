@@ -39,11 +39,12 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `count`    | `string \| number` | no       | —                 | The badge / count rendered next to the title. Rich content → the `count` slot.                                                                                       |
 | `canPause` | `boolean`          | no       | `false`           | Show pause controls when a bus is provided.                                                                                                                          |
 | `canClear` | `boolean`          | no       | `true`            | Show the "Clear all" header action when a bus is provided.                                                                                                           |
-| `onClose`  | `() => void`       | no       | —                 | Fires when the close button is activated, asking the containing popover or panel to close; the button renders only when supplied. It never deletes retained history. |
 
 ## Emits
 
-None declared. `close` is the `onClose` prop above: its presence picks whether the Close icon renders.
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `close` | none | Fires when the close button is activated, asking the containing popover or panel to close; the button renders only while `@close` is bound. It never deletes retained history. |
 
 ## Slots
 

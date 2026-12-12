@@ -192,9 +192,14 @@ provide(bottomSheetContextKey, {
 
 // The chrome pieces wire `id={titleId}` / `id={descriptionId}`, which is what
 // the panel's `aria-labelledby` / `aria-describedby` resolve against.
+const hasTitle = ref(false);
+const hasDescription = ref(false);
+
 provide(overlayChromeContextKey, {
   titleId,
   descriptionId,
+  hasTitle,
+  hasDescription,
   close: () => controlled.setValue(false),
 });
 
@@ -380,8 +385,8 @@ defineExpose({ el });
               :on-escape="handleEscape"
               role="dialog"
               aria-modal="true"
-              :aria-labelledby="titleId"
-              :aria-describedby="descriptionId"
+              :aria-labelledby="hasTitle ? titleId : undefined"
+              :aria-describedby="hasDescription ? descriptionId : undefined"
               :style="panelStyle"
               v-bind="rest"
               :class="classes"

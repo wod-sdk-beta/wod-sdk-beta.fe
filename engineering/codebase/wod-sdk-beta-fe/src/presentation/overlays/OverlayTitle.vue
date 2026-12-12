@@ -10,7 +10,7 @@ export type OverlayTitleProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef } from 'vue';
 import { cn } from '../../foundation/styles';
 import { useOverlayChromeContext } from './OverlayChrome';
 
@@ -23,6 +23,9 @@ defineSlots<{ default(): unknown }>();
 const attrs = useAttrs();
 const context = useOverlayChromeContext();
 const el = useTemplateRef<HTMLHeadingElement>('el');
+
+onMounted(() => (context.hasTitle.value = true));
+onBeforeUnmount(() => (context.hasTitle.value = false));
 
 const classes = computed(() =>
   cn('text-lg font-semibold leading-none text-foreground', attrs.class as string | undefined),

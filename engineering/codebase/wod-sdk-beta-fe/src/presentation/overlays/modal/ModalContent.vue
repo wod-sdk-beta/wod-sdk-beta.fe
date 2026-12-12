@@ -167,7 +167,7 @@ export interface ModalContentProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, provide, ref, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
 import { surfaceVariants } from '../../../foundation/styles';
 import { DismissableLayer, FocusScope, Portal, Presence, ScrollLockProvider } from '../../../foundation/primitives';
 import BackdropOverlay from '../backdropOverlay/BackdropOverlay.vue';
@@ -205,9 +205,14 @@ function close(): void {
   context.setOpen(false);
 }
 
+const hasTitle = ref(false);
+const hasDescription = ref(false);
+
 provide(overlayChromeContextKey, {
   titleId: context.titleId,
   descriptionId: context.descriptionId,
+  hasTitle,
+  hasDescription,
   close,
 });
 
@@ -338,7 +343,7 @@ defineExpose({ el });
         <div :class="layerClasses" :data-phone-layout="props.phoneLayout" @click.self="handleOutsideClick">
           <!-- The layer is the grid item, so it spans the window's width: a shrink-wrapped layer would hold the
                panel's `w-full` to its content width. It centers the panel in turn. -->
-          <FocusScope as-child is-trapped can-loop is-modal>
+          <FocusScope as-child is-trapped can-loop is-modal :return-focus="() => context.triggerEl.value">
             <DismissableLayer
               :class="frameClasses"
               :is-escape-disabled="!dismissOnEscape"
@@ -349,8 +354,8 @@ defineExpose({ el });
                 ref="el"
                 :role="role"
                 aria-modal="true"
-                :aria-labelledby="context.titleId"
-                :aria-describedby="context.descriptionId"
+                :aria-labelledby="hasTitle ? context.titleId : undefined"
+                :aria-describedby="hasDescription ? context.descriptionId : undefined"
                 :data-phone-layout="props.phoneLayout"
                 :data-height="props.height"
                 v-bind="rest"

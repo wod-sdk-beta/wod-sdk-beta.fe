@@ -10,7 +10,7 @@ export type OverlayDescriptionProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef } from 'vue';
 import { cn } from '../../foundation/styles';
 import { useOverlayChromeContext } from './OverlayChrome';
 
@@ -23,6 +23,9 @@ defineSlots<{ default(): unknown }>();
 const attrs = useAttrs();
 const context = useOverlayChromeContext();
 const el = useTemplateRef<HTMLParagraphElement>('el');
+
+onMounted(() => (context.hasDescription.value = true));
+onBeforeUnmount(() => (context.hasDescription.value = false));
 
 const classes = computed(() => cn('text-sm text-muted-foreground', attrs.class as string | undefined));
 

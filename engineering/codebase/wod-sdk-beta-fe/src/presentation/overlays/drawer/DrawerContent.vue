@@ -101,7 +101,7 @@ export interface DrawerContentProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs } from 'vue';
+import { computed, provide, ref, useAttrs } from 'vue';
 import { cn, surfaceVariants } from '../../../foundation/styles';
 import { DismissableLayer, FocusScope, Portal, Presence, ScrollLockProvider } from '../../../foundation/primitives';
 import BackdropOverlay from '../backdropOverlay/BackdropOverlay.vue';
@@ -135,9 +135,14 @@ function close(): void {
   context.setOpen(false);
 }
 
+const hasTitle = ref(false);
+const hasDescription = ref(false);
+
 provide(overlayChromeContextKey, {
   titleId: context.titleId,
   descriptionId: context.descriptionId,
+  hasTitle,
+  hasDescription,
   close,
 });
 
@@ -220,15 +225,15 @@ function handleEscape(): void {
             surface classes) on one node, which is also the node `Presence` clones
             and whose `transition-transform` end defers the unmount.
           -->
-          <FocusScope as-child is-trapped can-loop is-modal>
+          <FocusScope as-child is-trapped can-loop is-modal :return-focus="() => context.triggerEl.value">
             <DismissableLayer
               :is-escape-disabled="!dismissOnEscape"
               is-outside-click-disabled
               :on-escape="handleEscape"
               role="dialog"
               aria-modal="true"
-              :aria-labelledby="context.titleId"
-              :aria-describedby="context.descriptionId"
+              :aria-labelledby="hasTitle ? context.titleId : undefined"
+              :aria-describedby="hasDescription ? context.descriptionId : undefined"
               :data-side="side"
               v-bind="rest"
               :class="classes"

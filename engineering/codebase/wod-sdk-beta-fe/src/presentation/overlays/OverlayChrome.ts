@@ -16,11 +16,15 @@
 // This module is the context half of React's `OverlayChrome.tsx`; the component
 // half is one SFC per piece alongside it (Vue allows a single component per file).
 
-import { inject, type InjectionKey } from 'vue';
+import { inject, type InjectionKey, type Ref } from 'vue';
 
 export interface OverlayChromeContextValue {
   titleId: string;
   descriptionId: string;
+  /** Whether an `OverlayTitle` is mounted, so the panel names `titleId` only while it exists. */
+  hasTitle: Ref<boolean>;
+  /** Whether an `OverlayDescription` is mounted, so the panel sets `descriptionId` only while it exists. */
+  hasDescription: Ref<boolean>;
   /** Closes the overlay and returns focus to the trigger. */
   close: () => void;
 }

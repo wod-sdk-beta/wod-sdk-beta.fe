@@ -4,7 +4,6 @@ import { h, nextTick } from 'vue';
 import { cdp, page, server, userEvent } from 'vitest/browser';
 /* Brings the Playwright provider's typing of `cdp()` (its `send`) into the test's type graph. */
 import type {} from '@vitest/browser-playwright';
-import { BottomSheet, BottomSheetTitle } from '@src/presentation/overlays/bottomSheet';
 import { Drawer, DrawerContent, DrawerTitle } from '@src/presentation/overlays/drawer';
 import '@src/index.css';
 
@@ -95,22 +94,43 @@ function replayTouch(target: Element, fromY: number, toY: number, end: 'pointeru
   fire(end, toY);
 }
 
-function mountSheet(props: Record<string, unknown> = {}): void {
-  wrapper = mount(BottomSheet, {
+function mountSheet(
+  sheetProps: Record<string, unknown> = {},
+  root: Record<string, unknown> = {},
+  body = 'height: 200px',
+): void {
+  wrapper = mount(Drawer, {
     props: {
       open: true,
-      snapPoints: [390, '85vh'],
+      side: 'bottom',
       'onUpdate:open': (value: boolean) => changes.push(value),
-      ...props,
+      ...root,
     },
     slots: {
-      default: () => [h(BottomSheetTitle, null, () => 'More'), h('p', { style: 'height: 200px' }, 'Places')],
+      default: () =>
+        h(DrawerContent, { snapPoints: ['content', 'full'], ...sheetProps }, () => [
+          h(DrawerTitle, null, () => 'More'),
+          h('p', { style: body }, 'Places'),
+        ]),
     },
     attachTo: document.body,
   });
 }
 
-describe('BottomSheet on a phone', () => {
+/** A finger (Chromium) or its replayed pointer stream from `fromY` to `toY` on the handle, then up. */
+async function dragHandle(handle: HTMLElement, fromY: number, toY: number): Promise<void> {
+  if (server.browser === 'chromium') {
+    const path = Array.from({ length: 10 }, (_, step) => ({
+      x: Phone.width / 2,
+      y: fromY + ((toY - fromY) * (step + 1)) / 10,
+    }));
+    await finger({ x: Phone.width / 2, y: fromY }, path);
+  } else {
+    replayTouch(handle, fromY, toY, 'pointerup');
+  }
+}
+
+describe('Drawer sheet on a phone', () => {
   it('closes on a tap outside the sheet, and not on a tap inside it', async () => {
     mountSheet();
     const panel = await settle();
@@ -124,7 +144,7 @@ describe('BottomSheet on a phone', () => {
   });
 
   it('stays open on an outside tap when outside dismissal is off', async () => {
-    mountSheet({ canDismissOnOutsideClick: false });
+    mountSheet({}, { canDismissOnOutsideClick: false });
     await settle();
     await tapAt(Phone.width / 2, 120);
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -139,12 +159,7 @@ describe('BottomSheet on a phone', () => {
     const box = handle.getBoundingClientRect();
     const start = box.top + box.height / 2;
 
-    if (server.browser === 'chromium') {
-      const path = Array.from({ length: 10 }, (_, step) => ({ x: Phone.width / 2, y: start + (step + 1) * 30 }));
-      await finger({ x: Phone.width / 2, y: start }, path);
-    } else {
-      replayTouch(handle, start, start + 300, 'pointerup');
-    }
+    await dragHandle(handle, start, start + 300);
     await expect.poll(() => changes).toEqual([false]);
   });
 
@@ -156,7 +171,113 @@ describe('BottomSheet on a phone', () => {
     replayTouch(handle, box.top + 4, box.top + 304, 'pointercancel');
     await nextTick();
     expect(changes).toEqual([]);
-    expect(panel.style.height).toBe('390px');
+    expect(panel.getAttribute('data-snap')).toBe('content');
+    expect(panel.style.height).toBe('');
+  });
+
+  it('rounds its top corners and translates down while dragged below the lowest height', async () => {
+    mountSheet();
+    const panel = await settle();
+    expect(parseFloat(getComputedStyle(panel).borderTopLeftRadius)).toBeGreaterThan(0);
+    const handle = panel.querySelector<HTMLElement>('[role=separator]')!;
+    const box = handle.getBoundingClientRect();
+    const bottom = panel.getBoundingClientRect().bottom;
+    const fire = (type: string, clientY: number): void => {
+      handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 12,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          clientX: Phone.width / 2,
+          clientY,
+        }),
+      );
+    };
+    fire('pointerdown', box.top + 4);
+    fire('pointermove', box.top + 44);
+    await nextTick();
+    expect(panel.getBoundingClientRect().bottom - bottom).toBeCloseTo(40, 0);
+    fire('pointercancel', box.top + 44);
+    await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(Math.round(bottom));
+  });
+
+  it('settles a drag between rests at the nearest', async () => {
+    mountSheet({ snapPoints: ['half', 'full'] });
+    const panel = await settle();
+    expect(panel.getAttribute('data-snap')).toBe('half');
+    const handle = panel.querySelector<HTMLElement>('[role=separator]')!;
+    const box = handle.getBoundingClientRect();
+    const start = box.top + box.height / 2;
+
+    await dragHandle(handle, start, start - Phone.height / 3);
+    await expect.poll(() => panel.getAttribute('data-snap')).toBe('full');
+    expect(changes).toEqual([]);
+  });
+
+  it('fits a content rest to its content', async () => {
+    mountSheet({ snapPoints: ['content'] });
+    const panel = await settle();
+    const height = panel.getBoundingClientRect().height;
+    expect(height).toBeGreaterThan(200);
+    expect(height).toBeLessThan(Phone.height / 2);
+  });
+});
+
+describe('Drawer sheet heights', () => {
+  const rests = [
+    ['peek', Phone.height * 0.25],
+    ['half', Phone.height * 0.5],
+    ['tall', Phone.height * 0.75],
+    ['full', Phone.height - 48],
+  ] as const;
+
+  it.each(rests)('rests at %s of the viewport', async (snap, expected) => {
+    mountSheet({ snapPoints: [snap] });
+    const panel = await settle();
+    expect(Math.abs(panel.getBoundingClientRect().height - expected)).toBeLessThanOrEqual(2);
+  });
+
+  it('never takes the size class on a sheet, even with an explicit size', async () => {
+    mountSheet({ snapPoints: ['full'], size: 'md' });
+    const panel = await settle();
+    expect(panel.getBoundingClientRect().height).toBeGreaterThan(Phone.height * 0.6);
+    expect(panel.className).not.toContain('max-h-[60vh]');
+  });
+
+  it('opens clean after a drag that a close cut short', async () => {
+    mountSheet({ snapPoints: ['half', 'full'] });
+    let panel = await settle();
+    const handle = panel.querySelector<HTMLElement>('[role=separator]')!;
+    const box = handle.getBoundingClientRect();
+    const fire = (type: string, clientY: number): void => {
+      handle.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 13,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: type === 'pointermove' ? -1 : 0,
+          clientX: Phone.width / 2,
+          clientY,
+        }),
+      );
+    };
+    fire('pointerdown', box.top + 4);
+    fire('pointermove', box.top - 60);
+    await nextTick();
+    expect(panel.style.height).not.toBe('');
+
+    await wrapper!.setProps({ open: false });
+    await expect.poll(() => dialog()).toBeNull();
+    await wrapper!.setProps({ open: true });
+    panel = await settle();
+    expect(panel.style.height).toBe('');
+    expect(panel.getAttribute('data-snap')).toBe('half');
+    expect(Math.abs(panel.getBoundingClientRect().height - Phone.height * 0.5)).toBeLessThanOrEqual(2);
   });
 });
 

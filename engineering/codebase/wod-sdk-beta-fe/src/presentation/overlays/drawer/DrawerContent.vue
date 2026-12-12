@@ -24,6 +24,31 @@ export const DrawerSize = {
 
 export type DrawerSize = (typeof DrawerSize)[keyof typeof DrawerSize];
 
+/** Defines a height a bottom `DrawerContent` sheet rests at. */
+export const DrawerSnap = {
+  /** Refers to a low rest (25% of the viewport) that keeps the page in view -- a map or media peek. */
+  Peek: 'peek',
+  /** Refers to half the viewport. */
+  Half: 'half',
+  /** Refers to three quarters of the viewport. */
+  Tall: 'tall',
+  /** Refers to the viewport less a 3rem strip, so the page edge stays visible above the sheet. */
+  Full: 'full',
+  /** Refers to the content's own height, capped at `full`. */
+  Content: 'content',
+} as const;
+
+export type DrawerSnap = (typeof DrawerSnap)[keyof typeof DrawerSnap];
+
+/* A sheet's rest as a class: no inline style at rest, so a caller's `class` and the theme keep their say. */
+const DrawerSnapClass: Record<DrawerSnap, string> = {
+  peek: 'h-[25dvh]',
+  half: 'h-[50dvh]',
+  tall: 'h-[75dvh]',
+  full: 'h-[calc(100dvh-3rem)]',
+  content: 'h-auto max-h-[calc(100dvh-3rem)]',
+};
+
 // Full-edge slide: the panel rests at translate-0 when open and is pushed
 // fully off its own edge when closed. `transition-transform` (gated on
 // `motion-safe:`) animates both enter and exit via Presence's data-state flip.
@@ -97,15 +122,47 @@ export interface DrawerContentProps {
 
   /** The shadow depth. Default `3`. */
   readonly elevation?: SurfaceElevation;
+
+  /**
+   * The heights a bottom drawer rests at, lowest first. Set, the drawer is a sheet: it takes the height of its rest
+   * (not `size`), draws a grab handle, and drags between its rests. Ignored on the other sides.
+   */
+  readonly snapPoints?: ReadonlyArray<DrawerSnap>;
+
+  /** The rest the sheet sits at, controlled. The `v-model:snap` binding target. */
+  readonly snap?: DrawerSnap;
+
+  /** The rest an uncontrolled sheet opens at, each time it opens. Default the first of `snapPoints`. */
+  readonly defaultSnap?: DrawerSnap;
+
+  /**
+   * Lets a bottom drawer be dragged down by its handle to close; set alone, it adds a close-only handle to a drawer
+   * without `snapPoints`. Default `true` with `snapPoints`, else `false`. Ignored on the other sides.
+   */
+  readonly canDragToDismiss?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, ref, useAttrs } from 'vue';
+import {
+  computed,
+  provide,
+  ref,
+  useAttrs,
+  useTemplateRef,
+  watch,
+  watchEffect,
+  type ComponentPublicInstance,
+} from 'vue';
+import { IsDevelopment } from '../../../foundation/config';
 import { cn, surfaceVariants } from '../../../foundation/styles';
+import { useControlled } from '../../../foundation/state';
 import { DismissableLayer, FocusScope, Portal, Presence, ScrollLockProvider } from '../../../foundation/primitives';
 import BackdropOverlay from '../backdropOverlay/BackdropOverlay.vue';
 import { overlayChromeContextKey } from '../OverlayChrome';
+import { OverlayExtensions } from '../OverlayExtensions';
+import OverlayHandle from '../OverlayHandle.vue';
+import { useSheetDrag } from '../UseSheetDrag';
 import { useDrawerContext } from './Drawer.vue';
 
 /** Renders the portalled edge panel — scrim, focus trap, scroll lock, and the sliding a11y surface. */
@@ -115,10 +172,19 @@ defineOptions({ name: 'DrawerContent', inheritAttrs: false });
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<DrawerContentProps>(), {
-  size: 'md',
+  size: undefined,
   showBackdrop: undefined,
   hideBackdrop: undefined,
+  snapPoints: undefined,
+  snap: undefined,
+  defaultSnap: undefined,
+  canDragToDismiss: undefined,
 });
+
+const emit = defineEmits<{
+  /** Fires when a sheet moves to another rest -- the `v-model:snap` half. */
+  'update:snap': [snap: DrawerSnap];
+}>();
 
 /** `showBackdrop` first, then the inverted deprecated `hideBackdrop`. */
 const hasBackdrop = computed(() => props.showBackdrop ?? !(props.hideBackdrop ?? false));
@@ -147,7 +213,110 @@ provide(overlayChromeContextKey, {
 });
 
 const isHorizontal = computed(() => side.value === 'right' || side.value === 'left');
-const sizeClass = computed(() => (isHorizontal.value ? HorizontalSize[props.size] : VerticalSize[props.size]));
+const size = computed(() => props.size ?? DrawerSize.Md);
+const sizeClass = computed(() => (isHorizontal.value ? HorizontalSize[size.value] : VerticalSize[size.value]));
+
+/* A bottom drawer with `snapPoints` is a sheet: heights to rest at, a handle, a drag between them. Alone,
+   `canDragToDismiss` adds a close-only handle to a drawer that keeps its `size`. */
+const isBottom = computed(() => side.value === 'bottom');
+const isSheet = computed(() => isBottom.value && (props.snapPoints?.length ?? 0) > 0);
+const canDrag = computed(() => isBottom.value && (props.canDragToDismiss ?? isSheet.value));
+const hasHandle = computed(() => isSheet.value || canDrag.value);
+const isAdjustable = computed(() => isSheet.value && (props.snapPoints?.length ?? 0) > 1);
+
+const snapControl = useControlled<DrawerSnap | undefined>({
+  controlled: () => props.snap,
+  default: () => props.defaultSnap ?? props.snapPoints?.[0],
+  onChange: (value) => {
+    if (value) emit('update:snap', value);
+  },
+});
+
+/** The rest the sheet shows: the snap while it is one of the `snapPoints`, else the first of them. */
+const currentSnap = computed<DrawerSnap | undefined>(() => {
+  const points = props.snapPoints;
+  const value = snapControl.value.value;
+  return value && points?.includes(value) ? value : points?.[0];
+});
+const restIndex = computed(() =>
+  isSheet.value && currentSnap.value ? Math.max(0, props.snapPoints!.indexOf(currentSnap.value)) : 0,
+);
+
+const panel = useTemplateRef<ComponentPublicInstance>('panel');
+const handle = useTemplateRef<{ el: HTMLElement | null }>('handle');
+const scroller = useTemplateRef<HTMLElement>('scroller');
+
+/** `DismissableLayer` renders the panel div and exposes it, so `$el` is the drawer element. */
+function panelEl(): HTMLElement | null {
+  return OverlayExtensions.toHtmlElement(panel.value?.$el);
+}
+
+/** The px a rest resolves to now: viewport shares, the viewport less 3rem, or the content's own height. */
+function snapPx(snap: DrawerSnap): number {
+  const viewport = window.innerHeight;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const full = viewport - 3 * rem;
+  switch (snap) {
+    case DrawerSnap.Peek:
+      return viewport * 0.25;
+    case DrawerSnap.Half:
+      return viewport * 0.5;
+    case DrawerSnap.Tall:
+      return viewport * 0.75;
+    case DrawerSnap.Full:
+      return full;
+    case DrawerSnap.Content: {
+      const panelBox = panelEl();
+      const body = scroller.value;
+      /* The panel's own chrome plus the scroller's full content; the scroller's current share is not part of it. */
+      return panelBox && body ? Math.min(panelBox.offsetHeight - body.clientHeight + body.scrollHeight, full) : full;
+    }
+  }
+}
+
+const drag = useSheetDrag({
+  handle: () => handle.value?.el,
+  restHeights: () => (isSheet.value ? props.snapPoints!.map(snapPx) : [panelEl()?.offsetHeight ?? 0]),
+  restIndex: () => restIndex.value,
+  canDismiss: () => canDrag.value,
+  isDisabled: () => !hasHandle.value || !isOpen.value,
+  onSettle: (index) => {
+    const next = props.snapPoints?.[index];
+    if (next) snapControl.setValue(next);
+  },
+  onDismiss: close,
+});
+
+/* Each time the sheet opens it starts clean, at `defaultSnap` unless the owner holds the snap. The props are read
+   again here: `useControlled` reads its default once, so `reset()` would miss a changed `snapPoints`. */
+watch(isOpen, (open) => {
+  if (!open) return;
+  drag.reset();
+  if (!snapControl.isControlled) snapControl.setValue(props.defaultSnap ?? props.snapPoints?.[0]);
+});
+
+const warned = new Set<string>();
+function warnOnce(code: string, message: string): void {
+  if (warned.has(code)) return;
+  warned.add(code);
+  console.warn(`[DrawerContent] ${message}`);
+}
+
+watchEffect(() => {
+  if (!IsDevelopment) return;
+  if (!isBottom.value && (props.snapPoints !== undefined || props.canDragToDismiss !== undefined)) {
+    warnOnce('side', '`snapPoints` and `canDragToDismiss` apply to `side="bottom"` only; ignored on other sides.');
+  }
+  if (isSheet.value && props.size !== undefined) {
+    warnOnce('size', '`size` is ignored while `snapPoints` is set; a sheet takes the height of its rest.');
+  }
+});
+
+/** The handle is the sheet's keyboard affordance (ArrowUp/ArrowDown step the snap): give it initial focus. */
+function focusHandle(event: CustomEvent): void {
+  event.preventDefault();
+  handle.value?.el?.focus();
+}
 
 const classes = computed(() =>
   cn(
@@ -160,10 +329,24 @@ const classes = computed(() =>
       elevation: props.elevation ?? 3,
     }),
     SideBase[side.value],
-    sizeClass.value,
+    /* A sheet's `max-h-*` would cap its rest. */
+    !isSheet.value && sizeClass.value,
+    /* The handle strip is the top room; the exit slides from wherever the drag let go, through the offset. */
+    hasHandle.value &&
+      'gap-0 rounded-t-xl pt-0 translate-y-(--ui-sheet-offset) motion-safe:transition-[height,translate,transform]',
+    isSheet.value && currentSnap.value && DrawerSnapClass[currentSnap.value],
     attrs.class as string | undefined,
   ),
 );
+
+/** The live drag: a height between rests, the offset below the lowest; the keys are only set while there is one. */
+const dragStyle = computed(() => {
+  if (!hasHandle.value) return undefined;
+  const style: Record<string, string> = { '--ui-sheet-offset': `${drag.offset.value}px` };
+  if (drag.height.value !== null) style.height = `${drag.height.value}px`;
+  if (drag.isDragging.value) style.transition = 'none';
+  return style;
+});
 
 /** Everything but `class`, which is re-applied through `cn` above. */
 const rest = computed(() => {
@@ -225,8 +408,16 @@ function handleEscape(): void {
             surface classes) on one node, which is also the node `Presence` clones
             and whose `transition-transform` end defers the unmount.
           -->
-          <FocusScope as-child is-trapped can-loop is-modal :return-focus="() => context.triggerEl.value">
+          <FocusScope
+            as-child
+            is-trapped
+            can-loop
+            is-modal
+            :return-focus="() => context.triggerEl.value"
+            :on-mount-auto-focus="isAdjustable ? focusHandle : undefined"
+          >
             <DismissableLayer
+              ref="panel"
               :is-escape-disabled="!dismissOnEscape"
               is-outside-click-disabled
               :on-escape="handleEscape"
@@ -235,10 +426,24 @@ function handleEscape(): void {
               :aria-labelledby="hasTitle ? context.titleId : undefined"
               :aria-describedby="hasDescription ? context.descriptionId : undefined"
               :data-side="side"
+              :data-snap="isSheet ? currentSnap : undefined"
               v-bind="rest"
               :class="classes"
+              :style="dragStyle"
             >
-              <slot />
+              <template v-if="hasHandle">
+                <OverlayHandle
+                  ref="handle"
+                  :is-adjustable="isAdjustable"
+                  :index="restIndex"
+                  :count="props.snapPoints?.length ?? 1"
+                  @keydown="isAdjustable ? drag.onKeydown($event) : undefined"
+                />
+                <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+                  <slot />
+                </div>
+              </template>
+              <slot v-else />
             </DismissableLayer>
           </FocusScope>
         </Presence>

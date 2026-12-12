@@ -12,7 +12,7 @@ import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
  * blurred, after a submit attempt, or — under `validateOn: 'change'` — once it changed. Server errors
  * always show. The submit, server and scoped-gate cases run under both mounted Vue adapters. The
  * blur / change-time cases are house-only: the tanstack facade mounts no TanStack field instances, so
- * its `validateField` blur / change pass is a no-op and only submit and `validate()` populate errors.
+ * its `validateField` change pass validates and its blur pass validates under `validateOn: 'blur'`.
  */
 
 interface SignUp {

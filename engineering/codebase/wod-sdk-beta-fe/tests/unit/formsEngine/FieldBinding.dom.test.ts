@@ -30,6 +30,13 @@ async function settle(): Promise<void> {
   await nextTick();
 }
 
+/** `settle` plus one timer turn: TanStack runs its async validators on a macrotask, house on microtasks. */
+async function settleValidation(): Promise<void> {
+  await settle();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settle();
+}
+
 interface Mounted {
   readonly form: AppForm<Profile>;
   readonly wrapper: VueWrapper;
@@ -99,16 +106,37 @@ for (const [name, engine] of [
       expect(form.values.slug).toBe('abc');
     });
 
+    it('validateOn blur: blurring an empty required field shows its error callout', async () => {
+      const { wrapper } = mountBound(engine, { schema: object({ slug: string().required() }), validateOn: 'blur' });
+      await settle();
+      expect(wrapper.find('p[id$="-error"]').exists()).toBe(false);
+
+      await wrapper.get('input').trigger('blur');
+      await settleValidation();
+
+      expect(wrapper.get('p[id$="-error"]').text()).toContain('required');
+    });
+
+    it('validateOn submit: blurring an empty required field validates nothing', async () => {
+      const { form, wrapper } = mountBound(engine, { schema: object({ slug: string().required() }) });
+      await settle();
+
+      await wrapper.get('input').trigger('blur');
+      await settleValidation();
+
+      expect(form.field('slug').isTouched).toBe(true);
+      expect(form.field('slug').errors).toHaveLength(0);
+      expect(wrapper.find('p[id$="-error"]').exists()).toBe(false);
+    });
+
     it("a bound Field shows the field's errors and marks the control", async () => {
-      const { form, wrapper } = mountBound(engine, { schema: object({ slug: string().min(1) }), validateOn: 'blur' });
+      const { wrapper } = mountBound(engine, { schema: object({ slug: string().min(1) }), validateOn: 'blur' });
       await settle();
       expect(wrapper.find('p[id$="-error"]').exists()).toBe(false);
 
       const input = wrapper.get('input');
       await input.trigger('blur');
-      // The tanstack facade mounts no TanStack field, so its blur pass validates nothing: a scoped validate seeds it.
-      if (name === 'tanstack') await form.validate({ fields: ['slug'] });
-      await settle();
+      await settleValidation();
 
       const callout = wrapper.get('p[id$="-error"]');
       expect(callout.text()).not.toBe('');
@@ -135,8 +163,7 @@ for (const [name, engine] of [
       );
       await settle();
       await wrapper.get('input').trigger('blur');
-      if (name === 'tanstack') await form.validate({ fields: ['slug'] });
-      await settle();
+      await settleValidation();
       expect(form.field('slug').errors).not.toHaveLength(0);
       const callouts = wrapper.findAll('p[id$="-error"]');
       expect(callouts).toHaveLength(1);

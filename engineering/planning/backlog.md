@@ -132,7 +132,7 @@ lists what a re-pin changes.
 
 | Item | Type | Notes |
 |---|---|---|
-| Fix the TanStack form adapter skipping blur and change validation | fix | Identity 2026-11-01: the facade mounts no TanStack field instances and `validateField` is a no-op, so only submit and `validate()` fill errors; its `validateOnMount` also leaves `isValid` true. The house adapter does both; the display gating landed in both |
+| Fix the TanStack form adapter skipping blur and change validation | fix | Identity 2026-11-01: the facade mounts no TanStack field instances and `validateField` was a no-op, so only submit and `validate()` filled errors. Done for blur and change (F2c P4); open: its `validateOnMount` still leaves `isValid` true. The house adapter does both; the display gating landed in both |
 | Fix `useAppQuery` refetching a shared key with another view's argument | fix | Wheelhouse 2026-11-01: a getter-reading `queryFn` runs with the options of the observer that set them last, so a refetch read `targets//state` (404) once the deploy dialog's argument went null. Wheelhouse's `useEndpointQuery` (`bootstrap/query.ts`) binds the fetcher per key; move that into `useAppQuery` and drop the helper. `useServiceLogs`, `useProductBranches`, `useProductCommits`, `useDeploymentOutcome` and `useDeploySettings` share the shape |
 | Split bignumber.js off the `foundation/http` error path | engineering | Wheelhouse 2026-10-30: 89 kB stays in the console's first load because http error parsing reaches `ExactNumber` through the validator messages; a source change, since `0.0.36` already emits one file per module |
 | Fix `useDrag` and `usePinch` capturing on press | fix | ListingShelf: taps on controls inside never click |

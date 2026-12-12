@@ -165,7 +165,7 @@ function toMessages(errors: ReadonlyArray<unknown> | undefined): ReadonlyArray<s
   return messages.length > 0 ? messages : EmptyMessages;
 }
 
-/** The per-field slice the `Field` glue reads — identity-stable while its members are unchanged. */
+/** The per-field slice `form.field(path)` reads — identity-stable while its members are unchanged. */
 interface TanstackFieldState {
   readonly value: unknown;
   readonly errors: ReadonlyArray<string>;
@@ -379,14 +379,18 @@ function createAdapterPrelude<TValues extends object, TOutput>(
     return toEngineValidationError(result.ok ? {} : result.failure.fieldErrors);
   };
   tanstackOptions.validators = { onDynamicAsync: validateWithSchema };
-  tanstackOptions.validationLogic = (props) =>
-    revalidateLogic({
-      mode:
-        overlay.getState().submitCount > 0 || overlay.getState().touched.size > 0
+  tanstackOptions.validationLogic = (props) => {
+    const { submitCount, touched } = overlay.getState();
+    // A blur under `validateOn: 'blur'` always validates, as house's `blurField` does. The blur marks its field touched
+    // first, and a touched form alone would move the mode to 'change' and leave the blur event without a validator.
+    const mode =
+      props.event.type === 'blur' && initialOptions.validateOn === 'blur'
+        ? 'blur'
+        : submitCount > 0 || touched.size > 0
           ? 'change'
-          : (initialOptions.validateOn ?? 'submit'),
-      modeAfterSubmission: 'change',
-    })(props);
+          : (initialOptions.validateOn ?? 'submit');
+    return revalidateLogic({ mode, modeAfterSubmission: 'change' })(props);
+  };
 
   return {
     getOptions,

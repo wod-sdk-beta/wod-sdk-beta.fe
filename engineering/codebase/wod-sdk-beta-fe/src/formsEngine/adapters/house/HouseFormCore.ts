@@ -35,7 +35,7 @@ type ErrorMap = Readonly<Record<string, ReadonlyArray<string>>>;
 const EmptyErrors: ReadonlyArray<string> = Object.freeze([]);
 const EmptyMap: ErrorMap = Object.freeze(Object.create(null) as Record<string, ReadonlyArray<string>>);
 
-/** The per-field slice the `Field` glue reads — identity-stable while its members are unchanged. */
+/** The per-field slice `form.field(path)` reads — identity-stable while its members are unchanged. */
 export interface HouseFieldState {
   readonly value: unknown;
   readonly errors: ReadonlyArray<string>;

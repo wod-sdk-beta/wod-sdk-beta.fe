@@ -13,7 +13,8 @@ Public import: `import { AlertModalContent } from '@wod-sdk-beta/fe/presentation
 - Every `ModalContent` prop forwards unchanged; an absent prop keeps `ModalContent`'s default (the backdrop shows).
 - `phoneLayout` defaults to `sheet`: below `sm` the confirmation docks to the bottom edge, rounded on top. Pass
   `fullscreen` or `card` to change it; from `sm` up it is the centred card.
-- A `showHandle` drag never dismisses: an alert dialog's outside-click dismissal is off, so the sheet springs back.
+- The sheet draws no grab handle by default. `canDragToDismiss` adds it, and its drag closes the dialog whatever the
+  root's outside-click dismissal says (an alert's is off).
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

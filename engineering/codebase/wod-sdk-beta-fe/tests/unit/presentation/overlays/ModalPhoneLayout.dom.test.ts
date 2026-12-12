@@ -67,16 +67,27 @@ describe('modal phone layout', () => {
     expect(await spacers(ModalPhoneLayout.Card)).toHaveLength(0);
   });
 
-  it('draws the grab handle only on a sheet that asks for it', async () => {
+  it('draws the grab handle only on a sheet that can be dragged closed', async () => {
     const handle = async (props: Record<string, unknown>): Promise<boolean> => {
       const panel = await openPanel(Modal, ModalContent, props);
-      const found = panel.querySelector('[data-modal-handle]');
+      const found = panel.querySelector('[data-sheet-handle]');
       wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
       return found !== null && found.getAttribute('aria-hidden') === 'true';
     };
-    expect(await handle({ phoneLayout: 'sheet', showHandle: true })).toBe(true);
+    expect(await handle({ phoneLayout: 'sheet', canDragToDismiss: true })).toBe(true);
     expect(await handle({ phoneLayout: 'sheet' })).toBe(false);
-    expect(await handle({ showHandle: true })).toBe(false);
+    expect(await handle({ canDragToDismiss: true })).toBe(false);
+  });
+
+  it('draws no handle on an alert sheet unless it asks for the drag', async () => {
+    const handle = async (props: Record<string, unknown>): Promise<boolean> => {
+      const panel = await openPanel(AlertModal, AlertModalContent, props);
+      const found = panel.querySelector('[data-sheet-handle]') !== null;
+      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+      return found;
+    };
+    expect(await handle({})).toBe(false);
+    expect(await handle({ canDragToDismiss: true })).toBe(true);
   });
 
   it('lets a caller width serve the card while the phone layout still fills the screen', async () => {

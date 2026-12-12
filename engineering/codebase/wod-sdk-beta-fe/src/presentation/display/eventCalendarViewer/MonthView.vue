@@ -471,7 +471,7 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
       </template>
     </div>
     <Modal v-if="selectedDay" v-model:open="daySheetOpen">
-      <ModalContent phone-layout="sheet" show-handle class="max-sm:pt-7" data-month-day-panel="">
+      <ModalContent phone-layout="sheet" can-drag-to-dismiss data-month-day-panel="">
         <ModalClose class="h-11 w-11" />
         <ModalHeader class="pr-11">
           <ModalTitle>{{ selectedDayLabel }}</ModalTitle>

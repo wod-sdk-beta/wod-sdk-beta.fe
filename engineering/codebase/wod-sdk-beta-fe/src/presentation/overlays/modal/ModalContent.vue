@@ -110,9 +110,6 @@ const PanelMotionClass: Record<ModalPhoneLayout, string> = {
   ),
 };
 
-/** The drag past which a released sheet handle dismisses: this many pixels, or a third of the sheet if shorter. */
-const HandleDismissDistance = 96;
-
 /**
  * Represents the prop surface of `ModalContent`.
  *
@@ -159,19 +156,21 @@ export interface ModalContentProps {
   readonly phoneLayout?: ModalPhoneLayout;
 
   /**
-   * Shows a grab handle on a phone `sheet`. Dragging it down dismisses the dialog where outside clicks may, and
-   * springs back where they may not. Default `false`.
+   * Lets a phone `sheet` be dragged down by a grab handle to close the dialog; the handle shows only then. Ignored by
+   * the other phone layouts and from `sm` up. Default `false`.
    */
-  readonly showHandle?: boolean;
+  readonly canDragToDismiss?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, ref, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, provide, ref, useAttrs, useTemplateRef, watch } from 'vue';
 import { surfaceVariants } from '../../../foundation/styles';
 import { DismissableLayer, FocusScope, Portal, Presence, ScrollLockProvider } from '../../../foundation/primitives';
 import BackdropOverlay from '../backdropOverlay/BackdropOverlay.vue';
 import { overlayChromeContextKey } from '../OverlayChrome';
+import OverlayHandle from '../OverlayHandle.vue';
+import { useSheetDrag } from '../UseSheetDrag';
 import { useModalContext } from './Modal.vue';
 
 /** Renders the portalled dialog surface — scrim, focus trap, scroll lock, and the a11y panel. */
@@ -186,7 +185,7 @@ const props = withDefaults(defineProps<ModalContentProps>(), {
   showBackdrop: undefined,
   hideBackdrop: undefined,
   phoneLayout: ModalPhoneLayout.Fullscreen,
-  showHandle: false,
+  canDragToDismiss: false,
 });
 
 /** `showBackdrop` first, then the inverted deprecated `hideBackdrop`. */
@@ -219,7 +218,7 @@ provide(overlayChromeContextKey, {
 /* Safe-area spacers keep content clear of the notch and the home indicator; they collapse from `sm` up. */
 const hasBottomInset = computed(() => props.phoneLayout !== ModalPhoneLayout.Card);
 const hasTopInset = computed(() => props.phoneLayout === ModalPhoneLayout.Fullscreen);
-const hasHandle = computed(() => props.showHandle && props.phoneLayout === ModalPhoneLayout.Sheet);
+const hasHandle = computed(() => props.canDragToDismiss && props.phoneLayout === ModalPhoneLayout.Sheet);
 
 const layerClasses = computed(() =>
   cn(
@@ -254,6 +253,8 @@ const classes = computed(() =>
     attrs.class as string | undefined,
     /* Last, so a caller's width, height or radius serves the card and the phone layout still fills the screen. */
     PanelPhoneClass[props.phoneLayout],
+    /* The handle strip is the top room below `sm`. */
+    hasHandle.value && 'max-sm:pt-0',
   ),
 );
 
@@ -263,53 +264,32 @@ const rest = computed(() => {
   return others;
 });
 
-/* The sheet handle drag. The offset rides on the panel's transform; a release past the distance closes the dialog,
-   and the exit keyframe leaves from that offset. Anything shorter springs back. */
-const dragOffset = shallowRef(0);
-const isDragging = shallowRef(false);
-let dragPointer: { readonly id: number; readonly startY: number } | null = null;
+/* The sheet handle drag. The offset rides on the panel's transform; a release past `useSheetDrag`'s distance closes the
+   dialog (whatever the outside-click toggle says), and the exit keyframe leaves from that offset. Anything shorter
+   springs back. The panel has one rest, so there is nothing to settle between. */
+const handle = useTemplateRef<{ el: HTMLElement | null }>('handle');
+const drag = useSheetDrag({
+  handle: () => handle.value?.el,
+  restHeights: () => [el.value?.offsetHeight ?? 0],
+  restIndex: () => 0,
+  canDismiss: () => props.canDragToDismiss,
+  isDisabled: () => !hasHandle.value || !isOpen.value,
+  onSettle: () => {},
+  onDismiss: close,
+});
 
 watch(isOpen, (open) => {
-  if (open) dragOffset.value = 0;
+  if (open) drag.reset();
 });
 
 const dragStyle = computed(() =>
   hasHandle.value
     ? {
-        transform: dragOffset.value > 0 ? `translateY(${dragOffset.value}px)` : undefined,
-        transition: isDragging.value ? 'none' : 'transform var(--duration-base) var(--ease-out)',
+        transform: drag.offset.value > 0 ? `translateY(${drag.offset.value}px)` : undefined,
+        transition: drag.isDragging.value ? 'none' : 'transform var(--duration-base) var(--ease-out)',
       }
     : undefined,
 );
-
-function handlePointerDown(event: PointerEvent): void {
-  if (event.button !== 0) return;
-  dragPointer = { id: event.pointerId, startY: event.clientY };
-  isDragging.value = true;
-  try {
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  } catch {
-    /* A synthetic or already-released pointer has nothing to capture; the drag still tracks moves on the handle. */
-  }
-}
-
-function handlePointerMove(event: PointerEvent): void {
-  if (dragPointer?.id !== event.pointerId) return;
-  dragOffset.value = Math.max(0, event.clientY - dragPointer.startY);
-}
-
-function handlePointerEnd(event: PointerEvent): void {
-  if (dragPointer?.id !== event.pointerId) return;
-  dragPointer = null;
-  isDragging.value = false;
-  const height = el.value?.offsetHeight ?? 0;
-  const distance = Math.min(HandleDismissDistance, height / 3);
-  if (event.type === 'pointerup' && dragOffset.value > distance && context.dismissOnOutsideClick.value) {
-    context.setOpen(false);
-    return;
-  }
-  dragOffset.value = 0;
-}
 
 /** Outside-click dismissal — `.self` is React's `e.target !== e.currentTarget` guard. */
 function handleOutsideClick(): void {
@@ -362,18 +342,7 @@ defineExpose({ el });
                 :class="classes"
                 :style="dragStyle"
               >
-                <div
-                  v-if="hasHandle"
-                  data-modal-handle
-                  aria-hidden="true"
-                  class="absolute inset-x-0 top-0 z-raised flex h-6 cursor-grab touch-none justify-center pt-2 sm:hidden"
-                  @pointerdown="handlePointerDown"
-                  @pointermove="handlePointerMove"
-                  @pointerup="handlePointerEnd"
-                  @pointercancel="handlePointerEnd"
-                >
-                  <span class="h-1 w-10 rounded-full bg-border-strong forced-colors:bg-[CanvasText]" />
-                </div>
+                <OverlayHandle v-if="hasHandle" ref="handle" class="sm:hidden" />
                 <span
                   v-if="hasTopInset"
                   aria-hidden="true"

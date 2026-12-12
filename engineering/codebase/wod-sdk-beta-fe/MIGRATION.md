@@ -10,12 +10,15 @@ package is not a symbol-for-symbol package swap.
 ## Next release — audit fixes: overlays and actions (F3b)
 
 Measured against `0.0.98`. `ButtonSize` is now a value as well as a type, exported from `presentation/actions`; `AvatarSize` is one too,
-exported from `presentation/display`, and `CheckboxInputSize` is new, exported from `presentation/forms`. Contracts:
+exported from `presentation/display`, and `CheckboxInputSize` is new, exported from `presentation/forms`. `ModalContent`'s
+`showHandle` becomes `canDragToDismiss`. Contracts:
 [Button.spec.md](src/presentation/actions/button/Button.spec.md),
 [ToggleInput.spec.md](src/presentation/forms/toggleInput/ToggleInput.spec.md),
 [Avatar.spec.md](src/presentation/display/avatar/Avatar.spec.md),
 [AvatarGroup.spec.md](src/presentation/display/avatarGroup/AvatarGroup.spec.md),
-[CheckboxInput.spec.md](src/presentation/forms/checkboxInput/CheckboxInput.spec.md).
+[CheckboxInput.spec.md](src/presentation/forms/checkboxInput/CheckboxInput.spec.md),
+[ModalContent.spec.md](src/presentation/overlays/modal/ModalContent.spec.md),
+[AlertModalContent.spec.md](src/presentation/overlays/alertModal/AlertModalContent.spec.md).
 
 Breaks:
 
@@ -29,6 +32,9 @@ Breaks:
 | `Avatar` `size` took a step, a number, a CSS string or a `{ width, height, … }` object and wrote the raw forms as an inline box; `AvatarSize` was that union type, exported from `Avatar.vue`                                                                                                                                                                | `size` takes a step only (`xs` `sm` `md` `lg` `xl` `2xl`), and `AvatarSize` is a const enum (`AvatarSize.Xs` … `AvatarSize.Xxl`) and its type, exported from `presentation/display`. A raw size is not typed and writes no box; a missing step is added to `Avatar.variants.ts` in the SDK, never overridden in a product. `AvatarGroup` `size` is the same type                                                                                                                                                                                                                                              |
 | `CheckboxInput` `size` took a step, a number, a CSS string or a `{ width, height, … }` object, and `color` (a seed string or a slot object) replaced the tone's theme tokens on the wrapper                                                                                                                                                                  | `size` takes a step only (`xs` `sm` `md` `lg` `xl`): `CheckboxInputSize` is a const enum and its type, exported from `presentation/forms`. `color` is removed: use `tone`; a brand hue is the theme's `--color-primary` (and `-foreground`, `-soft`) set in the app stylesheet or on a scoped class                                                                                                                                                                                                                                                                                                           |
 | `foundation/styles` exported `resolvePadding`, `resolveRadius`, `resolveBoxSize`, `parseSizeUnion`, `toneColorOverride`, `ColorExtensions` and `CssExtensions.PaddingTokenToCss` / `RadiusTokenToCss`, with the types `SizeUnion`, `PaddingProp`, `RadiusProp`, `PaddingToken`, `BoxSizeOverrides`, `ColorProp`, `ColorOverride` and the value `RadiusToken` | All removed: no component takes a raw box, padding, radius or colour any more. Use a preset step or a theme token in the app stylesheet. `ColorTone`, `SizePreset`, `SizeValue`, `AbsolutePositionPreset` and its types, and `CssExtensions.toCss` stay                                                                                                                                                                                                                                                                                                                                                       |
+| `ModalContent` took `showHandle`: a grab handle on a phone `sheet`, whose drag closed the dialog only while the root's `canDismissOnOutsideClick` held, so an alert sheet's handle always sprang back | `showHandle` is removed; `canDragToDismiss` (default `false`) takes its place: the handle shows only when the sheet can be dragged closed, and a drag past `min(96px, a third of the panel)` closes it whatever `canDismissOnOutsideClick` says. Ignored by the other phone layouts and from `sm` up. Rename the prop (`show-handle` becomes `can-drag-to-dismiss`) |
+| `AlertModalContent` drew a handle with `showHandle`, and the drag never closed it | It draws no handle by default; a caller who passes `canDragToDismiss` gets the handle and a drag that closes the alert |
+| The handle was `div[data-modal-handle]`, absolutely placed over the panel's top, so a sheet needed a `pt-7` / `max-sm:pt-7` to clear it | It is `[data-sheet-handle]`, the SDK's shared handle (28px, the panel's first child, in flow), and a handled sheet's top padding below `sm` is that strip: drop the `pt-7` / `max-sm:pt-7` added for it, and rename any `data-modal-handle` selector |
 
 ## Next release — audit fixes: one picker payload, one Field (F2c)
 

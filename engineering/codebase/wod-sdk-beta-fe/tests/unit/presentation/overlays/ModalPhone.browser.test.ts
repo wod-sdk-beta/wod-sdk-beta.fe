@@ -153,8 +153,8 @@ describe('confirmation on a phone', () => {
   });
 
   it('dismisses a sheet dragged down by its handle', async () => {
-    const element = await open(Modal, ModalContent, { phoneLayout: 'sheet', showHandle: true });
-    const handle = element.querySelector('[data-modal-handle]')!;
+    const element = await open(Modal, ModalContent, { phoneLayout: 'sheet', canDragToDismiss: true });
+    const handle = element.querySelector('[data-sheet-handle]')!;
     const top = box(handle).top;
     pointer(handle, 'pointerdown', top + 4);
     pointer(handle, 'pointermove', top + 60);
@@ -164,16 +164,40 @@ describe('confirmation on a phone', () => {
     await expect.poll(() => opened).toEqual([false]);
   });
 
-  it('springs an alert sheet back instead of dismissing it', async () => {
-    const element = await open(AlertModal, AlertModalContent, { showHandle: true });
-    const handle = element.querySelector('[data-modal-handle]')!;
+  it('draws no handle on an alert sheet by default', async () => {
+    const element = await open(AlertModal, AlertModalContent, {});
+    expect(element.querySelector('[data-sheet-handle]')).toBeNull();
+  });
+
+  it('closes an alert sheet dragged down when it asks for the drag, outside clicks off or not', async () => {
+    const element = await open(AlertModal, AlertModalContent, { canDragToDismiss: true });
+    const handle = element.querySelector('[data-sheet-handle]')!;
     const top = box(handle).top;
     pointer(handle, 'pointerdown', top + 4);
     pointer(handle, 'pointermove', top + 304);
     await expect.poll(() => element.style.transform).toBe('translateY(300px)');
     pointer(handle, 'pointerup', top + 304);
+    await expect.poll(() => opened).toEqual([false]);
+  });
+
+  it('springs a short drag back to rest', async () => {
+    const element = await open(Modal, ModalContent, { phoneLayout: 'sheet', canDragToDismiss: true });
+    const handle = element.querySelector('[data-sheet-handle]')!;
+    const top = box(handle).top;
+    pointer(handle, 'pointerdown', top + 4);
+    pointer(handle, 'pointermove', top + 44);
+    await expect.poll(() => element.style.transform).toBe('translateY(40px)');
+    pointer(handle, 'pointerup', top + 44);
     await expect.poll(() => element.style.transform).toBe('');
     expect(opened).toEqual([]);
+  });
+
+  it('gives the top of a handled sheet to its handle', async () => {
+    const element = await open(Modal, ModalContent, { phoneLayout: 'sheet', canDragToDismiss: true });
+    const handle = element.querySelector<HTMLElement>('[data-sheet-handle]')!;
+    expect(getComputedStyle(element).paddingTop).toBe('0px');
+    expect(Math.round(handle.getBoundingClientRect().height)).toBe(28);
+    expect(element.firstElementChild).toBe(handle);
   });
 });
 

@@ -12,7 +12,7 @@ import ModalContent, { ModalPhoneLayout } from '../modal/ModalContent.vue';
 
 /**
  * Renders the alert dialog's panel — `ModalContent`, opening as a bottom sheet on phones; the alert semantics live
- * on the root.
+ * on the root. The sheet draws no grab handle unless `canDragToDismiss` asks for the drag.
  */
 defineOptions({ name: 'AlertModalContent', inheritAttrs: false });
 
@@ -25,7 +25,7 @@ const props = withDefaults(defineProps<AlertModalContentProps>(), {
   hideBackdrop: undefined,
   isBlurred: undefined,
   phoneLayout: ModalPhoneLayout.Sheet,
-  showHandle: undefined,
+  canDragToDismiss: undefined,
 });
 
 const attrs = useAttrs();

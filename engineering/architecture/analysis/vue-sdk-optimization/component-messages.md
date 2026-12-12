@@ -1,7 +1,7 @@
 # Vue component message catalogue
 
 *Source snapshot: 2026-09-25 full SDK sweep; gap-close keys added 2026-09-26 and 2026-09-28; app switcher and
-password toggle keys added 2026-10-18; account menu keys added 2026-10-20; menu link key added 2026-10-21.*
+password toggle keys added 2026-10-18; account menu keys added 2026-10-20; menu link key added 2026-10-21; sheet handle keys added 2026-12-13.*
 
 Static component keys and English fallbacks extracted from source. Supply overrides through
 `LocaleProvider.messages`. Placeholders retain their names; complete messages can reorder them.
@@ -222,6 +222,8 @@ in their capability specifications and are not inferred by this catalogue.
 | `SelectPicker.loadingLabel` | Loading options… | [SelectPicker.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/selectPicker/SelectPicker.vue) |
 | `SelectPickerContent.noResultsLabel` | No results | [SelectPickerContent.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/selectPicker/SelectPickerContent.vue) |
 | `SelectPickerContent.searchPlaceholder` | Search… | [SelectPickerContent.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/selectPicker/SelectPickerContent.vue) |
+| `Sheet.resize` | Resize sheet | [OverlayHandle.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/OverlayHandle.vue) |
+| `Sheet.snapPosition` | Height {index} of {count} | [OverlayHandle.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/OverlayHandle.vue) |
 | `SidebarMenu.label` | Sidebar | [SidebarMenu.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/nav/sidebarMenu/SidebarMenu.vue) |
 | `SignatureInput.clear` | Clear | [SignatureInput.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/signatureInput/SignatureInput.vue) |
 | `SignatureInput.label` | Signature | [SignatureInput.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/signatureInput/SignatureInput.vue) |

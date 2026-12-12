@@ -247,8 +247,11 @@ in their capability specifications and are not inferred by this catalogue.
 | `TimezonePicker.searchPlaceholder` | Search time zones… | [TimezonePicker.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/timezonePicker/TimezonePicker.vue) |
 | `Toast.closeLabel` | Dismiss | [Toast.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/feedback/toast/Toast.vue) |
 | `ToastHost.notifications` | Notifications | [ToastHost.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/feedback/toastHost/ToastHost.vue) |
-| `TourPopover.back` | Back | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
-| `TourPopover.skip` | Skip | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
+| `TourPopover.backLabel` | Back | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
+| `TourPopover.doneLabel` | Done | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
+| `TourPopover.nextLabel` | Next | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
+| `TourPopover.skipLabel` | Skip | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
+| `TourPopover.stepLabel` | Step {current} of {total}: {title} | [TourPopover.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/overlays/tourPopover/TourPopover.vue) |
 | `TransferPicker.addAll` | Add all | [TransferPicker.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/transferPicker/TransferPicker.vue) |
 | `TransferPicker.addChecked` | Add checked | [TransferPicker.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/transferPicker/TransferPicker.vue) |
 | `TransferPicker.count` | {checked}/{total} | [TransferPicker.vue](../../../codebase/wod-sdk-beta-fe/src/presentation/forms/transferPicker/TransferPicker.vue) |

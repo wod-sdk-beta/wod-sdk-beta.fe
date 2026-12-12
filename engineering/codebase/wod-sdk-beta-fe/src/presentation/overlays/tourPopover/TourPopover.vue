@@ -34,20 +34,32 @@ export interface TourPopoverProps {
   readonly currentStep?: number;
   readonly defaultCurrentStep?: number;
   readonly padding?: number;
+
+  /** The Next button text. Default `"Next"`, localized. */
+  readonly nextLabel?: string;
+
+  /** The last step's finish button text. Default `"Done"`, localized. */
+  readonly doneLabel?: string;
+
+  /** The Skip button text. Default `"Skip"`, localized. */
+  readonly skipLabel?: string;
+
+  /** The Back button text. Default `"Back"`, localized. */
+  readonly backLabel?: string;
+
+  /** The step announcement; `{current}`, `{total}`, `{title}` fill in. Default `"Step {current} of {total}: {title}"`. */
+  readonly stepLabel?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import { interpolate, useLocaleDefaults } from '../../../foundation/i18n';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { cn } from '../../../foundation/styles';
-import { Key } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
 import { useId } from '../../../foundation/identifiers';
 import { useReducedMotion } from '../../../foundation/device';
-import { Announce, Portal, Presence } from '../../../foundation/primitives';
-
-const locale = useLocale();
+import { Announce, DismissableLayer, Portal, Presence } from '../../../foundation/primitives';
 
 interface Rect {
   top: number;
@@ -76,7 +88,7 @@ function targetElement(target: TourPopoverStep['target']): HTMLElement | null {
  */
 defineOptions({ name: 'TourPopover', inheritAttrs: false });
 
-const props = withDefaults(defineProps<TourPopoverProps>(), {
+const componentProps = withDefaults(defineProps<TourPopoverProps>(), {
   /* `steps` stays declared-required — Vue still warns when it is missing — but a
      default keeps an absent (or transiently-undefined) value out of the indexed read
      in `step` below. Everything downstream already handles an absent step
@@ -91,6 +103,13 @@ const props = withDefaults(defineProps<TourPopoverProps>(), {
      shut and making `defaultOpen` dead. `currentStep` needs no such default: `number` is not
      Boolean-castable, so it already arrives as `undefined`. */
   open: undefined,
+});
+const props = useLocaleDefaults(componentProps, 'TourPopover', {
+  nextLabel: 'Next',
+  doneLabel: 'Done',
+  skipLabel: 'Skip',
+  backLabel: 'Back',
+  stepLabel: 'Step {current} of {total}: {title}',
 });
 
 const emit = defineEmits<{
@@ -125,7 +144,9 @@ const resolvedOpen = computed(() => openCtl.value.value);
 const stepIndex = computed(() => stepCtl.value.value);
 
 const rect = shallowRef<Rect | null>(null);
-const tooltipPanel = shallowRef<HTMLElement | null>(null);
+const layer = useTemplateRef<{ readonly el: HTMLElement | null }>('layer');
+const tooltipPanel = computed(() => layer.value?.el ?? null);
+const isTargetMissing = ref(false);
 const nextButton = shallowRef<HTMLButtonElement | null>(null);
 const tooltipSize = shallowRef({ width: 288, height: 180 });
 const restoreFocus = shallowRef<HTMLElement | null>(null);
@@ -135,6 +156,7 @@ const descId = useId('tour-desc');
 const reducedMotion = useReducedMotion();
 
 const step = computed(() => props.steps[stepIndex.value]);
+const hasStep = computed(() => step.value !== undefined);
 
 // Body copy and responsive width can change the tooltip after the target was measured.
 // Observe its final border box so viewport clamping always uses the rendered size.
@@ -195,25 +217,40 @@ watch(
   { immediate: true, flush: 'post' },
 );
 
-// Update rect when step changes / window scrolls / resizes.
+/* Measure on every scroll and resize; scroll into view and take focus once per step. Keyed on the step index (and
+   whether a step exists), not the step object: a parent re-render with an equal fresh `steps` array must not scroll
+   or move focus again. Each read below takes the current step, so a target changed at the same index is followed. */
 watch(
-  [resolvedOpen, step],
-  ([isOpen, currentStepValue], _previous, onCleanup) => {
-    if (!isOpen || !currentStepValue) return;
+  [resolvedOpen, stepIndex, hasStep],
+  ([isOpen], _previous, onCleanup) => {
+    if (!isOpen || !step.value) return;
     /* `immediate: true` runs this on the server too, where there is no rAF and no `window`.
        The spotlight rect is measured from live DOM, so there is nothing to compute there —
        bail, and let the same watcher measure on the client. */
     if (typeof requestAnimationFrame === 'undefined' || typeof window === 'undefined') return;
 
+    isTargetMissing.value = false;
     let handle = 0;
     let attempts = 0;
-    const update = () => {
+    let settled = false;
+    const measure = () => {
+      if (!settled) return;
+      const target = step.value?.target;
+      const nextRect = target ? rectFromTarget(target) : null;
+      rect.value = nextRect;
+      isTargetMissing.value = !nextRect;
+    };
+    const settle = () => {
+      const currentStepValue = step.value;
+      if (!currentStepValue) return;
       const nextRect = rectFromTarget(currentStepValue.target);
       if (!nextRect && attempts++ < 12) {
-        handle = requestAnimationFrame(update);
+        handle = requestAnimationFrame(settle);
         return;
       }
+      settled = true;
       rect.value = nextRect;
+      isTargetMissing.value = !nextRect;
       const target = targetElement(currentStepValue.target);
       target?.scrollIntoView({
         block: 'nearest',
@@ -234,15 +271,15 @@ watch(
         }
       });
     };
-    // Defer to next frame so the target can mount / scroll into view.
-    handle = requestAnimationFrame(update);
+    // Defer to next frame so the target can mount.
+    handle = requestAnimationFrame(settle);
 
-    window.addEventListener('resize', update, { passive: true });
-    window.addEventListener('scroll', update, { passive: true, capture: true });
+    window.addEventListener('resize', measure, { passive: true });
+    window.addEventListener('scroll', measure, { passive: true, capture: true });
     onCleanup(() => {
       cancelAnimationFrame(handle);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
     });
   },
   { immediate: true, flush: 'post' },
@@ -267,27 +304,6 @@ watch(
   { immediate: true, flush: 'post' },
 );
 
-// Escape handling.
-watch(
-  resolvedOpen,
-  (isOpen, _previous, onCleanup) => {
-    if (!isOpen) return;
-    // Same `immediate: true` SSR pass — there is no `document` to listen on there.
-    if (typeof document === 'undefined') return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === Key.Escape) {
-        event.preventDefault();
-        openCtl.setValue(false);
-        restoreFocus.value?.focus({ preventScroll: true });
-        emit('skip');
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    onCleanup(() => document.removeEventListener('keydown', onKey));
-  },
-  { immediate: true, flush: 'post' },
-);
-
 const goNext = () => {
   if (step.value?.completeOn && !completedTasks.value.has(stepIndex.value)) return;
   if (stepIndex.value >= props.steps.length - 1) {
@@ -303,6 +319,7 @@ const goPrev = () => {
   if (stepIndex.value > 0) stepCtl.setValue(stepIndex.value - 1);
 };
 
+/** Skip and Escape both land here; Escape arrives only while the tour is the top layer. */
 const skip = () => {
   openCtl.setValue(false);
   void nextTick(() => restoreFocus.value?.focus({ preventScroll: true }));
@@ -312,10 +329,17 @@ const skip = () => {
 const placement = computed(() => step.value?.placement ?? Placement.Bottom);
 
 const tooltipCoords = computed(() => {
-  if (!rect.value || typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') return null;
   const gap = 12;
   const margin = 12;
   const { width, height } = tooltipSize.value;
+  if (!rect.value) {
+    if (!isTargetMissing.value) return null;
+    return {
+      top: Math.max(margin, (window.innerHeight - height) / 2),
+      left: Math.max(margin, (window.innerWidth - width) / 2),
+    };
+  }
   const centerX = rect.value.left + rect.value.width / 2;
   const centerY = rect.value.top + rect.value.height / 2;
   let left = centerX - width / 2;
@@ -352,11 +376,19 @@ const tooltipStyle = computed(() => {
 });
 
 const announcement = computed(() =>
-  step.value?.title ? `Step ${stepIndex.value + 1} of ${props.steps.length}: ${step.value.title}` : '',
+  step.value?.title
+    ? interpolate(props.stepLabel, {
+        current: stepIndex.value + 1,
+        total: props.steps.length,
+        title: step.value.title,
+      })
+    : '',
 );
 
 const bodyClasses = computed(() => cn('text-sm text-muted-foreground', step.value?.title && 'mt-1.5'));
-const taskComplete = computed(() => !step.value?.completeOn || completedTasks.value.has(stepIndex.value));
+const taskComplete = computed(
+  () => !step.value?.completeOn || isTargetMissing.value || completedTasks.value.has(stepIndex.value),
+);
 
 const scrimStyles = computed(() => {
   if (!rect.value) return [];
@@ -379,10 +411,27 @@ const scrimStyles = computed(() => {
  * no movement.
  */
 const tooltipClasses = cn(
-  'z-popover w-72 rounded-md border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-hidden',
+  'z-popover w-72 max-w-[calc(100vw-1.5rem)] rounded-md border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-hidden',
   'motion-safe:data-[state=open]:animate-(--animate-pop-in)',
   'motion-safe:data-[state=closed]:animate-(--animate-pop-out)',
   'motion-reduce:animate-none',
+);
+
+const scrimClasses = 'pointer-events-auto fixed z-overlay bg-shade-55';
+const highlightClasses = 'pointer-events-none fixed z-overlay rounded-lg border-2 border-primary ring-2 ring-popover';
+const buttonClasses = cn(
+  'inline-flex min-h-7 items-center rounded-md px-2.5 py-1 text-xs font-semibold outline-hidden',
+  'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
+  'disabled:cursor-not-allowed disabled:opacity-45',
+);
+const secondaryClasses = cn(
+  buttonClasses,
+  'border border-border bg-background text-popover-foreground hover:bg-muted active:bg-muted',
+);
+const primaryClasses = cn(buttonClasses, 'bg-primary text-primary-foreground');
+const skipClasses = cn(
+  'rounded-md text-xs text-muted-foreground outline-hidden hover:text-popover-foreground active:text-popover-foreground',
+  'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
 );
 
 /** Drops the Portal once the exit animation completes. */
@@ -402,12 +451,12 @@ const onTooltipAnimationEnd = () => {
         v-for="(scrimStyle, index) in scrimStyles"
         :key="index"
         aria-hidden="true"
-        class="tour-popover-scrim"
+        :class="scrimClasses"
         :style="scrimStyle"
       />
       <div
         aria-hidden="true"
-        class="tour-popover-highlight"
+        :class="highlightClasses"
         :style="{
           top: `${rect.top - props.padding}px`,
           left: `${rect.left - props.padding}px`,
@@ -422,50 +471,38 @@ const onTooltipAnimationEnd = () => {
          onto the panel, so the pop tokens run gated on that state; the exit's
          `@animationend` drops `mounted`. -->
     <Presence v-if="tooltipCoords" :is-present="resolvedOpen">
-      <div
-        ref="tooltipPanel"
+      <DismissableLayer
+        ref="layer"
         data-tour-popover=""
         :data-task-required="step.completeOn ? 'true' : 'false'"
         tabindex="-1"
         role="dialog"
         aria-modal="false"
-        :aria-labelledby="titleId"
-        :aria-describedby="descId"
+        :aria-labelledby="step.title ? titleId : undefined"
+        :aria-describedby="step.body ? descId : undefined"
         :style="tooltipStyle"
         :class="tooltipClasses"
+        :on-escape="skip"
         @animationend="onTooltipAnimationEnd"
       >
-        <div v-if="step.title" :id="titleId" class="tour-popover-title">{{ step.title }}</div>
-        <div v-if="step.body" :id="descId" :class="[bodyClasses, 'tour-popover-body']">{{ step.body }}</div>
-        <p v-if="step.taskHint && !taskComplete" class="tour-popover-task">
+        <div v-if="step.title" :id="titleId" class="text-sm font-semibold">{{ step.title }}</div>
+        <div v-if="step.body" :id="descId" :class="bodyClasses">{{ step.body }}</div>
+        <p v-if="step.taskHint && !taskComplete" class="mt-2 text-xs font-semibold text-primary-soft-foreground">
           {{ step.taskHint }}
         </p>
-        <div class="tour-popover-footer">
-          <span class="tour-popover-count"> {{ stepIndex + 1 }} / {{ props.steps.length }} </span>
-          <div class="tour-popover-actions">
-            <button type="button" class="tour-popover-skip" @click="skip">
-              {{ locale.t('TourPopover.skip', undefined, 'Skip') }}
+        <div class="mt-3 flex items-center justify-between gap-3">
+          <span class="text-xs text-muted-foreground"> {{ stepIndex + 1 }} / {{ props.steps.length }} </span>
+          <div class="flex items-center gap-2">
+            <button type="button" :class="skipClasses" @click="skip">{{ props.skipLabel }}</button>
+            <button v-if="stepIndex > 0" type="button" :class="secondaryClasses" @click="goPrev">
+              {{ props.backLabel }}
             </button>
-            <button
-              v-if="stepIndex > 0"
-              type="button"
-              class="tour-popover-button tour-popover-button-secondary"
-              @click="goPrev"
-            >
-              {{ locale.t('TourPopover.back', undefined, 'Back') }}
-            </button>
-            <button
-              ref="nextButton"
-              type="button"
-              class="tour-popover-button tour-popover-button-primary"
-              :disabled="!taskComplete"
-              @click="goNext"
-            >
-              {{ stepIndex >= props.steps.length - 1 ? 'Done' : 'Next' }}
+            <button ref="nextButton" type="button" :class="primaryClasses" :disabled="!taskComplete" @click="goNext">
+              {{ stepIndex >= props.steps.length - 1 ? props.doneLabel : props.nextLabel }}
             </button>
           </div>
         </div>
-      </div>
+      </DismissableLayer>
     </Presence>
 
     <Announce politeness="polite">{{ announcement }}</Announce>

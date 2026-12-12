@@ -32,7 +32,7 @@ afterEach(() => {
 
 function mountTooltip(props: { fadeDuration?: number; openDelay?: number } = {}): VueWrapper {
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 0, ...props },
+    props: { content: 'Filter options', openDelay: 0, closeDelay: 0, ...props },
     slots: { default: '<button>Filter</button>' },
     attachTo: document.body,
   });
@@ -41,7 +41,7 @@ function mountTooltip(props: { fadeDuration?: number; openDelay?: number } = {})
 
 function mountNeighbour(props: { openDelay: number }): VueWrapper {
   neighbour = mount(Tooltip, {
-    props: { content: 'Next hint', fadeDuration: 300, ...props },
+    props: { content: 'Next hint', fadeDuration: 300, closeDelay: 0, ...props },
     slots: { default: '<button>Next</button>' },
     attachTo: document.body,
   });

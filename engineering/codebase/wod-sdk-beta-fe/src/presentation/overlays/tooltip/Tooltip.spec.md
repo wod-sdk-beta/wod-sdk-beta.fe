@@ -15,6 +15,7 @@ Public import: `import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays'
 - The trigger clone is built during render, so its anchor ref is owned by the rendering tooltip; a consumer ref on the trigger is kept beside it.
 - The positioned floating root carries the `z-tooltip` layer (100), above sticky bars, menus, popovers and modals; the body inside sets no z-index of its own.
 - Hover and focus share one pending open. The tooltip closes when both leave or Escape dismisses it.
+- The tip is hoverable (WCAG 1.4.13): the pointer on the tip holds it open. A tip that unmounts under the pointer (a controlled `open` going false, `content` cleared) forgets that hover.
 - The SDK tracks one tooltip owner per document across Vue roots and portals. A new trigger or explicit open can take ownership. The previous tooltip cancels its timers and removes its body immediately, including a fade in progress. Focus remains on its trigger. A displaced tooltip needs a fresh interaction or open request to take ownership again. A tooltip that takes ownership from one still on screen, visible or fading out, mounts its first body fully opaque, so a switch between neighbours replays no fade; one that takes it from a tooltip that never opened fades in as usual.
 - The SDK opens after 350 ms and fades over 200 ms. Closing starts immediately.
 - With `fadeDuration` (ms, greater than 0) the body mounts transparent, turns opaque once the browser has laid it out, and fades in through an opacity transition of that length; closing, by leaving, blur, Escape or `isDisabled`, turns it transparent and unmounts it on a timer of the same length, so it never waits for `transitionend`. Reopening during the fade-out keeps the same body and turns it opaque again. Under `prefers-reduced-motion: reduce`, or with a `fadeDuration` of `0` or less, there is no fade and the default path runs. `aria-describedby` follows the open state, not the fade.
@@ -27,7 +28,7 @@ Public import: `import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays'
 | `content`      | `string \| number` | no       | `undefined` | The tooltip body. Rich content goes through the `content` slot.                               |
 | `placement`    | `Placement`        | no       | `'top'`     | The Floating UI placement. Default `top`.                                                     |
 | `openDelay`    | `number`           | no       | `350`       | The delay before opening on hover, in ms.                                                     |
-| `closeDelay`   | `number`           | no       | `0`         | The delay before closing on leave, in ms. Default 0.                                          |
+| `closeDelay`   | `number`           | no       | `100`       | The grace before closing once the pointer leaves the trigger and the tip, in ms.              |
 | `fadeDuration` | `number`           | no       | `200`       | The fade duration in ms. Zero and reduced motion use an immediate transition.                 |
 | `open`         | `boolean`          | no       | `undefined` | Controlled axes use their canonical Vue model names; each update event requests caller state. |
 | `defaultOpen`  | `boolean`          | no       | `false`     | The initial open state when uncontrolled. Default `false`.                                    |

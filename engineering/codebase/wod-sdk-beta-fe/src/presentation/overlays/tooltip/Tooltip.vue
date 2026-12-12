@@ -58,7 +58,8 @@ import { AnchoredPositioner, Portal, renderableChildren } from '../../../foundat
 /**
  * Renders a hover- or focus-triggered tooltip into a Portal, positioned by Floating UI.
  *
- * Wraps a single default-slot child as the trigger. Opens after 350 ms and closes without a delay. Escape
+ * Wraps a single default-slot child as the trigger. Opens after 350 ms and closes 100 ms after the pointer leaves
+ * the trigger and the tip. Escape
  * dismisses without moving focus (WCAG 1.4.13); the trigger is described by the tooltip via `aria-describedby` while
  * open. With `fadeDuration` the body fades in and out instead of appearing and vanishing at once.
  *
@@ -78,7 +79,7 @@ const props = withDefaults(defineProps<TooltipProps>(), {
   content: undefined,
   placement: 'top',
   openDelay: 350,
-  closeDelay: 0,
+  closeDelay: 100,
   fadeDuration: 200,
   open: undefined,
   defaultOpen: false,
@@ -114,7 +115,8 @@ const visible = computed(
 
 let openTimer: ReturnType<typeof setTimeout> | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
-const trigger = { pointer: false, focus: false };
+/** The pointer on the trigger, focus on it, and the pointer on the tip itself (WCAG 1.4.13 hoverable). */
+const trigger = { pointer: false, focus: false, content: false };
 
 function cancelOpen(): void {
   if (openTimer !== null) clearTimeout(openTimer);
@@ -139,6 +141,7 @@ function dismiss(): void {
   clearTimers();
   trigger.pointer = false;
   trigger.focus = false;
+  trigger.content = false;
   if (!open.value && !isFadingOut.value) releasePage();
   setOpen(false);
 }
@@ -180,7 +183,7 @@ function updateTrigger(channel: keyof typeof trigger, active: boolean): void {
   const page = eligibleDocument.value;
   if (!page) return;
   trigger[channel] = active;
-  if (trigger.pointer || trigger.focus) {
+  if (trigger.pointer || trigger.focus || trigger.content) {
     cancelClose();
     if (visible.value || openTimer !== null || !claimPage(page) || open.value) return;
     openTimer = setTimeout(() => {
@@ -247,6 +250,9 @@ function cancelFade(): void {
 
 watch(visible, (now) => {
   cancelFade();
+  /* A tip that closes under the pointer (a controlled `open` going false, `content` cleared) never sends a
+     `pointerleave`, so its hover channel would stay set and hold the next tooltip open. */
+  if (!now) trigger.content = false;
   /* Reopening during a fade-out finds the body mounted, so it turns opaque at once, as does a body that took the
      page over from a tooltip still on screen; any other fresh body does so from `startFadeIn`. */
   isOpaque.value = now && (isFadingOut.value || inherited);
@@ -272,6 +278,11 @@ onBeforeUnmount(() => {
 });
 
 const mounted = computed(() => ownedDocument.value !== null && (visible.value || isFadingOut.value));
+
+/* A body that unmounts, such as when a fade-out ends, takes its hover with it. */
+watch(mounted, (on) => {
+  if (!on) trigger.content = false;
+});
 
 const bodyStyle = computed(() =>
   fades.value ? { opacity: isOpaque.value ? 1 : 0, transition: `opacity ${fadeMs.value}ms ease-out` } : undefined,
@@ -333,6 +344,8 @@ function renderTrigger(): VNode {
         role="tooltip"
         :style="bodyStyle"
         class="rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md"
+        @pointerenter="updateTrigger('content', true)"
+        @pointerleave="updateTrigger('content', false)"
         @vue:mounted="startFadeIn"
       >
         <slot name="content">{{ props.content }}</slot>

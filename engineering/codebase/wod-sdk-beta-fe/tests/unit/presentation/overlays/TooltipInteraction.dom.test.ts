@@ -16,7 +16,7 @@ afterEach(() => {
 it('keeps the original open delay and stays open until hover and focus both leave', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 150 },
+    props: { content: 'Filter options', openDelay: 150, closeDelay: 0 },
     slots: { default: '<button aria-describedby="help">Filter</button>' },
     attachTo: document.body,
   });
@@ -45,7 +45,7 @@ it('keeps the original open delay and stays open until hover and focus both leav
 it('keeps a tooltip dismissed with Escape closed until a new pointer enter', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 150 },
+    props: { content: 'Filter options', openDelay: 150, closeDelay: 0 },
     slots: { default: '<button>Filter</button>' },
     attachTo: document.body,
   });

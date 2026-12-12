@@ -615,7 +615,7 @@ describe('PillSelect option hints', () => {
     expect(conference.getAttribute('aria-describedby')).toBe(document.querySelector('[role=tooltip]')!.id);
 
     conference.dispatchEvent(new PointerEvent('pointerleave'));
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
     expect(document.querySelector('[role=tooltip]')).toBeNull();
   });
 
@@ -660,7 +660,7 @@ describe('PillSelect option hints', () => {
     listbox()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     await vi.advanceTimersByTimeAsync(0);
     await settle();
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(300);
     expect(document.querySelector('[role=tooltip]')).toBeNull();
     await vi.advanceTimersByTimeAsync(5000);
     expect(document.querySelector('[role=tooltip]')).toBeNull();
@@ -700,7 +700,7 @@ describe('PillSelect option hints', () => {
     conference.dispatchEvent(new PointerEvent('pointerleave'));
     await vi.advanceTimersByTimeAsync(100);
     expect(document.querySelector('[role=tooltip]')).toBe(body);
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(250);
     expect(document.querySelector('[role=tooltip]')).toBeNull();
   });
 

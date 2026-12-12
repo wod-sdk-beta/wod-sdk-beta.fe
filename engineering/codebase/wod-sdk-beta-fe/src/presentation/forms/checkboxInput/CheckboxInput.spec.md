@@ -12,17 +12,17 @@ Public import: `import { CheckboxInput } from '@wod-sdk-beta/fe/presentation/for
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- `size` takes presets only (`CheckboxInputSize`, a const enum in `CheckboxInput.variants.ts`) and the tone is the only colour dial: no box or colour override, and a brand hue is the theme's `--color-primary` set in the app stylesheet.
 - Under a coarse pointer the native input behind the box grows to an invisible 44 x 44px square centred on it, so the tap area reaches 44 x 44px while the drawn box keeps its size; a fine pointer keeps the input on the box.
 
 ## Props
 
 | Prop              | Type                                 | Required | Default                           | Meaning                                                                                                               |
 | ----------------- | ------------------------------------ | -------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `size`            | `SizeUnion<CheckboxInputSizePreset>` | no       | `'md'`                            | The size — preset (`xs\|sm\|md\|lg\|xl`) → box + icon scale · number/string → square inline · object → explicit dims. |
+| `size`            | `CheckboxInputSize`                  | no       | `'md'`                            | The size step (`xs\|sm\|md\|lg\|xl`): box and icon class each. Presets only: a missing step is added to `CheckboxInput.variants.ts` in the SDK. |
 | `variant`         | `CheckboxInputVariant`               | no       | `CheckboxInputVariantValue.Solid` | The visual surface style.                                                                                             |
 | `tone`            | `ColorTone`                          | no       | `ColorToneValue.Primary`          | The semantic tone palette.                                                                                            |
 | `isIndeterminate` | `boolean`                            | no       | `undefined`                       | The tristate visual state — input stays unchecked but renders as a dash with the same checked-state styling.          |
-| `color`           | `ColorProp`                          | no       | —                                 | The color override (string seed or slot object) — replaces the active `tone`'s theme tokens locally.                  |
 | `modelValue`      | `boolean`                            | no       | `undefined`                       | The checked state, controlled. The `v-model` binding target.                                                          |
 | `defaultValue`    | `boolean`                            | no       | `undefined`                       | The initial checked state when uncontrolled.                                                                          |
 | `id`              | `string`                             | no       | —                                 | The control's id. Auto-filled from `FormControl` context when omitted.                                                |

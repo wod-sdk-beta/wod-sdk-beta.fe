@@ -2,19 +2,9 @@
 
 export { cn } from './Cn';
 export { tv, type VariantProps } from './Tv';
-export { CssExtensions, RadiusToken, SizePreset, AbsolutePositionPreset } from './extensions/CssExtensions';
-export type {
-  PaddingToken,
-  SizeValue,
-  PaddingProp,
-  RadiusProp,
-  BoxSizeOverrides,
-  SizeUnion,
-  AbsoluteInsetOverrides,
-  AbsolutePosition,
-} from './extensions/CssExtensions';
-export { ColorExtensions, ColorTone } from './extensions/ColorExtensions';
-export type { ColorOverride, ColorProp } from './extensions/ColorExtensions';
+export { CssExtensions, SizePreset, AbsolutePositionPreset } from './extensions/CssExtensions';
+export type { SizeValue, AbsoluteInsetOverrides, AbsolutePosition } from './extensions/CssExtensions';
+export { ColorTone } from './extensions/ColorExtensions';
 export { surfaceVariants, SurfaceVariant } from './SurfaceStyles';
 export type {
   SurfaceVariants,

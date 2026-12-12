@@ -6,7 +6,7 @@ Scope: foundation/errors, results, formatters, resilience, optionals, styles; do
 
 1. **Literal slug separators.** `Text.slugify` previously constructed an invalid regex for an empty separator and interpreted `$&` as replacement syntax, returning original punctuation. Multi-character separator trimming could consume source letters. It now removes source edge punctuation before replacing internal non-alphanumeric runs with a callback returning the literal separator. Empty separators join words. Tests cover empty, `$&`, `$``, regex metacharacters, alphabetic multi-character separators, Unicode accents and all-punctuation input.
 2. **Masking fails closed.** `maskString('secret-value', { visible: NaN })` previously returned the full secret. Only nonnegative integer visibility counts are now accepted; nonfinite, fractional and negative values mask the entire string. This policy is documented on the option and implementation. Both prefix and suffix modes are covered; valid and zero counts retain intended behavior.
-3. **Own radius tokens.** `CssExtensions.resolveRadius('constructor')` previously returned a function as the border radius through inherited map lookup. It now uses `Object.hasOwn`. Regression tests preserve constructor, toString and __proto__ as raw strings and verify normal token/raw CSS/numeric behavior.
+3. **Own radius tokens.** `CssExtensions.resolveRadius('constructor')` previously returned a function as the border radius through inherited map lookup. It now uses `Object.hasOwn`. Regression tests preserve constructor, toString and __proto__ as raw strings and verify normal token/raw CSS/numeric behavior. (Superseded by F3b P2: `resolveRadius` left `foundation/styles` with the other restyle resolvers.)
 
 ## Changes and verification
 

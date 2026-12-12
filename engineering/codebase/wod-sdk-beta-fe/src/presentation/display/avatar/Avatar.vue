@@ -1,20 +1,15 @@
 <script lang="ts">
 import type { CSSProperties } from 'vue';
-import type { SizePreset, SizeUnion } from '../../../foundation/styles';
 /* The four value-sets are imported as values (not `import type`) so the one binding serves
    as both the prop type below and the runtime enum used in the auto-color guard. */
-import { AvatarBackground, AvatarRing, AvatarShape, AvatarTone, type AvatarVariants } from './Avatar.variants';
-
-/* Avatar supports the full canonical preset vocabulary. */
-type AvatarSizePreset = SizePreset;
-
-/**
- * The size union — preset (`xs|sm|md|lg|xl|2xl`) · raw number/string (square inline dims) ·
- * object (explicit dims). Named here so `AvatarGroup` can reuse it.
- */
-export type AvatarSize = SizeUnion<AvatarSizePreset>;
-
-const AvatarSizePresets: ReadonlySet<string> = new Set<AvatarSizePreset>(['xs', 'sm', 'md', 'lg', 'xl', '2xl']);
+import {
+  AvatarBackground,
+  AvatarRing,
+  AvatarShape,
+  AvatarSize,
+  AvatarTone,
+  type AvatarVariants,
+} from './Avatar.variants';
 
 /* autoColor palette — 17 hues, dark-mode aware. No opacity keeps contrast deterministic. */
 const AutoColorPalette = [
@@ -96,7 +91,7 @@ export interface AvatarProps {
    */
   readonly canAutoColor?: boolean;
 
-  /** The size — preset → variant class · number/string → square inline · object → explicit dims. */
+  /** The size step. Default `md` through the variants. */
   readonly size?: AvatarSize;
 }
 
@@ -114,7 +109,7 @@ void _assertAvatarLoading;
 <script setup lang="ts">
 import { UrlExtensions } from '../../../foundation/dom';
 import { computed, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn, CssExtensions } from '../../../foundation/styles';
+import { cn } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { avatarVariants } from './Avatar.variants';
 
@@ -159,13 +154,6 @@ const loading = computed(() => skeleton.isSkeleton.value);
 
 const showImage = computed(() => !!props.src && !errored.value && !loading.value);
 
-/* Parse union-typed `size` — preset routes to variant class, raw/object routes to inline dims. */
-const parsedSize = computed(() => CssExtensions.parseSizeUnion<AvatarSizePreset>(props.size, AvatarSizePresets));
-
-const boxStyle = computed<CSSProperties | undefined>(() =>
-  parsedSize.value.box ? CssExtensions.resolveBoxSize(parsedSize.value.box) : undefined,
-);
-
 /* Auto-color fires only when: name set, no explicit non-neutral tone, bgStyle not gradient. Explicit dials win. */
 const autoColorClass = computed(() =>
   props.canAutoColor &&
@@ -191,7 +179,7 @@ const isDecorative = computed(() => props.alt === '');
 const classes = computed(() =>
   cn(
     avatarVariants({
-      size: parsedSize.value.preset,
+      size: props.size,
       shape: props.shape,
       tone: effectiveTone.value,
       bgStyle: props.bgStyle,
@@ -203,8 +191,8 @@ const classes = computed(() =>
   ),
 );
 
-/** The consumer's inline style lands last, so it wins over the parsed box dims. */
-const styles = computed(() => [boxStyle.value, attrs.style as CSSProperties | undefined]);
+/** The consumer's inline style, untouched: the box is a class. */
+const styles = computed(() => attrs.style as CSSProperties | undefined);
 
 /** Everything but `class` / `style`, both re-applied above. */
 const rest = computed(() => {

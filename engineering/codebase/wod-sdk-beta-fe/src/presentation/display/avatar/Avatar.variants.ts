@@ -56,6 +56,24 @@ export const AvatarRing = {
 
 export type AvatarRing = (typeof AvatarRing)[keyof typeof AvatarRing];
 
+/** Defines the Avatar size steps; each sets the box and the type size together. */
+export const AvatarSize = {
+  /** Refers to the extra-small step (24px). */
+  Xs: 'xs',
+  /** Refers to the small step (32px). */
+  Sm: 'sm',
+  /** Refers to the medium step (40px, the default). */
+  Md: 'md',
+  /** Refers to the large step (48px). */
+  Lg: 'lg',
+  /** Refers to the extra-large step (64px). */
+  Xl: 'xl',
+  /** Refers to the 2x extra-large step (80px). */
+  Xxl: '2xl',
+} as const;
+
+export type AvatarSize = (typeof AvatarSize)[keyof typeof AvatarSize];
+
 export const avatarVariants = tv({
   base: 'inline-flex shrink-0 select-none items-center justify-center overflow-hidden font-medium',
   variants: {
@@ -138,8 +156,9 @@ export const avatarVariants = tv({
 
 export type AvatarVariants = VariantProps<typeof avatarVariants>;
 
-/* Compile-time lock: enum values ≡ tv shape/tone/bgStyle/ring value-sets (drift = type error). */
+/* Compile-time lock: enum values ≡ tv size/shape/tone/bgStyle/ring value-sets (drift = type error). */
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+const _assertAvatarSize: AssertExact<AvatarSize, NonNullable<VariantProps<typeof avatarVariants>['size']>> = true;
 const _assertAvatarShape: AssertExact<AvatarShape, NonNullable<VariantProps<typeof avatarVariants>['shape']>> = true;
 const _assertAvatarTone: AssertExact<AvatarTone, NonNullable<VariantProps<typeof avatarVariants>['tone']>> = true;
 const _assertAvatarBackground: AssertExact<
@@ -147,6 +166,7 @@ const _assertAvatarBackground: AssertExact<
   NonNullable<VariantProps<typeof avatarVariants>['bgStyle']>
 > = true;
 const _assertAvatarRing: AssertExact<AvatarRing, NonNullable<VariantProps<typeof avatarVariants>['ring']>> = true;
+void _assertAvatarSize;
 void _assertAvatarShape;
 void _assertAvatarTone;
 void _assertAvatarBackground;

@@ -16,7 +16,7 @@ Public import: `import { AvatarGroup } from '@wod-sdk-beta/fe/presentation/displ
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `max` | `number` | no | `undefined` | The maximum avatars to render. Excess is shown as a "+N" tile. |
-| `size` | `AvatarSize` | no | `SizePreset.Md` | The avatar size applied to all children. Default `md`. |
+| `size` | `AvatarSize` | no | `AvatarSize.Md` | The avatar size step applied to all children. Default `md`. |
 | `overlap` | `string` | no | `'-ml-2'` | The negative-margin overlap class applied between avatars. Default `-ml-2`. |
 
 ## Emits

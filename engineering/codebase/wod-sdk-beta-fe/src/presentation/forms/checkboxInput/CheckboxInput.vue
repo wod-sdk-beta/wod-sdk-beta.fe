@@ -1,16 +1,10 @@
 <script lang="ts">
-import type { ColorProp, ColorTone, SizePreset, SizeUnion } from '../../../foundation/styles';
-import type { CheckboxInputVariant, CheckboxInputVariants } from './CheckboxInput.variants';
-
-/* CheckboxInput supports the 5-preset core (skips `2xl` — outsized for a form control). */
-export type CheckboxInputSizePreset = Extract<SizePreset, 'xs' | 'sm' | 'md' | 'lg' | 'xl'>;
+import type { ColorTone } from '../../../foundation/styles';
+import type { CheckboxInputSize, CheckboxInputVariant, CheckboxInputVariants } from './CheckboxInput.variants';
 
 export interface CheckboxInputProps {
-  /**
-   * The size — preset (`xs|sm|md|lg|xl`) → box + icon scale · number/string → square inline ·
-   * object → explicit dims.
-   */
-  readonly size?: SizeUnion<CheckboxInputSizePreset>;
+  /** The size step (`xs|sm|md|lg|xl`) — box and icon scale together. Default `md`. */
+  readonly size?: CheckboxInputSize;
 
   /** The visual surface style. */
   readonly variant?: CheckboxInputVariant;
@@ -20,9 +14,6 @@ export interface CheckboxInputProps {
 
   /** The tristate visual state — input stays unchecked but renders as a dash with the same checked-state styling. */
   readonly isIndeterminate?: boolean;
-
-  /** The color override (string seed or slot object) — replaces the active `tone`'s theme tokens locally. */
-  readonly color?: ColorProp;
 
   /** The checked state, controlled. The `v-model` binding target. */
   readonly modelValue?: boolean;
@@ -56,8 +47,8 @@ export interface CheckboxInputProps {
 
 const ComponentName = 'CheckboxInput';
 
-/* Outer wrapper box dim per preset. */
-const BoxSizeClass: Record<CheckboxInputSizePreset, string> = {
+/* Outer wrapper box dim per step; the `Record` key locks the set against `CheckboxInputSize`. */
+const BoxSizeClass: Record<CheckboxInputSize, string> = {
   xs: 'h-3.5 w-3.5', // 14px — dense / mobile-tight (consumer must ensure ≥24px hit target via wrapping label)
   sm: 'h-4 w-4', // 16px
   md: 'h-5 w-5', // 20px (default)
@@ -65,17 +56,14 @@ const BoxSizeClass: Record<CheckboxInputSizePreset, string> = {
   xl: 'h-7 w-7', // 28px (emphasis / a11y-first)
 };
 
-/* Inner icon dim per preset — scales proportionally to box. */
-const IconSizeClass: Record<CheckboxInputSizePreset, string> = {
+/* Inner icon dim per step — scales proportionally to box. */
+const IconSizeClass: Record<CheckboxInputSize, string> = {
   xs: 'h-2.5 w-2.5',
   sm: 'h-3 w-3',
   md: 'h-3.5 w-3.5',
   lg: 'h-4 w-4',
   xl: 'h-5 w-5',
 };
-
-/* Fallback icon dim when raw/object size used — middle of scale. */
-const DefaultIconClass = 'h-3 w-3';
 
 /* When indeterminate=true, apply the compound's checked classes regardless of peer-checked state. */
 const IndeterminateCheckedClass: Record<
@@ -131,10 +119,10 @@ const IndeterminateCheckedClass: Record<
 
 <script setup lang="ts">
 import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, nextTick, useAttrs, useTemplateRef, watch, type StyleValue } from 'vue';
+import { computed, nextTick, useAttrs, useTemplateRef, watch } from 'vue';
 import type { ClassValue } from 'clsx';
 import { Check, Minus } from 'lucide-vue-next';
-import { cn, ColorExtensions, CssExtensions, ColorTone as ColorToneValue } from '../../../foundation/styles';
+import { cn, ColorTone as ColorToneValue } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
 import { useFormControl } from '../../../foundation/primitives';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
@@ -213,22 +201,8 @@ watch(
   { immediate: true, flush: 'post' },
 );
 
-/* Parse union-typed `size` — preset routes to box+icon class lookup, raw/object routes to inline dims. */
-const CheckboxInputSizePresets: ReadonlySet<string> = new Set<CheckboxInputSizePreset>(['xs', 'sm', 'md', 'lg', 'xl']);
-
-const parsedSize = computed(() =>
-  CssExtensions.parseSizeUnion<CheckboxInputSizePreset>(props.size, CheckboxInputSizePresets),
-);
-
-const boxClass = computed(() => (parsedSize.value.preset ? BoxSizeClass[parsedSize.value.preset] : undefined));
-const iconClass = computed(() => (parsedSize.value.preset ? IconSizeClass[parsedSize.value.preset] : DefaultIconClass));
-
-/* Per-instance color override → sets CSS vars on wrapper; the visual span inherits via cascade. */
-const composedStyle = computed<StyleValue | undefined>(() => {
-  const boxStyle = parsedSize.value.box ? CssExtensions.resolveBoxSize(parsedSize.value.box) : undefined;
-  const colorStyle = ColorExtensions.toneColorOverride(props.color, props.tone);
-  return colorStyle || boxStyle ? { ...colorStyle, ...boxStyle } : undefined;
-});
+const boxClass = computed(() => BoxSizeClass[props.size]);
+const iconClass = computed(() => IconSizeClass[props.size]);
 
 const inputId = computed(() => props.id ?? ctx?.id);
 const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
@@ -276,7 +250,6 @@ defineExpose({ el: input });
 <template>
   <span
     :class="wrapperClass"
-    :style="composedStyle"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :inert="skeleton.isSkeleton.value || undefined"
   >

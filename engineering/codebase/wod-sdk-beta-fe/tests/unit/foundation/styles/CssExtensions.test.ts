@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import * as styles from '@src/foundation/styles';
 import { CssExtensions } from '@src/foundation/styles';
 
-describe('CssExtensions.resolveRadius', () => {
-  it('resolves own radius tokens and raw CSS values', () => {
-    expect(CssExtensions.resolveRadius('md')).toEqual({ borderRadius: '0.5rem' });
-    expect(CssExtensions.resolveRadius('calc(1rem + 2px)')).toEqual({ borderRadius: 'calc(1rem + 2px)' });
-    expect(CssExtensions.resolveRadius(0)).toEqual({ borderRadius: '0px' });
+describe('CssExtensions.toCss', () => {
+  it('appends px to a number and leaves a CSS string alone', () => {
+    expect(CssExtensions.toCss(12)).toBe('12px');
+    expect(CssExtensions.toCss('2rem')).toBe('2rem');
+  });
+});
+
+describe('foundation/styles keeps no restyle resolver', () => {
+  it('the CssExtensions namespace is toCss alone', () => {
+    expect(Object.keys(CssExtensions)).toEqual(['toCss']);
   });
 
-  it.each(['constructor', 'toString', '__proto__'])('preserves inherited names as raw strings: %s', (radius) => {
-    expect(CssExtensions.resolveRadius(radius)).toEqual({ borderRadius: radius });
+  it.each(['ColorExtensions', 'RadiusToken'])('does not export %s', (name) => {
+    expect(name in styles).toBe(false);
+  });
+
+  it('keeps ColorTone and SizePreset', () => {
+    expect(styles.ColorTone.Primary).toBe('primary');
+    expect(styles.SizePreset.Xxl).toBe('2xl');
   });
 });

@@ -261,7 +261,7 @@ function srgbToOklch(srgb: Srgb): Oklch {
   return { l: L, c, h };
 }
 
-/** Grouped namespace export (mirrors `ColorExtensions` style elsewhere in the lib). */
+/** Grouped namespace export (mirrors the `CssExtensions` style elsewhere in the lib). */
 export const Oklch = {
   normalizeHue,
   isInSrgbGamut,

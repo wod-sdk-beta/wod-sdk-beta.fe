@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { AvatarSize } from '../avatar/Avatar.vue';
+import { AvatarSize } from '../avatar/Avatar.variants';
 
 export interface AvatarGroupProps {
   /** The maximum avatars to render. Excess is shown as a "+N" tile. */
@@ -15,7 +15,7 @@ export interface AvatarGroupProps {
 
 <script setup lang="ts">
 import { cloneVNode, computed, useAttrs, useSlots, useTemplateRef, type VNode } from 'vue';
-import { cn, SizePreset } from '../../../foundation/styles';
+import { cn } from '../../../foundation/styles';
 import { renderableChildren } from '../../../foundation/primitives';
 import Avatar from '../avatar/Avatar.vue';
 import { useLocale } from '../../../foundation/i18n';
@@ -28,7 +28,7 @@ defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<AvatarGroupProps>(), {
   max: undefined,
-  size: SizePreset.Md,
+  size: AvatarSize.Md,
   overlap: '-ml-2',
 });
 

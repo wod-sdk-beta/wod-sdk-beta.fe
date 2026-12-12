@@ -18,6 +18,22 @@ export const CheckboxInputVariant = {
 
 export type CheckboxInputVariant = (typeof CheckboxInputVariant)[keyof typeof CheckboxInputVariant];
 
+/** Defines the checkbox size steps; each sets the box and its icon together. */
+export const CheckboxInputSize = {
+  /** Refers to the extra-small step (14px); the label must carry the 24px hit target. */
+  Xs: 'xs',
+  /** Refers to the small step (16px). */
+  Sm: 'sm',
+  /** Refers to the medium step (20px, the default). */
+  Md: 'md',
+  /** Refers to the large step (24px). */
+  Lg: 'lg',
+  /** Refers to the extra-large step (28px). */
+  Xl: 'xl',
+} as const;
+
+export type CheckboxInputSize = (typeof CheckboxInputSize)[keyof typeof CheckboxInputSize];
+
 export const checkboxVariants = tv({
   base: 'pointer-events-none grid h-full w-full place-items-center rounded-sm border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1 peer-disabled:opacity-50',
   variants: {

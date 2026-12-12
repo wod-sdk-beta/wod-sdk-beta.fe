@@ -1,8 +1,14 @@
 import { ButtonSize, type ButtonProps } from '@src/presentation/actions/button';
 import type { ToggleInputProps } from '@src/presentation/forms/toggleInput';
+import { AvatarSize, type AvatarProps } from '@src/presentation/display/avatar';
+import { CheckboxInputSize, type CheckboxInputProps } from '@src/presentation/forms/checkboxInput';
+// @ts-expect-error the size-union type left foundation/styles with the resolvers
+import type { SizeUnion } from '@src/foundation/styles';
+// @ts-expect-error the colour-override type left foundation/styles with the resolvers
+import type { ColorProp } from '@src/foundation/styles';
 
-/* Compiled by vue-tsc: Button and ToggleInput take presets only. Each `@ts-expect-error` marks a prop the SDK
-   dropped; an unused directive means the knob came back. */
+/* Compiled by vue-tsc: Button, ToggleInput, Avatar and CheckboxInput take presets only. Each `@ts-expect-error`
+   marks a prop the SDK dropped; an unused directive means the knob came back. */
 
 const ok: ButtonProps = { size: ButtonSize.Lg, tone: 'danger', shape: 'pill' };
 
@@ -39,4 +45,22 @@ const leadingSlot: ButtonProps = { leadingSlot: 'x' };
 // @ts-expect-error `color` is the `tone`
 const toggleColor: ToggleInputProps = { color: '#f00' };
 
+const avatarOk: AvatarProps = { size: AvatarSize.Xxl };
+const checkboxOk: CheckboxInputProps = { size: CheckboxInputSize.Sm };
+
+// @ts-expect-error a raw number is not an avatar step
+const avatarNumber: AvatarProps = { size: 48 };
+
+// @ts-expect-error a CSS string is not an avatar step
+const avatarString: AvatarProps = { size: '3rem' };
+
+// @ts-expect-error a raw number is not a checkbox step
+const checkboxNumber: CheckboxInputProps = { size: 20 };
+
+// @ts-expect-error `color` is the `tone`
+const checkboxColor: CheckboxInputProps = { color: '#f00' };
+
+export type RemovedStyleExports = [SizeUnion<string>, ColorProp];
+
+void [avatarOk, checkboxOk, avatarNumber, avatarString, checkboxNumber, checkboxColor];
 void [ok, rawNumber, rawString, boxObject, padding, radius, width, minWidth, boxSize, color, leadingSlot, toggleColor];

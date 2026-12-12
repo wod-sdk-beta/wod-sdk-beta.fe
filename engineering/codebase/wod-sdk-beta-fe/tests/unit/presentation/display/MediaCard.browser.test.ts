@@ -155,7 +155,7 @@ describe.skipIf(isForcedColors)('MediaCard appearance', () => {
       await nextTick();
       const panel = root.querySelector<HTMLElement>('[data-media-card-panel]')!;
       expect(getComputedStyle(panel).color).toBe('rgb(255, 255, 255)');
-      const blur = root.querySelector<HTMLElement>('.backdrop-blur-xl')!;
+      const blur = root.querySelector<HTMLElement>('.surface-blur-xl')!;
       const style = getComputedStyle(blur);
       expect(style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter')).toContain('blur');
       expect(style.maskImage || style.getPropertyValue('-webkit-mask-image')).toContain('linear-gradient');

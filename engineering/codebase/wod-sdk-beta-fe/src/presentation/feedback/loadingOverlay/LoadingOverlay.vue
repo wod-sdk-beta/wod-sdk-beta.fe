@@ -27,7 +27,7 @@ export interface LoadingOverlayProps {
 import { useLocale } from '../../../foundation/i18n';
 import { useLocaleDefaults } from '../../../foundation/i18n';
 import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { cn, Size as SizeToken } from '../../../foundation/styles';
+import { cn, Size as SizeToken, SurfaceBlur } from '../../../foundation/styles';
 import { FocusScope, Presence } from '../../../foundation/primitives';
 import BackdropOverlay from '../../overlays/backdropOverlay/BackdropOverlay.vue';
 import Spinner from '../spinner/Spinner.vue';
@@ -82,7 +82,7 @@ const classes = computed(() =>
     'motion-safe:data-[state=closed]:animate-(--animate-fade-out)',
     'motion-reduce:animate-none',
     props.isInline
-      ? ['absolute inset-0 z-banner bg-background/70', props.hasBlur && 'backdrop-blur-sm']
+      ? ['absolute inset-0 z-banner bg-background/70', props.hasBlur && SurfaceBlur.Sm]
       : 'fixed inset-0 z-modal pointer-events-none',
     attrs.class as string | undefined,
   ),

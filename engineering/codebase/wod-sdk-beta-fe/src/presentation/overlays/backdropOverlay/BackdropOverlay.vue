@@ -34,7 +34,7 @@ export interface BackdropOverlayProps {
 
 <script setup lang="ts">
 import { computed, normalizeStyle, useAttrs } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { cn, SurfaceBlur } from '../../../foundation/styles';
 import { Portal, Presence } from '../../../foundation/primitives';
 
 /**
@@ -64,10 +64,10 @@ const attrs = useAttrs();
 // enter plays on mount and exit plays before Presence defers the unmount.
 const classes = computed(() =>
   cn(
-    'ui-backdrop-overlay fixed inset-0 z-overlay bg-black/50',
+    'ui-backdrop-overlay fixed inset-0 z-overlay bg-shade-50',
     'motion-safe:data-[state=open]:animate-(--animate-fade-in)',
     'motion-safe:data-[state=closed]:animate-(--animate-fade-out)',
-    props.isBlurred && 'ui-backdrop-overlay-blurred backdrop-blur-sm',
+    props.isBlurred && `ui-backdrop-overlay-blurred ${SurfaceBlur.Sm}`,
     attrs.class as string | undefined,
   ),
 );

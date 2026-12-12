@@ -1,4 +1,4 @@
-import { tv, type VariantProps, ColorTone } from '../../../foundation/styles';
+import { tv, type VariantProps, ColorTone, SurfaceBlur } from '../../../foundation/styles';
 
 /** Defines the checkbox visual surface style. */
 export const CheckboxInputVariant = {
@@ -26,8 +26,8 @@ export const checkboxVariants = tv({
       soft: 'border-transparent',
       outline: 'bg-transparent',
       ghost: 'border-transparent bg-transparent',
-      glass: 'border-white/40 bg-black/40 backdrop-blur-sm',
-      'glass-surface': 'border-white/60 bg-black/40 backdrop-blur-sm',
+      glass: `border-frost-40 bg-shade-40 ${SurfaceBlur.Sm}`,
+      'glass-surface': `border-frost-60 bg-shade-40 ${SurfaceBlur.Sm}`,
     },
     tone: {
       primary: '',
@@ -139,11 +139,11 @@ export const checkboxVariants = tv({
     { variant: 'glass', tone: 'warning', class: 'text-white' },
 
     // === GLASS-SURFACE × tone — same as glass, plus white/80 border emphasis on check. ===
-    { variant: 'glass-surface', tone: 'primary', class: 'text-white peer-checked:border-white/80' },
-    { variant: 'glass-surface', tone: 'neutral', class: 'text-white peer-checked:border-white/80' },
-    { variant: 'glass-surface', tone: 'danger', class: 'text-white peer-checked:border-white/80' },
-    { variant: 'glass-surface', tone: 'success', class: 'text-white peer-checked:border-white/80' },
-    { variant: 'glass-surface', tone: 'warning', class: 'text-white peer-checked:border-white/80' },
+    { variant: 'glass-surface', tone: 'primary', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glass-surface', tone: 'neutral', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glass-surface', tone: 'danger', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glass-surface', tone: 'success', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glass-surface', tone: 'warning', class: 'text-white peer-checked:border-frost-80' },
   ],
   defaultVariants: {
     variant: 'solid',

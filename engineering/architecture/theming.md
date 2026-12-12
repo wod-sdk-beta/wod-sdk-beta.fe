@@ -169,7 +169,7 @@ itself — `color-mix(in srgb, var(--frost-color, #fff) 20%, transparent)` — a
 `--shade-color` on `:root` or on any subtree re-tints every step below it. A plain `@theme` token would resolve once, on
 `:root`, and ignore the subtree.
 
-Two named styles stand on the palette, each an `@utility` that stands on its own — any element takes it, no component is
+Named styles stand on the palette, each an `@utility` that stands on its own — any element takes it, no component is
 needed. `border-dashed` still sets the line style.
 
 
@@ -177,6 +177,8 @@ needed. `border-dashed` still sets the line style.
   panel.
 - `surface-tint` — a dark tinted pane: a light wash and a 1px edge over a dark shade, white text; for a label over an
   image of any brightness.
+- `surface-success` — a success-tinted pane: a translucent success fill and a 1px edge, light text; for a positive label over
+  an image (InertPill `glassSuccess`, with `surface-blur-md`).
 - `surface-glass`, `surface-glass-side`, `surface-glass-menu` — the theme's translucent pane, no blur and no border
   colour: the chrome (top bar, bottom bar, cards), the sidebar and menus. The caller picks the edge's sides with `border` /
   `border-r` and its colour with `border-glass-edge`, so a state's own border (a severity toast's accent) still wins.
@@ -196,6 +198,9 @@ Frost, tint and the blur axis draw no fill of their own beyond the table below.
 | `--tint-wash` | `surface-tint` | `frost-20`, white at 20% | The light wash over the shade |
 | `--tint-edge` | `surface-tint` | `frost-40`, white at 40% | The 1px border colour |
 | `--tint-text` | `surface-tint` | `#fff` | The text colour |
+| `--success-fill` | `surface-success` | success-900 at 60% | The fill |
+| `--success-edge` | `surface-success` | `--color-success` at 50% | The 1px border colour |
+| `--success-text` | `surface-success` | success-50 | The text colour |
 | `--glass-fill` | `surface-glass` | the card at 75% | The fill; `surface-glass-side` and `-menu` fall back to it |
 | `--glass-side-fill` | `surface-glass-side` | `--glass-fill` | The sidebar fill |
 | `--glass-menu-fill` | `surface-glass-menu` | `--glass-fill`, else the popover at 70% | The menu fill |
@@ -207,7 +212,7 @@ Frost, tint and the blur axis draw no fill of their own beyond the table below.
 A knob takes any CSS colour and is read at the element that uses it. The style defaults are palette steps, so
 `--frost-color` and `--shade-color` re-tint them too. A component variant names the style (`InertPill` `tint` and
 `frost`, `SurfaceVariant.Tint` and `Frost`); it never hand-rolls the tints. Code reads a style and a blur by member,
-never by class string: the `SurfaceStyle` enum (`Frost`, `Tint`, `Glass`, `GlassSide`, `GlassMenu`) and the `SurfaceBlur`
+never by class string: the `SurfaceStyle` enum (`Frost`, `Tint`, `Success`, `Glass`, `GlassSide`, `GlassMenu`) and the `SurfaceBlur`
 enum (`Default`, `Xs` … `Xxxl`) in `foundation/styles` name the utilities, each member's JSDoc listing the knobs it reads.
 
 ---

@@ -1,4 +1,4 @@
-import { tv, ColorTone, type VariantProps } from '../../../foundation/styles';
+import { tv, ColorTone, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
 
 /** Defines the ToggleInput's press-state surface style. */
 export const ToggleInputVariant = {
@@ -37,8 +37,8 @@ export const toggleButtonVariants = tv({
       soft: '',
       outline: 'border',
       solid: 'border',
-      glass: 'border border-transparent backdrop-blur-md',
-      'glass-surface': 'border backdrop-blur-md',
+      glass: `border border-transparent ${SurfaceBlur.Md}`,
+      'glass-surface': `border ${SurfaceBlur.Md}`,
     },
     tone: {
       primary: '',
@@ -163,27 +163,27 @@ export const toggleButtonVariants = tv({
     {
       variant: 'glass',
       tone: 'primary',
-      class: 'bg-black/45 text-white/60 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-white',
+      class: 'bg-shade-45 text-frost-60 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white',
     },
     {
       variant: 'glass',
       tone: 'neutral',
-      class: 'bg-black/45 text-white/60 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-white',
+      class: 'bg-shade-45 text-frost-60 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white',
     },
     {
       variant: 'glass',
       tone: 'danger',
-      class: 'bg-black/45 text-white/60 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-destructive',
+      class: 'bg-shade-45 text-frost-60 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-destructive',
     },
     {
       variant: 'glass',
       tone: 'success',
-      class: 'bg-black/45 text-white/60 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-success',
+      class: 'bg-shade-45 text-frost-60 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-success',
     },
     {
       variant: 'glass',
       tone: 'warning',
-      class: 'bg-black/45 text-white/60 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-warning',
+      class: 'bg-shade-45 text-frost-60 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-warning',
     },
 
     // === GLASS-SURFACE × tone — same as glass + visible border emphasis on press ===
@@ -191,31 +191,31 @@ export const toggleButtonVariants = tv({
       variant: 'glass-surface',
       tone: 'primary',
       class:
-        'bg-black/45 text-white/60 border-white/10 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-white data-[pressed=true]:border-white/40',
+        'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white data-[pressed=true]:border-frost-40',
     },
     {
       variant: 'glass-surface',
       tone: 'neutral',
       class:
-        'bg-black/45 text-white/60 border-white/10 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-white data-[pressed=true]:border-white/40',
+        'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white data-[pressed=true]:border-frost-40',
     },
     {
       variant: 'glass-surface',
       tone: 'danger',
       class:
-        'bg-black/45 text-white/60 border-white/10 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-destructive data-[pressed=true]:border-destructive/60',
+        'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-destructive data-[pressed=true]:border-destructive/60',
     },
     {
       variant: 'glass-surface',
       tone: 'success',
       class:
-        'bg-black/45 text-white/60 border-white/10 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-success data-[pressed=true]:border-success/60',
+        'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-success data-[pressed=true]:border-success/60',
     },
     {
       variant: 'glass-surface',
       tone: 'warning',
       class:
-        'bg-black/45 text-white/60 border-white/10 data-[pressed=true]:bg-black/65 data-[pressed=true]:text-warning data-[pressed=true]:border-warning/60',
+        'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-warning data-[pressed=true]:border-warning/60',
     },
   ],
   defaultVariants: {

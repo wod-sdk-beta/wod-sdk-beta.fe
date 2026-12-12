@@ -120,11 +120,11 @@ const IndeterminateCheckedClass: Record<
     warning: 'text-white',
   },
   'glass-surface': {
-    primary: 'text-white border-white/80',
-    neutral: 'text-white border-white/80',
-    danger: 'text-white border-white/80',
-    success: 'text-white border-white/80',
-    warning: 'text-white border-white/80',
+    primary: 'text-white border-frost-80',
+    neutral: 'text-white border-frost-80',
+    danger: 'text-white border-frost-80',
+    success: 'text-white border-frost-80',
+    warning: 'text-white border-frost-80',
   },
 };
 </script>

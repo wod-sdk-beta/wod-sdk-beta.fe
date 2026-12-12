@@ -1,4 +1,4 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { tv, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
 
 /** Defines when a carousel's arrows show. */
 export const CarouselControls = {
@@ -35,9 +35,9 @@ export const carouselNavVariants = tv({
     variant: {
       surface: 'bg-background/80 text-foreground shadow ring-1 ring-border hover:bg-background active:bg-background',
       /* The image-overlay glass of the harvest console card: a fixed dark wash reads over any photo; without
-         transparency the wash turns solid enough to carry the white glyph alone. */
-      glass:
-        'border border-white/20 bg-black/35 text-white backdrop-blur-md hover:bg-black/55 active:bg-black/65 [@media(prefers-reduced-transparency:reduce)]:bg-black/70 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none',
+         transparency the wash turns solid enough to carry the white glyph alone (`surface-blur` itself draws no
+         blur then). */
+      glass: `border border-frost-20 bg-shade-35 text-white ${SurfaceBlur.Md} hover:bg-shade-55 active:bg-shade-65 [@media(prefers-reduced-transparency:reduce)]:bg-shade-70`,
     },
     controls: {
       always: '',

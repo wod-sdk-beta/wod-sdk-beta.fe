@@ -2,12 +2,6 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-index-overlay, 60);
-  background: rgb(0 0 0 / 50%);
-}
-
-.ui-backdrop-overlay-blurred {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
 }
 
 .ui-modal-layer {

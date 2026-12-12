@@ -60,7 +60,7 @@ function formatTime(seconds: number): string {
 const IdleHideMs = 3000;
 
 const IconButtonClass =
-  'inline-flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/20 active:bg-white/20 hover:text-white active:text-white';
+  'inline-flex h-7 w-7 items-center justify-center rounded text-frost-80 hover:bg-frost-20 active:bg-frost-20 hover:text-white active:text-white';
 </script>
 
 <script setup lang="ts">
@@ -365,7 +365,7 @@ const containerStyle = computed(() => ({
 
 const controlsClasses = computed(() =>
   cn(
-    'absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2 pt-6 transition-opacity',
+    'absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-shade-80 to-transparent px-3 pb-2 pt-6 transition-opacity',
     showControls.value ? 'opacity-100' : 'opacity-0',
   ),
 );
@@ -439,10 +439,10 @@ defineExpose({ el });
       v-if="!playing"
       type="button"
       :aria-label="locale.t('VideoPlayer.play', undefined, 'Play')"
-      class="absolute inset-0 grid place-items-center bg-black/30 transition-opacity hover:bg-black/40 active:bg-black/40"
+      class="absolute inset-0 grid place-items-center bg-shade-30 transition-opacity hover:bg-shade-40 active:bg-shade-40"
       @click="togglePlay"
     >
-      <span class="grid h-16 w-16 place-items-center rounded-full bg-white/90 text-foreground shadow-lg">
+      <span class="grid h-16 w-16 place-items-center rounded-full bg-frost-90 text-foreground shadow-lg">
         <Icon :icon="Play" :size="28" />
       </span>
     </button>
@@ -454,7 +454,7 @@ defineExpose({ el });
         :aria-label="
           locale.t(playing ? 'VideoPlayer.pause' : 'VideoPlayer.play', undefined, playing ? 'Pause' : 'Play')
         "
-        class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 active:bg-white/30"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-frost-20 text-white hover:bg-frost-30 active:bg-frost-30"
         @click="togglePlay"
       >
         <Icon :icon="playing ? Pause : Play" :size="14" />
@@ -489,7 +489,7 @@ defineExpose({ el });
       <select
         v-model="speed"
         :aria-label="locale.t('VideoPlayer.playbackSpeed', undefined, 'Playback speed')"
-        class="h-7 rounded-sm border border-white/20 bg-black/40 px-1 text-xs pointer-coarse:text-base"
+        class="h-7 rounded-sm border border-frost-20 bg-shade-40 px-1 text-xs pointer-coarse:text-base"
       >
         <option v-for="rate in PlaybackRates" :key="rate" :value="rate" class="text-foreground">{{ rate }}×</option>
       </select>

@@ -110,7 +110,7 @@ function readAspect(key: string, event: Event) {
           <span
             v-if="overflow > 0 && photo.index === previews.length - 1"
             aria-hidden="true"
-            class="pointer-events-none absolute inset-0 grid place-items-center bg-black/60 text-2xl font-semibold text-white sm:text-3xl"
+            class="pointer-events-none absolute inset-0 grid place-items-center bg-shade-60 text-2xl font-semibold text-white sm:text-3xl"
             >+{{ overflow }}</span
           >
         </button>

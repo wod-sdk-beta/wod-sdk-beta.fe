@@ -111,7 +111,7 @@ describe('Carousel controls', () => {
 
   it('paints the glass arrow, and the surface arrow by default', async () => {
     const glass = await mountCarousel({ variant: CarouselNavVariant.Glass });
-    expect(next(glass).className).toContain('backdrop-blur-md');
+    expect(next(glass).className).toContain('surface-blur-md');
     expect(next(glass).className).toContain('text-white');
     expect(next(glass).className).not.toContain('ring-border');
     const surface = await mountCarousel();

@@ -741,6 +741,20 @@ body {
   color: var(--tint-text, #fff);
 }
 
+/* `surface-success` is a success-tinted pane: a translucent success fill, edge and light text, for a positive label
+ * over imagery. Knobs, any CSS colour, read at the element that uses it; unset, the defaults are the success tone:
+ *   --success-fill   success's fill;       default success-900 at 60%
+ *   --success-edge   success's 1px border; default success at 50%
+ *   --success-text   success's text;       default success-50
+ */
+@utility surface-success {
+  background-color: var(--success-fill, color-mix(in oklab, var(--color-success-900) 60%, transparent));
+  border-style: var(--tw-border-style, solid);
+  border-width: 1px;
+  border-color: var(--success-edge, color-mix(in oklab, var(--color-success) 50%, transparent));
+  color: var(--success-text, var(--color-success-50));
+}
+
 /* ---------------------------------------------------------------------------
  * Density — `data-density` on any element rescales every spacing utility inside it (heights, padding, gaps),
  * because Tailwind derives them all from `--spacing`; `--ui-density-scale` carries the same factor to sizes

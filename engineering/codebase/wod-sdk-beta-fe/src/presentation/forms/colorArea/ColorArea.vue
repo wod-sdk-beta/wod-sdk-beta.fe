@@ -224,7 +224,7 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
     <div
       aria-hidden="true"
       :style="thumbStyle"
-      class="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md ring-1 ring-black/20"
+      class="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md ring-1 ring-shade-20"
     />
     <span
       role="slider"

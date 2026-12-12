@@ -143,7 +143,7 @@ describe('MediaCard layout', () => {
       },
     });
     const panel = wrapper.get('[data-media-card-panel]');
-    const blurs = wrapper.findAll('[aria-hidden="true"].backdrop-blur-xl');
+    const blurs = wrapper.findAll('[aria-hidden="true"].surface-blur-xl');
     expect(blurs).toHaveLength(1);
     const blur = blurs[0]!;
     /* A child of the content block, never of the card: it follows the content, not a share of the card. */
@@ -159,8 +159,8 @@ describe('MediaCard layout', () => {
         '-top-8',
         '-z-10',
         'pointer-events-none',
-        'from-black/80',
-        'via-black/45',
+        'from-shade-80',
+        'via-shade-45',
       ]),
     );
     for (const property of ['mask-image', '-webkit-mask-image']) {
@@ -179,7 +179,7 @@ describe('MediaCard layout', () => {
     expect(text.classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'justify-end']));
     expect(panel.classes()).not.toContain('overflow-hidden');
     /* The blur sits outside the clipped text, so its feather rises above the text without being cut. */
-    expect(text.element.contains(card.get('.backdrop-blur-xl').element)).toBe(false);
+    expect(text.element.contains(card.get('.surface-blur-xl').element)).toBe(false);
   });
 
   it('zooms the images on hover only when motion is allowed', () => {

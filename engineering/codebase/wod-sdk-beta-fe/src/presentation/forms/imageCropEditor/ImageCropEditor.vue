@@ -397,7 +397,10 @@ const boxClass = computed(() =>
     <!-- The dimmed surround is clipped to the image; the interactive box sits in an unclipped layer so its
          handles stay whole at the image edge. -->
     <div class="pointer-events-none absolute overflow-hidden rounded-md" :style="frameStyle" aria-hidden="true">
-      <div class="absolute shadow-[0_0_0_9999px_rgb(0_0_0/0.5)]" :style="boxStyle" />
+      <div
+        class="absolute shadow-[0_0_0_9999px_color-mix(in_srgb,var(--shade-color,#000)_50%,transparent)]"
+        :style="boxStyle"
+      />
     </div>
     <div class="absolute" :style="frameStyle">
       <div
@@ -417,10 +420,10 @@ const boxClass = computed(() =>
       >
         <!-- Thirds guides while dragging. -->
         <template v-if="draft">
-          <span class="pointer-events-none absolute inset-y-0 start-1/3 border-s border-white/60" aria-hidden="true" />
-          <span class="pointer-events-none absolute inset-y-0 start-2/3 border-s border-white/60" aria-hidden="true" />
-          <span class="pointer-events-none absolute inset-x-0 top-1/3 border-t border-white/60" aria-hidden="true" />
-          <span class="pointer-events-none absolute inset-x-0 top-2/3 border-t border-white/60" aria-hidden="true" />
+          <span class="pointer-events-none absolute inset-y-0 start-1/3 border-s border-frost-60" aria-hidden="true" />
+          <span class="pointer-events-none absolute inset-y-0 start-2/3 border-s border-frost-60" aria-hidden="true" />
+          <span class="pointer-events-none absolute inset-x-0 top-1/3 border-t border-frost-60" aria-hidden="true" />
+          <span class="pointer-events-none absolute inset-x-0 top-2/3 border-t border-frost-60" aria-hidden="true" />
         </template>
         <template v-if="!locked">
           <span

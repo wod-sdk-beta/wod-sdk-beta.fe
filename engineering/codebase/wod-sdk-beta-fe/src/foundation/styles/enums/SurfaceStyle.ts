@@ -16,6 +16,12 @@ export const SurfaceStyle = {
    */
   Tint: 'surface-tint',
   /**
+   * Refers to a success-tinted pane — a translucent success fill and edge, light text, no blur: a positive label over
+   * imagery. Reads `--success-fill` (success-900 at 60%), `--success-edge` (success at 50%) and `--success-text`
+   * (success-50).
+   */
+  Success: 'surface-success',
+  /**
    * Refers to the theme's chrome pane — a translucent fill, no blur, no border colour: the top bar, bottom bar and
    * cards. Reads `--glass-fill` (the card at 75%); reduced transparency returns the opaque card. The edge colour is
    * `border-glass-edge` (`--glass-edge`, else `--color-border`), added beside it.

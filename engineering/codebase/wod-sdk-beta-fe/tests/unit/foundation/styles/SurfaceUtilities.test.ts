@@ -18,6 +18,7 @@ const helpers = [
   'surface-bevel',
   'surface-ambient',
   'surface-tint',
+  'surface-success',
   'surface-frost',
   'surface-glass',
   'surface-glass-side',

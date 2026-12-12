@@ -108,7 +108,7 @@ const styles = computed(() =>
 const showGlare = computed(() => Boolean(props.hasGlare) && !reducedMotion.value && tilt.value.active);
 
 const glareStyle = computed(() => ({
-  background: `radial-gradient(circle at ${tilt.value.glareX}% ${tilt.value.glareY}%, rgba(255,255,255,0.35) 0%, transparent 50%)`,
+  background: `radial-gradient(circle at ${tilt.value.glareX}% ${tilt.value.glareY}%, color-mix(in srgb, var(--frost-color, #fff) 35%, transparent) 0%, transparent 50%)`,
 }));
 
 /** Everything but `class` / `style`, both re-applied above. */

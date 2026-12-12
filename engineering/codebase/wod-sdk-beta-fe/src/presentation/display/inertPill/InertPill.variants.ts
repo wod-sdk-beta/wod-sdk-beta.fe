@@ -30,7 +30,10 @@ export const InertPillVariant = {
    * already blurred dark panel. Tuned by `--frost-fill`, `--frost-edge` and `--frost-text`.
    */
   Frost: 'frost',
-  /** Refers to a success-tinted translucent wash with light text, a border, a blur — a positive pill over imagery. */
+  /**
+   * Refers to the SDK's `SurfaceStyle.Success` style — a success-tinted translucent wash, edge and light text, no blur
+   * (add `blur`): a positive pill over imagery. Tuned by `--success-fill`, `--success-edge` and `--success-text`.
+   */
   GlassSuccess: 'glassSuccess',
   /** Refers to a dashed strong edge with muted text and no fill — a state that has not happened, such as nothing yet. */
   Dashed: 'dashed',
@@ -80,7 +83,7 @@ export const inertPillVariants = tv({
          and edge over a shade, so a pill over an image matches the frost pills on a card's dark panel. */
       tint: SurfaceStyle.Tint,
       frost: SurfaceStyle.Frost,
-      glassSuccess: 'border border-success/50 bg-success-900/60 text-success-50 backdrop-blur-md',
+      glassSuccess: SurfaceStyle.Success,
       dashed: 'border border-dashed border-border-strong bg-transparent text-muted-foreground',
     },
     size: {

@@ -24,7 +24,7 @@ export interface MediaCardProps {
 <script setup lang="ts">
 import { computed, normalizeStyle, useAttrs, useTemplateRef } from 'vue';
 import { UrlExtensions } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { cn, SurfaceBlur } from '../../../foundation/styles';
 import CardLink from '../card/CardLink.vue';
 
 /**
@@ -85,8 +85,8 @@ const FallbackClass =
  * behind the text (`-z-10` inside the panel's own stacking context) and above the media, which it blurs.
  */
 const BlurClass =
-  'pointer-events-none absolute inset-x-0 -top-8 bottom-0 -z-10 bg-gradient-to-t from-black/80 via-black/45 ' +
-  'to-transparent backdrop-blur-xl [-webkit-mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)] ' +
+  'pointer-events-none absolute inset-x-0 -top-8 bottom-0 -z-10 bg-gradient-to-t from-shade-80 via-shade-45 ' +
+  `to-transparent ${SurfaceBlur.Xl} [-webkit-mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)] ` +
   '[mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]';
 
 /*

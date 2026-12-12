@@ -138,7 +138,7 @@ defineExpose({ el: root });
   >
     <span
       aria-hidden="true"
-      class="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow-md ring-1 ring-black/20"
+      class="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow-md ring-1 ring-shade-20"
       :style="{ left: `${currentPoint.x * 100}%`, top: `${currentPoint.y * 100}%` }"
     />
   </div>

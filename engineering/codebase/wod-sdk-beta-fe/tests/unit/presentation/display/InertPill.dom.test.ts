@@ -54,20 +54,20 @@ describe('InertPill status form', () => {
   it.each([
     ['tint', ['surface-tint']],
     ['frost', ['surface-frost']],
-    ['glassSuccess', ['border', 'border-success/50', 'bg-success-900/60', 'text-success-50', 'backdrop-blur-md']],
+    ['glassSuccess', ['surface-success']],
   ] as const)('draws the %s over-media fill with its border built in', (variant, expected) => {
     const plain = mount(InertPill, { props: { variant }, slots: { default: 'x' } });
     const outlined = mount(InertPill, { props: { variant, isOutlined: true }, slots: { default: 'x' } });
     expect(plain.classes()).toEqual(expect.arrayContaining([...expected]));
     // `isOutlined` adds only the plain `border` a media material already draws (same width and style), no colour.
     const added = outlined.classes().filter((name) => !plain.classes().includes(name));
-    expect(added).toEqual(variant === 'glassSuccess' ? [] : ['border']);
+    expect(added).toEqual(['border']);
     expect(plain.classes().filter((name) => !outlined.classes().includes(name))).toEqual([]);
-    if (variant !== 'glassSuccess') {
-      expect(
-        plain.classes().filter((name) => /^(backdrop-blur|bg-|border-frost|border-shade|text-white)/.test(name)),
-      ).toEqual([]);
-    }
+    expect(
+      plain
+        .classes()
+        .filter((name) => /^(backdrop-blur|surface-blur|bg-|border-frost|border-shade|text-white)/.test(name)),
+    ).toEqual([]);
   });
 
   it.each([

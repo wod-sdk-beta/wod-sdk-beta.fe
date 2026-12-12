@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { h, type VNode } from 'vue';
 import { Calendar } from 'lucide-vue-next';
 import { Icon } from '@src/foundation/icons';
+import { SurfaceBlur } from '@src/foundation/styles';
 import { InertPill, type InertPillProps } from '@src/presentation/display';
 import { normalizeColor } from '../../../support/CssColors';
 import '@src/index.css';
@@ -100,7 +101,7 @@ describe.skipIf(isForcedColors)('tint pills over imagery', () => {
       document.documentElement.classList.toggle('dark', theme === 'dark');
       const row = mountRow(400, () => [
         h(InertPill, { variant: 'tint' }, () => 'tint'),
-        h(InertPill, { variant: 'glassSuccess' }, () => 'success'),
+        h(InertPill, { variant: 'glassSuccess', blur: SurfaceBlur.Md }, () => 'success'),
       ]);
       const [tint, success] = [...row.children] as HTMLElement[];
       expect(getComputedStyle(tint!).color).toBe('rgb(255, 255, 255)');

@@ -231,7 +231,7 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
     <div
       aria-hidden="true"
       :style="thumbStyle"
-      class="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md ring-1 ring-black/30"
+      class="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md ring-1 ring-shade-30"
     />
     <input
       ref="formResetAnchor"

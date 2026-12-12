@@ -1,4 +1,4 @@
-import { tv, Tones, ColorTone, CoarseHitArea, type VariantProps } from '../../../foundation/styles';
+import { tv, Tones, ColorTone, CoarseHitArea, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
 
 /** Defines the Button visual surface style. */
 export const ButtonVariant = {
@@ -80,9 +80,9 @@ export const buttonVariants = tv({
       link: 'bg-transparent h-auto! p-0! rounded-none! underline-offset-4 hover:underline active:underline focus-visible:ring-offset-0',
       // Base = neutral/default tone: dark image-overlay wash + blur. Non-neutral tones resolve
       // through the shared `Tones.glass` palette via compoundVariants below (so tone + color
-      // overrides apply). `backdrop-blur-md` stays here for every tone.
-      glass: 'backdrop-blur-md',
-      'glass-surface': 'backdrop-blur-md border-white/10',
+      // overrides apply). `SurfaceBlur.Md` stays here for every tone.
+      glass: SurfaceBlur.Md,
+      'glass-surface': `${SurfaceBlur.Md} border-frost-10`,
     },
     tone: {
       primary: '',
@@ -313,7 +313,7 @@ export const buttonVariants = tv({
     {
       variant: ['glass', 'glass-surface'],
       tone: 'neutral',
-      class: 'bg-black/45 text-white/70 hover:bg-black/65 hover:text-white active:text-white active:bg-black/75',
+      class: 'bg-shade-45 text-frost-70 hover:bg-shade-65 hover:text-white active:text-white active:bg-shade-75',
     },
     // Every other tone resolves through the shared `Tones.glass` palette (`bg-{tone}/30 text-{tone}-foreground`)
     // so `tone="success"` and per-instance `color` apply, plus a tone-matched hover / active wash.

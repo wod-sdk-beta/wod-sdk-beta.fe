@@ -297,7 +297,7 @@ const mediaIndex = ref(0);
             <InertPill variant="tint"
               ><template #leading><Icon :icon="Calendar" :size="14" /></template>event</InertPill
             >
-            <InertPill variant="glassSuccess" is-shrinkable
+            <InertPill variant="glassSuccess" blur="surface-blur-md" is-shrinkable
               ><template #leading><Icon :icon="Shapes" :size="14" /></template>contemporary exhibitions and
               installations</InertPill
             >

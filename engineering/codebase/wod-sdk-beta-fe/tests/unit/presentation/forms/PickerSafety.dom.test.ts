@@ -143,7 +143,7 @@ describe('compound picker lifetime', () => {
       mount(SelectPicker as Component, {
         slots: {
           default: () =>
-            h(ListboxPicker, {}, () =>
+            h(ListboxPicker as Component, {}, () =>
               h(SelectPickerItem, { itemKey: 'a', label: 'A', 'data-marker': 'option', onClick: () => clicks++ }),
             ),
         },
@@ -169,7 +169,7 @@ describe('compound picker lifetime', () => {
           setup: () => () =>
             h(SelectPicker as Component, {}, () => [
               h(Probe),
-              h(ListboxPicker, {}, () =>
+              h(ListboxPicker as Component, {}, () =>
                 show.value
                   ? [h(SelectPickerItem, { itemKey: a, label: 'A' }), h(SelectPickerItem, { itemKey: b, label: 'B' })]
                   : [],
@@ -211,7 +211,7 @@ describe('compound picker lifetime', () => {
       mount(
         defineComponent({
           setup: () => () =>
-            h(ListboxPicker, {}, () => [
+            h(ListboxPicker as Component, {}, () => [
               show.value ? h(ListboxPickerItem, { value: 'a', isDisabled: disabled.value }, () => 'A') : null,
               h(ListboxPickerItem, { value: 'b' }, () => 'B'),
             ]),

@@ -29,8 +29,9 @@ export interface ComboboxPickerItemEntry {
 export interface ComboboxPickerContextValue {
   readonly open: boolean;
   setOpen: (open: boolean) => void;
-  readonly value: string;
-  setValue: (value: string) => void;
+  /** The selected value; `null` while nothing is selected. */
+  readonly value: string | null;
+  setValue: (value: string | null) => void;
   readonly inputValue: string;
   setInputValue: (input: string) => void;
   readonly activeId: string | null;

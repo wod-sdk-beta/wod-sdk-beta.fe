@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
+import type { ChoiceValue } from '../ChoiceValue';
 
 /** Defines the hint card for an option. */
 export interface PillSelectOptionHint {
@@ -31,8 +32,8 @@ export interface PillSelectOption {
   readonly hint?: PillSelectOptionHint;
 }
 
-/** Defines props for the pill select. */
-export interface PillSelectProps {
+/** Defines props for the pill select; the payload is a `ChoiceValue<string, TMultiple>`. */
+export interface PillSelectProps<TMultiple extends boolean = false> {
   /** The choices, in display order. */
   readonly options: ReadonlyArray<PillSelectOption>;
 
@@ -40,13 +41,13 @@ export interface PillSelectProps {
    * The chosen value of a single select (`null` for none), or the chosen values of a multiple one — the `v-model`
    * target.
    */
-  readonly modelValue?: string | ReadonlyArray<string> | null;
+  readonly modelValue?: ChoiceValue<string, TMultiple>;
 
   /** The initial choice when uncontrolled. Default none. */
-  readonly defaultValue?: string | ReadonlyArray<string> | null;
+  readonly defaultValue?: ChoiceValue<string, TMultiple>;
 
   /** Whether the select takes several values. Default `false`: a pick chooses one and closes the panel. */
-  readonly isMultiple?: boolean;
+  readonly isMultiple?: boolean & TMultiple;
 
   /** The field's text while nothing is chosen. Default: the `label`. */
   readonly placeholder?: string;
@@ -112,7 +113,7 @@ function pillsThatFit(widths: ReadonlyArray<number>, gap: number, moreWidth: num
 }
 </script>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="TMultiple extends boolean = false">
 import { computed, onMounted, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
 import type { ClassValue } from 'clsx';
 import { Check, ChevronDown } from 'lucide-vue-next';
@@ -138,10 +139,9 @@ import PillSelectHint from './PillSelectHint.vue';
  */
 defineOptions({ name: 'PillSelect', inheritAttrs: false });
 
-const componentProps = withDefaults(defineProps<PillSelectProps>(), {
+const componentProps = withDefaults(defineProps<PillSelectProps<TMultiple>>(), {
   modelValue: undefined,
   defaultValue: undefined,
-  isMultiple: false,
   placeholder: undefined,
   label: undefined,
   isDisabled: false,
@@ -149,7 +149,8 @@ const componentProps = withDefaults(defineProps<PillSelectProps>(), {
   hintOpenDelay: undefined,
   hintFadeDuration: undefined,
 });
-const props = useLocaleDefaults(componentProps, 'PillSelect', {
+/* The text defaults do not depend on the mode, so the view reads the props with `TMultiple` widened to `boolean`. */
+const props = useLocaleDefaults(componentProps as unknown as Readonly<PillSelectProps<boolean>>, 'PillSelect', {
   anyLabel: 'Any',
   selectedLabel: '{count} selected',
   moreLabel: '{count} more selected',
@@ -158,7 +159,7 @@ const props = useLocaleDefaults(componentProps, 'PillSelect', {
 
 const emit = defineEmits<{
   /** Fires when the reader changes the choice — a value or `null` for a single select, the set when `isMultiple`. */
-  'update:modelValue': [value: string | ReadonlyArray<string> | null];
+  'update:modelValue': [value: ChoiceValue<string, TMultiple>];
 }>();
 
 defineSlots<{
@@ -172,9 +173,10 @@ const formatters = useLocaleFormatters();
 const listboxId = useId('pill-select');
 
 const valueCtl = useControlled<string | ReadonlyArray<string> | null>({
-  controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? (props.isMultiple ? [] : null),
-  onChange: (next) => emit('update:modelValue', next),
+  controlled: () => props.modelValue as string | ReadonlyArray<string> | null | undefined,
+  default: () =>
+    (props.defaultValue as string | ReadonlyArray<string> | null | undefined) ?? (props.isMultiple ? [] : null),
+  onChange: (next) => emit('update:modelValue', next as ChoiceValue<string, TMultiple>),
 });
 
 /** The chosen values, in the order the value holds them. */
@@ -423,7 +425,7 @@ const chevronClass = computed(() =>
       <ListboxPicker
         :id="listboxId"
         :aria-label="label ?? placeholder"
-        :is-multiple="isMultiple"
+        :is-multiple="props.isMultiple"
         :model-value="listValue"
         :indicator="ListboxPickerIndicator.None"
         variant="flat"

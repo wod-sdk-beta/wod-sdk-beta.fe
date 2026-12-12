@@ -21,7 +21,7 @@ const options = (count: number): ToggleGroupOption[] => [
 
 describe('ToggleGroup options with count and icon', () => {
   it('renders the count after the label in a tabular figure and puts it in the accessible name', () => {
-    const wrapper = render(ToggleGroup, { options: options(12), type: 'single' });
+    const wrapper = render(ToggleGroup, { options: options(12) });
     const [talks, expos] = wrapper.findAll('button');
     expect(talks!.attributes('aria-label')).toBe('Talks 12');
     expect(talks!.get('[data-toggle-count]').text()).toBe('12');
@@ -32,7 +32,7 @@ describe('ToggleGroup options with count and icon', () => {
   });
 
   it('updates the count and the accessible name when the count changes', async () => {
-    const wrapper = render(ToggleGroup, { options: options(12), type: 'single' });
+    const wrapper = render(ToggleGroup, { options: options(12) });
     await wrapper.setProps({ options: options(1200) });
     const talks = wrapper.get('button');
     expect(talks.get('[data-toggle-count]').text()).toBe('1,200');
@@ -42,7 +42,7 @@ describe('ToggleGroup options with count and icon', () => {
   });
 
   it('draws the icon decoratively before the label', () => {
-    const wrapper = render(ToggleGroup, { options: options(3), type: 'single' });
+    const wrapper = render(ToggleGroup, { options: options(3) });
     const talks = wrapper.get('button');
     const icon = talks.get('svg');
     expect(icon.attributes('aria-hidden')).toBe('true');
@@ -62,7 +62,7 @@ describe('ToggleGroup options with count and icon', () => {
   });
 
   it('selects through the group like any item', async () => {
-    const wrapper = render(ToggleGroup, { options: options(12), type: 'multi' });
+    const wrapper = render(ToggleGroup, { options: options(12), isMultiple: true });
     const buttons = wrapper.findAll('button');
     await buttons[0]!.trigger('click');
     await buttons[1]!.trigger('click');
@@ -72,7 +72,7 @@ describe('ToggleGroup options with count and icon', () => {
   it('keeps slot items and `options` items in one selection', async () => {
     const wrapper = render(
       ToggleGroup,
-      { options: options(2), type: 'single', modelValue: 'extra' },
+      { options: options(2), modelValue: 'extra' },
       {
         default: () => h(ToggleInput as Component, { value: 'extra' }, () => 'Extra'),
       },
@@ -86,7 +86,7 @@ describe('ToggleGroupItem', () => {
   it('appends the count to a consumer aria-label and keeps the slot as the label', () => {
     const wrapper = render(
       ToggleGroup,
-      { type: 'single' },
+      {},
       {
         default: () =>
           h(ToggleGroupItem as Component, { value: 'a', count: 7, 'aria-label': 'All events' }, () => 'Everything'),
@@ -100,7 +100,7 @@ describe('ToggleGroupItem', () => {
   it('leaves an item without a count untouched', async () => {
     const wrapper = render(
       ToggleGroup,
-      { type: 'single' },
+      {},
       { default: () => h(ToggleGroupItem as Component, { value: 'a', label: 'Plain' }) },
     );
     await nextTick();

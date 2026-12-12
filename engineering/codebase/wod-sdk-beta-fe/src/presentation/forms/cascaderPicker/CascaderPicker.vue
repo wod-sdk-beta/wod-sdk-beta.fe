@@ -109,7 +109,7 @@ const props = useLocaleDefaults(componentProps, 'CascaderPicker', { placeholder:
 
 const emit = defineEmits<{
   /** Fires when the reader picks a leaf — the `v-model` half, carrying the path root first. */
-  'update:modelValue': [path: string[] | null];
+  'update:modelValue': [path: ReadonlyArray<string> | null];
 }>();
 
 const attrs = useAttrs();
@@ -124,7 +124,7 @@ const controlled = useControlled<ReadonlyArray<string> | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
   onChange: (next) => {
-    emit('update:modelValue', next === null ? null : [...next]);
+    emit('update:modelValue', next);
   },
 });
 const value = controlled.value;

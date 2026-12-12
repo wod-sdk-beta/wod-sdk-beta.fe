@@ -11,7 +11,9 @@ Built on the SDK `Popover` (a modal one, so focus stays in the panel) and `Listb
 ## Contract
 
 - `options` is `[{ value, label, count?, icon?, hint? }]` (`PillSelectOption`); order is display order and values are unique. The control filters nothing: the consumer owns the rows and counts, the control only renders `count`.
-- The value is one `v-model`: a `string` or `null` for a single select, a `string[]` when `isMultiple`. It follows the shared controlled-state rule: a supplied `modelValue` is read from props and a pick reports intent through `update:modelValue`; without one the control owns the choice, seeded once from `defaultValue`. A pick writes the same value a `ToggleGroup` of pills does — a multiple select appends in pick order, a single pick writes the string, and the "Any" row writes `null`.
+- The value is one `v-model`: a `string` or `null` for a single select, a `ReadonlyArray<string>` when `isMultiple` (`ChoiceValue<string, TMultiple>`). It follows the shared controlled-state rule: a supplied `modelValue` is read from props and a pick reports intent through `update:modelValue`; without one the control owns the choice, seeded once from `defaultValue`. A pick writes the same value a `ToggleGroup` of pills does — a multiple select appends in pick order, a single pick writes the string, and the "Any" row writes `null`.
+- `isMultiple` is fixed for the component's lifetime; its behaviour on a runtime switch is unspecified. To switch, change the component's `key` so it remounts.
+- A non-literal `:is-multiple="flag"` (type `boolean`) types the payload as the union `string | null | ReadonlyArray<string>`, so the handler narrows it.
 - The field is a `button` with `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls` the open panel's listbox. Its accessible name is the `label` (else the `placeholder`) and a summary of the choice: `Format: Any` with nothing chosen, the labels (`Format: Conference and Expo`) up to three, then `selectedLabel` (`Format: 4 selected`). `class` and attributes reach the button; the width classes it carries (`w-72`) give way to the caller's.
 - Width: `18rem`, never narrower than `12rem` (`min-w-[min(12rem,100%)]`) and never wider than its container (`max-w-full`) — below `12rem` of container the container wins. The field is one fixed-height line (`h-9`, fully rounded).
 - With nothing chosen the field shows the `placeholder` (else the `label`) in the muted text token. With choices it shows one pill per chosen option, in the options' order. An icon-only pill is square (`1.5rem`) and has its label as the accessible name. A text pill grows with its label up to the truncation limit. A pill without a hint keeps its native title. A chosen option whose `count` is exactly `0` has a muted pill (`data-empty`, `opacity-60`).
@@ -31,38 +33,38 @@ Built on the SDK `Popover` (a modal one, so focus stays in the panel) and `Listb
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
-| field box | 40px → at least 44px tall, pills and chevron centred | visible height |
-| field text | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into the field | text size |
-| panel rows | at least 44px tall (the `ListboxPicker` row floor) | visible height |
+| Element    | Touch change                                                                         | Kind           |
+| ---------- | ------------------------------------------------------------------------------------ | -------------- |
+| field box  | 40px → at least 44px tall, pills and chevron centred                                 | visible height |
+| field text | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into the field | text size      |
+| panel rows | at least 44px tall (the `ListboxPicker` row floor)                                   | visible height |
 
 ## Props
 
-| Prop               | Type                                    | Required | Default                     | Meaning                                                                                  |
-| ------------------ | --------------------------------------- | -------- | --------------------------- | ---------------------------------------------------------------------------------------- |
-| `options`          | `ReadonlyArray<PillSelectOption>`       | yes      | —                           | The choices, in display order.                                                           |
-| `modelValue`       | `string \| ReadonlyArray<string> \| null` | no     | `undefined` (uncontrolled)  | The choice — the `v-model` target. A `string` or `null` single, a `string[]` when `isMultiple`. |
-| `defaultValue`     | `string \| ReadonlyArray<string> \| null` | no     | none                        | The initial choice when uncontrolled.                                                    |
-| `isMultiple`       | `boolean`                               | no       | `false`                     | Whether the select takes several values.                                                 |
-| `placeholder`      | `string`                                | no       | the `label`                 | The field's text while nothing is chosen.                                                |
-| `label`            | `string`                                | no       | the `placeholder`           | The control's name, the prefix of its accessible name.                                   |
-| `isDisabled`       | `boolean`                               | no       | `false`                     | Whether the field neither opens nor changes.                                             |
-| `anyLabel`         | `string`                                | no       | `'Any'`                     | The single select's clearing row, and the name with nothing chosen; `PillSelect.anyLabel`. |
-| `selectedLabel`    | `string`                                | no       | `'{count} selected'`        | The accessible name with more than three chosen; `PillSelect.selectedLabel`.             |
-| `moreLabel`        | `string`                                | no       | `'{count} more selected'`   | The `+N` pill's accessible name; `PillSelect.moreLabel`.                                 |
-| `hintCountLabel`   | `string`                                | no       | `'{count}'`                 | A hint card's count line; `PillSelect.hintCountLabel`.                                   |
-| `showRowHints`     | `boolean`                               | no       | `true`                      | Whether dropdown rows show option hints.                                                |
-| `hintOpenDelay`    | `number`                                | no       | the `Tooltip`'s, `700`      | How long a pill or row waits before its hint card opens, in ms.                          |
-| `hintFadeDuration` | `number`                                | no       | —                           | How long a hint card takes to fade in and out, in ms; none by default.                   |
+| Prop               | Type                              | Required | Default                    | Meaning                                                                                                      |
+| ------------------ | --------------------------------- | -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `options`          | `ReadonlyArray<PillSelectOption>` | yes      | —                          | The choices, in display order.                                                                               |
+| `modelValue`       | `ChoiceValue<string, TMultiple>`  | no       | `undefined` (uncontrolled) | The choice — the `v-model` target. A `string` or `null` single, a `ReadonlyArray<string>` when `isMultiple`. |
+| `defaultValue`     | `ChoiceValue<string, TMultiple>`  | no       | none                       | The initial choice when uncontrolled.                                                                        |
+| `isMultiple`       | `boolean & TMultiple`             | no       | `false`                    | Whether the select takes several values.                                                                     |
+| `placeholder`      | `string`                          | no       | the `label`                | The field's text while nothing is chosen.                                                                    |
+| `label`            | `string`                          | no       | the `placeholder`          | The control's name, the prefix of its accessible name.                                                       |
+| `isDisabled`       | `boolean`                         | no       | `false`                    | Whether the field neither opens nor changes.                                                                 |
+| `anyLabel`         | `string`                          | no       | `'Any'`                    | The single select's clearing row, and the name with nothing chosen; `PillSelect.anyLabel`.                   |
+| `selectedLabel`    | `string`                          | no       | `'{count} selected'`       | The accessible name with more than three chosen; `PillSelect.selectedLabel`.                                 |
+| `moreLabel`        | `string`                          | no       | `'{count} more selected'`  | The `+N` pill's accessible name; `PillSelect.moreLabel`.                                                     |
+| `hintCountLabel`   | `string`                          | no       | `'{count}'`                | A hint card's count line; `PillSelect.hintCountLabel`.                                                       |
+| `showRowHints`     | `boolean`                         | no       | `true`                     | Whether dropdown rows show option hints.                                                                     |
+| `hintOpenDelay`    | `number`                          | no       | the `Tooltip`'s, `700`     | How long a pill or row waits before its hint card opens, in ms.                                              |
+| `hintFadeDuration` | `number`                          | no       | —                          | How long a hint card takes to fade in and out, in ms; none by default.                                       |
 
 Types: `PillSelectOption` (`{ value, label, count?, icon?, hint? }`), `PillSelectOptionHint` (`{ description, imageSrc?, imageAlt? }`), `PillSelectProps`.
 
 ## Emits
 
-| Event               | Signature                                                              | Meaning                                                                                                |
-| ------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `update:modelValue` | `'update:modelValue': [value: string \| ReadonlyArray<string> \| null]` | Fires when the reader changes the choice — a value or `null` for a single select, the set when `isMultiple`. |
+| Event               | Signature                                                      | Meaning                                                                                                      |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `update:modelValue` | `'update:modelValue': [value: ChoiceValue<string, TMultiple>]` | Fires when the reader changes the choice — a value or `null` for a single select, the set when `isMultiple`. |
 
 ## Slots
 

@@ -29,7 +29,6 @@ import { RadioField } from '@src/presentation/forms/radioField';
 import { RadioGroup } from '@src/presentation/forms/radioGroup';
 import { RadioInput } from '@src/presentation/forms/radioInput';
 import { SearchInput } from '@src/presentation/forms/searchInput';
-import { SegmentedPicker } from '@src/presentation/forms/segmentedPicker';
 import {
   SelectPicker,
   SelectPickerContent,
@@ -232,7 +231,8 @@ const Cases: ReadonlyArray<TapCase> = [
   {
     name: 'ToggleGroup item (segmented)',
     render: () =>
-      h(SegmentedPicker as Component, {
+      h(ToggleGroup as Component, {
+        variant: 'segmented',
         'aria-label': 'View',
         defaultValue: 'a',
         options: [

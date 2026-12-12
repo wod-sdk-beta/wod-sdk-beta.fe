@@ -7,6 +7,32 @@ the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; 
 continues the same `0.0.y` sequence from `0.0.89`. React is parked and has a different public API; importing the Vue
 package is not a symbol-for-symbol package swap.
 
+## Next release — audit fixes: one picker payload, one Field (F2c)
+
+Measured against `0.0.94`. No import moves; `ChoiceValue` is a new type export of `presentation/forms`. Contracts:
+[ListboxPicker.spec.md](src/presentation/forms/listboxPicker/ListboxPicker.spec.md),
+[PillSelect.spec.md](src/presentation/forms/pillSelect/PillSelect.spec.md),
+[ToggleGroup.spec.md](src/presentation/forms/toggleGroup/ToggleGroup.spec.md),
+[ComboboxPicker.spec.md](src/presentation/forms/comboboxPicker/ComboboxPicker.spec.md),
+[CascaderPicker.spec.md](src/presentation/forms/cascaderPicker/CascaderPicker.spec.md),
+[TransferPicker.spec.md](src/presentation/forms/transferPicker/TransferPicker.spec.md),
+[SliderInput.spec.md](src/presentation/forms/sliderInput/SliderInput.spec.md).
+
+Breaks:
+
+| Was (`0.0.94`)                                                                                                                                                                   | Now                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ListboxPicker` bound `modelValue`, `defaultValue` and `update:modelValue` as `unknown`; an uncontrolled single list started at `undefined`; `isEqual` was `EqualityFn<unknown>` | The payload is `ChoiceValue<T, TMultiple>`: `T \| null` single, `ReadonlyArray<T>` with `is-multiple` (a typed `@update:model-value` handler that mutates the array errors; a `v-model` bound to a mutable `Ref<T[]>` still compiles, because vue-tsc does not check readonly on the `v-model` assignment; type the `Ref` as `ReadonlyArray<T>` to get the check, and copy the array before mutating it); the component is generic `<T, TMultiple>`, so a render function or `findComponent` call casts it (`ListboxPicker as Component`). An uncontrolled single list starts at `null`, and a `null` value chooses nothing (no row reads selected). `isEqual` is `EqualityFn<T>` |
+| `PillSelect` bound `string \| ReadonlyArray<string> \| null` in both modes                                                                                                       | The payload follows `isMultiple`: `string \| null` single, `ReadonlyArray<string>` with `is-multiple`; a typed `@update:model-value` handler of the other shape errors, and in multiple mode a `v-model` bound to a mutable `Ref<string[]>` still compiles, because vue-tsc does not check readonly on the `v-model` assignment (type the `Ref` as `ReadonlyArray<string>` to get the check, and copy the array before mutating it). A bare `is-multiple` still turns the mode on                                                                                                                                                                                                 |
+| `ToggleGroup` took `type="single"` or `type="multi"` (default single) and bound `T \| null \| ReadonlyArray<string>`                                                             | `type` is gone: delete `type="single"`, turn `type="multi"` into `is-multiple` (`:type="isSingle ? 'single' : 'multi'"` becomes `:is-multiple="!isSingle"`). The payload is `ChoiceValue<T, TMultiple>`: `T \| null` single, `ReadonlyArray<T>` multiple (it was `ReadonlyArray<string>`). In multiple mode a typed `@update:model-value` handler that mutates the array errors; a `v-model` bound to a mutable `Ref<string[]>` still compiles, because vue-tsc does not check readonly on the `v-model` assignment. Type the `Ref` as `ReadonlyArray<T>` to get the check, and copy the array before mutating it                                                                 |
+| `ToggleMode` (`ToggleMode.Single`, `ToggleMode.Multi`) was exported from `presentation/forms`                                                                                    | Removed; drop the import and the `:type` binding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `SegmentedPicker` (deprecated alias of `ToggleGroup variant="segmented"`) was exported from `presentation/forms`                                                                 | Removed; use `<ToggleGroup variant="segmented">` from the same barrel, then the `ToggleGroup` rows above                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `ComboboxPicker` bound `modelValue`, `defaultValue` and `update:modelValue` as `string`; clearing the box with Escape emitted `''`; the uncontrolled default was `''`            | The payload is `string \| null`: the uncontrolled default is `null`, clearing emits `null`, and a controlled `null` selects nothing. Compare the value with `null`, not `''`; widen a bound `Ref<string>` to `Ref<string \| null>`. `ComboboxPickerContextValue.value` and `setValue` take `string \| null`. The hidden `name` input still renders `''` for `null`                                                                                                                                                                                                                                                                                                                |
+| `CascaderPicker` emitted `update:modelValue` as a fresh `string[] \| null`                                                                                                       | It emits `ReadonlyArray<string> \| null` (the same array the picker holds, no copy): a typed `@update:model-value` handler that mutates it (`push`, `splice`) errors; a `v-model` bound to a mutable `Ref<string[]>` still compiles, because vue-tsc does not check readonly on the `v-model` assignment. Type the `Ref` as `ReadonlyArray<string> \| null` to get the check, and copy the path (`[...path]`) before mutating it                                                                                                                                                                                                                                                  |
+| `TransferPicker` emitted `update:modelValue` as a fresh `K[]`                                                                                                                    | It emits `ReadonlyArray<K>` (no copy): a typed `@update:model-value` handler that mutates it errors; a `v-model` bound to a mutable `Ref<K[]>` still compiles, because vue-tsc does not check readonly on the `v-model` assignment. Type the `Ref` as `ReadonlyArray<K>` to get the check, and copy the array before mutating it                                                                                                                                                                                                                                                                                                                                                  |
+| `isMultiple` on `ListboxPicker`, `PillSelect` and `ToggleGroup`                                                                                                                  | It is fixed for the component's lifetime; a runtime switch is unspecified. To switch, change the component's `key` so it remounts. A non-literal `:is-multiple="flag"` (type `boolean`) types the payload as the union `T \| null \| ReadonlyArray<T>`, so the handler narrows it                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `SliderInput` took and emitted `string` (`modelValue` and `defaultValue` were `string \| number`; the event carried `String(value)`)                                             | The payload is a `number`: `modelValue`, `defaultValue` and `update:modelValue` are `number`, the uncontrolled default is `defaultValue` else `Number(min ?? 0)`. Drop the `Number(…)` / `String(…)` around its `v-model` or handler; `min` and `max` stay `string \| number`                                                                                                                                                                                                                                                                                                                                                                                                     |
+
 ## Next release — audit fixes: display, overlays and actions
 
 Measured against `0.0.93`. No import moves. Contracts: [TourPopover.spec.md](src/presentation/overlays/tourPopover/TourPopover.spec.md).
@@ -885,117 +911,117 @@ their own rendered checks.
 Both the public name and group may change. Named compound subparts follow their renamed root;
 native HTML tags, ARIA strings and independent domain enums keep their platform/domain spelling.
 
-| Previous group/name            | Current group/name                 |
-| ------------------------------ | ---------------------------------- |
-| `forms/InputAddon`             | `layout/InputAddonLayout`          |
-| `forms/AddressForm`            | `forms/AddressEditor`              |
-| `forms/FileUpload`             | `forms/FileUploadPicker`           |
-| `forms/Legend`                 | `display/LegendText`               |
-| `forms/Calendar`               | `forms/CalendarPicker`             |
-| `forms/Radio`                  | `forms/RadioInput`                 |
-| `forms/ChatComposer`           | `forms/ChatComposerInput`          |
-| `forms/LabeledInput`           | `forms/LabeledField`               |
-| `forms/FormErrorMessage`       | `feedback/FieldErrorCallout`       |
-| `forms/Wizard`                 | `forms/WizardForm`                 |
-| `forms/Listbox`                | `forms/ListboxPicker`              |
-| `forms/Checkbox`               | `forms/CheckboxInput`              |
-| `forms/Label`                  | `display/LabelText`                |
-| `forms/Slider`                 | `forms/SliderInput`                |
-| `forms/Stepper`                | `display/StepperGroup`             |
-| `forms/Combobox`               | `forms/ComboboxPicker`             |
-| `forms/RangeCalendar`          | `forms/RangeCalendarPicker`        |
-| `forms/ColorWheel`             | `forms/ColorWheelInput`            |
-| `forms/Editable`               | `forms/EditableInput`              |
-| `forms/ColorSwatch`            | `display/ColorSwatchPreview`       |
-| `forms/FormHelperText`         | `display/FieldHelperText`          |
-| `forms/PasswordStrength`       | `feedback/PasswordStrengthCallout` |
-| `forms/Fieldset`               | `layout/FieldsetLayout`            |
-| `forms/Switch`                 | `forms/SwitchInput`                |
-| `forms/Knob`                   | `forms/KnobInput`                  |
-| `forms/Select`                 | `forms/SelectPicker`               |
-| `forms/CharacterCount`         | `feedback/CharacterCountCallout`   |
-| `forms/MultiSelect`            | `forms/MultiSelectPicker`          |
-| `forms/ColorSlider`            | `forms/ColorSliderInput`           |
-| `forms/EmojiSizeControl`       | `forms/EmojiSizePicker`            |
-| `forms/InputGroup`             | `layout/InputGroup`                |
-| `overlays/Backdrop`            | `overlays/BackdropOverlay`         |
-| `layout/Cluster`               | `layout/ClusterLayout`             |
-| `layout/Box`                   | `layout/BoxLayout`                 |
-| `layout/TwoColumn`             | `layout/TwoColumnLayout`           |
-| `layout/Center`                | `layout/CenterLayout`              |
-| `layout/AspectRatio`           | `layout/AspectRatioLayout`         |
-| `layout/ControlGroup`          | `forms/ControlGroupField`          |
-| `layout/Surface`               | `layout/SurfaceLayout`             |
-| `layout/Frame`                 | `layout/FrameLayout`               |
-| `layout/Spacer`                | `layout/SpacerLayout`              |
-| `layout/HStack`                | `layout/HStackLayout`              |
-| `layout/Inline`                | `layout/InlineLayout`              |
-| `layout/Container`             | `layout/ContainerLayout`           |
-| `layout/ResizablePanels`       | `layout/ResizablePanelsLayout`     |
-| `layout/Divider`               | `layout/DividerLayout`             |
-| `layout/Stack`                 | `layout/StackLayout`               |
-| `layout/Overlay`               | `layout/AnchorLayout`              |
-| `layout/Flex`                  | `layout/FlexLayout`                |
-| `layout/PullToRefresh`         | `layout/PullToRefreshLayout`       |
-| `layout/VStack`                | `layout/VStackLayout`              |
-| `feedback/Skeleton`            | `feedback/SkeletonState`           |
-| `feedback/NotificationCenter`  | `display/NotificationCenterGroup`  |
-| `feedback/Tour`                | `overlays/TourPopover`             |
-| `feedback/OnboardingChecklist` | `display/OnboardingChecklistCard`  |
-| `feedback/ProgressSteps`       | `feedback/ProgressStepsIndicator`  |
-| `feedback/LiveCursor`          | `feedback/LiveCursorIndicator`     |
-| `feedback/ProgressCircle`      | `feedback/ProgressCircleIndicator` |
-| `actions/ToggleButtonGroup`    | `forms/ToggleGroup`                |
-| `actions/OptionTileGroup`      | `forms/OptionTileGroupField`       |
-| `actions/Fab`                  | `actions/FabButton`                |
-| `actions/ToggleButton`         | `forms/ToggleInput`                |
-| `actions/OptionTile`           | `forms/OptionTilePicker`           |
-| `actions/SpeedDial`            | `actions/SpeedDialGroup`           |
-| `actions/Link`                 | `nav/LinkItem`                     |
-| `actions/SegmentedControl`     | `forms/SegmentedPicker`            |
-| `display/DataGrid`             | `forms/DataGridEditor`             |
-| `display/ScrollReveal`         | `display/ScrollRevealGroup`        |
-| `display/Tabs`                 | `display/TabsGroup`                |
-| `display/KeyboardShortcut`     | `display/KeyboardShortcutText`     |
-| `display/Kbd`                  | `display/KbdText`                  |
-| `display/Tree`                 | `display/TreeViewer`               |
-| `display/NotificationDot`      | `display/NotificationIndicator`    |
-| `display/MessageList`          | `display/MessageGroup`             |
-| `display/Tooltip`              | `overlays/Tooltip`                 |
-| `display/ChatBubble`           | `display/ChatBubbleCard`           |
-| `display/SectionHeader`        | `display/SectionHeading`           |
-| `display/Highlight`            | `display/HighlightText`            |
-| `display/Quote`                | `display/QuoteText`                |
-| `display/MetricChip`           | `display/MetricBadge`              |
-| `display/Accordion`            | `display/AccordionGroup`           |
-| `display/AnnotationMarker`     | `display/AnnotationBadge`          |
-| `display/Separator`            | `layout/SeparatorLayout`           |
-| `display/ActivityFeed`         | `display/ActivityTimeline`         |
-| `display/DescriptionList`      | `display/DescriptionGroup`         |
-| `display/Mark`                 | `display/MarkText`                 |
-| `display/Code`                 | `display/CodeText`                 |
-| `display/Snippet`              | `display/SnippetText`              |
-| `display/NodeEditor`           | `forms/NodeEditor`                 |
-| `display/Marquee`              | `display/MarqueeGroup`             |
-| `display/Image`                | `display/ImagePreview`             |
-| `display/Gantt`                | `display/GanttTimeline`            |
-| `display/CountUp`              | `display/CountUpText`              |
-| `display/Stat`                 | `display/StatCard`                 |
-| `display/AnimatedNumber`       | `display/AnimatedNumberText`       |
-| `display/Confetti`             | `display/ConfettiOverlay`          |
-| `display/Collapsible`          | `display/CollapsibleGroup`         |
-| `display/List`                 | `display/ListGroup`                |
-| `display/CommentThread`        | `display/CommentThreadGroup`       |
-| `display/MetaInline`           | `display/MetaInlineText`           |
-| `display/Eyebrow`              | `display/EyebrowText`              |
-| `display/Typewriter`           | `display/TypewriterText`           |
-| `display/AudioWaveform`        | `display/AudioWaveformPreview`     |
-| `display/HeatmapCalendar`      | `display/HeatmapCalendarGrid`      |
-| `display/Tilt`                 | `layout/TiltLayout`                |
-| `display/SwipeActions`         | `layout/SwipeActionsLayout`        |
-| `display/EventCalendar`        | `display/EventCalendarViewer`      |
-| `display/Sortable`             | `forms/SortableGroup`              |
-| `nav/CommandPalette`           | `overlays/CommandPaletteModal`     |
+| Previous group/name            | Current group/name                          |
+| ------------------------------ | ------------------------------------------- |
+| `forms/InputAddon`             | `layout/InputAddonLayout`                   |
+| `forms/AddressForm`            | `forms/AddressEditor`                       |
+| `forms/FileUpload`             | `forms/FileUploadPicker`                    |
+| `forms/Legend`                 | `display/LegendText`                        |
+| `forms/Calendar`               | `forms/CalendarPicker`                      |
+| `forms/Radio`                  | `forms/RadioInput`                          |
+| `forms/ChatComposer`           | `forms/ChatComposerInput`                   |
+| `forms/LabeledInput`           | `forms/LabeledField`                        |
+| `forms/FormErrorMessage`       | `feedback/FieldErrorCallout`                |
+| `forms/Wizard`                 | `forms/WizardForm`                          |
+| `forms/Listbox`                | `forms/ListboxPicker`                       |
+| `forms/Checkbox`               | `forms/CheckboxInput`                       |
+| `forms/Label`                  | `display/LabelText`                         |
+| `forms/Slider`                 | `forms/SliderInput`                         |
+| `forms/Stepper`                | `display/StepperGroup`                      |
+| `forms/Combobox`               | `forms/ComboboxPicker`                      |
+| `forms/RangeCalendar`          | `forms/RangeCalendarPicker`                 |
+| `forms/ColorWheel`             | `forms/ColorWheelInput`                     |
+| `forms/Editable`               | `forms/EditableInput`                       |
+| `forms/ColorSwatch`            | `display/ColorSwatchPreview`                |
+| `forms/FormHelperText`         | `display/FieldHelperText`                   |
+| `forms/PasswordStrength`       | `feedback/PasswordStrengthCallout`          |
+| `forms/Fieldset`               | `layout/FieldsetLayout`                     |
+| `forms/Switch`                 | `forms/SwitchInput`                         |
+| `forms/Knob`                   | `forms/KnobInput`                           |
+| `forms/Select`                 | `forms/SelectPicker`                        |
+| `forms/CharacterCount`         | `feedback/CharacterCountCallout`            |
+| `forms/MultiSelect`            | `forms/MultiSelectPicker`                   |
+| `forms/ColorSlider`            | `forms/ColorSliderInput`                    |
+| `forms/EmojiSizeControl`       | `forms/EmojiSizePicker`                     |
+| `forms/InputGroup`             | `layout/InputGroup`                         |
+| `overlays/Backdrop`            | `overlays/BackdropOverlay`                  |
+| `layout/Cluster`               | `layout/ClusterLayout`                      |
+| `layout/Box`                   | `layout/BoxLayout`                          |
+| `layout/TwoColumn`             | `layout/TwoColumnLayout`                    |
+| `layout/Center`                | `layout/CenterLayout`                       |
+| `layout/AspectRatio`           | `layout/AspectRatioLayout`                  |
+| `layout/ControlGroup`          | `forms/ControlGroupField`                   |
+| `layout/Surface`               | `layout/SurfaceLayout`                      |
+| `layout/Frame`                 | `layout/FrameLayout`                        |
+| `layout/Spacer`                | `layout/SpacerLayout`                       |
+| `layout/HStack`                | `layout/HStackLayout`                       |
+| `layout/Inline`                | `layout/InlineLayout`                       |
+| `layout/Container`             | `layout/ContainerLayout`                    |
+| `layout/ResizablePanels`       | `layout/ResizablePanelsLayout`              |
+| `layout/Divider`               | `layout/DividerLayout`                      |
+| `layout/Stack`                 | `layout/StackLayout`                        |
+| `layout/Overlay`               | `layout/AnchorLayout`                       |
+| `layout/Flex`                  | `layout/FlexLayout`                         |
+| `layout/PullToRefresh`         | `layout/PullToRefreshLayout`                |
+| `layout/VStack`                | `layout/VStackLayout`                       |
+| `feedback/Skeleton`            | `feedback/SkeletonState`                    |
+| `feedback/NotificationCenter`  | `display/NotificationCenterGroup`           |
+| `feedback/Tour`                | `overlays/TourPopover`                      |
+| `feedback/OnboardingChecklist` | `display/OnboardingChecklistCard`           |
+| `feedback/ProgressSteps`       | `feedback/ProgressStepsIndicator`           |
+| `feedback/LiveCursor`          | `feedback/LiveCursorIndicator`              |
+| `feedback/ProgressCircle`      | `feedback/ProgressCircleIndicator`          |
+| `actions/ToggleButtonGroup`    | `forms/ToggleGroup`                         |
+| `actions/OptionTileGroup`      | `forms/OptionTileGroupField`                |
+| `actions/Fab`                  | `actions/FabButton`                         |
+| `actions/ToggleButton`         | `forms/ToggleInput`                         |
+| `actions/OptionTile`           | `forms/OptionTilePicker`                    |
+| `actions/SpeedDial`            | `actions/SpeedDialGroup`                    |
+| `actions/Link`                 | `nav/LinkItem`                              |
+| `actions/SegmentedControl`     | `forms/ToggleGroup` (`variant="segmented"`) |
+| `display/DataGrid`             | `forms/DataGridEditor`                      |
+| `display/ScrollReveal`         | `display/ScrollRevealGroup`                 |
+| `display/Tabs`                 | `display/TabsGroup`                         |
+| `display/KeyboardShortcut`     | `display/KeyboardShortcutText`              |
+| `display/Kbd`                  | `display/KbdText`                           |
+| `display/Tree`                 | `display/TreeViewer`                        |
+| `display/NotificationDot`      | `display/NotificationIndicator`             |
+| `display/MessageList`          | `display/MessageGroup`                      |
+| `display/Tooltip`              | `overlays/Tooltip`                          |
+| `display/ChatBubble`           | `display/ChatBubbleCard`                    |
+| `display/SectionHeader`        | `display/SectionHeading`                    |
+| `display/Highlight`            | `display/HighlightText`                     |
+| `display/Quote`                | `display/QuoteText`                         |
+| `display/MetricChip`           | `display/MetricBadge`                       |
+| `display/Accordion`            | `display/AccordionGroup`                    |
+| `display/AnnotationMarker`     | `display/AnnotationBadge`                   |
+| `display/Separator`            | `layout/SeparatorLayout`                    |
+| `display/ActivityFeed`         | `display/ActivityTimeline`                  |
+| `display/DescriptionList`      | `display/DescriptionGroup`                  |
+| `display/Mark`                 | `display/MarkText`                          |
+| `display/Code`                 | `display/CodeText`                          |
+| `display/Snippet`              | `display/SnippetText`                       |
+| `display/NodeEditor`           | `forms/NodeEditor`                          |
+| `display/Marquee`              | `display/MarqueeGroup`                      |
+| `display/Image`                | `display/ImagePreview`                      |
+| `display/Gantt`                | `display/GanttTimeline`                     |
+| `display/CountUp`              | `display/CountUpText`                       |
+| `display/Stat`                 | `display/StatCard`                          |
+| `display/AnimatedNumber`       | `display/AnimatedNumberText`                |
+| `display/Confetti`             | `display/ConfettiOverlay`                   |
+| `display/Collapsible`          | `display/CollapsibleGroup`                  |
+| `display/List`                 | `display/ListGroup`                         |
+| `display/CommentThread`        | `display/CommentThreadGroup`                |
+| `display/MetaInline`           | `display/MetaInlineText`                    |
+| `display/Eyebrow`              | `display/EyebrowText`                       |
+| `display/Typewriter`           | `display/TypewriterText`                    |
+| `display/AudioWaveform`        | `display/AudioWaveformPreview`              |
+| `display/HeatmapCalendar`      | `display/HeatmapCalendarGrid`               |
+| `display/Tilt`                 | `layout/TiltLayout`                         |
+| `display/SwipeActions`         | `layout/SwipeActionsLayout`                 |
+| `display/EventCalendar`        | `display/EventCalendarViewer`               |
+| `display/Sortable`             | `forms/SortableGroup`                       |
+| `nav/CommandPalette`           | `overlays/CommandPaletteModal`              |
 
 ## Core optimization corrections
 

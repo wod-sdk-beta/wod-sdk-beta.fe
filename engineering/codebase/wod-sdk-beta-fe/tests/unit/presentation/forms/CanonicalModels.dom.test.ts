@@ -126,8 +126,11 @@ it('emits a selected key once rather than also emitting an option-shaped model u
   });
   mounted.push(wrapper);
   await nextTick();
-  await wrapper.getComponent(forms.ListboxPicker).get('[role=option]').trigger('click');
-  expect(wrapper.getComponent(forms.ListboxPicker).emitted('update:modelValue')).toEqual([['b']]);
+  await wrapper
+    .getComponent(forms.ListboxPicker as Component)
+    .get('[role=option]')
+    .trigger('click');
+  expect(wrapper.getComponent(forms.ListboxPicker as Component).emitted('update:modelValue')).toEqual([['b']]);
   expect(wrapper.emitted('update:modelValue')).toEqual([['b']]);
   expect(wrapper.emitted('value-change')).toBeUndefined();
 });

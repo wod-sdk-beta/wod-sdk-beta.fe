@@ -36,7 +36,7 @@ Public import: `import { CascaderPicker, type CascaderOption } from '@wod-sdk-be
 
 | Event | Signature | Meaning |
 |---|---|---|
-| `update:modelValue` | `'update:modelValue': [path: string[] \| null];` | Fires when the reader picks a leaf. |
+| `update:modelValue` | `'update:modelValue': [path: ReadonlyArray<string> \| null];` | Fires when the reader picks a leaf; the path is read-only (copy it before mutating). |
 
 ## Slots
 

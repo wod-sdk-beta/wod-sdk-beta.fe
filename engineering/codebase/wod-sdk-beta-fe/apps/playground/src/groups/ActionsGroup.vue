@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-  ToggleInput,
-  ToggleGroup,
-  OptionTilePicker,
-  OptionTileGroupField,
-  SegmentedPicker,
-} from '@wod-sdk-beta/fe/presentation/forms';
+import { ToggleInput, ToggleGroup, OptionTilePicker, OptionTileGroupField } from '@wod-sdk-beta/fe/presentation/forms';
 import { LinkItem } from '@wod-sdk-beta/fe/presentation/nav';
 import { ref } from 'vue';
 import * as actions from '@wod-sdk-beta/fe/presentation/actions';
@@ -39,7 +33,6 @@ const covered = [
   'ToggleGroup',
   'OptionTilePicker',
   'OptionTileGroupField',
-  'SegmentedPicker',
   'FabButton',
   'CopyButton',
   'DisclosureButton',
@@ -77,7 +70,6 @@ const ALIGNMENTS = [
 const pressed = ref(false);
 const align = ref('center');
 const toggleValue = ref<string[]>(['bold']);
-const segment = ref('week');
 const tile = ref('b');
 </script>
 
@@ -221,8 +213,8 @@ const tile = ref('b');
             v-for="v in ['default', 'segmented', 'pill']"
             :key="v"
             :model-value="toggleValue"
-            type="multi"
-            @update:modelValue="(v) => (toggleValue = v as string[])"
+            is-multiple
+            @update:modelValue="(v) => (toggleValue = [...v])"
             :variant="v as never"
           >
             <ToggleInput value="bold">B</ToggleInput>
@@ -270,15 +262,6 @@ const tile = ref('b');
           </ToggleGroup>
         </div>
         <p class="mt-2 text-xs text-subtle-foreground">value = {{ align }}</p>
-      </Demo>
-
-      <Demo name="SegmentedPicker" note="single-select ToggleGroup preset">
-        <SegmentedPicker :model-value="segment" @update:modelValue="(v) => (segment = v as string)">
-          <ToggleInput value="day">Day</ToggleInput>
-          <ToggleInput value="week">Week</ToggleInput>
-          <ToggleInput value="month">Month</ToggleInput>
-        </SegmentedPicker>
-        <p class="mt-1 text-xs text-subtle-foreground">value = {{ segment }}</p>
       </Demo>
 
       <Demo name="OptionTilePicker / OptionTileGroupField" note="icon-only tiles; `selected` is consumer-owned">

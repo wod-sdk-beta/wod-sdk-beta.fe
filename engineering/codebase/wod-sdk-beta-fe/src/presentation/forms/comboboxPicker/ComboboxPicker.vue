@@ -1,10 +1,10 @@
 <script lang="ts">
 export interface ComboboxPickerProps {
-  /** The selected value, controlled. The `v-model` binding target. */
-  readonly modelValue?: string;
+  /** The selected value, controlled. The `v-model` binding target; `null` selects nothing. */
+  readonly modelValue?: string | null;
 
-  /** The initial selected value when uncontrolled. */
-  readonly defaultValue?: string;
+  /** The initial selected value when uncontrolled; `null` selects nothing. */
+  readonly defaultValue?: string | null;
 
   /** The typed text, controlled. The `v-model:input-value` binding target. */
   readonly inputValue?: string;
@@ -72,8 +72,8 @@ const props = withDefaults(defineProps<ComboboxPickerProps>(), {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader commits an option by click or Enter — the `v-model` half. */
-  'update:modelValue': [value: string];
+  /** Fires when the reader commits an option, or clears the box with Escape (`null`) — the `v-model` half. */
+  'update:modelValue': [value: string | null];
   /** Fires when the reader types in the box, or a pick refills it — the `v-model:input-value` half. */
   'update:inputValue': [input: string];
   /** Fires when the reader opens or dismisses the option panel — the `v-model:open` half. */
@@ -94,9 +94,9 @@ const openCtl = useControlled<boolean>({
   },
 });
 
-const valueCtl = useControlled<string>({
+const valueCtl = useControlled<string | null>({
   controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? '',
+  default: () => props.defaultValue ?? null,
   onChange: (next) => {
     emit('update:modelValue', next);
   },
@@ -212,7 +212,7 @@ provide<ComboboxPickerContextValue>(comboboxContextKey, {
   selectItem,
 });
 
-const selected = computed(() => valueCtl.value.value);
+const selected = computed(() => valueCtl.value.value ?? '');
 
 const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
 const formResetRevision = useNativeFormReset(formResetAnchor, () => {

@@ -34,7 +34,7 @@ Public import: `import { TransferPicker, type TransferOption } from '@wod-sdk-be
 
 | Event | Signature | Meaning |
 |---|---|---|
-| `update:modelValue` | `'update:modelValue': [keys: K[]];` | Fires when the reader moves options across. |
+| `update:modelValue` | `'update:modelValue': [keys: ReadonlyArray<K>];` | Fires when the reader moves options across; the keys are read-only (copy them before mutating). |
 
 ## Slots
 

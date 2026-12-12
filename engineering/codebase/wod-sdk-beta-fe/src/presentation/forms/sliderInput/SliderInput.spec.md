@@ -12,14 +12,15 @@ Public import: `import { SliderInput } from '@wod-sdk-beta/fe/presentation/forms
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The payload is a `number`, read with `valueAsNumber`; the uncontrolled default is `defaultValue` else `Number(min ?? 0)`. `min` and `max` stay `string | number`.
 
 ## Props
 
 | Prop           | Type               | Required | Default        | Meaning                                                                        |
 | -------------- | ------------------ | -------- | -------------- | ------------------------------------------------------------------------------ |
 | `size`         | `Size`             | no       | `SizeValue.Md` | The control size.                                                              |
-| `modelValue`   | `string \| number` | no       | —              | The value, controlled. The `v-model` binding target.                           |
-| `defaultValue` | `string \| number` | no       | —              | The initial value when uncontrolled.                                           |
+| `modelValue`   | `number`           | no       | —              | The value, controlled. The `v-model` binding target.                           |
+| `defaultValue` | `number`           | no       | `Number(min)`  | The initial value when uncontrolled.                                           |
 | `min`          | `string \| number` | no       | `0`            | The lower bound. Default 0.                                                    |
 | `max`          | `string \| number` | no       | `100`          | The upper bound. Default 100.                                                  |
 | `id`           | `string`           | no       | —              | The control's id. Auto-filled from `FormControl` context when omitted.         |
@@ -32,7 +33,7 @@ Public import: `import { SliderInput } from '@wod-sdk-beta/fe/presentation/forms
 
 | Event               | Signature                               | Meaning                                                                                  |
 | ------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: string];` | Fires when the reader drags the thumb or arrows it along the track — the `v-model` half. |
+| `update:modelValue` | `'update:modelValue': [value: number];` | Fires when the reader drags the thumb or arrows it along the track — the `v-model` half. |
 
 ## Slots
 
@@ -45,6 +46,7 @@ None declared.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Payload: [ChoiceValue.dom.test.ts](../../../../tests/unit/presentation/forms/ChoiceValue.dom.test.ts) (`SliderInput emits a number`) and the type fixture [ChoiceContract.vue](../../../../tests/types/ChoiceContract.vue).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees

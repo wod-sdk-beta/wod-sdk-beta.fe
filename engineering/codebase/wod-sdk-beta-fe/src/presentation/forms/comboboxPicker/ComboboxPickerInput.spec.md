@@ -11,13 +11,14 @@ Public import: `import { ComboboxPickerInput } from '@wod-sdk-beta/fe/presentati
 - Mount within the owner supplying `useComboboxContext`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 - Under a coarse pointer the input is at least 44px high (the shared input floor).
+- Escape with the panel closed and text in the box clears the text and the owner's value to `null` (`ctx.setValue(null)`), never `''`.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `size` | `InputSize` | no | — | The control size. |
-| `state` | `InputState` | no | — | The validity surface. |
+| Prop    | Type         | Required | Default | Meaning               |
+| ------- | ------------ | -------- | ------- | --------------------- |
+| `size`  | `InputSize`  | no       | —       | The control size.     |
+| `state` | `InputState` | no       | —       | The validity surface. |
 
 ## Emits
 

@@ -258,7 +258,7 @@ const tags = ref(['vue', 'tailwind']);
 const selected = ref<string | null>('b');
 const multi = ref<string[]>(['a']);
 const multiMany = ref<string[]>(GREEK.map((o) => o.value));
-const combo = ref('');
+const combo = ref<string | null>(null);
 const comboQuery = ref('');
 const plan = ref('pro');
 const masked = ref('');
@@ -347,7 +347,7 @@ const PERMISSIONS = [
   { key: 'billing.manage', label: 'Manage billing', isDisabled: true },
   { key: 'team.invite', label: 'Invite members' },
 ];
-const granted = ref<string[]>(['codes.read']);
+const granted = ref<ReadonlyArray<string>>(['codes.read']);
 /** The folder tree the tree-select demo picks from. */
 const FOLDERS = [
   {
@@ -382,7 +382,7 @@ const REGIONS = [
   { value: 'kz', label: 'Kazakhstan', children: [{ value: 'almaty', label: 'Almaty' }] },
   { value: 'other', label: 'Somewhere else' },
 ];
-const region = ref<string[] | null>(null);
+const region = ref<ReadonlyArray<string> | null>(null);
 /** An inline SVG "photo", so the crop demo needs no network. */
 const CROP_PHOTO = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640">' +

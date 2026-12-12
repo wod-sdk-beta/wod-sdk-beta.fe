@@ -23,7 +23,7 @@ it('removes replaced option keys from search and closed-trigger navigation', asy
       setup: () => () =>
         h(SelectPicker as Component, {}, () => [
           h(Probe),
-          h(ListboxPicker, {}, () =>
+          h(ListboxPicker as Component, {}, () =>
             visible.value ? h(SelectPickerItem, { itemKey: key.value, label: key.value }) : null,
           ),
         ]),

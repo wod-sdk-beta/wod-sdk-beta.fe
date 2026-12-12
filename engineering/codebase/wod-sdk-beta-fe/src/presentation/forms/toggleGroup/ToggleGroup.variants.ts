@@ -18,16 +18,6 @@ export const ToggleGroupVariant = {
 
 export type ToggleGroupVariant = (typeof ToggleGroupVariant)[keyof typeof ToggleGroupVariant];
 
-/** Defines the ToggleGroup selection cardinality (the `type` discriminant). */
-export const ToggleMode = {
-  /** Refers to at-most-one active item; toggling the active one clears it. */
-  Single: 'single',
-  /** Refers to any number of independently-active items. */
-  Multi: 'multi',
-} as const;
-
-export type ToggleMode = (typeof ToggleMode)[keyof typeof ToggleMode];
-
 /** Defines the ARIA role wiring for the group and its items. */
 export const ToggleItemRole = {
   /** Refers to the default `role="group"` of independent toggle buttons. */

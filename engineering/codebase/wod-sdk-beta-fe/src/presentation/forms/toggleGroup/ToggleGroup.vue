@@ -3,7 +3,8 @@ import type { HTMLAttributes } from 'vue';
 import type { IconAdapter } from '../../../foundation/icons';
 import type { ColorTone, Orientation } from '../../../foundation/styles';
 import type { ToggleInputVariant } from '../toggleInput';
-import type { ToggleGroupVariant, ToggleItemRole, ToggleMode } from './ToggleGroup.variants';
+import type { ChoiceValue } from '../ChoiceValue';
+import type { ToggleGroupVariant, ToggleItemRole } from './ToggleGroup.variants';
 
 /** Defines one item the `options` prop renders as a `ToggleGroupItem`. */
 export interface ToggleGroupOption {
@@ -24,31 +25,21 @@ export interface ToggleGroupOption {
 }
 
 /**
- * Props for the group, generic over the value type `T`.
- *
- * `T` defaults to `string`, so untyped usage keeps the historical `string | null`
- * shape. Pass a string-literal union or string enum
- * (`<ToggleGroup<GradientType> …>`) to have `modelValue` / `@update:modelValue` emit
- * that narrowed type instead — no cast needed at the call site.
- *
- * Divergence from the React original: there, `type` discriminated a `SingleProps<T>`
- * / `MultiProps` union, so single mode saw `T | null` and multi mode `readonly
- * string[]`. Vue's prop compiler flattens a union type into one merged prop set, so
- * `modelValue` / `defaultValue` carry both shapes and the mode still decides which is
- * live at runtime.
+ * Props for the group, generic over the value type `T` and the mode `TMultiple`: the payload is a
+ * `ChoiceValue<T, TMultiple>`, `T | null` until `isMultiple` turns it into `ReadonlyArray<T>`.
  */
-export interface ToggleGroupProps<T extends string = string> extends /* @vue-ignore */ Omit<
-  HTMLAttributes,
-  'defaultValue' | 'onChange'
-> {
-  /** The selection cardinality — `Single` for at-most-one, `Multi` for any number. */
-  readonly type?: ToggleMode;
+export interface ToggleGroupProps<
+  T extends string = string,
+  TMultiple extends boolean = false,
+> extends /* @vue-ignore */ Omit<HTMLAttributes, 'defaultValue' | 'onChange'> {
+  /** The multi-select state — the value becomes an array and each press toggles its item. Default at-most-one. */
+  readonly isMultiple?: boolean & TMultiple;
 
-  /** The controlled value — `T | null` in single mode, a string array in multi mode. */
-  readonly modelValue?: T | null | ReadonlyArray<string>;
+  /** The controlled value — `T | null` in single mode, `ReadonlyArray<T>` in multiple mode. */
+  readonly modelValue?: ChoiceValue<T, TMultiple>;
 
   /** The uncontrolled initial value. Ignored once `modelValue` is set. */
-  readonly defaultValue?: T | null | ReadonlyArray<string>;
+  readonly defaultValue?: ChoiceValue<T, TMultiple>;
 
   /** The layout axis of the button row/column. @default Orientation.Horizontal */
   readonly orientation?: Orientation;
@@ -97,7 +88,7 @@ export interface ToggleGroupProps<T extends string = string> extends /* @vue-ign
 }
 </script>
 
-<script setup lang="ts" generic="T extends string = string">
+<script setup lang="ts" generic="T extends string = string, TMultiple extends boolean = false">
 import { useFieldWiring } from '../UseFieldWiring';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, provide, useAttrs, useTemplateRef } from 'vue';
@@ -110,7 +101,6 @@ import ToggleGroupItem from './ToggleGroupItem.vue';
 import {
   ToggleGroupVariant as ToggleGroupVariantValue,
   ToggleItemRole as ToggleItemRoleValue,
-  ToggleMode as ToggleModeValue,
 } from './ToggleGroup.variants';
 
 /* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
@@ -118,13 +108,12 @@ import {
 /** Renders a row of toggle buttons sharing one selection — at most one active, or any number. */
 defineOptions({ name: 'ToggleGroup', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ToggleGroupProps<T>>(), {
+const props = withDefaults(defineProps<ToggleGroupProps<T, TMultiple>>(), {
   orientation: OrientationValue.Horizontal,
   isAttached: true,
   variant: ToggleGroupVariantValue.Default,
   itemRole: ToggleItemRoleValue.Group,
   equalWidth: false,
-  type: undefined,
   modelValue: undefined,
   defaultValue: undefined,
   isSkeleton: undefined,
@@ -138,8 +127,8 @@ const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
 
 const emit = defineEmits<{
-  /** Fires when the reader changes the selection — `T | null` in single mode, the array in multi mode. */
-  'update:modelValue': [value: T | null | ReadonlyArray<string>];
+  /** Fires when the reader changes the selection — `T | null` in single mode, the array in multiple mode. */
+  'update:modelValue': [value: ChoiceValue<T, TMultiple>];
 }>();
 
 defineSlots<{
@@ -151,7 +140,6 @@ const attrs = useAttrs();
 /* The root names the group by the field's label; its items take no field wiring of their own. */
 const wiring = useFieldWiring();
 
-const mode = computed(() => (props.type === ToggleModeValue.Multi ? ToggleModeValue.Multi : ToggleModeValue.Single));
 const isSegmented = computed(() => props.variant === ToggleGroupVariantValue.Segmented);
 const isPill = computed(() => props.variant === ToggleGroupVariantValue.Pill);
 const isTablist = computed(() => props.itemRole === ToggleItemRoleValue.Tab);
@@ -161,43 +149,38 @@ const isHorizontal = computed(() => props.orientation === OrientationValue.Horiz
 const attached = computed(() => (isPill.value ? false : isSegmented.value || props.isAttached));
 
 const singleCtl = useControlled<string | null>({
-  controlled: () =>
-    mode.value === ToggleModeValue.Single ? (props.modelValue as string | null | undefined) : undefined,
-  default: props.type !== ToggleModeValue.Multi ? ((props.defaultValue as string | null | undefined) ?? null) : null,
+  controlled: () => (props.isMultiple ? undefined : (props.modelValue as string | null | undefined)),
+  default: props.isMultiple ? null : ((props.defaultValue as string | null | undefined) ?? null),
   onChange: (next) => {
-    if (mode.value === ToggleModeValue.Single) emit('update:modelValue', next as T | null);
+    if (!props.isMultiple) emit('update:modelValue', next as ChoiceValue<T, TMultiple>);
   },
 });
 const { value: singleValue, setValue: setSingleValue } = singleCtl;
 
 const multiCtl = useControlled<ReadonlyArray<string>>({
-  controlled: () =>
-    mode.value === ToggleModeValue.Multi ? (props.modelValue as ReadonlyArray<string> | undefined) : undefined,
-  default:
-    props.type === ToggleModeValue.Multi ? ((props.defaultValue as ReadonlyArray<string> | undefined) ?? []) : [],
+  controlled: () => (props.isMultiple ? (props.modelValue as ReadonlyArray<string> | undefined) : undefined),
+  default: props.isMultiple ? ((props.defaultValue as ReadonlyArray<string> | undefined) ?? []) : [],
   onChange: (next) => {
-    if (mode.value === ToggleModeValue.Multi) emit('update:modelValue', next);
+    if (props.isMultiple) emit('update:modelValue', next as ChoiceValue<T, TMultiple>);
   },
 });
 const { value: multiValue, setValue: setMultiValue } = multiCtl;
 
 function isPressed(childValue: string | undefined): boolean {
   if (childValue === undefined) return false;
-  return mode.value === ToggleModeValue.Single
-    ? singleValue.value === childValue
-    : multiValue.value.includes(childValue);
+  return props.isMultiple ? multiValue.value.includes(childValue) : singleValue.value === childValue;
 }
 
 function togglePressed(childValue: string | undefined): void {
   if (childValue === undefined) return;
-  if (mode.value === ToggleModeValue.Single) {
-    setSingleValue(singleValue.value === childValue ? null : childValue);
-  } else {
+  if (props.isMultiple) {
     setMultiValue(
       multiValue.value.includes(childValue)
         ? multiValue.value.filter((entry) => entry !== childValue)
         : [...multiValue.value, childValue],
     );
+  } else {
+    setSingleValue(singleValue.value === childValue ? null : childValue);
   }
 }
 
@@ -279,13 +262,13 @@ defineExpose({ el: root });
 
 const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
 const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  if (props.type === ToggleModeValue.Multi) multiCtl.reset();
+  if (props.isMultiple) multiCtl.reset();
   else singleCtl.reset();
 });
 </script>
 
 <template>
-  <!-- Coordinates a row/column of ToggleInput children — `type="single" | "multi"`. -->
+  <!-- Coordinates a row/column of ToggleInput children — at most one pressed, or any number with `is-multiple`. -->
   <div
     :key="formResetRevision"
     ref="root"

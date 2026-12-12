@@ -13,13 +13,14 @@ Public import: `import { ComboboxPicker } from '@wod-sdk-beta/fe/presentation/fo
 
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The payload is `string | null`: `null` means nothing is selected, the uncontrolled default is `null`, and clearing the box with Escape emits `null` (it was `''`). The hidden input renders `''` while the value is `null`.
 
 ## Props
 
 | Prop                | Type      | Required | Default     | Meaning                                                                                                    |
 | ------------------- | --------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `modelValue`        | `string`  | no       | `undefined` | The selected value, controlled. The `v-model` binding target.                                              |
-| `defaultValue`      | `string`  | no       | —           | The initial selected value when uncontrolled.                                                              |
+| `modelValue`        | `string \| null` | no | `undefined` | The selected value, controlled. The `v-model` binding target; `null` selects nothing.                      |
+| `defaultValue`      | `string \| null` | no | `null`      | The initial selected value when uncontrolled; `null` selects nothing.                                      |
 | `inputValue`        | `string`  | no       | `undefined` | The typed text, controlled. The `v-model:input-value` binding target.                                      |
 | `defaultInputValue` | `string`  | no       | —           | The initial typed text when uncontrolled.                                                                  |
 | `isDisabled`        | `boolean` | no       | `false`     | The disabled state. Default `false`.                                                                       |
@@ -34,7 +35,7 @@ Public import: `import { ComboboxPicker } from '@wod-sdk-beta/fe/presentation/fo
 
 | Event               | Signature                               | Meaning                                                                                        |
 | ------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: string];` | Fires when the reader commits an option by click or Enter — the `v-model` half.                |
+| `update:modelValue` | `'update:modelValue': [value: string \| null];` | Fires when the reader commits an option, or clears the box with Escape (`null`) — the `v-model` half. |
 | `update:inputValue` | `'update:inputValue': [input: string];` | Fires when the reader types in the box, or a pick refills it — the `v-model:input-value` half. |
 | `update:open`       | `'update:open': [open: boolean];`       | Fires when the reader opens or dismisses the option panel — the `v-model:open` half.           |
 
@@ -51,6 +52,7 @@ No explicit exposed handle.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Payload: [ChoiceValue.dom.test.ts](../../../../tests/unit/presentation/forms/ChoiceValue.dom.test.ts) (`ComboboxPicker clears to null`) and the type fixture [ChoiceContract.vue](../../../../tests/types/ChoiceContract.vue).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees

@@ -48,7 +48,7 @@ describe('ToggleGroup wrapping on a phone', () => {
     // clears 390px without wrapping, so a tighter frame is what actually reproduces an overflow.
     const root = mountGroup(150, {
       options: scopeOptions,
-      type: 'multi',
+      isMultiple: true,
       variant: ToggleGroupVariant.Pill,
       itemVariant: 'solid',
       itemTone: 'neutral',
@@ -65,7 +65,7 @@ describe('ToggleGroup wrapping on a phone', () => {
   });
 
   it('wraps an attached default-variant row without widening past its container', () => {
-    const root = mountGroup(200, { options: scopeOptions, type: 'single', variant: ToggleGroupVariant.Default });
+    const root = mountGroup(200, { options: scopeOptions, variant: ToggleGroupVariant.Default });
     const group = root.querySelector<HTMLElement>('[role=group]')!;
     const items = [...group.querySelectorAll<HTMLElement>('button')];
     expect(items).toHaveLength(3);

@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref, type Component } from 'vue';
 import ListboxPicker from '@src/presentation/forms/listboxPicker/ListboxPicker.vue';
 import ListboxPickerItem from '@src/presentation/forms/listboxPicker/ListboxPickerItem.vue';
 import ComboboxPicker from '@src/presentation/forms/comboboxPicker/ComboboxPicker.vue';
@@ -27,7 +27,7 @@ it('moves listbox selection in DOM order after keyed children reorder', async ()
   const wrapper = mount(
     defineComponent({
       setup: () => () =>
-        h(ListboxPicker, {}, () =>
+        h(ListboxPicker as Component, {}, () =>
           order.value.map((value) => h(ListboxPickerItem, { key: value, value }, () => value)),
         ),
     }),
@@ -38,7 +38,7 @@ it('moves listbox selection in DOM order after keyed children reorder', async ()
   await nextTick();
   await wrapper.get('[role=listbox]').trigger('keydown', { key: 'ArrowDown' });
   await wrapper.get('[role=listbox]').trigger('keydown', { key: 'Enter' });
-  expect(wrapper.findComponent(ListboxPicker).emitted('update:modelValue')).toEqual([['c']]);
+  expect(wrapper.findComponent(ListboxPicker as Component).emitted('update:modelValue')).toEqual([['c']]);
 });
 
 it('moves combobox activation in DOM order after keyed children reorder', async () => {

@@ -113,7 +113,7 @@ function onKeydown(event: KeyboardEvent): void {
       } else if (ctx.inputValue) {
         event.preventDefault();
         ctx.setInputValue('');
-        ctx.setValue('');
+        ctx.setValue(null);
       }
       break;
   }

@@ -57,8 +57,8 @@ function update(patch: Partial<ThemeSeed>): void {
   starter.value = '';
 }
 
-function setHue(value: string | number): void {
-  const hue = normalizeSeedHue(Number(value));
+function setHue(value: number): void {
+  const hue = normalizeSeedHue(value);
   if (hue !== null) update({ primaryHue: hue });
 }
 

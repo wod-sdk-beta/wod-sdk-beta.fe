@@ -6,17 +6,13 @@ import type {
   SurfaceTone,
   SurfaceVariant,
 } from '../../../foundation/styles';
+import type { ChoiceValue } from '../ChoiceValue';
 import type { EqualityFn, ListboxPickerIndicator } from './ListboxPickerContext';
 
 /**
  * Represents the prop surface of the `ListboxPicker` root.
  *
- * React modelled single- vs multi-select as a discriminated union
- * (`SingleProps<T> | MultiProps<T>`) over a generic `T`. Vue's `defineProps`
- * resolves one flat runtime shape, and a `generic="T"` SFC cannot host the
- * exported interface in the plain `<script>` block — so the union is flattened
- * and `T` is fixed to `unknown`. `isMultiple` still discriminates at runtime:
- * the value is an array in multi mode and a scalar in single mode.
+ * The payload is a `ChoiceValue` — `T | null` while `isMultiple` is off, `ReadonlyArray<T>` while it is on.
  *
  * The five surface axes are spelled out rather than inherited from
  * `SurfaceLayoutVariants`: that alias is `VariantProps<typeof surfaceVariants>`, which
@@ -25,7 +21,7 @@ import type { EqualityFn, ListboxPickerIndicator } from './ListboxPickerContext'
  * types resolve fine, and the props have to be generated (not treated as
  * fallthrough attrs) because `rootClass` reads them.
  */
-export interface ListboxPickerProps {
+export interface ListboxPickerProps<T = unknown, TMultiple extends boolean = false> {
   /** The surface style. */
   readonly variant?: SurfaceVariant;
 
@@ -42,13 +38,13 @@ export interface ListboxPickerProps {
   readonly elevation?: SurfaceElevation;
 
   /** The multi-select state — the value becomes an array and items toggle. */
-  readonly isMultiple?: boolean;
+  readonly isMultiple?: boolean & TMultiple;
 
-  /** The selection, controlled. The `v-model` binding target. Array in multi mode. */
-  readonly modelValue?: unknown;
+  /** The selection, controlled. The `v-model` binding target. */
+  readonly modelValue?: ChoiceValue<T, TMultiple>;
 
-  /** The initial selection when uncontrolled. Defaults to `[]` in multi mode. */
-  readonly defaultValue?: unknown;
+  /** The initial selection when uncontrolled. Defaults to `null` (single) or `[]` (multiple). */
+  readonly defaultValue?: ChoiceValue<T, TMultiple>;
 
   /** Disables all items when true. */
   readonly isDisabled?: boolean;
@@ -56,7 +52,7 @@ export interface ListboxPickerProps {
   readonly isReadOnly?: boolean;
 
   /** Compares item values for equality; defaults to `Object.is`. */
-  readonly isEqual?: EqualityFn<unknown>;
+  readonly isEqual?: EqualityFn<T>;
 
   /** Sets the selection-indicator style; default `check` (single) or `checkbox` (multi). */
   readonly indicator?: ListboxPickerIndicator;
@@ -66,7 +62,7 @@ export interface ListboxPickerProps {
 }
 </script>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T = unknown, TMultiple extends boolean = false">
 import { useFieldWiring } from '../UseFieldWiring';
 import { DomOrderExtensions } from '../../../foundation/dom';
 import { useNativeFormReset } from '../UseNativeFormReset';
@@ -90,18 +86,17 @@ import {
    appends outside it and loses tailwind-merge conflict resolution. */
 defineOptions({ name: 'ListboxPicker', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ListboxPickerProps>(), {
+const props = withDefaults(defineProps<ListboxPickerProps<T, TMultiple>>(), {
   /* Explicit `undefined` defaults: Vue casts an absent `boolean` prop to `false`, which would
-     make `isDisabled` read as an explicit "enabled" and, for `isMultiple`, is simply the real
-     default — but `isDisabled` must stay tri-state for the `aria-disabled` / tabindex branches. */
-  isMultiple: false,
+     make `isDisabled` read as an explicit "enabled" — but `isDisabled` must stay tri-state for the
+     `aria-disabled` / tabindex branches. `isMultiple` takes the cast: absent is `false`. */
   isDisabled: undefined,
   isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
   /** Fires when the reader picks an option, or toggles one in multi mode — the `v-model` half. */
-  'update:modelValue': [value: unknown];
+  'update:modelValue': [value: ChoiceValue<T, TMultiple>];
   /** Fires when the highlighted option changes by key, pointer or the auto-highlight on mount. */
   'active-change': [id: string | null];
 }>();
@@ -120,7 +115,7 @@ const inactive = computed(() => finalDisabled.value || finalReadOnly.value);
 
 /* `EqualityFn` is already imported by the plain `<script>` block above — both blocks share one
    module scope, so re-importing it here would be a duplicate declaration. */
-const equals = computed<EqualityFn<unknown>>(() => props.isEqual ?? defaultEquals);
+const equals = computed<EqualityFn<unknown>>(() => (props.isEqual as EqualityFn<unknown> | undefined) ?? defaultEquals);
 
 const resolvedIndicator = computed(
   () =>
@@ -129,16 +124,16 @@ const resolvedIndicator = computed(
 
 const controlled = useControlled<unknown>({
   controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? (props.isMultiple ? [] : undefined),
+  default: () => props.defaultValue ?? (props.isMultiple ? [] : null),
   onChange: (next) => {
-    emit('update:modelValue', next);
+    emit('update:modelValue', next as ChoiceValue<T, TMultiple>);
   },
 });
 
 const values = computed<ReadonlyArray<unknown>>(() => {
   const current = controlled.value.value;
   if (Array.isArray(current)) return current as unknown[];
-  return current === undefined ? [] : [current];
+  return current === undefined || current === null ? [] : [current];
 });
 
 /* A plain array, not a ref: React held this in a `useRef` precisely so registration churn
@@ -306,7 +301,7 @@ function handleKeyDown(event: KeyboardEvent): void {
 
 const context: ListboxPickerContextValue = {
   get isMultiple() {
-    return props.isMultiple;
+    return props.isMultiple === true;
   },
   get values() {
     return values.value;

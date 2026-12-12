@@ -86,7 +86,7 @@ const Island = 'rounded-xl border border-border bg-popover text-popover-foregrou
           min="10"
           max="100"
           aria-labelledby="canvas-opacity"
-          @update:model-value="(value: string) => (shape.opacity = Number(value))"
+          @update:model-value="(value: number) => (shape.opacity = value)"
         />
       </div>
       <SwitchField v-model="shape.isLocked" label="Lock position" />

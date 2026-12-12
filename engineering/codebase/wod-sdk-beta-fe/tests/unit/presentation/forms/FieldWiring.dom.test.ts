@@ -35,7 +35,6 @@ import {
   RadioInput,
   RangeCalendarPicker,
   SearchInput,
-  SegmentedPicker,
   SelectPicker,
   SelectPickerContent,
   SelectPickerItem,
@@ -148,7 +147,7 @@ const cases: ReadonlyArray<Case> = [
   },
   {
     name: 'ListboxPicker',
-    component: ListboxPicker,
+    component: ListboxPicker as unknown as Component,
     target: '[role=listbox]',
     invalid: 'aria-invalid',
     required: 'aria-required',
@@ -194,13 +193,6 @@ const cases: ReadonlyArray<Case> = [
   {
     name: 'ToggleGroup',
     component: ToggleGroup as unknown as Component,
-    props: toggleOptions,
-    target: '[role=group][id]',
-    invalid: 'data-invalid',
-  },
-  {
-    name: 'SegmentedPicker',
-    component: SegmentedPicker as unknown as Component,
     props: toggleOptions,
     target: '[role=group][id]',
     invalid: 'data-invalid',

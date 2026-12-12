@@ -42,7 +42,7 @@ const navigationKeys = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'E
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, provide, shallowRef, useAttrs, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
 import type { ClassValue } from 'clsx';
 import { cn } from '../../../foundation/styles';
 import { PopoverContent } from '../../overlays';
@@ -65,7 +65,7 @@ const attrs = useAttrs();
 const ctx = useMultiSelectContext();
 const query = shallowRef('');
 const activeOption = shallowRef<string | undefined>();
-const listbox = useTemplateRef<InstanceType<typeof ListboxPicker>>('listbox');
+const listbox = useTemplateRef<ComponentPublicInstance & { el?: HTMLElement | null }>('listbox');
 provide(
   multiSelectSearchKey,
   computed(() => (props.isSearchable ? query.value.trim().toLowerCase() : '')),

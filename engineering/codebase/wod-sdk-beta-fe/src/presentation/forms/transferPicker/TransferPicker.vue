@@ -89,7 +89,7 @@ const props = useLocaleDefaults(componentProps, 'TransferPicker', {
 
 const emit = defineEmits<{
   /** Fires when the reader moves options across — the `v-model` half, in target order. */
-  'update:modelValue': [keys: K[]];
+  'update:modelValue': [keys: ReadonlyArray<K>];
 }>();
 
 const attrs = useAttrs();
@@ -105,7 +105,7 @@ const controlled = useControlled<ReadonlyArray<K>>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue,
   onChange: (next) => {
-    emit('update:modelValue', [...next]);
+    emit('update:modelValue', next);
   },
 });
 const value = controlled.value;

@@ -11,6 +11,9 @@ Public import: `import { ListboxPicker } from '@wod-sdk-beta/fe/presentation/for
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
 
+- The payload is a `ChoiceValue<T, TMultiple>` (`src/presentation/forms/ChoiceValue.ts`): `T | null` while `isMultiple` is off, `ReadonlyArray<T>` while it is on. `null` means nothing chosen, so no option reads selected; an uncontrolled single list starts at `null`, a multiple one at `[]`. A bare `is-multiple` attribute turns the multiple mode on.
+- `isMultiple` is fixed for the component's lifetime; its behaviour on a runtime switch is unspecified. To switch, change the component's `key` so it remounts.
+- A non-literal `:is-multiple="flag"` (type `boolean`) types the payload as the union `T | null | ReadonlyArray<T>`, so the handler narrows it.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -18,33 +21,33 @@ Public import: `import { ListboxPicker } from '@wod-sdk-beta/fe/presentation/for
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
+| Element     | Touch change                                                                                                  | Kind           |
+| ----------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
 | option rows | at least 44px tall (`pointer-coarse:min-h-11`), content centred: a dense list's 44px row is the platform norm | visible height |
 
 ## Props
 
-| Prop           | Type                     | Required | Default     | Meaning                                                                             |
-| -------------- | ------------------------ | -------- | ----------- | ----------------------------------------------------------------------------------- |
-| `variant`      | `SurfaceVariant`         | no       | —           | The surface style.                                                                  |
-| `tone`         | `SurfaceTone`            | no       | —           | The surface tone.                                                                   |
-| `radius`       | `SurfaceRadius`          | no       | —           | The corner radius.                                                                  |
-| `padding`      | `SurfacePadding`         | no       | —           | The inner padding. Default `xs` (p-1), for items breathing room.                    |
-| `elevation`    | `SurfaceElevation`       | no       | —           | The elevation / shadow step.                                                        |
-| `isMultiple`   | `boolean`                | no       | `false`     | The multi-select state — the value becomes an array and items toggle.               |
-| `modelValue`   | `unknown`                | no       | —           | The selection, controlled. The `v-model` binding target. Array in multi mode.       |
-| `defaultValue` | `unknown`                | no       | —           | The initial selection when uncontrolled. Defaults to `[]` in multi mode.            |
-| `isDisabled`   | `boolean`                | no       | `undefined` | Disables all items when true.                                                       |
-| `isEqual`      | `EqualityFn<unknown>`    | no       | —           | Compares item values for equality; defaults to `Object.is`.                         |
-| `indicator`    | `ListboxPickerIndicator` | no       | —           | Sets the selection-indicator style; default `check` (single) or `checkbox` (multi). |
-| `tabindex`     | `number`                 | no       | —           | The tab index of the list container. Defaults to `0`, or `-1` while disabled.       |
+| Prop           | Type                        | Required | Default        | Meaning                                                                             |
+| -------------- | --------------------------- | -------- | -------------- | ----------------------------------------------------------------------------------- |
+| `variant`      | `SurfaceVariant`            | no       | —              | The surface style.                                                                  |
+| `tone`         | `SurfaceTone`               | no       | —              | The surface tone.                                                                   |
+| `radius`       | `SurfaceRadius`             | no       | —              | The corner radius.                                                                  |
+| `padding`      | `SurfacePadding`            | no       | —              | The inner padding. Default `xs` (p-1), for items breathing room.                    |
+| `elevation`    | `SurfaceElevation`          | no       | —              | The elevation / shadow step.                                                        |
+| `isMultiple`   | `boolean & TMultiple`       | no       | `false`        | The multi-select state — the value becomes an array and items toggle.               |
+| `modelValue`   | `ChoiceValue<T, TMultiple>` | no       | —              | The selection, controlled. The `v-model` binding target.                            |
+| `defaultValue` | `ChoiceValue<T, TMultiple>` | no       | `null` or `[]` | The initial selection when uncontrolled. `null` (single) or `[]` (multiple).        |
+| `isDisabled`   | `boolean`                   | no       | `undefined`    | Disables all items when true.                                                       |
+| `isEqual`      | `EqualityFn<T>`             | no       | —              | Compares item values for equality; defaults to `Object.is`.                         |
+| `indicator`    | `ListboxPickerIndicator`    | no       | —              | Sets the selection-indicator style; default `check` (single) or `checkbox` (multi). |
+| `tabindex`     | `number`                    | no       | —              | The tab index of the list container. Defaults to `0`, or `-1` while disabled.       |
 
 ## Emits
 
-| Event               | Signature                                | Meaning                                                                                   |
-| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: unknown];` | Fires when the reader picks an option, or toggles one in multi mode — the `v-model` half. |
-| `active-change`     | `'active-change': [id: string \| null];` | Fires when the highlighted option changes by key, pointer or the auto-highlight on mount. |
+| Event               | Signature                                                  | Meaning                                                                                      |
+| ------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `update:modelValue` | `'update:modelValue': [value: ChoiceValue<T, TMultiple>];` | Fires when the reader picks an option, or toggles one in multiple mode — the `v-model` half. |
+| `active-change`     | `'active-change': [id: string \| null];`                   | Fires when the highlighted option changes by key, pointer or the auto-highlight on mount.    |
 
 ## Slots
 

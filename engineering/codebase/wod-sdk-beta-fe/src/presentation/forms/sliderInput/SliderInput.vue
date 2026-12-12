@@ -6,10 +6,10 @@ export interface SliderInputProps {
   readonly size?: Size;
 
   /** The value, controlled. The `v-model` binding target. */
-  readonly modelValue?: string | number;
+  readonly modelValue?: number;
 
   /** The initial value when uncontrolled. */
-  readonly defaultValue?: string | number;
+  readonly defaultValue?: number;
 
   /** The lower bound. Default 0. */
   readonly min?: string | number;
@@ -76,7 +76,7 @@ const props = withDefaults(defineProps<SliderInputProps>(), {
 
 const emit = defineEmits<{
   /** Fires when the reader drags the thumb or arrows it along the track — the `v-model` half. */
-  'update:modelValue': [value: string];
+  'update:modelValue': [value: number];
 }>();
 
 const attrs = useAttrs();
@@ -84,11 +84,11 @@ const attrs = useAttrs();
 /* `ctx` is a live-getter object — read fields off it, never destructure. */
 const ctx = useFormControl();
 
-const controlled = useControlled<string | number>({
+const controlled = useControlled<number>({
   controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? props.min,
+  default: () => props.defaultValue ?? Number(props.min ?? 0),
   onChange: (next) => {
-    emit('update:modelValue', String(next));
+    emit('update:modelValue', next);
   },
 });
 
@@ -100,7 +100,7 @@ function onInput(event: Event): void {
     return;
   }
   if ((event as InputEvent).isComposing) return;
-  controlled.setValue((event.target as HTMLInputElement).value);
+  controlled.setValue((event.target as HTMLInputElement).valueAsNumber);
 }
 
 const inputId = computed(() => props.id ?? ctx?.id);

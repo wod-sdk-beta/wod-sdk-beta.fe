@@ -20,7 +20,7 @@ export interface CategoryNavProps {
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
 import { computed, type CSSProperties } from 'vue';
-import { ToggleInput, ToggleGroup, ToggleGroupVariant, ToggleInputVariant, ToggleMode } from '..';
+import { ToggleInput, ToggleGroup, ToggleGroupVariant, ToggleInputVariant } from '..';
 import {
   CategoryDisplays,
   CategoryNavVariant as CategoryNavVariantValue,
@@ -52,8 +52,8 @@ const categories = computed(() =>
 
 /* A category is always selected: the group emits `null` when the active button is re-clicked —
    ignore it. */
-function selectCategory(key: CategoryKey | null | ReadonlyArray<string>): void {
-  if (typeof key === 'string') emit('select', key as CategoryKey);
+function selectCategory(key: string | null): void {
+  if (key !== null) emit('select', key as CategoryKey);
 }
 
 const locale = useLocale();
@@ -62,7 +62,6 @@ const locale = useLocale();
 <template>
   <ToggleGroup
     v-if="isPills"
-    :type="ToggleMode.Single"
     :is-attached="false"
     :model-value="active"
     :aria-label="locale.t('CategoryNav.emojiCategories', undefined, 'Emoji categories')"
@@ -82,7 +81,6 @@ const locale = useLocale();
 
   <ToggleGroup
     v-else
-    :type="ToggleMode.Single"
     :variant="ToggleGroupVariant.Segmented"
     :model-value="active"
     :aria-label="locale.t('CategoryNav.emojiCategories', undefined, 'Emoji categories')"

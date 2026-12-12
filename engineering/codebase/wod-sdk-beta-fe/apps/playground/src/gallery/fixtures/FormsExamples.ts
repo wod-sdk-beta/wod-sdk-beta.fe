@@ -8,7 +8,6 @@ import {
   CountryPicker,
   OptionTilePicker,
   OptionTileGroupField,
-  SegmentedPicker,
   DataGridEditor,
   NodeEditor,
   SortableGroup,
@@ -125,7 +124,7 @@ import {
 } from '../../../../../src/presentation/forms';
 import { ExactNumber } from '../../../../../src/foundation/numbers';
 const exactNumberExample = ExactNumber.parse('9223372036854775807.125');
-import { h, type VNode } from 'vue';
+import { h, type Component, type VNode } from 'vue';
 import { Star } from 'lucide-vue-next';
 import { memoryStorageBroker } from '../../../../../src/foundation/storage';
 import { smokeCase, type SmokeCase } from './Example';
@@ -151,7 +150,7 @@ const inSortableItem = (node: VNode): VNode => inSortable(h(SortableGroupItem, {
    `boolean` cast bug: Vue coerces an absent `boolean` prop to `false` unless the declaration
    owns an explicit `undefined` default, and a root that got that wrong reads as
    controlled-and-closed, so every part below it would render nothing. */
-const inListbox = (node: VNode): VNode => h(ListboxPicker, null, () => node);
+const inListbox = (node: VNode): VNode => h(ListboxPicker as Component, null, () => node);
 
 /* SelectPicker declares a required `default` slot, so its children go in as a slots object — the
    bare-function children form does not satisfy that. Every root below declares one too. */
@@ -473,8 +472,6 @@ export const formsExamples: readonly SmokeCase[] = [
   smokeCase('OptionTilePicker', OptionTilePicker, { selected: false, label: 'Option' }, { slot: true }),
 
   smokeCase('OptionTileGroupField', OptionTileGroupField, { label: 'Tiles' }, { slot: true }),
-
-  smokeCase('SegmentedPicker', SegmentedPicker, {}, { slot: true }),
 
   smokeCase('DataGridEditor', DataGridEditor, {
     columns: [{ key: 'name', header: 'Name', accessor: (row) => (row as GridRow).name }],

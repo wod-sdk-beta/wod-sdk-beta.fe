@@ -45,7 +45,11 @@ describe('BackToTopButton', () => {
 
   it('appears past the threshold of its container and scrolls it back to the top', async () => {
     const container = scrollContainer(120);
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList);
     const wrapper = mount(BackToTopButton, { props: { scrollContainer: container, threshold: 200 } });
     wrappers.push(wrapper);
     await nextTick();
@@ -61,7 +65,11 @@ describe('BackToTopButton', () => {
 
   it('jumps without animation for reduced motion and yields to a prevented click', async () => {
     const container = scrollContainer(900);
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList);
     const wrapper = mount(BackToTopButton, { props: { scrollContainer: container } });
     wrappers.push(wrapper);
     await nextTick();

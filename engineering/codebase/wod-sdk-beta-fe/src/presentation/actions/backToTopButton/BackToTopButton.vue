@@ -16,6 +16,9 @@ export interface BackToTopButtonProps extends /* @vue-ignore */ ButtonHTMLAttrib
   /** The visible label. Omit for icon-only. Prefer the `label` named slot. */
   readonly label?: VNodeChild;
 
+  /** A CSS selector for the element that takes focus after the scroll. Default `main`, then the first focusable element. */
+  readonly focusTarget?: string;
+
   /** The button type. Default `ButtonType.Button`. */
   readonly type?: ButtonType;
 }
@@ -29,8 +32,10 @@ import type { ClassValue } from 'clsx';
 import { AriaAttribute, ButtonType } from '../../../foundation/dom';
 import { cn, OverlayPosition as OverlayPositionValue } from '../../../foundation/styles';
 import { Icon } from '../../../foundation/icons';
+import { useReducedMotion } from '../../../foundation/device';
 
 const locale = useLocale();
+const reducedMotion = useReducedMotion();
 
 /* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
    appends outside it and loses tailwind-merge conflict resolution. */
@@ -46,6 +51,7 @@ const props = withDefaults(defineProps<BackToTopButtonProps>(), {
      into `false` rather than `undefined` — which reads as "supplied" at every `!== undefined`
      check. An explicit `undefined` default suppresses the cast. */
   label: undefined,
+  focusTarget: undefined,
 });
 
 const slots = defineSlots<{
@@ -92,7 +98,8 @@ watchPostEffect((onCleanup) => {
    forwarded attrs and re-bound below, so the resolved value is the one that lands. */
 const ariaLabel = computed(
   () =>
-    (attrs[AriaAttribute.Label] as string | undefined) ?? locale.t('BackToTopButton.label', undefined, 'Back to top'),
+    (attrs[AriaAttribute.Label] as string | undefined) ??
+    (hasLabel.value ? undefined : locale.t('BackToTopButton.label', undefined, 'Back to top')),
 );
 
 const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
@@ -113,12 +120,23 @@ const rootClass = computed(() =>
    when they called `preventDefault()` — the original's `onClick?.(e); if (e.defaultPrevented) return`. */
 function handleClick(event: MouseEvent): void {
   if (event.defaultPrevented) return;
-  const reducedMotion =
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const target = props.scrollContainer ?? window;
   if ('scrollTo' in target) {
-    target.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    target.scrollTo({ top: 0, behavior: reducedMotion.value ? 'auto' : 'smooth' });
   }
+  moveFocusOff();
+}
+
+/* The button hides once the page is back at the top; focus goes to the content so it does not fall to the body. */
+function moveFocusOff(): void {
+  const doc = root.value?.ownerDocument;
+  const next =
+    (props.focusTarget ? doc?.querySelector<HTMLElement>(props.focusTarget) : null) ??
+    doc?.querySelector<HTMLElement>('main') ??
+    doc?.querySelector<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]');
+  if (!next || next === root.value) return;
+  if (!next.matches('a[href], button, input, select, textarea, [tabindex]')) next.tabIndex = -1;
+  next.focus({ preventScroll: true });
 }
 
 const root = useTemplateRef<HTMLButtonElement>('root');

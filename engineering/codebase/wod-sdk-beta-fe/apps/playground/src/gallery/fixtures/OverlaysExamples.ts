@@ -20,9 +20,6 @@ import {
   AlertModalCancel,
   AlertModalContent,
   BackdropOverlay,
-  BottomSheet,
-  BottomSheetDescription,
-  BottomSheetTitle,
   Drawer,
   DrawerBody,
   DrawerClose,
@@ -30,6 +27,7 @@ import {
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
+  DrawerSnap,
   DrawerTitle,
   DrawerTrigger,
   HoverCard,
@@ -71,8 +69,6 @@ const inCommandPaletteList = (node: VNode): VNode =>
 const inOpenModal = (node: VNode): VNode => h(Modal, { defaultOpen: true }, () => h(ModalContent, null, () => node));
 
 const inOpenDrawer = (node: VNode): VNode => h(Drawer, { defaultOpen: true }, () => h(DrawerContent, null, () => node));
-
-const inOpenBottomSheet = (node: VNode): VNode => h(BottomSheet, { defaultOpen: true }, () => node);
 
 const inOpenAlertModal = (node: VNode): VNode =>
   h(AlertModal, { defaultOpen: true }, () => h(AlertModalContent, null, () => node));
@@ -154,13 +150,14 @@ export const overlaysExamples: readonly SmokeCase[] = [
     },
   ),
 
+  // The bottom Drawer's sheet: snap points give it rests and a handle.
   smokeCase(
     'DrawerContent',
     DrawerContent,
-    {},
+    { snapPoints: [DrawerSnap.Half, DrawerSnap.Full] },
     {
       slot: true,
-      wrap: (node) => h(Drawer, { defaultOpen: true }, () => node),
+      wrap: (node) => h(Drawer, { defaultOpen: true, side: 'bottom' }, () => node),
     },
   ),
 
@@ -235,20 +232,6 @@ export const overlaysExamples: readonly SmokeCase[] = [
   smokeCase('ActionSheetAction', ActionSheetAction, {}, { slot: true, wrap: inOpenActionSheet }),
 
   smokeCase('ActionSheetCancel', ActionSheetCancel, {}, { slot: true, wrap: inOpenActionSheet }),
-
-  smokeCase('BottomSheet', BottomSheet, { defaultOpen: true }, { slot: true }),
-
-  smokeCase('BottomSheetTitle', BottomSheetTitle, {}, { slot: true, wrap: inOpenBottomSheet }),
-
-  smokeCase(
-    'BottomSheetDescription',
-    BottomSheetDescription,
-    {},
-    {
-      slot: true,
-      wrap: inOpenBottomSheet,
-    },
-  ),
 
   smokeCase('Tooltip', Tooltip, {}, { slot: true }),
 

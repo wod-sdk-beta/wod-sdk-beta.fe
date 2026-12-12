@@ -1,7 +1,7 @@
 // Shared header / title / description / body / footer / close subcomponents
 // for Modal and Drawer. Co-located in `overlays/` as a domain-internal helper.
 //
-// Each consuming overlay (Modal, Drawer, BottomSheet) `provide()`s the
+// Each consuming overlay (Modal, Drawer) `provide()`s the
 // `titleId`, `descriptionId`, and a `close()` action on the key below. The
 // shared subcomponents inject it.
 //

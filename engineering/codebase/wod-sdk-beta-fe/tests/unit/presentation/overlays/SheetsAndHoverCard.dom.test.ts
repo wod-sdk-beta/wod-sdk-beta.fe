@@ -5,7 +5,6 @@ import {
   ActionSheet,
   ActionSheetAction,
   ActionSheetCancel,
-  BottomSheet,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
@@ -30,10 +29,6 @@ async function settle(): Promise<void> {
 
 function dialog(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=dialog]');
-}
-
-function key(target: Element, name: string): void {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
 }
 
 describe('ActionSheet', () => {
@@ -83,77 +78,6 @@ describe('ActionSheet', () => {
     await settle();
     expect(onDelete).not.toHaveBeenCalled();
     expect(wrapper.emitted('update:open')).toEqual([[false]]);
-  });
-});
-
-describe('BottomSheet', () => {
-  function mountSheet(props: Record<string, unknown> = {}): VueWrapper {
-    const wrapper = mount(BottomSheet, {
-      props: { defaultOpen: true, snapPoints: ['30vh', '60vh', '90vh'], ...props },
-      slots: { default: () => h('p', 'Filters') },
-      attachTo: document.body,
-    });
-    wrappers.push(wrapper);
-    return wrapper;
-  }
-
-  function handle(): HTMLElement {
-    return document.querySelector<HTMLElement>('[role=separator]')!;
-  }
-
-  it('gives its handle a name and a spoken height, and steps the snap with the arrows', async () => {
-    mountSheet();
-    await settle();
-    expect(handle().getAttribute('aria-label')).toBe('Resize sheet');
-    expect(handle().getAttribute('aria-valuetext')).toBe('Height 1 of 3');
-    key(handle(), 'ArrowUp');
-    key(handle(), 'ArrowUp');
-    key(handle(), 'ArrowUp');
-    await settle();
-    expect(handle().getAttribute('aria-valuenow')).toBe('2');
-    expect(handle().getAttribute('aria-valuetext')).toBe('Height 3 of 3');
-    expect(dialog()!.style.height).toBe('90vh');
-  });
-
-  it('dismisses from the lowest snap with ArrowDown, unless dragging to dismiss is off', async () => {
-    const wrapper = mountSheet();
-    await settle();
-    key(handle(), 'ArrowDown');
-    await settle();
-    expect(wrapper.emitted('update:open')).toEqual([[false]]);
-
-    const pinned = mountSheet({ canDragToDismiss: false });
-    await settle();
-    key(document.querySelectorAll<HTMLElement>('[role=separator]')[1]!, 'ArrowDown');
-    await settle();
-    expect(pinned.emitted('update:open')).toBeUndefined();
-  });
-
-  it('closes on Escape only while Escape dismissal is on', async () => {
-    const wrapper = mountSheet({ canDismissOnEscape: false });
-    await settle();
-    key(handle(), 'Escape');
-    await settle();
-    expect(wrapper.emitted('update:open')).toBeUndefined();
-    await wrapper.setProps({ canDismissOnEscape: true });
-    key(handle(), 'Escape');
-    await settle();
-    expect(wrapper.emitted('update:open')).toEqual([[false]]);
-  });
-
-  it('still honours the deprecated dismissal names, the prefixed name winning when both are set', async () => {
-    const legacy = mountSheet({ dismissOnEscape: false, dragToDismiss: false });
-    await settle();
-    key(handle(), 'Escape');
-    key(handle(), 'ArrowDown');
-    await settle();
-    expect(legacy.emitted('update:open')).toBeUndefined();
-
-    const both = mountSheet({ canDismissOnEscape: true, dismissOnEscape: false });
-    await settle();
-    key(document.querySelectorAll<HTMLElement>('[role=separator]')[1]!, 'Escape');
-    await settle();
-    expect(both.emitted('update:open')).toEqual([[false]]);
   });
 });
 

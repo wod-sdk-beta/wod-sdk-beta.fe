@@ -1,6 +1,6 @@
 # @wod-sdk-beta/fe migration
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 Consumer-facing changes per published version, newest first. The package was `ui-vue` through `0.0.17` and `fe` in
 the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; `@wod-sdk-beta/fe` on GitHub Packages
@@ -11,14 +11,16 @@ package is not a symbol-for-symbol package swap.
 
 Measured against `0.0.98`. `ButtonSize` is now a value as well as a type, exported from `presentation/actions`; `AvatarSize` is one too,
 exported from `presentation/display`, and `CheckboxInputSize` is new, exported from `presentation/forms`. `ModalContent`'s
-`showHandle` becomes `canDragToDismiss`. Contracts:
+`showHandle` becomes `canDragToDismiss`. `BottomSheet` is removed: the bottom `Drawer`'s `DrawerContent` is the one sheet, with
+`DrawerSnap` steps exported from `presentation/overlays`. Contracts:
 [Button.spec.md](src/presentation/actions/button/Button.spec.md),
 [ToggleInput.spec.md](src/presentation/forms/toggleInput/ToggleInput.spec.md),
 [Avatar.spec.md](src/presentation/display/avatar/Avatar.spec.md),
 [AvatarGroup.spec.md](src/presentation/display/avatarGroup/AvatarGroup.spec.md),
 [CheckboxInput.spec.md](src/presentation/forms/checkboxInput/CheckboxInput.spec.md),
 [ModalContent.spec.md](src/presentation/overlays/modal/ModalContent.spec.md),
-[AlertModalContent.spec.md](src/presentation/overlays/alertModal/AlertModalContent.spec.md).
+[AlertModalContent.spec.md](src/presentation/overlays/alertModal/AlertModalContent.spec.md),
+[DrawerContent.spec.md](src/presentation/overlays/drawer/DrawerContent.spec.md).
 
 Breaks:
 
@@ -35,6 +37,13 @@ Breaks:
 | `ModalContent` took `showHandle`: a grab handle on a phone `sheet`, whose drag closed the dialog only while the root's `canDismissOnOutsideClick` held, so an alert sheet's handle always sprang back | `showHandle` is removed; `canDragToDismiss` (default `false`) takes its place: the handle shows only when the sheet can be dragged closed, and a drag past `min(96px, a third of the panel)` closes it whatever `canDismissOnOutsideClick` says. Ignored by the other phone layouts and from `sm` up. Rename the prop (`show-handle` becomes `can-drag-to-dismiss`) |
 | `AlertModalContent` drew a handle with `showHandle`, and the drag never closed it | It draws no handle by default; a caller who passes `canDragToDismiss` gets the handle and a drag that closes the alert |
 | The handle was `div[data-modal-handle]`, absolutely placed over the panel's top, so a sheet needed a `pt-7` / `max-sm:pt-7` to clear it | It is `[data-sheet-handle]`, the SDK's shared handle (28px, the panel's first child, in flow), and a handled sheet's top padding below `sm` is that strip: drop the `pt-7` / `max-sm:pt-7` added for it, and rename any `data-modal-handle` selector |
+| `BottomSheet` was a self-contained root exported from `presentation/overlays`: `<BottomSheet v-model:open="x" :snap-points="[…]">BODY</BottomSheet>`, with no padding and a 1rem body | Removed: the sheet is the bottom Drawer's. Write `<Drawer v-model:open="x" side="bottom"><DrawerContent :snap-points="[…]">BODY</DrawerContent></Drawer>`; `open`, `defaultOpen`, `@update:open`, `canDismissOnEscape` and `canDismissOnOutsideClick` move to `Drawer`, and the surface props (`variant`, `tone`, `radius`, `padding`, `elevation`) to `DrawerContent`. `DrawerContent` defaults to `padding="xl"` (1.5rem): pass `padding="lg"` (1rem) to keep the old density. The handle, the rounded top and the scrolling body come with the sheet. [DrawerContent.spec.md](src/presentation/overlays/drawer/DrawerContent.spec.md) |
+| `BottomSheet` `snapPoints` took px numbers or CSS lengths (default `['40vh', '90vh']`), and `initialSnap` was an index | `snapPoints` takes `DrawerSnap` steps, lowest first, with no default (`DrawerSnap` is exported from `presentation/overlays`): `40vh`, `55vh` → `DrawerSnap.Half` (50dvh); `70vh`, `80vh` → `DrawerSnap.Tall` (75dvh); `88vh` and up → `DrawerSnap.Full` (100dvh − 3rem); a px height sized to the content → `DrawerSnap.Content`; `DrawerSnap.Peek` (25dvh) is new. There is no raw px or vh escape: ask the SDK for a step. `initialSnap="n"` becomes `defaultSnap` set to the nth step (a step, not an index), and `v-model:snap` controls the rest |
+| `BottomSheet` `canDragToDismiss` (and its deprecated `dragToDismiss`, `dismissOnEscape` and `dismissOnOutsideClick` aliases) sat on the root, default `true` | `canDragToDismiss` sits on `DrawerContent`, default `true` with `snapPoints`: `can-drag-to-dismiss="false"` moves from the root onto `DrawerContent`. The deprecated aliases went with `BottomSheet`; use the `can…` names on `Drawer` |
+| `BottomSheetTitle` and `BottomSheetDescription` were exported from `presentation/overlays` | Removed: use `DrawerTitle` and `DrawerDescription`, the same components |
+| `presentation/overlays` exported `useBottomSheet`, `BottomSheetContextValue`, `bottomSheetContextKey`, `SnapPoint`, `resolveSnapPx` and `BottomSheetProps` | All removed, with no replacement for the context: read the current rest through `v-model:snap` on `DrawerContent`; `DrawerContentProps` and `DrawerSnap` describe the sheet |
+| A `BottomSheet` drag closed the sheet when released more than 60px below its lowest snap, and below that snap it shrank the panel's height | A drag closes the sheet past `min(96px, lowest rest / 3)` below the lowest rest, and below the lowest rest the panel translates down instead of shrinking; between rests it settles at the nearest one |
+| The message keys `BottomSheet.resize` and `BottomSheet.snapPosition` named the handle and spoke its height | The keys are `Sheet.resize` ("Resize sheet") and `Sheet.snapPosition` ("Height {index} of {count}"), shared by every sheet handle: rename them in an app locale bundle that overrides them |
 
 ## Next release — audit fixes: one picker payload, one Field (F2c)
 

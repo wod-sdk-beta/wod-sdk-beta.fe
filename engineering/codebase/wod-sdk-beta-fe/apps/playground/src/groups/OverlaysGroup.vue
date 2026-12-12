@@ -17,6 +17,7 @@ const {
   Drawer,
   DrawerTrigger,
   DrawerContent,
+  DrawerSnap,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -29,7 +30,6 @@ const {
   ActionSheetAction,
   ActionSheetCancel,
   ConfirmPopover,
-  BottomSheet,
   BackdropOverlay,
   ModalHeader,
   ModalTitle,
@@ -87,7 +87,6 @@ const covered = [
   'ConfirmPopover',
   'TypedConfirmModal',
   'LightboxModal',
-  'BottomSheet',
   'BackdropOverlay',
   'ModalHeader',
   'ModalTitle',
@@ -107,8 +106,6 @@ const covered = [
   'DrawerBody',
   'DrawerFooter',
   'DrawerClose',
-  'BottomSheetTitle',
-  'BottomSheetDescription',
 ];
 
 /* Every overlay opens from a trigger — a permanently-open panel proves the
@@ -315,12 +312,14 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         </ActionSheet>
       </Demo>
 
-      <Demo name="BottomSheet" note="snap points 40vh / 90vh, drag to dismiss">
+      <Demo name="Drawer — bottom sheet" note="snap points half / full, drag the handle to snap or dismiss">
         <Button variant="outline" size="sm" @click="bottomOpen = true">Open bottom sheet</Button>
-        <BottomSheet v-model:open="bottomOpen">
-          <ModalHeader><ModalTitle>Bottom sheet</ModalTitle></ModalHeader>
-          <ModalBody><p class="text-sm">Drag the handle to snap or dismiss.</p></ModalBody>
-        </BottomSheet>
+        <Drawer v-model:open="bottomOpen" side="bottom">
+          <DrawerContent :snap-points="[DrawerSnap.Half, DrawerSnap.Full]" padding="lg">
+            <DrawerHeader><DrawerTitle>Bottom sheet</DrawerTitle></DrawerHeader>
+            <DrawerBody><p class="text-sm">Drag the handle to snap or dismiss.</p></DrawerBody>
+          </DrawerContent>
+        </Drawer>
       </Demo>
 
       <Demo name="BackdropOverlay" note="inline — blurred variant over the box">
@@ -335,10 +334,10 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
 
       <!-- The 6 shared chrome SFCs (`OverlayHeader/Title/Description/Body/Footer/CloseButton`)
            are NOT exported under those names — each overlay re-exports them under its own
-           prefix, so `ModalTitle`, `DialogTitle`, `DrawerTitle` and `BottomSheetTitle` are
+           prefix, so `ModalTitle`, `DialogTitle` and `DrawerTitle` are
            all the same component. They inject the overlay-chrome context and throw outside
            a Modal / Drawer, so they are only shown in-place above. -->
-      <Demo name="Modal* / Dialog* / Drawer* aliases" note="one SFC per part, four export names">
+      <Demo name="Modal* / Dialog* / Drawer* aliases" note="one SFC per part, three export names">
         <table class="w-full text-left text-[11px]">
           <thead>
             <tr class="text-subtle-foreground">

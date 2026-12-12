@@ -14,7 +14,7 @@ provided the behavioral baseline for these reusable units; the product no longer
 | `downloadText` / `downloadBlob` | Existing in `foundation/files` | Exports portable design JSON and PNG previews with centralized filename sanitizing and object-URL cleanup |
 | `LatestRevisionQueue` | Added to `foundation/sync` | Serializes revisioned writes, collapses queued snapshots to the latest value, and classifies conflicts through an injected predicate |
 | `StorageBroker` result contract | Extended existing API | `write` and `remove` now report blocked, quota, and serialization failures while remaining safe for callers that ignore the result |
-| `Modal` / `BottomSheet` | Existing, with component-only modal styles | The studio uses the SDK modal shell for settings, exports, onboarding, and confirmations while retaining product content and responsive composition |
+| `Modal` | Existing, with component-only modal styles | The studio uses the SDK modal shell for settings, exports, onboarding, and confirmations while retaining product content and responsive composition |
 | `useConfirmation` | Added to `foundation/hooks` | Provides generic promise-based confirmation state; Ocharo supplies deletion and discard wording through its modal host |
 | `ToastHost` / `useToastHost` | Extended with a countdown bar and a component-only entry | Top-right studio notifications with a pausing progress bar, one deduplicated slot and a warning tone for failures |
 

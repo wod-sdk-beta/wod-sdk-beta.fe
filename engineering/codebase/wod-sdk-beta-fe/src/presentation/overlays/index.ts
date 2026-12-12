@@ -6,7 +6,6 @@ export * from './popover';
 export * from './confirmPopover';
 export * from './hoverCard';
 export * from './actionSheet';
-export * from './bottomSheet';
 export * from './tourPopover';
 export * from './tooltip';
 export * from './commandPaletteModal';

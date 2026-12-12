@@ -39,7 +39,7 @@ import { Portal, Presence } from '../../../foundation/primitives';
 
 /**
  * Renders a fixed-position scrim behind an overlay, optionally blurred and click-through.
- * Used by Modal / Drawer / BottomSheet / LoadingOverlay; also public for custom surfaces.
+ * Used by Modal / Drawer / LoadingOverlay; also public for custom surfaces.
  */
 defineOptions({ name: 'BackdropOverlay', inheritAttrs: false });
 

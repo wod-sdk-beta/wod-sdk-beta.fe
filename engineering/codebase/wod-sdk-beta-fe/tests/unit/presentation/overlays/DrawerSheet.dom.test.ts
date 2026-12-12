@@ -4,8 +4,8 @@ import { h, nextTick, reactive } from 'vue';
 import { Drawer, DrawerContent, DrawerTitle } from '@src/presentation/overlays/drawer';
 
 /*
- * The bottom Drawer as a sheet: `snapPoints` give it rests, a handle, and a drag between them. The cases mirror the
- * BottomSheet ones they replace, plus the Drawer-only ones: a close-only handle and the ignored non-bottom sides.
+ * The bottom Drawer as a sheet: `snapPoints` give it rests, a handle, and a drag between them; a close-only handle
+ * without snap points; and the ignored non-bottom sides.
  */
 
 const wrappers: VueWrapper[] = [];

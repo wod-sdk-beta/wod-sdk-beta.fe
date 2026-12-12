@@ -9,7 +9,7 @@
  * were module-private in React.
  */
 import type { Temporal } from 'temporal-polyfill';
-import { zonedAtHour } from '../../forms/DateExtensions';
+import { zonedAtHour } from '../../../foundation/datetime/TemporalExtensions';
 
 /** Defines the EventCalendarViewer visible range mode. */
 export const EventCalendarViewerView = {

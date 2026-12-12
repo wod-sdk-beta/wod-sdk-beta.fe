@@ -1,7 +1,7 @@
 // Signed distance between two dates, in whole units.
 //
 // ARGUMENT ORDER is `(from, to)` and the result is POSITIVE when `to` is later — the same order the
-// existing `daysBetween`/`minutesBetween` helpers in `presentation/forms/DateExtensions` already use.
+// existing `daysBetween`/`minutesBetween` helpers in `TemporalExtensions` use.
 // Note this is the REVERSE of `date-fns`, whose `differenceInDays(dateLeft, dateRight)` computes
 // left − right; the parameter names are the reminder.
 //

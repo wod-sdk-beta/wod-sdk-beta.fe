@@ -74,7 +74,13 @@ import { useControlled } from '../../../foundation/state';
 import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
-import { formatISODate, isDateDisabled, isSameTemporal, parseISODate, today } from '../DateExtensions';
+import {
+  formatPlainDate,
+  isDateDisabled,
+  isSameTemporal,
+  parsePlainDate,
+  today,
+} from '../../../foundation/datetime/TemporalExtensions';
 import CalendarPicker from '../calendarPicker/CalendarPicker.vue';
 
 /**
@@ -134,7 +140,7 @@ const committed = controlled.value;
 const open = ref(false);
 
 /** The ISO form the native control, the typed field and form submission all speak. */
-const displayValue = computed(() => formatISODate(committed.value));
+const displayValue = computed(() => formatPlainDate(committed.value));
 
 /** The in-flight text — free-form while typing, reconciled with `committed` on commit. */
 const draft = ref<string>(displayValue.value);
@@ -163,11 +169,11 @@ function commit(): void {
     draft.value = '';
     return;
   }
-  const next = parseISODate(text);
+  const next = parsePlainDate(text);
   if (next && !isDateDisabled(next, { min: props.min, max: props.max })) {
     isDraftInvalid.value = false;
     if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
-    draft.value = formatISODate(next);
+    draft.value = formatPlainDate(next);
   } else {
     isDraftInvalid.value = true;
     emit('invalid', draft.value);
@@ -201,7 +207,7 @@ function onNativeInput(event: Event): void {
   /* `badInput` is a half-typed native value: leave it to the reader. `valueMissing` clears the model; custom, range
      and step flags are validation's business, not a reason to rewrite what was typed. */
   if (input.validity.badInput) return;
-  const next = parseISODate(input.value);
+  const next = parsePlainDate(input.value);
   if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
 }
 
@@ -215,8 +221,8 @@ function onCalendarChange(next: Temporal.PlainDate | null): void {
 }
 
 const calendarMonth = computed(() => committed.value ?? today());
-const minValue = computed(() => formatISODate(props.min));
-const maxValue = computed(() => formatISODate(props.max));
+const minValue = computed(() => formatPlainDate(props.min));
+const maxValue = computed(() => formatPlainDate(props.max));
 
 /* A draft that is not a value is invalid, whatever the field says. */
 const finalState = computed(() =>

@@ -45,7 +45,13 @@ import type { ClassValue } from 'clsx';
 import { AriaAttribute } from '../../../foundation/dom';
 import { cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
-import { isDateDisabled as isOutOfBounds, isSameDay, isToday, startOfMonth, today } from '../DateExtensions';
+import {
+  isDateDisabled as isOutOfBounds,
+  isSameDay,
+  isToday,
+  startOfMonth,
+  today,
+} from '../../../foundation/datetime/TemporalExtensions';
 import MonthGrid from '../MonthGrid.vue';
 import type { MonthGridDayProps } from '../MonthGrid.vue';
 

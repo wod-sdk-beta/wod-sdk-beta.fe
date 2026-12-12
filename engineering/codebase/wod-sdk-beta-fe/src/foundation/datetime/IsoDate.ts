@@ -16,11 +16,10 @@
 // `Invalid Date` is ever returned, so a `Date` that leaves this module is always safe to store in state.
 // Date-time input uses an ISO `T` separator (no space). These are local Date utilities;
 // declared API wire fields use TemporalCodecs and their separate validation contracts.
+// What counts as a real day or a real clock time is decided once, in `IsoShapes`, and shared with the
+// `parsePlain*` family in TemporalExtensions: one reader per text shape, one constructor per type.
 
-import { daysInMonth } from './Internals';
-
-const DateOnly = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?$/;
+import { isIsoDateTime, readIsoDate } from './IsoShapes';
 
 /**
  * Narrows `value` to a usable `Date` — a `Date` instance whose time is not `NaN`. Use it before any
@@ -43,34 +42,20 @@ export function parseIsoDate(value: string): Date | null {
   if (typeof value !== 'string') return null;
 
   const text = value.trim();
-  if (text === '') return null;
 
-  const dateOnly = DateOnly.exec(text);
+  const dateOnly = readIsoDate(text);
   if (dateOnly !== null) {
-    const year = Number(dateOnly[1]);
-    const month = Number(dateOnly[2]);
-    const day = Number(dateOnly[3]);
-
     const result = new Date(2000, 0, 1, 12);
     // `setFullYear` rather than the `new Date(y, m, d)` constructor: that constructor maps years 0-99
     // to 1900+year. The probe starts at local noon so a midnight-DST zone can't shift the day.
-    result.setFullYear(year, month - 1, day);
+    result.setFullYear(dateOnly.year, dateOnly.month - 1, dateOnly.day);
     result.setHours(0, 0, 0, 0);
-
-    // Round-trip check — the setters normalize out-of-range fields (Feb 30 → Mar 2) instead of failing,
-    // so comparing back is the only way to reject an impossible date.
-    if (result.getFullYear() !== year || result.getMonth() !== month - 1 || result.getDate() !== day) {
-      return null;
-    }
     return result;
   }
 
-  if (!DateTime.test(text)) return null;
-  const year = Number(text.slice(0, 4));
-  const month = Number(text.slice(5, 7));
-  const day = Number(text.slice(8, 10));
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month - 1)) return null;
-
+  // The shared reader has already vetted the day (no Feb 30 for `Date` to roll into March) and the clock time
+  // (no `24:00` to roll into tomorrow), so `new Date` only has the offset left to judge.
+  if (!isIsoDateTime(text, true)) return null;
   const parsed = new Date(text);
   return isValidDate(parsed) ? parsed : null;
 }

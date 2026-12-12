@@ -1,10 +1,10 @@
 <script lang="ts">
 import { Temporal } from 'temporal-polyfill';
-import { addDays } from '../../forms/DateExtensions';
+import { addDays } from '../../../foundation/datetime/TemporalExtensions';
 
 // GanttTimeline models tasks/milestones as date-only spans → `Temporal.PlainDate`
 // (calendar math, no time zone), the shape the day-column grid wants. Day
-// counts + iteration go through the shared, Temporal-based `DateExtensions`.
+// counts + iteration go through the shared, Temporal-based `foundation/datetime/TemporalExtensions`.
 
 export interface GanttTimelineTask {
   readonly id: string;
@@ -66,7 +66,7 @@ import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
 import type { ClassValue } from 'clsx';
 import { cn } from '../../../foundation/styles';
 import { readableForeground } from '../../../foundation/themes';
-import { daysBetween, isWeekend, today } from '../../forms/DateExtensions';
+import { daysBetween, isWeekend, today } from '../../../foundation/datetime/TemporalExtensions';
 
 const locale = useLocale();
 

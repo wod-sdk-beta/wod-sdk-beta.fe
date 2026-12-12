@@ -1,6 +1,12 @@
 <script lang="ts">
 import { Temporal } from 'temporal-polyfill';
-import { addDays, addMonths, daysInMonth, formatISODate, sundayIndex } from '../DateExtensions';
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  formatPlainDate,
+  sundayIndex,
+} from '../../../foundation/datetime/TemporalExtensions';
 
 /** Defines an RFC-5545 recurrence frequency (the `FREQ=` value). */
 export const RecurrenceFreq = {
@@ -118,7 +124,7 @@ function serializeRule(r: RecurrenceRule): string {
   if (r.byDay && r.byDay.length > 0) parts.push(`BYDAY=${r.byDay.join(',')}`);
   if (r.byMonthDay) parts.push(`BYMONTHDAY=${r.byMonthDay}`);
   if (r.count) parts.push(`COUNT=${r.count}`);
-  if (r.until) parts.push(`UNTIL=${formatISODate(r.until).replace(/-/g, '')}`);
+  if (r.until) parts.push(`UNTIL=${formatPlainDate(r.until).replace(/-/g, '')}`);
   return `RRULE:${parts.join(';')}`;
 }
 
@@ -194,7 +200,7 @@ import { cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
 import { useId } from '../../../foundation/identifiers';
 import { useFormControl } from '../../../foundation/primitives';
-import { today } from '../DateExtensions';
+import { today } from '../../../foundation/datetime/TemporalExtensions';
 import { inputBaseVariants, InputSize } from '../InputStyles';
 import RadioInput from '../radioInput/RadioInput.vue';
 import DatePicker from '../datePicker/DatePicker.vue';
@@ -500,7 +506,7 @@ const locale = useLocale();
       </div>
       <ul aria-live="polite" class="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:grid-cols-3">
         <li v-for="d in preview" :key="d.toString()" class="text-foreground tabular-nums">
-          {{ formatISODate(d) }}
+          {{ formatPlainDate(d) }}
         </li>
       </ul>
     </div>

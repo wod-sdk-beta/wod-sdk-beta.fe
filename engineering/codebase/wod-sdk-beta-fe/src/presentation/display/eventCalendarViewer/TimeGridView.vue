@@ -36,7 +36,7 @@ import { readableForeground } from '../../../foundation/themes';
 import { useLocale } from '../../../foundation/i18n';
 import { useResizeObserver } from '../../../foundation/observers';
 import { formatDay } from './EventCalendarViewerDates';
-import { formatZonedTime, isToday, maxZoned, nowZoned } from '../../forms/DateExtensions';
+import { formatZonedTime, isToday, maxZoned, nowZoned } from '../../../foundation/datetime/TemporalExtensions';
 import {
   calendarHour,
   calendarHourRange,

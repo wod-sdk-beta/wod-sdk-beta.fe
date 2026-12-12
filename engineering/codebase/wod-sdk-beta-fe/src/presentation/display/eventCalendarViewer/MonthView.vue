@@ -69,7 +69,7 @@ import { computed, ref, watch, type StyleValue } from 'vue';
 import { Temporal as TemporalValue } from 'temporal-polyfill';
 import { cn } from '../../../foundation/styles';
 import { readableForeground } from '../../../foundation/themes';
-import { daysBetween, formatZonedTime, isToday } from '../../forms/DateExtensions';
+import { daysBetween, formatZonedTime, isToday } from '../../../foundation/datetime/TemporalExtensions';
 import {
   Modal,
   ModalBody,

@@ -6,7 +6,7 @@ import type { EventCalendarViewerEvent, EventCalendarViewerView } from './EventC
 // specific zone) — `Temporal.ZonedDateTime`, the peer of .NET `DateTimeOffset`.
 // The month/week grid + navigation project down to `Temporal.PlainDate`; the
 // intra-day time-slot geometry does its math on `ZonedDateTime` (`.hour`,
-// `.add`, `until`). Both come from the shared, Temporal-based `DateExtensions`.
+// `.add`, `until`). Both come from the shared, Temporal-based `foundation/datetime/TemporalExtensions`.
 
 export interface EventCalendarViewerProps {
   readonly events: ReadonlyArray<EventCalendarViewerEvent>;
@@ -47,7 +47,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { CoarseHitArea, cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
 import { Icon } from '../../../foundation/icons';
-import { addDays, nowZoned } from '../../forms/DateExtensions';
+import { addDays, nowZoned } from '../../../foundation/datetime/TemporalExtensions';
 import ToggleGroup from '../../forms/toggleGroup/ToggleGroup.vue';
 import ToggleInput from '../../forms/toggleInput/ToggleInput.vue';
 import {

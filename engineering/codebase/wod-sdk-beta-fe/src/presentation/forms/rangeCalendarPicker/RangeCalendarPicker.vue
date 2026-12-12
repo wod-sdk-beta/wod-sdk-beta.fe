@@ -52,7 +52,14 @@ import { Temporal as TemporalValue } from 'temporal-polyfill';
 import { AriaAttribute } from '../../../foundation/dom';
 import { cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
-import { isDateDisabled as isOutOfBounds, isInRange, isSameDay, isToday, startOfMonth, today } from '../DateExtensions';
+import {
+  isDateDisabled as isOutOfBounds,
+  isInRange,
+  isSameDay,
+  isToday,
+  startOfMonth,
+  today,
+} from '../../../foundation/datetime/TemporalExtensions';
 import MonthGrid from '../MonthGrid.vue';
 import type { MonthGridDayProps } from '../MonthGrid.vue';
 

@@ -55,7 +55,15 @@ import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef, watch }
 import type { ClassValue } from 'clsx';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { cn } from '../../foundation/styles';
-import { addDays, addMonths, buildMonthGrid, isSameDay, isToday, startOfMonth, sundayIndex } from './DateExtensions';
+import {
+  addDays,
+  addMonths,
+  buildMonthGrid,
+  isSameDay,
+  isToday,
+  startOfMonth,
+  sundayIndex,
+} from '../../foundation/datetime/TemporalExtensions';
 
 /** Renders the shared 42-cell month grid — month nav, weekday row, keyboard-navigable day cells. */
 /* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough

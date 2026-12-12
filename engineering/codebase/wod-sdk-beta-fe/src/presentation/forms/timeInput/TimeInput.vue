@@ -77,7 +77,12 @@ import { useControlled } from '../../../foundation/state';
 import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
-import { formatISOTime, isSameTemporal, isTimeInBounds, normalizeMinuteStep } from '../DateExtensions';
+import {
+  formatPlainTime,
+  isSameTemporal,
+  isTimeInBounds,
+  normalizeMinuteStep,
+} from '../../../foundation/datetime/TemporalExtensions';
 import TimeColumns from '../TimeColumns.vue';
 
 /**
@@ -135,14 +140,14 @@ const committed = controlled.value;
 const open = ref(false);
 
 /** The in-flight text — free-form while typing, reconciled with `committed` on commit. */
-const draft = ref<string>(formatISOTime(committed.value));
+const draft = ref<string>(formatPlainTime(committed.value));
 
 /** Whether the last commit found the draft not to be a time; the draft stays so the reader can correct it. */
 const isDraftInvalid = ref(false);
 
 /* Syncs the draft when the committed value changes from the outside (or from the popover). */
 watch(committed, (next) => {
-  draft.value = formatISOTime(next);
+  draft.value = formatPlainTime(next);
   isDraftInvalid.value = false;
 });
 
@@ -169,7 +174,7 @@ function commit(): void {
   if (finalDisabled.value || finalReadOnly.value) return;
   const text = draft.value.trim();
   /* The draft still shows what the model holds, so tabbing through the field changes nothing. */
-  if (text === formatISOTime(committed.value)) {
+  if (text === formatPlainTime(committed.value)) {
     isDraftInvalid.value = false;
     return;
   }
@@ -183,7 +188,7 @@ function commit(): void {
   if (next && isTimeInBounds(next, props.min, props.max)) {
     isDraftInvalid.value = false;
     if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
-    draft.value = formatISOTime(next);
+    draft.value = formatPlainTime(next);
   } else {
     isDraftInvalid.value = true;
     emit('invalid', draft.value);
@@ -226,7 +231,7 @@ function onColumnsChange(next: Temporal.PlainTime): void {
   controlled.setValue(next);
 }
 
-const displayValue = computed(() => formatISOTime(committed.value));
+const displayValue = computed(() => formatPlainTime(committed.value));
 
 /* A draft that is not a value is invalid, whatever the field says. */
 const finalState = computed(() =>
@@ -285,8 +290,8 @@ const locale = useLocale();
       v-if="usesNativeControl"
       ref="root"
       type="time"
-      :min="formatISOTime(min)"
-      :max="formatISOTime(max)"
+      :min="formatPlainTime(min)"
+      :max="formatPlainTime(max)"
       :step="normalizeMinuteStep(minuteStep) * 60"
       :id="inputId"
       :value="displayValue"

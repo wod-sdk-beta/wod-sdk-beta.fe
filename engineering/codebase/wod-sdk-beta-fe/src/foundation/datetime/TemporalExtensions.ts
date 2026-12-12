@@ -1,28 +1,15 @@
-// Shared date helpers for CalendarPicker / DatePicker / DateInput / RangeCalendarPicker.
-// Co-located in `forms/` so imports stay within-domain.
+// The Temporal toolbox: calendar, clock and zoned-instant helpers for the controls and views that speak
+// `Temporal.*` (CalendarPicker, DateInput, TimeInput, DateTimeInput, EventCalendarViewer, ScheduleView, GanttTimeline).
+// Internal: absent from the `datetime` barrel, which stays the local-`Date` family. A few names (`addDays`,
+// `isSameDay`, `isToday`, `startOfMonth`) exist in both families on purpose, each taking its own type.
 //
-// Temporal-based — the ecosystem standardizes on the Temporal API (dates =
-// `Temporal.*`). `Temporal.PlainDate` carries calendar math (no timezone), so
-// these helpers are inherently local/wall-clock, which is what calendar UIs want.
-// `Temporal.PlainTime` carries hour/minute for the time components.
+// `Temporal.PlainDate` carries calendar math (no timezone), so the plain helpers are wall-clock, which is what a
+// calendar UI wants; `Temporal.PlainTime` and `Temporal.PlainDateTime` carry the clock. `Temporal.ZonedDateTime`
+// is the absolute instant (the peer of .NET `DateTimeOffset`) for the zoned helpers at the end.
+// The `parsePlain*` readers take their shape and validity rules from `IsoShapes`, shared with `parseIsoDate`.
 
 import { Temporal } from 'temporal-polyfill';
-
-export const WeekdayLabelsShort = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-export const MonthLabelsLong = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+import { isIsoDateTime, isIsoTime, readIsoDate } from './IsoShapes';
 
 /** Sunday-anchored column index (0 = Sun … 6 = Sat) for a PlainDate. */
 export function sundayIndex(d: Temporal.PlainDate): number {
@@ -92,20 +79,16 @@ export function isSameTemporal<T extends { equals(other: T): boolean }>(
 }
 
 /** Format PlainDate → "YYYY-MM-DD" for a native `<input type="date">` value. */
-export function formatISODate(d: Temporal.PlainDate | null | undefined): string {
+export function formatPlainDate(d: Temporal.PlainDate | null | undefined): string {
   if (!d) return '';
   return d.toString();
 }
 
 /** Parse "YYYY-MM-DD" → PlainDate. Returns null for invalid input. */
-export function parseISODate(s: string | null | undefined): Temporal.PlainDate | null {
+export function parsePlainDate(s: string | null | undefined): Temporal.PlainDate | null {
   if (!s) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  try {
-    return Temporal.PlainDate.from(s, { overflow: 'reject' });
-  } catch {
-    return null;
-  }
+  const day = readIsoDate(s);
+  return day === null ? null : new Temporal.PlainDate(day.year, day.month, day.day);
 }
 
 /** Whether the time has no seconds or fraction, so "HH:MM" says all of it. */
@@ -114,37 +97,27 @@ function isWholeMinute(t: Temporal.PlainTime | Temporal.PlainDateTime): boolean 
 }
 
 /** Format PlainTime → "HH:MM", or "HH:MM:SS[.fff]" when it has seconds, for a native `<input type="time">` value. */
-export function formatISOTime(t: Temporal.PlainTime | null | undefined): string {
+export function formatPlainTime(t: Temporal.PlainTime | null | undefined): string {
   if (!t) return '';
   return isWholeMinute(t) ? t.toString({ smallestUnit: 'minute' }) : t.toString();
 }
 
 /** Parse "HH:MM" (seconds optional) → PlainTime. Returns null for invalid input. */
-export function parseISOTime(s: string | null | undefined): Temporal.PlainTime | null {
+export function parsePlainTime(s: string | null | undefined): Temporal.PlainTime | null {
   if (!s) return null;
-  if (!/^\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?$/.test(s)) return null;
-  try {
-    return Temporal.PlainTime.from(s, { overflow: 'reject' });
-  } catch {
-    return null;
-  }
+  return isIsoTime(s) ? Temporal.PlainTime.from(s, { overflow: 'reject' }) : null;
 }
 
 /** Format PlainDateTime → "YYYY-MM-DDTHH:MM" (with seconds when it has them) for a native `datetime-local` value. */
-export function formatISODateTime(dt: Temporal.PlainDateTime | null | undefined): string {
+export function formatPlainDateTime(dt: Temporal.PlainDateTime | null | undefined): string {
   if (!dt) return '';
   return isWholeMinute(dt) ? dt.toString({ smallestUnit: 'minute' }) : dt.toString();
 }
 
 /** Parse "YYYY-MM-DDTHH:MM" (seconds optional) → PlainDateTime. Returns null for invalid input. */
-export function parseISODateTime(s: string | null | undefined): Temporal.PlainDateTime | null {
+export function parsePlainDateTime(s: string | null | undefined): Temporal.PlainDateTime | null {
   if (!s) return null;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?$/.test(s)) return null;
-  try {
-    return Temporal.PlainDateTime.from(s, { overflow: 'reject' });
-  } catch {
-    return null;
-  }
+  return isIsoDateTime(s, false) ? Temporal.PlainDateTime.from(s, { overflow: 'reject' }) : null;
 }
 
 export function clampDate(

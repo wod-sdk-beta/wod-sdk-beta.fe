@@ -76,7 +76,7 @@ import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
 import { InputState as InputStateValue } from '../InputStyles';
-import { formatISODate, today } from '../DateExtensions';
+import { formatPlainDate, today } from '../../../foundation/datetime/TemporalExtensions';
 import CalendarPicker from '../calendarPicker/CalendarPicker.vue';
 
 /** Renders a trigger button that opens a popover `CalendarPicker` and shows the picked date. */
@@ -165,7 +165,7 @@ const describedBy = computed(() =>
 const ariaInvalid = computed(() => triggerState.value === InputStateValue.Invalid || undefined);
 
 const defaultMonth = computed(() => date.value ?? today());
-const hiddenValue = computed(() => formatISODate(date.value));
+const hiddenValue = computed(() => formatPlainDate(date.value));
 
 const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label, AriaAttribute.DescribedBy]);
 const passthroughAttrs = computed(() =>

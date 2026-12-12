@@ -77,7 +77,7 @@ import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
 import { InputState as InputStateValue } from '../InputStyles';
-import { formatISODate, today } from '../DateExtensions';
+import { formatPlainDate, today } from '../../../foundation/datetime/TemporalExtensions';
 import RangeCalendarPicker from '../rangeCalendarPicker/RangeCalendarPicker.vue';
 
 /** Renders a trigger button that opens a popover `RangeCalendarPicker` and closes once both ends are set. */
@@ -182,8 +182,8 @@ const describedBy = computed(() =>
 const ariaInvalid = computed(() => triggerState.value === InputStateValue.Invalid || undefined);
 
 const defaultMonth = computed(() => range.value?.start ?? today());
-const hiddenStart = computed(() => formatISODate(range.value?.start));
-const hiddenEnd = computed(() => formatISODate(range.value?.end));
+const hiddenStart = computed(() => formatPlainDate(range.value?.start));
+const hiddenEnd = computed(() => formatPlainDate(range.value?.end));
 
 const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label, AriaAttribute.DescribedBy]);
 const passthroughAttrs = computed(() =>

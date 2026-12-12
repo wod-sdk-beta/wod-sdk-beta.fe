@@ -44,7 +44,7 @@ Each domain may co-locate non-component utility files alongside its component fo
 
 | Suffix | Use | Examples |
 |---|---|---|
-| `*Extensions.ts` | Helpers that extend a built-in or external type | `DateExtensions.ts`, `ColorExtensions.ts`, `StringExtensions.ts` |
+| `*Extensions.ts` | Helpers that extend a built-in or external type | `TemporalExtensions.ts`, `ColorExtensions.ts`, `StringExtensions.ts` |
 | `*Styles.ts` | Shared `tailwind-variants` configurations | `InputStyles.ts`, `ButtonStyles.ts` |
 | `*Helpers.ts` | Domain-specific utility fns that don't fit `Extensions` | `FormHelpers.ts` |
 

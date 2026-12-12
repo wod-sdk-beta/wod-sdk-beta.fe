@@ -28,7 +28,7 @@ import { Temporal as TemporalValue } from 'temporal-polyfill';
 import { cn } from '../../../foundation/styles';
 import { formatDay, formatDaySpan } from './EventCalendarViewerDates';
 import { calendarEventDays, calendarHour } from './EventCalendarViewerLayout';
-import { formatZonedTime, isToday } from '../../forms/DateExtensions';
+import { formatZonedTime, isToday } from '../../../foundation/datetime/TemporalExtensions';
 
 const locale = useLocale();
 

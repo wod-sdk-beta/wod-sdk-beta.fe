@@ -36,7 +36,7 @@ import { formatMonthYear, monthName, useLocale, useLocaleFormatters, weekdayName
 import { computed, type StyleValue } from 'vue';
 import { Temporal as TemporalValue } from 'temporal-polyfill';
 import { cn } from '../../../foundation/styles';
-import { isToday } from '../../forms/DateExtensions';
+import { isToday } from '../../../foundation/datetime/TemporalExtensions';
 import { formatDay } from './EventCalendarViewerDates';
 import { startOfWeek } from './EventCalendarViewerTypes';
 import { intersectsCalendarDay } from './EventCalendarViewerLayout';

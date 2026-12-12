@@ -81,16 +81,16 @@ import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
 import {
-  formatISODateTime,
+  formatPlainDateTime,
   isDateTimeInBounds,
   isSameTemporal,
   clampDateTime,
   clampDate,
   normalizeMinuteStep,
-  parseISODate,
-  parseISODateTime,
+  parsePlainDate,
+  parsePlainDateTime,
   today,
-} from '../DateExtensions';
+} from '../../../foundation/datetime/TemporalExtensions';
 import CalendarPicker from '../calendarPicker/CalendarPicker.vue';
 import TimeColumns from '../TimeColumns.vue';
 
@@ -151,7 +151,7 @@ const committed = controlled.value;
 const open = ref(false);
 
 /** The ISO form the native control and form submission both speak. */
-const isoValue = computed(() => formatISODateTime(committed.value));
+const isoValue = computed(() => formatPlainDateTime(committed.value));
 
 /** The typed form — the same ISO with the `T` softened to a space. */
 const displayText = computed(() => isoValue.value.replace('T', ' '));
@@ -171,9 +171,9 @@ watch(displayText, (next) => {
 /** Accepts `YYYY-MM-DD HH:MM`, its `T` spelling, and a bare `YYYY-MM-DD` (→ midnight). */
 function parseDateTimeText(text: string): Temporal.PlainDateTime | null {
   const normalised = text.trim().replace(/\s+/, 'T');
-  const full = parseISODateTime(normalised);
+  const full = parsePlainDateTime(normalised);
   if (full) return full;
-  const dateOnly = parseISODate(normalised);
+  const dateOnly = parsePlainDate(normalised);
   return dateOnly ? dateOnly.toPlainDateTime() : null;
 }
 
@@ -196,7 +196,7 @@ function commit(): void {
   if (next && isDateTimeInBounds(next, props.min, props.max)) {
     isDraftInvalid.value = false;
     if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
-    draft.value = formatISODateTime(next).replace('T', ' ');
+    draft.value = formatPlainDateTime(next).replace('T', ' ');
   } else {
     isDraftInvalid.value = true;
     emit('invalid', draft.value);
@@ -230,7 +230,7 @@ function onNativeInput(event: Event): void {
   /* `badInput` is a half-typed native value: leave it to the reader. `valueMissing` clears the model; custom, range
      and step flags are validation's business, not a reason to rewrite what was typed. */
   if (input.validity.badInput) return;
-  const next = parseISODateTime(input.value);
+  const next = parsePlainDateTime(input.value);
   if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
 }
 
@@ -265,8 +265,8 @@ const timeValue = computed(() => committed.value?.toPlainTime() ?? null);
    field's business, exactly as it was under the native control. */
 const minDate = computed(() => props.min?.toPlainDate() ?? null);
 const maxDate = computed(() => props.max?.toPlainDate() ?? null);
-const minValue = computed(() => formatISODateTime(props.min));
-const maxValue = computed(() => formatISODateTime(props.max));
+const minValue = computed(() => formatPlainDateTime(props.min));
+const maxValue = computed(() => formatPlainDateTime(props.max));
 
 /* A draft that is not a value is invalid, whatever the field says. */
 const finalState = computed(() =>

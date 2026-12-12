@@ -69,7 +69,7 @@ import { useFormControl } from '../../../foundation/primitives';
 import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
 import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
 import { InputState as InputStateValue } from '../InputStyles';
-import { isTimeInBounds } from '../DateExtensions';
+import { isTimeInBounds } from '../../../foundation/datetime/TemporalExtensions';
 import TimeColumns from '../TimeColumns.vue';
 
 /** Renders a trigger button that opens popover hour and minute columns and shows the picked time. */

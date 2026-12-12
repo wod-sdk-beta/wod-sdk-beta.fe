@@ -5,6 +5,8 @@
 //  - Locale-aware display (`date`, `time`, `relativeTime`) belongs to `foundation/i18n` (`Intl`-backed).
 //  - Compact elapsed-time humanizing (`3m 20s`) belongs to `foundation/formatters` (`formatDuration`).
 //  - Wire fields use explicit TemporalCodecs. The older Date helpers remain local-calendar utilities.
+//  - The Temporal peers (`TemporalExtensions`: PlainDate / PlainTime / zoned helpers for the date controls and calendar
+//    views) are internal, not exported here. Both families read ISO text through the one strict reader in `IsoShapes`.
 //
 // Date utility contracts (TemporalCodecs has its separate adjacent wire specification):
 //  - IMMUTABLE — every op returns a new `Date`; no input is ever mutated.

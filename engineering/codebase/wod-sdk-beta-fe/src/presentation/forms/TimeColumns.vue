@@ -18,7 +18,7 @@ import { computed, nextTick, ref, useAttrs, useId, useTemplateRef, watch } from 
 import { Temporal as TemporalValue } from 'temporal-polyfill';
 import { cn } from '../../foundation/styles';
 import { useLocale } from '../../foundation/i18n';
-import { clampTime, isTimeInBounds, normalizeMinuteStep } from './DateExtensions';
+import { clampTime, isTimeInBounds, normalizeMinuteStep } from '../../foundation/datetime/TemporalExtensions';
 
 defineOptions({ name: 'TimeColumns', inheritAttrs: false });
 const props = defineProps<TimeColumnsProps>();

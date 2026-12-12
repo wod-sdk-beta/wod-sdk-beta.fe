@@ -5,7 +5,7 @@ import type { Temporal } from 'temporal-polyfill';
 // specific zone) — `Temporal.ZonedDateTime`, the peer of .NET `DateTimeOffset`.
 // The single-day header projects down to the day's calendar date; the
 // intra-day slot geometry does its math on `ZonedDateTime` (`.hour`, `.add`,
-// `until`) via the shared, Temporal-based `DateExtensions`.
+// `until`) via the shared, Temporal-based `foundation/datetime/TemporalExtensions`.
 
 export interface ScheduleResource {
   readonly id: string;
@@ -48,7 +48,12 @@ import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
 import type { ClassValue } from 'clsx';
 import { cn } from '../../../foundation/styles';
 import { readableForeground } from '../../../foundation/themes';
-import { formatZonedTime, minutesBetween, nowZoned, zonedAtHour } from '../../forms/DateExtensions';
+import {
+  formatZonedTime,
+  minutesBetween,
+  nowZoned,
+  zonedAtHour,
+} from '../../../foundation/datetime/TemporalExtensions';
 
 const locale = useLocale();
 

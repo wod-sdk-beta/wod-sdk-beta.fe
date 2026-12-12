@@ -19,8 +19,8 @@ Public import: `import { RefreshButton } from '@wod-sdk-beta/fe/presentation/act
 
 ## Props
 
-Inherited contracts: `extends /* @vue-ignore */ RefreshButtonAttributes` — `ButtonProps` minus `isLoading`, `shape`
-and `leadingSlot`.
+Inherited contracts: `extends /* @vue-ignore */ RefreshButtonAttributes` — `ButtonProps` minus `isLoading` and
+`shape`.
 
 | Prop           | Type            | Required | Default          | Meaning                                                       |
 | -------------- | --------------- | -------- | ---------------- | ------------------------------------------------------------- |

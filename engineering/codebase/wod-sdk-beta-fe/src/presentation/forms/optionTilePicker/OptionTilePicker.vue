@@ -1,7 +1,7 @@
 <script lang="ts">
 import { AriaAttribute } from '../../../foundation/dom';
 import { type ColorTone } from '../../../foundation/styles';
-import type { ButtonSize } from '../../actions/button/Button.vue';
+import type { ButtonSize } from '../../actions/button/Button.variants';
 import type { ToggleInputProps } from '../toggleInput';
 
 /** @internal The attributes this component supplies itself — `label` is the accessible name. */

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { VNodeChild } from 'vue';
 import { AriaAttribute } from '../../../foundation/dom';
-import { type ColorProp, type ColorTone } from '../../../foundation/styles';
+import { type ColorTone } from '../../../foundation/styles';
 import type { ButtonProps } from '../../actions/button';
 import type { ToggleInputElement, ToggleInputVariant, ToggleInputVariants } from './ToggleInput.variants';
 
@@ -40,9 +40,6 @@ export interface ToggleInputProps
 
   /** The tooltip text — a string, or a fn receiving `{ pressed }` for a state-aware label. */
   readonly title?: StateAware<string>;
-
-  /** The per-instance color override — applies to the active `tone`'s theme tokens. See `ColorProp`. */
-  readonly color?: ColorProp;
 
   /** The rich tooltip for icon-only toggles. A string degrades to native `title`; a node is ignored. */
   readonly tooltip?: VNodeChild;
@@ -204,14 +201,13 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
 
 <template>
   <!-- Two-state action button (on/off) — sets `aria-pressed` + `data-pressed="true|false"`. Wraps
-       Button to inherit the size union, shape, asChild, loading, padding/radius. Press appearance
+       Button to inherit the size step, shape, asChild and loading. Press appearance
        lives in `toggleButtonVariants` (variant × tone matrix); ToggleInput's own appearance
        overrides Button's neutral-ghost baseline via class order. -->
   <Button
     :key="formResetRevision"
     :variant="ButtonVariant.Ghost"
     :tone="tone ?? undefined"
-    :color="color"
     :as-child="isDiv"
     :value="value"
     :aria-pressed="pressed"

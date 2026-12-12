@@ -6,12 +6,14 @@ Source: [Button.vue](Button.vue).
 
 Public import: `import { Button } from '@wod-sdk-beta/fe/presentation/actions';`.
 
+Presets only: the size, shape, tone and variant are the whole look. There is no box, colour or radius override; a missing step is added to `Button.variants.ts` in the SDK, and a brand hue is the theme's `--color-primary` set in the app stylesheet.
+
 ## Contract
 
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 - Disabled, loading and skeleton states block activation before child or caller handlers, including slotted links.
-- Becoming inactive cancels a pending long press. Disabled targets leave the tab order; loading targets retain focus.
+- The hold runs on `useLongPress`: becoming inactive cancels a pending long press, and a pointer drifting 10px cancels it. Disabled targets leave the tab order; loading targets retain focus.
 - Loading swaps only the leading icon for the spinner and keeps the label; without a leading icon the spinner centers over the transparent label, so the width and the accessible name hold.
 - Unavailable keeps the tab stop and sets `aria-disabled`; the activation guard swallows clicks, Enter, Space and
   presses, and an unavailable link does not navigate. Disabled, loading and skeleton states take precedence.
@@ -47,12 +49,7 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 | `variant` | `ButtonVariant` | no | — | The visual surface style. |
 | `tone` | `ColorTone` | no | — | The semantic tone palette. |
 | `shape` | `ButtonShape` | no | — | The button silhouette (default · square · circle · pill; `pill` keeps the text width and rounds the ends fully). |
-| `size` | `ButtonSize` | no | — | The size — preset name OR raw value OR explicit dim object; see `ButtonSize` for details. |
-| `color` | `ColorProp` | no | — | The per-instance color override for `tone` — a string derives all slots, an object sets each. |
-| `leadingSlot` | `VNodeChild` | no | `undefined` | The slot before children. Prefer the `leading` named slot. |
-| `trailingSlot` | `VNodeChild` | no | `undefined` | The slot after children. Prefer the `trailing` named slot. |
-| `hoverSlot` | `VNodeChild` | no | `undefined` | The content shown in place of children on hover / focus-visible (CSS-only swap — no JS hover state). Idle → children visible; hover/focus-visible → `hoverSlot` visible. Pairs with `variant="reveal"` for a reveal-on-hover icon swap. When undefined (and no `hover` slot), children render normally. |
-| `loadingSlot` | `VNodeChild` | no | `undefined` | The indicator replacing the built-in `<Spinner/>` while loading. Prefer the `loading` slot. |
+| `size` | `ButtonSize` | no | `md` | The size step (`xs` `sm` `md` `lg` `xl`), each setting the height, padding, type size, corners and gap together. Presets only. |
 | `isLoading` | `boolean` | no | `undefined` | The action-loading state — the spinner takes the leading icon's place, the label stays, the button dims, sets aria-busy and blocks clicks. |
 | `loadingText` | `string` | no | — | The text that replaces the label while loading. Omit it to keep the label. No default — consumer supplies (i18n). |
 | `isSkeleton` | `boolean` | no | `undefined` | The content-loading state — keeps size and radius, masks content, pulses under `motion-safe`. Defaults to the nearest `DataRegion` first load. Excludes `isLoading`. |
@@ -62,15 +59,8 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 | `isFullWidth` | `boolean` | no | `undefined` | The full-width state — stretches to fill container width. |
 | `isMultiline` | `boolean` | no | `undefined` | The multi-line state — allows label wrap; default truncates to single line. |
 | `asChild` | `boolean` | no | `false` | The as-child flag — renders as the single child element via `Primitive`'s `asChild` merge. |
-| `padding` | `PaddingProp` | no | — | The independent padding override (preset token or `{x, y}` object). |
-| `radius` | `RadiusProp` | no | — | The independent radius override (preset token or raw value). |
-| `width` | `SizeValue` | no | — | The explicit width override. Number = px; string = any CSS unit. |
-| `height` | `SizeValue` | no | — | The explicit height override. Number = px; string = any CSS unit. |
-| `minWidth` | `SizeValue` | no | — | The min width reserved so the button doesn't reflow when its label morphs. |
-| `minHeight` | `SizeValue` | no | — | The min height reserved — symmetric with `minWidth`. |
-| `boxSize` | `SizeValue` | no | — | The square-size shorthand — fallback for `width` and `height`, which win when both are set. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button` — NOT browser-default `'submit'`. |
-| `longPressDelay` | `number` | no | `PressExtensions.longPressDelay.default` | The long-press duration (ms). Default 500. Out-of-range values trigger a dev warning. |
+| `longPressDelay` | `number` | no | `PressExtensions.longPressDelay.default` | The long-press duration (ms). Default 500. An out-of-range value clamps to the bounds (`clampLongPressDelay`) and triggers a dev warning. |
 | `debounceMs` | `number` | no | — | The click-throttle window (ms) — first wins; subsequent swallowed via `preventDefault()`. |
 
 ## Listeners
@@ -92,10 +82,10 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default?(): unknown;` | The button's own label. Under `asChild`, the single element the button merges onto. |
-| `loading` | `loading?(): unknown;` | The indicator shown while loading. Falls back to `loadingSlot`, then to the built-in `Spinner`. |
-| `leading` | `leading?(): unknown;` | Rendered before the label, for an icon. Falls back to `leadingSlot`. |
-| `trailing` | `trailing?(): unknown;` | Rendered after the label, for an icon. Falls back to `trailingSlot`. |
-| `hover` | `hover?(): unknown;` | The content swapped in on hover / focus-visible, overlaying the label. Falls back to `hoverSlot`. |
+| `loading` | `loading?(): unknown;` | The indicator shown while loading. Falls back to the built-in `Spinner`. |
+| `leading` | `leading?(): unknown;` | Rendered before the label, for an icon. |
+| `trailing` | `trailing?(): unknown;` | Rendered after the label, for an icon. |
+| `hover` | `hover?(): unknown;` | The content swapped in on hover / focus-visible, overlaying the label. |
 
 ## Exposed handle
 
@@ -108,4 +98,4 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 A pointer leaving the action ends its owned press, because release may target another element.
-Secondary pointer buttons and composing keys cannot start presses. Non-finite long-press delays use the default.
+Secondary pointer buttons and composing keys cannot start presses. A `pointerdown` the consumer's own listener cancels with `preventDefault()` starts no press and arms no long press; a cancel by an ancestor later in the bubble does not. Non-finite long-press delays use the default; a finite one outside the bounds clamps to the nearest bound.

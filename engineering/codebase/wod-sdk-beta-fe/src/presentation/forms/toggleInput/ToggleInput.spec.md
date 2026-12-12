@@ -28,7 +28,6 @@ Inherited contracts: `extends /* @vue-ignore */ ToggleInputAttributes, /* @vue-i
 | `defaultValue` | `boolean`            | no       | `undefined`                      | The uncontrolled initial state. Ignored if `modelValue` is set.                                 |
 | `value`        | `string`             | no       | —                                | The identity inside a `ToggleGroup`, keying its selection. Also the native `value` attr.        |
 | `title`        | `StateAware<string>` | no       | —                                | The tooltip text — a string, or a fn receiving `{ pressed }` for a state-aware label.           |
-| `color`        | `ColorProp`          | no       | —                                | The per-instance color override — applies to the active `tone`'s theme tokens. See `ColorProp`. |
 | `tooltip`      | `VNodeChild`         | no       | `undefined`                      | The rich tooltip for icon-only toggles. A string degrades to native `title`; a node is ignored. |
 | `as`           | `ToggleInputElement` | no       | `ToggleInputElementValue.Button` | The render element. `div` (role=button) lets interactive children nest. Default `button`.       |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps the segment's box, draws its label as a bar, hides the pressed state, sets `inert`. Defaults to the nearest `DataRegion` first load. |

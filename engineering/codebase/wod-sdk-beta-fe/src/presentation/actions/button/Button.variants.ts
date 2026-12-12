@@ -38,6 +38,22 @@ export const ButtonShape = {
 
 export type ButtonShape = (typeof ButtonShape)[keyof typeof ButtonShape];
 
+/** Defines the Button size steps; each sets the height, padding, type size, corners and gap together. */
+export const ButtonSize = {
+  /** Refers to the extra-small step (24px), the hit-area floor. */
+  Xs: 'xs',
+  /** Refers to the small step. */
+  Sm: 'sm',
+  /** Refers to the medium step. */
+  Md: 'md',
+  /** Refers to the large step. */
+  Lg: 'lg',
+  /** Refers to the extra-large step. */
+  Xl: 'xl',
+} as const;
+
+export type ButtonSize = (typeof ButtonSize)[keyof typeof ButtonSize];
+
 /** Button visual surface — see Button.standard.md + Button.spec.md. */
 export const buttonVariants = tv({
   base: [
@@ -381,7 +397,7 @@ export const buttonVariants = tv({
 
 export type ButtonVariants = VariantProps<typeof buttonVariants>;
 
-/* Compile-time lock: enum values ≡ tv variant/tone/shape value-sets (drift = type error). */
+/* Compile-time lock: enum values ≡ tv variant/tone/shape/size value-sets (drift = type error). */
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertButtonVariant: AssertExact<
   ButtonVariant,
@@ -389,6 +405,8 @@ const _assertButtonVariant: AssertExact<
 > = true;
 const _assertButtonTone: AssertExact<ColorTone, NonNullable<VariantProps<typeof buttonVariants>['tone']>> = true;
 const _assertButtonShape: AssertExact<ButtonShape, NonNullable<VariantProps<typeof buttonVariants>['shape']>> = true;
+const _assertButtonSize: AssertExact<ButtonSize, NonNullable<VariantProps<typeof buttonVariants>['size']>> = true;
 void _assertButtonVariant;
 void _assertButtonTone;
 void _assertButtonShape;
+void _assertButtonSize;

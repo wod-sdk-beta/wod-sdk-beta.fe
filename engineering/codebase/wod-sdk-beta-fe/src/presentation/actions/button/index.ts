@@ -1,2 +1,2 @@
-export { default as Button, type ButtonProps, type ButtonSize } from './Button.vue';
-export { buttonVariants, ButtonVariant, ButtonShape, type ButtonVariants } from './Button.variants';
+export { default as Button, type ButtonProps } from './Button.vue';
+export { buttonVariants, ButtonVariant, ButtonShape, ButtonSize, type ButtonVariants } from './Button.variants';

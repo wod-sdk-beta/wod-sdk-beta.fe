@@ -149,7 +149,7 @@ const tile = ref('b');
             <template #leading><Trash2 :size="14" /></template>
             Delete
           </Button>
-          <Button :leading-slot="undefined" variant="soft">
+          <Button variant="soft">
             Share
             <template #trailing><Share2 :size="14" /></template>
           </Button>

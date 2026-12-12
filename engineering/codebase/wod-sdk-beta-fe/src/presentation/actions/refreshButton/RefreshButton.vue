@@ -2,7 +2,7 @@
 import type { ButtonProps } from '../button';
 
 /** @internal The `ButtonProps` this preset decides itself. */
-type OwnedButtonProp = keyof Pick<ButtonProps, 'isLoading' | 'shape' | 'leadingSlot'>;
+type OwnedButtonProp = keyof Pick<ButtonProps, 'isLoading' | 'shape'>;
 
 /** Defines the forwarded `ButtonProps`, minus the ones the refresh preset sets. */
 type RefreshButtonAttributes = Omit<ButtonProps, OwnedButtonProp>;

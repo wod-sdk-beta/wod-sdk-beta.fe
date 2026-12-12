@@ -1,22 +1,7 @@
 <script lang="ts">
-import type { ButtonHTMLAttributes, VNodeChild } from 'vue';
-import type {
-  ColorProp,
-  ColorTone,
-  PaddingProp,
-  RadiusProp,
-  SizePreset,
-  SizeUnion,
-  SizeValue,
-} from '../../../foundation/styles';
-import type { ButtonVariant, ButtonShape, ButtonVariants } from './Button.variants';
-
-/* Named size presets for variant lookup. Any other string / number / object flows to box-overrides. */
-type ButtonSizePreset = Extract<SizePreset, 'xs' | 'sm' | 'md' | 'lg' | 'xl'>;
-
-/* `size`: preset (variant class) | number/string (square inline dims) | `{width,height,minWidth,minHeight,boxSize}`.
-   Raw/object forms set inline dims only — pair with `padding` if text-bearing. */
-export type ButtonSize = SizeUnion<ButtonSizePreset>;
+import type { ButtonHTMLAttributes } from 'vue';
+import type { ColorTone } from '../../../foundation/styles';
+import type { ButtonVariant, ButtonShape, ButtonSize, ButtonVariants } from './Button.variants';
 
 /** @internal The type-only surface `ButtonProps` inherits — native attributes plus the variant keys. `onClick` stays
     typed so `@click` compiles under strict templates; the button still gates it at runtime (see `handleClick`). */
@@ -34,25 +19,8 @@ export interface ButtonProps extends /* @vue-ignore */ ButtonAttributes {
   /** The button silhouette (default · square · circle · pill). */
   readonly shape?: ButtonShape;
 
-  /** The size — preset name OR raw value OR explicit dim object; see `ButtonSize` for details. */
+  /** The size step. Default `md` through the variants. */
   readonly size?: ButtonSize;
-
-  /** The per-instance color override for `tone` — a string derives all slots, an object sets each. */
-  readonly color?: ColorProp;
-
-  /** The slot before children. Prefer the `leading` named slot. */
-  readonly leadingSlot?: VNodeChild;
-
-  /** The slot after children. Prefer the `trailing` named slot. */
-  readonly trailingSlot?: VNodeChild;
-
-  /** The content shown in place of children on hover / focus-visible (CSS-only swap — no JS hover state).
-     Idle → children visible; hover/focus-visible → `hoverSlot` visible. Pairs with `variant="reveal"`
-     for a reveal-on-hover icon swap. When undefined (and no `hover` slot), children render normally. */
-  readonly hoverSlot?: VNodeChild;
-
-  /** The indicator replacing the built-in `<Spinner/>` while loading. Prefer the `loading` slot. */
-  readonly loadingSlot?: VNodeChild;
 
   /** The action-loading state — a spinner replaces the leading icon, the label stays, it dims and blocks clicks. */
   readonly isLoading?: boolean;
@@ -83,27 +51,6 @@ export interface ButtonProps extends /* @vue-ignore */ ButtonAttributes {
   /** The as-child flag — renders as the single child element via `Primitive`'s `asChild` merge. */
   readonly asChild?: boolean;
 
-  /** The independent padding override (preset token or `{x, y}` object). */
-  readonly padding?: PaddingProp;
-
-  /** The independent radius override (preset token or raw value). */
-  readonly radius?: RadiusProp;
-
-  /** The explicit width override. Number = px; string = any CSS unit. */
-  readonly width?: SizeValue;
-
-  /** The explicit height override. Number = px; string = any CSS unit. */
-  readonly height?: SizeValue;
-
-  /** The min width reserved so the button doesn't reflow when its label morphs. */
-  readonly minWidth?: SizeValue;
-
-  /** The min height reserved — symmetric with `minWidth`. */
-  readonly minHeight?: SizeValue;
-
-  /** The square-size shorthand — fallback for `width` and `height`, which win when both are set. */
-  readonly boxSize?: SizeValue;
-
   /** The button type. Default `ButtonType.Button` — NOT browser-default `'submit'`. */
   readonly type?: ButtonType;
 
@@ -118,10 +65,7 @@ export interface ButtonProps extends /* @vue-ignore */ ButtonAttributes {
 <script setup lang="ts">
 import {
   computed,
-  defineComponent,
   getCurrentInstance,
-  normalizeStyle,
-  onBeforeUnmount,
   shallowRef,
   useAttrs,
   useTemplateRef,
@@ -129,7 +73,6 @@ import {
   watchEffect,
   type ComponentPublicInstance,
   type FunctionalComponent,
-  type StyleValue,
 } from 'vue';
 import type { ClassValue } from 'clsx';
 import {
@@ -141,7 +84,8 @@ import {
   PressExtensions,
   type PressEvent,
 } from '../../../foundation/dom';
-import { cn, ColorExtensions, CssExtensions, type BoxSizeOverrides } from '../../../foundation/styles';
+import { clampLongPressDelay, useLongPress } from '../../../foundation/gestures';
+import { cn } from '../../../foundation/styles';
 import { IsDevelopment } from '../../../foundation/config';
 import { OptionalExtensions } from '../../../foundation/optionals';
 import { Primitive, Slottable, renderableChildren } from '../../../foundation/primitives';
@@ -154,8 +98,6 @@ import Tooltip from '../../overlays/tooltip/Tooltip.vue';
 import { buttonVariants } from './Button.variants';
 
 const ComponentName = 'Button';
-
-const ButtonSizePresets: ReadonlySet<string> = new Set<ButtonSizePreset>(['xs', 'sm', 'md', 'lg', 'xl']);
 
 /* Observable state surfaced via the `data-state` DOM attribute. */
 const ButtonDataState = {
@@ -188,13 +130,6 @@ const props = withDefaults(defineProps<ButtonProps>(), {
   isFullWidth: undefined,
   isMultiline: undefined,
   asChild: false,
-  /* `VNodeChild` includes `boolean`, so Vue's boolean casting turns an absent node-valued prop
-     into `false` rather than `undefined` — which reads as "supplied" at every `!== undefined`
-     check. An explicit `undefined` default suppresses the cast. */
-  leadingSlot: undefined,
-  trailingSlot: undefined,
-  hoverSlot: undefined,
-  loadingSlot: undefined,
 });
 
 const emit = defineEmits<{
@@ -212,28 +147,20 @@ const slots = defineSlots<{
   /** The button's own label. Under `asChild`, the single element the button merges onto. */
   default?(): unknown;
 
-  /** The indicator shown while loading. Falls back to `loadingSlot`, then to the built-in `Spinner`. */
+  /** The indicator shown while loading. Falls back to the built-in `Spinner`. */
   loading?(): unknown;
 
-  /** Rendered before the label, for an icon. Falls back to `leadingSlot`. */
+  /** Rendered before the label, for an icon. */
   leading?(): unknown;
 
-  /** Rendered after the label, for an icon. Falls back to `trailingSlot`. */
+  /** Rendered after the label, for an icon. */
   trailing?(): unknown;
 
-  /** The content swapped in on hover / focus-visible, overlaying the label. Falls back to `hoverSlot`. */
+  /** The content swapped in on hover / focus-visible, overlaying the label. */
   hover?(): unknown;
 }>();
 
 const attrs = useAttrs();
-
-/* Stable render-only wrappers for the node-valued props, so each can render as the fallback of its
-   named-slot twin. Stable identity (created once) keeps them from remounting on every render. */
-const nodeProp = (read: () => VNodeChild) => defineComponent({ render: read });
-const LeadingSlotProp = nodeProp(() => props.leadingSlot);
-const TrailingSlotProp = nodeProp(() => props.trailingSlot);
-const HoverSlotProp = nodeProp(() => props.hoverSlot);
-const LoadingSlotProp = nodeProp(() => props.loadingSlot);
 
 /* Inherit disabled-state from an enclosing `Field` when the local prop is omitted; standalone when
    no context. Bound to the object, never destructured — every field on it is a live getter. */
@@ -253,7 +180,7 @@ const isInactive = computed(
 /* The spinner swaps with a leading icon when there is one; without one it centers over the label, whose
    box keeps the button's width. */
 function hasLeading(): boolean {
-  return slots.leading !== undefined || props.leadingSlot !== undefined;
+  return slots.leading !== undefined;
 }
 
 const dataState = computed<ButtonDataState | undefined>(() =>
@@ -311,14 +238,6 @@ const describedBy = computed(() => {
   return ids.filter(Boolean).join(' ') || undefined;
 });
 
-const safeLongPressDelay = computed(() =>
-  !Number.isFinite(props.longPressDelay) ||
-  props.longPressDelay < PressExtensions.longPressDelay.min ||
-  props.longPressDelay > PressExtensions.longPressDelay.max
-    ? PressExtensions.longPressDelay.default
-    : props.longPressDelay,
-);
-
 watchEffect(() => {
   if (!IsDevelopment) return;
   if (props.isLoading && props.isSkeleton) {
@@ -326,9 +245,10 @@ watchEffect(() => {
       `[${ComponentName}] \`isLoading\` and \`isSkeleton\` are mutually exclusive — \`isSkeleton\` takes precedence.`,
     );
   }
-  if (safeLongPressDelay.value !== props.longPressDelay) {
+  const clampedDelay = clampLongPressDelay(props.longPressDelay);
+  if (clampedDelay !== props.longPressDelay) {
     console.warn(
-      `[${ComponentName}] longPressDelay=${props.longPressDelay}ms is outside reasonable range (${PressExtensions.longPressDelay.min}–${PressExtensions.longPressDelay.max}ms). Falling back to ${PressExtensions.longPressDelay.default}ms.`,
+      `[${ComponentName}] longPressDelay=${props.longPressDelay}ms is outside the range (${PressExtensions.longPressDelay.min}–${PressExtensions.longPressDelay.max}ms). Clamped to ${clampedDelay}ms.`,
     );
   }
   if (
@@ -342,15 +262,12 @@ watchEffect(() => {
   }
 });
 
-/* Parse the union-typed `size` prop into preset (for variant lookup) + box overrides (for inline dims). */
-const parsedSize = computed(() => CssExtensions.parseSizeUnion<ButtonSizePreset>(props.size, ButtonSizePresets));
-
 const rootClass = computed(() =>
   cn(
     buttonVariants({
       variant: props.variant,
       tone: props.tone,
-      size: parsedSize.value.preset,
+      size: props.size,
       shape: props.shape,
       fullWidth: props.isFullWidth,
       wrap: props.isMultiline,
@@ -360,59 +277,52 @@ const rootClass = computed(() =>
   ),
 );
 
-const overrideStyle = computed<StyleValue | undefined>(() => {
-  const padStyle = CssExtensions.resolvePadding(props.padding);
-  const radStyle = CssExtensions.resolveRadius(props.radius);
-  /* BoxLayout overrides — `size` is the base; flat width / height / minWidth / minHeight / boxSize win. */
-  const composedBox: BoxSizeOverrides = {
-    ...(parsedSize.value.box ?? {}),
-    ...(props.width !== undefined ? { width: props.width } : {}),
-    ...(props.height !== undefined ? { height: props.height } : {}),
-    ...(props.minWidth !== undefined ? { minWidth: props.minWidth } : {}),
-    ...(props.minHeight !== undefined ? { minHeight: props.minHeight } : {}),
-    ...(props.boxSize !== undefined ? { boxSize: props.boxSize } : {}),
-  };
-  const boxStyle = CssExtensions.resolveBoxSize(composedBox);
-  /* Per-instance color override → sets CSS vars on element, scoped locally. */
-  const colorStyle = ColorExtensions.toneColorOverride(props.color, props.tone);
-  const consumerStyle = attrs.style as StyleValue | undefined;
-  if (!padStyle && !radStyle && !boxStyle && !colorStyle && !consumerStyle) return undefined;
-  return normalizeStyle([colorStyle, padStyle, radStyle, boxStyle, consumerStyle]);
-});
-
 // ---------------------------------------------------------------------------
 // Press / long-press / debounce wiring.
 // ---------------------------------------------------------------------------
 
 let isPressing = false;
-let longPressTimer: ReturnType<typeof setTimeout> | undefined;
 let longPressFired = false;
 
 const instance = getCurrentInstance();
+
+/* The element, read by `useLongPress` — declared before the call, which binds on the first post-flush run. */
+const root = useTemplateRef<ComponentPublicInstance>('root');
+
+/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+const el = computed<HTMLElement | null>(() => {
+  const node = root.value?.$el;
+  return node instanceof HTMLElement ? node : null;
+});
 
 /* React armed the long-press timer only when an `onLongPress` prop was passed. A declared emit has
    no such signal — `emit()` on an unlistened event is a silent no-op, but the fired flag would
    still swallow the following click on every long hold. The listener is read off the incoming
    vnode props at event time (declared-emit listeners are stripped from `attrs`), so an unlistened
-   button never arms the timer at all. */
+   button never emits or flags a hold. */
 function hasLongPressListener(): boolean {
   return instance?.vnode.props?.onLongPress !== undefined;
 }
 
-onBeforeUnmount(() => {
-  if (longPressTimer !== undefined) clearTimeout(longPressTimer);
-});
+/* A pointerdown the consumer rejected with `preventDefault()` arms no hold — React armed inside `handlePointerDown`,
+   which the compose skips then. `useLongPress` shares the element and cannot see the rejection, so it is recorded
+   here at this handler's own time: a parent's later `preventDefault()` (a toolbar keeping focus) cancels no hold. */
+const rejectedPointerDowns = new WeakSet<Event>();
 
-function cancelLongPress(): void {
-  if (longPressTimer !== undefined) {
-    clearTimeout(longPressTimer);
-    longPressTimer = undefined;
-  }
-}
+/* The hold itself is `useLongPress`: it clamps the delay, cancels on a 10px drift and, once the button turns inactive,
+   re-runs and drops a pending hold. The press start and end stay here. */
+useLongPress(
+  () => el.value,
+  (payload) => {
+    if (isInactive.value || !hasLongPressListener() || rejectedPointerDowns.has(payload.event)) return;
+    longPressFired = true;
+    emit('long-press', payload.event as PressEvent<HTMLButtonElement>);
+  },
+  () => ({ delayMs: props.longPressDelay, disabled: isInactive.value }),
+);
 
 watch(isInactive, (inactive) => {
   if (!inactive) return;
-  cancelLongPress();
   isPressing = false;
   longPressFired = false;
 });
@@ -426,38 +336,24 @@ function endPress(event: PressEvent<HTMLButtonElement>): void {
 
 function handlePointerDown(event: PointerEvent): void {
   if (isInactive.value || event.defaultPrevented || (event.button != null && event.button !== 0)) return;
-  // Cancel any pending timer, then arm only on the first pointer of a gesture — a second
-  // pointer-down must not stack a second long-press timer.
-  cancelLongPress();
+  // Only the first pointer of a gesture starts a press.
   if (!isPressing) {
-    const pressEvent = event as PressEvent<HTMLButtonElement>;
     isPressing = true;
     longPressFired = false;
-    emit('press-start', pressEvent);
-    if (hasLongPressListener()) {
-      longPressTimer = setTimeout(() => {
-        if (isInactive.value) return;
-        longPressFired = true;
-        emit('long-press', pressEvent);
-        longPressTimer = undefined;
-      }, safeLongPressDelay.value);
-    }
+    emit('press-start', event as PressEvent<HTMLButtonElement>);
   }
 }
 
 function handlePointerUp(event: PointerEvent): void {
-  cancelLongPress();
   endPress(event as PressEvent<HTMLButtonElement>);
 }
 
 function handlePointerCancel(event: PointerEvent): void {
-  cancelLongPress();
   endPress(event as PressEvent<HTMLButtonElement>);
 }
 
 function handlePointerLeave(event: PointerEvent): void {
   // The subsequent pointerup may target elsewhere; release this gesture at its boundary.
-  cancelLongPress();
   endPress(event as PressEvent<HTMLButtonElement>);
 }
 
@@ -546,7 +442,7 @@ function consumerHandler<E extends Event>(name: string): ((event: E) => void) | 
 const rootProps = computed(() => ({
   type: props.asChild ? undefined : props.type,
   class: rootClass.value,
-  style: overrideStyle.value,
+  style: attrs.style,
   disabled: OptionalExtensions.from(resolvedDisabled.value, true),
   [AriaAttribute.Busy]: OptionalExtensions.from(loadingActive.value || skeletonActive.value, true),
   [AriaAttribute.Disabled]: OptionalExtensions.from(isInactive.value, true),
@@ -554,7 +450,10 @@ const rootProps = computed(() => ({
   tabindex: OptionalExtensions.from(skeletonActive.value || resolvedDisabled.value, -1),
   'data-state': dataState.value,
   onClick: handleClick,
-  onPointerdown: composeEventHandlers(consumerHandler<PointerEvent>('onPointerdown'), handlePointerDown),
+  onPointerdown: (event: PointerEvent) => {
+    composeEventHandlers(consumerHandler<PointerEvent>('onPointerdown'), handlePointerDown)(event);
+    if (event.defaultPrevented) rejectedPointerDowns.add(event);
+  },
   onPointerup: composeEventHandlers(consumerHandler<PointerEvent>('onPointerup'), handlePointerUp),
   onPointercancel: composeEventHandlers(consumerHandler<PointerEvent>('onPointercancel'), handlePointerCancel),
   onPointerleave: composeEventHandlers(consumerHandler<PointerEvent>('onPointerleave'), handlePointerLeave),
@@ -562,14 +461,6 @@ const rootProps = computed(() => ({
   onKeyup: composeEventHandlers(consumerHandler<KeyboardEvent>('onKeyup'), handleKeyUp),
   ...passthroughAttrs.value,
 }));
-
-const root = useTemplateRef<ComponentPublicInstance>('root');
-
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-const el = computed<HTMLElement | null>(() => {
-  const node = root.value?.$el;
-  return node instanceof HTMLElement ? node : null;
-});
 
 defineExpose({ el });
 </script>
@@ -586,13 +477,12 @@ defineExpose({ el });
       <template v-else-if="loadingActive && (hasLeading() || loadingText !== undefined)">
         <!-- The spinner stands where the leading icon was; the label (or loadingText) stays readable. -->
         <slot name="loading">
-          <LoadingSlotProp v-if="loadingSlot !== undefined" />
-          <Spinner v-else />
+          <Spinner />
         </slot>
         <span v-if="loadingText !== undefined" :class="labelClipClass">{{ loadingText }}</span>
         <span v-else-if="!isMultiline && $slots.default" :class="LabelClass"><slot /></span>
         <slot v-else />
-        <slot name="trailing"><TrailingSlotProp v-if="trailingSlot !== undefined" /></slot>
+        <slot name="trailing" />
       </template>
 
       <template v-else-if="loadingActive">
@@ -601,19 +491,16 @@ defineExpose({ el });
         <span :class="['relative inline-flex items-center justify-center', labelClipClass]">
           <span class="inline-flex items-center gap-2 opacity-0">
             <slot />
-            <slot name="trailing"><TrailingSlotProp v-if="trailingSlot !== undefined" /></slot>
+            <slot name="trailing" />
           </span>
           <span class="absolute inset-0 inline-flex items-center justify-center">
-            <slot name="loading">
-              <LoadingSlotProp v-if="loadingSlot !== undefined" />
-              <Spinner v-else />
-            </slot>
+            <slot name="loading"><Spinner /></slot>
           </span>
         </span>
       </template>
 
-      <template v-else-if="hoverSlot !== undefined || $slots.hover">
-        <slot name="leading"><LeadingSlotProp v-if="leadingSlot !== undefined" /></slot>
+      <template v-else-if="$slots.hover">
+        <slot name="leading" />
         <!-- CSS-only hover/focus-visible swap: children occupy the box and reserve its size;
            the hover content overlays it centered. Toggle via `group-hover`/`group-focus-visible`
            on the root `group` — no JS hover state. `aria-hidden` on the hidden layer so AT
@@ -626,19 +513,19 @@ defineExpose({ el });
             aria-hidden="true"
             class="invisible absolute inset-0 inline-flex items-center justify-center group-hover:visible group-focus-visible:visible"
           >
-            <slot name="hover"><HoverSlotProp v-if="hoverSlot !== undefined" /></slot>
+            <slot name="hover" />
           </span>
         </span>
-        <slot name="trailing"><TrailingSlotProp v-if="trailingSlot !== undefined" /></slot>
+        <slot name="trailing" />
       </template>
 
       <template v-else>
-        <slot name="leading"><LeadingSlotProp v-if="leadingSlot !== undefined" /></slot>
+        <slot name="leading" />
         <!-- A single-line label clips in its own span, laid out as the root lays out its children, so the root never
            clips and its touch hit area reaches past the box under either pointer. -->
         <span v-if="!isMultiline && $slots.default" :class="LabelClass"><slot /></span>
         <slot v-else />
-        <slot name="trailing"><TrailingSlotProp v-if="trailingSlot !== undefined" /></slot>
+        <slot name="trailing" />
       </template>
 
       <!-- Hidden, so the name computed from content skips it, yet `aria-describedby` still reads it; inside the

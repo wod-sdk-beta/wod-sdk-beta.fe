@@ -1,9 +1,6 @@
 <script lang="ts">
-/* Deep import, not `from '../../actions'`: `ButtonSize` is declared in `Button.vue` and the
-   `actions` barrel does not re-export it. The landed `OptionTilePicker.vue` reaches for it the same
-   way. Re-exporting it from `actions/button/index.ts` would be the tidier fix, but that file
-   belongs to another lane. */
-import type { ButtonSize } from '../../actions/button/Button.vue';
+/* Deep import of the variants file, as `OptionTilePicker.vue` does: a type from a sibling slice's `.variants.ts`. */
+import type { ButtonSize } from '../../actions/button/Button.variants';
 
 /** Defines props for the emoji size control. */
 export interface EmojiSizePickerProps {

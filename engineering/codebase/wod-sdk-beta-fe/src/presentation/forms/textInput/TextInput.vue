@@ -48,14 +48,14 @@ export interface TextInputProps extends /* @vue-ignore */ NativeInputAttributes 
 </script>
 
 <script setup lang="ts">
+import { useInputControl } from '../UseInputControl';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, useAttrs, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
 import { cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
+import { inputBaseVariants } from '../InputStyles';
 
 /** Renders a single-line text input; email, tel, url, number, password and search have dedicated components. */
 /* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
@@ -83,9 +83,6 @@ const emit = defineEmits<{
 
 const attrs = useAttrs();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-
 const controlled = useControlled<string | number>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? '',
@@ -101,19 +98,8 @@ function onInput(event: Event): void {
   controlled.setValue((event.target as HTMLInputElement).value);
 }
 
-const finalState = computed(() => props.state ?? (ctx?.isInvalid ? InputStateValue.Invalid : InputStateValue.Default));
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? props.readOnly ?? ctx?.isReadOnly);
-const isInvalid = computed(() => finalState.value === InputStateValue.Invalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'value']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { finalState, inputId, finalDisabled, finalRequired, finalReadOnly, isInvalid, describedBy, passthroughAttrs } =
+  useInputControl(props, attrs);
 
 /* The control keeps its height, radius and border width; its fill, border colour, value and placeholder are masked. */
 const skeleton = useSkeletonState(() => props.isSkeleton);

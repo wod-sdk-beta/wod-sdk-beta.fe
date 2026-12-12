@@ -1,67 +1,23 @@
 <script lang="ts">
-import type { NativeInputAttributes } from '../NativeControlAttributes';
-import type { InputSize, InputState, InputBorder, InputRing } from '../InputStyles';
+import type { TextInputProps } from '../textInput';
 
-export interface EmailInputProps extends /* @vue-ignore */ NativeInputAttributes {
-  /** The control size. */
-  readonly size?: InputSize;
-  /** The validity surface. */
-  readonly state?: InputState;
-  /** The border weight. */
-  readonly border?: InputBorder;
-  /** The focus-ring weight. */
-  readonly ring?: InputRing;
-
-  /** The value, controlled. The `v-model` binding target. */
-  readonly modelValue?: string | number;
-
-  /** The initial value when uncontrolled. */
-  readonly defaultValue?: string | number;
-
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
-  readonly id?: string;
-
-  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
-  readonly isDisabled?: boolean;
-
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-
-  /** The required state. Falls back to the surrounding field's `isRequired`. */
-  readonly isRequired?: boolean;
-
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
-
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
-  readonly isReadOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
-}
+/** Props of the email input: those of `TextInput`. */
+export type EmailInputProps = TextInputProps;
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
+import TextInput from '../textInput/TextInput.vue';
 
-/** Renders an `<input type="email">` carrying the email `autocomplete` and `inputmode` defaults. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a `TextInput` as `<input type="email">` carrying the email `autocomplete` and `inputmode` defaults. */
+/* `inheritAttrs: false`: the attributes and the `class` reach `TextInput`, which owns the value, the field wiring and
+   the skeleton state. The wrapper declares `update:modelValue` itself and re-emits `TextInput`'s, so a consumer
+   (and a test) hears it from this component. */
 defineOptions({ name: 'EmailInput', inheritAttrs: false });
 
+/* Explicit `undefined` for every inherited boolean: Vue casts an absent `boolean` prop to `false`, and this wrapper
+   forwards its props — a cast `false` would override the inner input's own default and the Field context. */
 const props = withDefaults(defineProps<EmailInputProps>(), {
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form
-     control context, and Vue casts an absent `boolean` prop to `false` — which would
-     shadow the context with a hard "not disabled / not required / not read-only". */
   isDisabled: undefined,
   disabled: undefined,
   isRequired: undefined,
@@ -69,6 +25,7 @@ const props = withDefaults(defineProps<EmailInputProps>(), {
   readOnly: undefined,
   isReadOnly: undefined,
   readonly: undefined,
+  isSkeleton: undefined,
 });
 
 const emit = defineEmits<{
@@ -78,77 +35,16 @@ const emit = defineEmits<{
 
 const attrs = useAttrs();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-
-const controlled = useControlled<string | number>({
-  controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? '',
-  onChange: (next) => {
-    emit('update:modelValue', String(next));
-  },
-});
-
-const currentValue = controlled.value;
-
-function onInput(event: Event): void {
-  if ((event as InputEvent).isComposing) return;
-  controlled.setValue((event.target as HTMLInputElement).value);
-}
-
-const finalState = computed(() => props.state ?? (ctx?.isInvalid ? InputStateValue.Invalid : InputStateValue.Default));
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? props.readOnly ?? ctx?.isReadOnly);
-const isInvalid = computed(() => finalState.value === InputStateValue.Invalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'value']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
+/* The input's own defaults come first: a prop or attribute from the caller wins. */
+const forwarded = computed(() =>
+  Object.assign({ type: 'email', autocomplete: 'email', inputmode: 'email', spellcheck: false }, props, attrs),
 );
+const inner = useTemplateRef<{ el: HTMLInputElement | null }>('inner');
 
-const rootClass = computed(() =>
-  cn(
-    inputBaseVariants({
-      size: props.size,
-      state: finalState.value,
-      border: props.border,
-      ring: props.ring,
-    }),
-    attrs.class as ClassValue,
-  ),
-);
-
-const root = useTemplateRef<HTMLInputElement>('root');
-
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(root, controlled.reset, () => {
-  if (root.value) root.value.value = String(currentValue.value ?? '');
-});
-
-defineExpose({ el: root });
+/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
+defineExpose({ el: computed(() => inner.value?.el ?? null) });
 </script>
 
 <template>
-  <input
-    ref="root"
-    type="email"
-    autocomplete="email"
-    inputmode="email"
-    :spellcheck="false"
-    :id="inputId"
-    :value="currentValue"
-    :disabled="finalDisabled"
-    :required="finalRequired"
-    :readonly="finalReadOnly"
-    :aria-invalid="isInvalid"
-    :aria-describedby="describedBy"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
-    @input="onInput"
-    @compositionend="onInput"
-  />
+  <TextInput ref="inner" v-bind="forwarded" @update:model-value="emit('update:modelValue', $event)" />
 </template>

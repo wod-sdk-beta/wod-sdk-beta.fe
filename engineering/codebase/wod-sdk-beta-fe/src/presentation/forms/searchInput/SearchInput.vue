@@ -52,6 +52,7 @@ export interface SearchInputProps extends /* @vue-ignore */ NativeInputAttribute
 
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
+import { useInputControl } from '../UseInputControl';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, useAttrs, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
@@ -59,8 +60,7 @@ import { Search, X } from 'lucide-vue-next';
 import { CoarseHitArea, cn } from '../../../foundation/styles';
 import { Icon } from '../../../foundation/icons';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
+import { inputBaseVariants } from '../InputStyles';
 import { SearchInputShape as SearchInputShapeValue } from './SearchInput.variants';
 
 const SearchIcon = Search;
@@ -94,9 +94,6 @@ const emit = defineEmits<{
 }>();
 
 const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
 
 const controlled = useControlled<string | number>({
   controlled: () => props.modelValue,
@@ -132,19 +129,8 @@ function handleClear(): void {
   emit('clear');
 }
 
-const finalState = computed(() => props.state ?? (ctx?.isInvalid ? InputStateValue.Invalid : InputStateValue.Default));
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled ?? false);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? props.readOnly ?? ctx?.isReadOnly);
-const isInvalid = computed(() => finalState.value === InputStateValue.Invalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'value']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { finalState, inputId, finalDisabled, finalRequired, finalReadOnly, isInvalid, describedBy, passthroughAttrs } =
+  useInputControl(props, attrs);
 
 const wrapperClass = computed(() => cn('relative', attrs.class as ClassValue));
 

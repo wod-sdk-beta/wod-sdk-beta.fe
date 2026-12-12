@@ -23,11 +23,12 @@ Public import: `import { Field } from '@wod-sdk-beta/fe/presentation/forms';`.
 |---|---|---|---|---|
 | `label` | `string \| number` | no | — | The label text. Fill the `label` slot instead for richer content (e.g. label + tooltip). |
 | `helper` | `string \| number` | no | — | The helper / hint shown beneath the control. Hidden while errors show. |
-| `error` | `string \| number` | no | — | The error text — renders only when truthy. Sets `isInvalid` on the form context. Inside a forms-engine `Field` this is an OVERRIDE: leave it unset and the field's own errors (client + server, all of them) render automatically. |
+| `error` | `string \| number` | no | — | The error text — renders only when truthy. Sets `isInvalid` on the form context. On a bound `Field` (`field` set) this is an OVERRIDE: leave it unset and the field's own errors (client + server, all of them) render automatically. |
 | `isRequired` | `boolean` | no | `undefined` | The required state (also exposes `isRequired` to the control via context). |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state (also exposes `isDisabled` to the control). |
 | `isReadOnly` | `boolean` | no | `undefined` | The read-only state (also exposes `isReadOnly` to the control). |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps the layout; the label, control and helper each draw their own skeleton. An explicit `true` sets `aria-busy`. Defaults to the nearest `DataRegion` first load. |
+| `field` | `FieldBinding<TValue>` | no | — | The form field this block shows: its errors render (an `error` prop still overrides them), the form's disabled state locks the control, and the default slot receives it as `field`. Leave unset outside a form. `TValue` is inferred from it (`generic="TValue = never"`). |
 
 ## Emits
 
@@ -37,7 +38,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | See the declared signature. |
+| `default` | `default?(props: { field: FieldBinding<TValue> }): unknown;` | The control. `field` is the bound `field` prop, passed by reference (never a copy), so `v-model="field.value"` writes through; it is `undefined` while `field` is unbound. |
 | `label` | `label?(): unknown;` | See the declared signature. |
 | `helper` | `helper?(): unknown;` | See the declared signature. |
 | `error` | `error?(): unknown;` | See the declared signature. |
@@ -68,3 +69,20 @@ Internally, `useReadOnlyHint` and `ReadOnlyHint` supply the description; a contr
 ## Behavior
 
 - A control inside a `Field` takes the field's id, `aria-labelledby`, `aria-describedby`, invalid and required state through [UseFieldWiring.ts](../UseFieldWiring.ts), onto the one element that can carry them: the input, the combobox input, the listbox, the switch input or the toggle button. Group-shaped composites (CalendarPicker, RangeCalendarPicker, EditableInput, TransferPicker, ImageEditor) take `id`, `aria-describedby` and (except TransferPicker, which already had it) `aria-labelledby` on a `role="group"` root and mark `data-invalid`, because `aria-invalid` is not allowed on a group. A control that hosts another (SelectPicker with its ListboxPicker, DateInput with its CalendarPicker) claims the field's wiring so the id lands on one element. An explicit `state="invalid"` sets `aria-invalid` on the text controls, with or without a `Field`.
+
+## Bound to a form field
+
+`form.field(path)` hands an engine's field over as data; `Field` renders the chrome from it and gives it back through the default slot. One `FormControlProvider` per field: this `Field`'s own.
+
+```vue
+<Field label="Slug" helper="…" is-required :field="form.field('slug')" v-slot="{ field }">
+  <TextInput v-model="field.value" @blur="field.onBlur" />
+</Field>
+```
+
+- Errors: a bound field's `errors` replace the surrounding provider's as the source. They render under the control and set `aria-invalid` and `aria-describedby`; an `error` prop (or `error` slot) still overrides them.
+- Lock: the field's `isDisabled` (the form's `isDisabled` option) is OR-ed into the Field's own `isDisabled`, so the control stays locked even with `:is-disabled="false"` on the `Field`. `isRequired` and `isReadOnly` stay props: `Field` never reads the schema.
+- Blur is explicit: bind `@blur="field.onBlur"`. A `focusout` on the root would mark a select touched when focus enters its teleported popover, mid-choice, so nothing wires it for you.
+- The slot's `field` is typed `FieldBinding<TValue>`: `form.field('slug')` carries the form's `TValues['slug']`, so a `number` field bound into a `string`-only control fails `vue-tsc` (`tests/types/FieldBinding.vue`). A generic component passes through `h()` only with a cast (`h(Field as Component, …)`).
+- Without `field` (a hand-written `FormControlProvider` around a `Field`, or none) every value is what it was: id, errors and flags come from that provider.
+- Verified by `tests/unit/formsEngine/FieldBinding.dom.test.ts` under both adapters, and `FieldWiring.dom.test.ts` / `ErrorDisplay.dom.test.ts` for the unbound path.

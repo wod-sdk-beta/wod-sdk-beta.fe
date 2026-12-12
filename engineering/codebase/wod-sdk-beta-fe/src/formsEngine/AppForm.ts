@@ -1,5 +1,6 @@
-import type { MaybeRefOrGetter, PublicProps, Ref, VNode } from 'vue';
+import type { MaybeRefOrGetter, Ref } from 'vue';
 
+import type { FieldBinding } from '../foundation/primitives/formControlContext';
 import type { AppError, Result } from '../foundation/results';
 import type { ValidationMessageCatalogue } from '../foundation/validators';
 
@@ -20,7 +21,8 @@ import type { SubmitErrorMap } from './SubmitErrors';
  * `form.state.isSubmitting`, `form.state.submitError` — and the `Subscribe` component is gone
  * along with `AppSubscribeProps` / `AppSubscribeComponent`. Its one irreplaceable job survives as
  * {@link AppForm.useFormState}: a slice with a CUSTOM equality, which `computed` (always
- * `Object.is`) cannot express. `Field` stays a component because `provide()` needs one.
+ * `Object.is`) cannot express. Bind a field with `form.field(path)` into the presentation `Field`,
+ * which owns the chrome and the one `FormControlProvider` per field.
  */
 
 /** Context for the owned submit request. Pass signal to HTTP/mutation transport. */
@@ -77,7 +79,7 @@ export interface AppFormOptions<TValues extends object, TOutput = TValues> {
   readonly focusRoot?: () => ParentNode | null | undefined;
 
   /**
-   * Disables the whole form — ORs into every `form.Field`'s control-disabled flag (on top of any
+   * Disables the whole form — locks the control of every `Field` bound with `form.field` (on top of any
    * per-field `isDisabled`) and makes `handleSubmit` / auto-submit inert. For read-only / role-locked
    * screens or a while-related-data-loads freeze. Read on every access from the latest options
    * ({@link AppFormOptionsSource}). Default `false`.
@@ -130,26 +132,13 @@ export type AppFormOptionsSource<TValues extends object, TOutput = TValues> = Ma
   AppFormOptions<TValues, TOutput>
 >;
 
-/** The per-field API a `<form.Field>` slot receives. Every member is a live getter, so bind to the object. */
-export interface AppFieldApi<TValue> {
-  /**
-   * The field's value. Writable — assigning runs the same path as {@link setValue}, so a control
-   * binds with `v-model="field.value"` and needs no `@update` handler. (React exposed a read-only
-   * `value` plus `setValue`; both spellings are kept, per the port's keep-React's-name rule.)
-   */
-  value: TValue;
-  readonly setValue: (value: TValue) => void;
-  /** Marks the field touched — the Field glue also wires it onto the control's blur. */
-  readonly onBlur: () => void;
-  /**
-   * The messages to display, client first. Server messages always display and clear on the next change to
-   * the field. A client message displays once the field is touched, after a submit attempt, or — under
-   * `validateOn: 'change'` — once it changed; until then it stays in `form.state.isValid` only.
-   */
-  readonly errors: ReadonlyArray<string>;
-  readonly isDirty: boolean;
-  readonly isTouched: boolean;
-}
+/**
+ * The per-field API a bound presentation `Field` hands its slot: {@link FieldBinding} over this engine. Every member is
+ * a live getter, so bind to the object. Server messages always display and clear on the next change to the field; a
+ * client message displays once the field is touched, after a submit attempt, or — under `validateOn: 'change'` — once
+ * it changed, and until then it stays in `form.state.isValid` only.
+ */
+export type AppFieldApi<TValue> = FieldBinding<TValue>;
 
 /**
  * The reactive form state. Read a member and you are subscribed — `form.state.isSubmitting` in a
@@ -185,56 +174,10 @@ export interface AppFormState<TValues> {
 export type AppFieldValue<TValues, TPath extends string> = TPath extends keyof TValues ? TValues[TPath] : unknown;
 
 /**
- * The path a field binds — a key of `TValues`, or any other string (`rules[0].destination`).
- *
- * The `(string & {})` half is load-bearing, not decoration. Constrain the type parameter to a
- * plain `string` and `vue-tsc` widens the literal in `name="title"` to `string` when it resolves
- * the tag, so {@link AppFieldValue} falls through to `unknown` and EVERY slot payload silently
- * loses its type — a plain `.ts` call site infers it correctly, which is what makes the
- * regression invisible without a template test. A constraint that contains literal types
- * suppresses that widening. It also earns the editor's completion list for the known keys.
+ * The path a field binds — a key of `TValues`, or any other string (`rules[0].destination`). The `(string & {})` half
+ * keeps the editor's completion list for the known keys while every other path stays accepted.
  */
 export type AppFieldPath<TValues> = (keyof TValues & string) | (string & {});
-
-/** The props `<form.Field>` accepts — the per-mode control flags (R12); the control renders in its default slot. */
-export interface AppFieldProps<TPath extends string = string> {
-  /** The field path — a top-level key or a dot/index path (`rules[0].destination`). */
-  readonly name: TPath;
-  /** The per-mode disabled flag, exposed to the control via `FormControlContext`. */
-  readonly isDisabled?: boolean;
-  /** The per-mode required flag, exposed to the control via `FormControlContext`. */
-  readonly isRequired?: boolean;
-  /** The per-mode read-only flag, exposed to the control via `FormControlContext`. */
-  readonly isReadOnly?: boolean;
-}
-
-/**
- * Field wrapper — always provides `FormControlContext` (id / labelId / errorId / isInvalid /
- * `errors` / isDisabled / isRequired) so the control + chrome auto-wire aria. Label / helper
- * chrome stays with the presentation `Field` composed inside the slot — it ADOPTS this
- * provider (same ids, inherited flags) and renders the context `errors` without
- * `:error="f.errors[0]"` hand-wiring.
- *
- * ```vue
- * <form.Field name="url" v-slot="f">
- *   <Field label="Destination">
- *     <UrlInput v-model="f.value" @blur="f.onBlur" />
- *   </Field>
- * </form.Field>
- * ```
- *
- * Typed as a constructor so `TPath` is inferred per usage and the slot payload narrows with it —
- * the same shape `@tanstack/vue-form` types its own `Field` with, and what `vue-tsc` reads a
- * component's props/slots off.
- */
-export interface AppFieldComponent<TValues extends object> {
-  new <TPath extends AppFieldPath<TValues>>(
-    props: AppFieldProps<TPath>,
-  ): {
-    $props: AppFieldProps<TPath> & PublicProps;
-    $slots: { default?: (field: AppFieldApi<AppFieldValue<TValues, TPath>>) => VNode[] };
-  };
-}
 
 /** Array helpers at a path. Invalid indices are ignored; identity follows structural operations. */
 export interface AppArrayApi {
@@ -249,10 +192,11 @@ export interface AppArrayApi {
 
 /** What `useAppForm` returns — identical across engines; `TEngine` types the escape hatch. */
 export interface AppForm<TValues extends object, TEngine = unknown> {
-  /** Field wrapper — always provides `FormControlContext` (id / labelId / errorId / isInvalid / `errors` /
-   *  isDisabled / isRequired); the presentation `Field` composed inside the slot adopts it, so
-   *  label/helper/error chrome renders from one provider with zero hand-wiring. */
-  readonly Field: AppFieldComponent<TValues>;
+  /**
+   * The field at `path`, typed by its key: bind it to the presentation `Field` (`:field="form.field('slug')"`), whose
+   * default slot hands it back as `field`. One object per path across commits.
+   */
+  readonly field: <TPath extends AppFieldPath<TValues>>(path: TPath) => AppFieldApi<AppFieldValue<TValues, TPath>>;
   /**
    * The reactive form state — the read path. `form.state.isSubmitting` inside a template or a
    * `computed` subscribes to that member alone; no selector, no render prop, no nesting to read
@@ -289,7 +233,7 @@ export interface AppForm<TValues extends object, TEngine = unknown> {
   /** Invalidates old-session work and resets to the supplied new-session values or saved baseline. */
   readonly invalidateSession: (next?: TValues) => void;
   /**
-   * Writes a value at a path outside a `<form.Field>` slot — cross-field / derived
+   * Writes a value at a path outside a bound `Field` slot — cross-field / derived
    * writes (name → slug) and sibling-group writes. Top-level keys are typed to their value;
    * deeper dot/index paths accept `unknown` (the typed-values / untyped-paths contract rule,
    * mirroring {@link AppFieldValue}). Clears that field's server error like an in-field edit

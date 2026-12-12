@@ -55,7 +55,7 @@ import Button from '../../actions/button/Button.vue';
  * Renders a list of records as rows of cells: column headings, a remove control per row, the list's own refusals and
  * one add control. Below the `sm` breakpoint the headings give way to a label over each cell and every record stacks
  * in its own bordered block. Engine-free: the caller renders each cell's input through the `cell` slot, typically a
- * `form.Field` over `useFieldArray`.
+ * the bound `Field` over `useFieldArray`.
  */
 defineOptions({ name: 'RowsField', inheritAttrs: false });
 

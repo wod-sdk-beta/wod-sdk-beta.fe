@@ -33,7 +33,7 @@ import {
   validateFormScope,
 } from '../../FormOperations';
 import { snapshotFormValues } from '../../FormSnapshot';
-import { createFieldApi, createFieldComponent, createFormStateView, createUseFormState } from '../../FormGlue';
+import { createFieldApi, createFormStateView, createUseFormState } from '../../FormGlue';
 import { getPath, hasPath } from '../../Paths';
 import {
   createOptionsMessageResolver,
@@ -605,6 +605,7 @@ function buildAppForm<TValues extends object, TOutput>(
       // `submitOn: 'blur'` — save-on-blur.
       autoSubmitOnBlur();
     },
+    isFormDisabled: () => getOptions().isDisabled ?? false,
   };
   const getFieldApi = (path: string): AppFieldApi<unknown> => {
     const existing = fieldApis.get(path);
@@ -664,7 +665,7 @@ function buildAppForm<TValues extends object, TOutput>(
   const state = createFormStateView<TValues>(reader.getFormState);
 
   const form: AppForm<TValues, TanstackFormEngine<TValues>> = {
-    Field: createFieldComponent<TValues>(getFieldApi, () => getOptions().isDisabled ?? false),
+    field: getFieldApi as AppForm<TValues>['field'],
     state,
     // The same computed `state.values` reads — `form.values` is a shorthand, never a second source.
     get values() {

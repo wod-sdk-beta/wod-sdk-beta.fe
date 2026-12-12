@@ -36,7 +36,7 @@ import { CheckboxGroupKey, type CheckboxGroupContextValue } from './CheckboxGrou
 /**
  * Renders a fieldset of `CheckboxField` children as one multi-select group, keyed by each child's `modelValue`.
  *
- * Form-aware at GROUP level: inside a `Field`/`form.Field` the fieldset takes the
+ * Form-aware at GROUP level: inside a `Field` the fieldset takes the
  * context id (so the `Field` label's `htmlFor` resolves) plus `aria-labelledby`/
  * `aria-describedby`/`aria-invalid`, and the flags cascade to every item — the
  * items themselves sever the group context's id so they keep unique ids.

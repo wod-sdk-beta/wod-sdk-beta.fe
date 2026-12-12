@@ -50,29 +50,27 @@ const columns: ReadonlyArray<DataTableColumn<(typeof rows)[number]>> = [
 
 <template>
   <form id="consumer-form" @submit.prevent="form.handleSubmit">
-    <form.Field name="name" v-slot="field">
-      <Field :label="field.value.toUpperCase()">
-        <TextInput
-          v-model="field.value"
-          name="name"
-          form="consumer-form"
-          autocomplete="name"
-          @blur="field.onBlur"
-          @input="(event) => event.currentTarget"
-          @keydown="(event) => event.key.toUpperCase()"
-        />
-      </Field>
-    </form.Field>
-    <form.Field name="count" v-slot="field"
-      ><span>{{ field.value.toFixed(2) }}</span></form.Field
+    <Field :field="form.field('name')" :label="form.field('name').value.toUpperCase()" v-slot="{ field }">
+      <TextInput
+        v-model="field.value"
+        name="name"
+        form="consumer-form"
+        autocomplete="name"
+        @blur="field.onBlur"
+        @input="(event) => event.currentTarget"
+        @keydown="(event) => event.key.toUpperCase()"
+      />
+    </Field>
+    <Field :field="form.field('count')" v-slot="{ field }"
+      ><span>{{ field.value.toFixed(2) }}</span></Field
     >
     <template v-for="row in links.rows" :key="row.key">
-      <links.Field :index="row.index" name="title" v-slot="field"><TextInput v-model="field.value" /></links.Field>
+      <Field :field="links.field(row.index, 'title')" v-slot="{ field }"><TextInput v-model="field.value" /></Field>
     </template>
     <template v-for="row in items.rows" :key="row.key">
-      <counters.Field v-if="counters.matches(row.index)" :index="row.index" name="count" v-slot="field">
+      <Field v-if="counters.matches(row.index)" :field="counters.field(row.index, 'count')" v-slot="{ field }">
         {{ field.value.toFixed(2) }}
-      </counters.Field>
+      </Field>
     </template>
     <ExactNumberInput
       v-model="amount"

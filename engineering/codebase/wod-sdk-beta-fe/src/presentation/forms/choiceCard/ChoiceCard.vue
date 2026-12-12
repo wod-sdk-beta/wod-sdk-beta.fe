@@ -71,7 +71,7 @@ const slots = useSlots();
 
 const generated = useId();
 /* Context id wins over the generated fallback (see CheckboxField) — inside a
-   `Field`/`form.Field` the surrounding LabelText's `htmlFor` targets `ctx.id`, so the card's
+   `Field` the surrounding LabelText's `htmlFor` targets `ctx.id`, so the card's
    radio must carry it. Inside a `RadioGroup` the per-item context supplies a unique id. */
 const ctx = useFormControl();
 const group = useRadioGroup();

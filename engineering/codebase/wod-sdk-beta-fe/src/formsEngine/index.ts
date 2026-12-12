@@ -4,9 +4,13 @@
 // (`export { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house'`) and screens import
 // from `@/form` — changing engines is editing that one line. This entry carries the contract
 // types, the vendored Standard Schema v1 spec types (zero runtime dep — any zod/valibot/arktype
-// schema plugs in), the engine-free `Field` glue + the reactive-surface factories, and the
+// schema plugs in), the engine-free field glue + the reactive-surface factories, and the
 // server-error pipeline defaults (`fieldErrors` ProblemDetails mapping + camelCase path rewrite).
 // Behavior across engines is pinned by the conformance suite.
+//
+// ONE FIELD, ONE ROUTE: `form.field(path)` hands a field over as data (`FieldBinding`), and the presentation `Field`
+// binds it (`<Field :field="form.field('slug')" v-slot="{ field }">`) — it owns the chrome and the one
+// `FormControlProvider` per field; this entry renders nothing.
 //
 // Adapters: `/forms-engine/house` (zero deps) · `/forms-engine/tanstack` (default, optional
 // `@tanstack/vue-form` peer). Neither peer is reachable from this entry.
@@ -27,8 +31,6 @@ export type {
   AppFormState,
   AppFieldValue,
   AppFieldPath,
-  AppFieldProps,
-  AppFieldComponent,
   AppArrayApi,
   AppForm,
   FormEngine,
@@ -47,30 +49,20 @@ export { useFormDialogSession, type FormDialogSessionOptions } from './UseFormDi
 // Engine-neutral (reads the FormControlContext-stamped aria, not engine state).
 export { focusFirstInvalid } from './FocusFirstInvalid';
 
-// Typed array-row helper — engine-free, composes the contract (`form.array` + `form.Field` +
+// Typed array-row helper — engine-free, composes the contract (`form.array` + `form.field` +
 // `form.useFormState`), so a row cell binds `f.value` typed one level deep (`TItem[name]`) with
 // no per-row cast and no vendor deep-path types. The same instance drives both adapters.
 export { useFieldArray } from './UseFieldArray';
 export type {
   FieldArray,
-  FieldArrayField,
-  FieldArrayFieldProps,
+  FieldArrayFieldAccessor,
   FieldArrayForm,
-  FieldArrayGlueField,
-  FieldArrayGlueFieldProps,
   FieldArrayRow,
   FieldArrayVariant,
 } from './UseFieldArray';
 
 // Adapter-author seams — building blocks the in-repo adapters share
-export {
-  createFieldComponent,
-  createFieldApi,
-  createFormStateView,
-  createUseFormState,
-  type FieldSlice,
-  type FieldOps,
-} from './FormGlue';
+export { createFieldApi, createFormStateView, createUseFormState, type FieldSlice, type FieldOps } from './FormGlue';
 export {
   resolveSubmitFailure,
   toSubmitError,

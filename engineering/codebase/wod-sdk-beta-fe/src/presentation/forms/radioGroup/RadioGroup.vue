@@ -43,7 +43,7 @@ import { RadioGroupKey, type RadioGroupContextValue } from './RadioGroupContext'
  * The `name` is auto-generated when not supplied — it is what powers native arrow-key roving
  * between the radios, so it is always preserved.
  *
- * Form-aware at GROUP level: inside a `Field`/`form.Field` the fieldset (explicit
+ * Form-aware at GROUP level: inside a `Field` the fieldset (explicit
  * `radiogroup` role) takes the context id (so the `Field` label's `htmlFor`
  * resolves) plus `aria-labelledby`/`aria-describedby`/`aria-invalid`, and the
  * flags cascade to every item — the items themselves sever the group context's id

@@ -20,6 +20,8 @@ A form inside a dialog starts each session with `useFormDialogSession(form, { op
 
 Verification: `tests/unit/formsEngine/Submission.dom.test.ts` and `ErrorDisplay.dom.test.ts` run the same cases under both mounted Vue adapters; `FormsEngine.test.ts` covers path/mapping and basic state behavior.
 
+`form.field(path)` returns the field's `FieldBinding` (the `AppFieldApi` alias): one object per path across commits, every member a live getter, `isDisabled` the form's `isDisabled` option. Bind it to the presentation `Field` (`:field="form.field('slug')"`); its default slot hands the same object back as `field`. `onBlur` is never auto-wired: bind `@blur="field.onBlur"` yourself.
+
 Supported writes are `field.value`/`field.setValue`, `form.setValue`, array operations and `reset`. The `values` objects are read views; direct nested mutation is unsupported and does not notify the form. Plain objects, arrays and Date values detach at ingress and at each validation/submission boundary, so caller-held defaults or accidental direct writes cannot change a pending supported-value snapshot. Validation receives a separate copy from the saved-baseline snapshot. Editing trees must be acyclic.
 
 File/Blob, Temporal and custom class instances are opaque immutable leaves retained by identity. Replace them through a setter; mutable class internals require a plain editing model instead. The form neither JSON-serializes these leaves nor strips their prototypes. Dirty comparison uses identity for opaque leaves.
@@ -39,7 +41,7 @@ Validation is form-wide (cross-field rules keep working), but a field shows its 
 ## Discriminated array rows
 
 Call `useFieldArray` with the array's complete element union. Do not claim a narrower branch through its generic.
-Create a runtime-checked branch with `variant`; render its typed `Field` only while `matches` is true.
+Create a runtime-checked branch with `variant`; render its typed `field` accessor only while `matches` is true.
 
 ```ts
 type Rule = { kind: 'fallback'; destination: string } | { kind: 'country'; country: string; destination: string };
@@ -49,9 +51,9 @@ const countryRules = rules.variant((rule): rule is Extract<Rule, { kind: 'countr
 ```
 
 ```vue
-<countryRules.Field v-if="countryRules.matches(row.index)" :index="row.index" name="country">
-  <template #default="field"><TextInput v-model="field.value" /></template>
-</countryRules.Field>
+<Field v-if="countryRules.matches(row.index)" :field="countryRules.field(row.index, 'country')" v-slot="{ field }">
+  <TextInput v-model="field.value" />
+</Field>
 ```
 
 ## Array identity and stale validation

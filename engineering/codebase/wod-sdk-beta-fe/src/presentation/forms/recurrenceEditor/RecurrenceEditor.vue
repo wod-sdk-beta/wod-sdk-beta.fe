@@ -210,7 +210,7 @@ import DatePicker from '../datePicker/DatePicker.vue';
  * preview of the next occurrences. Output is a JS `RecurrenceRule` object via `update:modelValue` /
  * `update:modelValue`; if `name` is set, also emits a hidden `RRULE:FREQ=…` string for forms.
  *
- * Form-aware at GROUP level: inside a `Field`/`form.Field` the root (`role="group"`)
+ * Form-aware at GROUP level: inside a `Field` the root (`role="group"`)
  * takes the context id + `aria-labelledby`/`aria-describedby`/`aria-invalid`, and
  * the disabled/read-only flags cascade to every inner control.
  */

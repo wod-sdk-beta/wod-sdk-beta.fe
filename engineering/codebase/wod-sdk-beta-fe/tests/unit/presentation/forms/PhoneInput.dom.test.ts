@@ -298,18 +298,16 @@ describe('PhoneInput', () => {
         });
         return () =>
           h(
-            form.Field as unknown as Component,
-            { name: 'phone' },
+            Field as Component,
+            { label: 'Phone', field: form.field('phone') },
             {
-              default: (field: AppFieldApi<string>) =>
-                h(Field, { label: 'Phone' }, () =>
-                  h(PhoneInput, {
-                    modelValue: field.value,
-                    'onUpdate:modelValue': (next: string) => (field.value = next),
-                    onBlur: field.onBlur,
-                    countries: ['UZ'],
-                  }),
-                ),
+              default: ({ field }: { field: AppFieldApi<string> }) =>
+                h(PhoneInput, {
+                  modelValue: field.value,
+                  'onUpdate:modelValue': (next: string) => (field.value = next),
+                  onBlur: field.onBlur,
+                  countries: ['UZ'],
+                }),
             },
           );
       },
@@ -339,17 +337,15 @@ describe('PhoneInput', () => {
         });
         return () =>
           h(
-            form.Field as unknown as Component,
-            { name: 'phone' },
+            Field as Component,
+            { label: 'Phone', field: form.field('phone') },
             {
-              default: (field: AppFieldApi<string>) =>
-                h(Field, { label: 'Phone' }, () =>
-                  h(PhoneInput, {
-                    modelValue: field.value,
-                    'onUpdate:modelValue': (next: string) => (field.value = next),
-                    countries: ['UZ'],
-                  }),
-                ),
+              default: ({ field }: { field: AppFieldApi<string> }) =>
+                h(PhoneInput, {
+                  modelValue: field.value,
+                  'onUpdate:modelValue': (next: string) => (field.value = next),
+                  countries: ['UZ'],
+                }),
             },
           );
       },

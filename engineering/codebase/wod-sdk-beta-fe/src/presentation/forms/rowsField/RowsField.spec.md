@@ -13,7 +13,7 @@ Public import: `import { RowsField } from '@wod-sdk-beta/fe/presentation/forms';
 - Below `sm` the headings hide and each record stacks in its own bordered block, a label over every cell and its
   remove control last.
 - Engine-free: the `cell` slot renders each input. In a form, feed `rows` from `useFieldArray(form, path).rows`, wrap
-  each cell in `rows.Field`, and answer `add` / `remove` with the array's `push` / `remove`.
+  each cell in a `Field` bound with `rows.field(index, key)`, and answer `add` / `remove` with the array's `push` / `remove`.
 - The slot's `label` (`{column} {row number}`) is the cell input's accessible name; the visible phone label is
   `aria-hidden`.
 - `errors` render as `role="alert"` lines under the rows — the list's own refusals, not a cell's.
@@ -55,7 +55,7 @@ No explicit exposed handle.
 const checks = useFieldArray<SmokeCheck>(form, 'smokeChecks');
 </script>
 <template>
-  <form.Field name="smokeChecks" v-slot="list">
+  <Field :field="form.field('smokeChecks')" v-slot="{ field: list }">
     <RowsField
       label="Smoke checks"
       :columns="[{ key: 'service', label: 'Service' }, { key: 'path', label: 'Path' }]"
@@ -65,12 +65,12 @@ const checks = useFieldArray<SmokeCheck>(form, 'smokeChecks');
       @remove="checks.remove"
     >
       <template #cell="{ row, column, label }">
-        <checks.Field :index="row.index" :name="column.key" v-slot="cell">
-          <Field><TextInput v-model="cell.value" :aria-label="label" @blur="cell.onBlur" /></Field>
-        </checks.Field>
+        <Field :field="checks.field(row.index, column.key)" v-slot="{ field: cell }">
+          <TextInput v-model="cell.value" :aria-label="label" @blur="cell.onBlur" />
+        </Field>
       </template>
     </RowsField>
-  </form.Field>
+  </Field>
 </template>
 ```
 

@@ -78,7 +78,7 @@ import { inputBaseVariants, InputSize } from '../InputStyles';
  *
  * Emits a `Gradient` object; giving it a `name` also writes the CSS string into a hidden input.
  *
- * Form-aware at GROUP level: inside a `Field`/`form.Field` the root (`role="group"`)
+ * Form-aware at GROUP level: inside a `Field` the root (`role="group"`)
  * takes the context id + `aria-labelledby`/`aria-describedby`/`aria-invalid`, and
  * the disabled flag cascades to every inner control.
  */

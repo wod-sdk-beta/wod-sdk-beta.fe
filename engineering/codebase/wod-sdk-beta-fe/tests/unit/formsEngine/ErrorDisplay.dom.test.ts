@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { AppFieldApi, AppForm, AppFormOptions, FormEngine, StandardSchemaV1 } from '@src/formsEngine';
+import { Field } from '@src/presentation/forms';
 import { houseFormEngine } from '@src/formsEngine/adapters/house';
 import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
 
@@ -72,10 +73,10 @@ function mountForm(engine: FormEngine, options: Partial<AppFormOptions<SignUp>> 
             'div',
             fields.map((name) =>
               h(
-                form.Field as unknown as Component,
-                { name, key: name },
+                Field as Component,
+                { field: form.field(name), key: name },
                 {
-                  default: (field: AppFieldApi<string>) => {
+                  default: ({ field }: { field: AppFieldApi<string> }) => {
                     api[name] = field;
                     return h('p', { 'data-error': name }, field.errors.join('|'));
                   },

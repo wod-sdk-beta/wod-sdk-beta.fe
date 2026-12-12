@@ -231,7 +231,7 @@ import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles
  * Supports asterisk, N, step (asterisk-slash-N), N-M, N,M,O per field. Quartz extensions
  * (?, L, W, #) deferred.
  *
- * Form-aware: inside a `Field`/`form.Field` the inner input takes the context
+ * Form-aware: inside a `Field` the inner input takes the context
  * id (a label's `for` focuses it directly) + `aria-describedby`, the
  * disabled/read-only/required flags, and `aria-invalid`/invalid surface.
  */

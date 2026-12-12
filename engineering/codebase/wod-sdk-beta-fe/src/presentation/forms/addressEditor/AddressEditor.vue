@@ -150,7 +150,7 @@ import { inputBaseVariants, InputSize } from '../InputStyles';
  *
  * Built-in config for US/CA/GB/DE/FR/AU/JP; a generic fallback covers the rest.
  *
- * Form-aware at GROUP level: inside a `Field`/`form.Field` the root (`role="group"`)
+ * Form-aware at GROUP level: inside a `Field` the root (`role="group"`)
  * takes the context id + `aria-labelledby`/`aria-describedby`/`aria-invalid`, and
  * the disabled/read-only flags cascade to every sub-field (each keeps its own
  * self-contained label/id pair).

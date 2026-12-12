@@ -64,7 +64,7 @@ const attrs = useAttrs();
 const slots = useSlots();
 
 const generated = useId();
-/* Context id wins over the generated fallback — inside a `Field`/`form.Field` the
+/* Context id wins over the generated fallback — inside a `Field` the
    surrounding LabelText's `htmlFor` targets `ctx.id`, so the box must carry it. Inside a
    `CheckboxGroup` the group already claimed that id, so siblings fall back to their own. */
 const ctx = useFormControl();

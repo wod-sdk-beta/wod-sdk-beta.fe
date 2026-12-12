@@ -3,7 +3,7 @@ import { onScopeDispose, toValue } from 'vue';
 import type { AppFieldApi, AppForm, AppFormOptionsSource } from '../../AppForm';
 import { createFormArrayIdentity } from '../../FormArrayIdentity';
 import { submitWithFocus } from '../../FormOperations';
-import { createFieldApi, createFieldComponent, createFormStateView, createUseFormState } from '../../FormGlue';
+import { createFieldApi, createFormStateView, createUseFormState } from '../../FormGlue';
 
 import { createHouseFormEngine, type HouseFormEngine } from './HouseFormCore';
 
@@ -42,6 +42,7 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
     getState: (path: string) => engine.getFieldState(path),
     setValue,
     blur: (path: string) => engine.blurField(path),
+    isFormDisabled: () => toValue(options).isDisabled ?? false,
   };
   const getFieldApi = (path: string): AppFieldApi<unknown> => {
     const existing = fieldApis.get(path);
@@ -58,7 +59,7 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
     focusEpoch += 1;
   }, true);
   return {
-    Field: createFieldComponent<TValues>(getFieldApi, () => toValue(options).isDisabled ?? false),
+    field: getFieldApi as AppForm<TValues>['field'],
     state,
     // The same computed `state.values` reads — `form.values` is a shorthand, never a second source.
     get values() {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectBffSession, type BffSessionLink } from '@src/auth/BffSessionSync';
+import { SignedOutAction } from '@src/auth';
+import { BffSyncKind, connectBffSession, type BffSessionLink } from '@src/auth/BffSessionSync';
 import { Anonymous, fakeHost, Minute, signedIn, user } from '../../support/FakeAuthHost';
 
 /*
@@ -23,6 +24,13 @@ describe('tab sync over BroadcastChannel', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(a.revalidate).not.toHaveBeenCalled();
     expect(b.revalidate).toHaveBeenCalledTimes(2);
+    // The kind crosses the real channel: a sign-in re-reads as an expiry, a sign-out settles, an expiry expires.
+    expect(b.revalidate).toHaveBeenNthCalledWith(1, { onSignedOut: SignedOutAction.Expire });
+    expect(b.revalidate).toHaveBeenNthCalledWith(2, { onSignedOut: SignedOutAction.Settle });
+
+    links[0]?.announce(BffSyncKind.Expired);
+    await vi.waitFor(() => expect(b.revalidate).toHaveBeenCalledTimes(3));
+    expect(b.revalidate).toHaveBeenNthCalledWith(3, { onSignedOut: SignedOutAction.Expire });
 
     for (const link of links) link.dispose();
   });

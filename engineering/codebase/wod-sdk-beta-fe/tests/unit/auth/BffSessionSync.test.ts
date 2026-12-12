@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthStatus, type AuthSession, type BffRefreshOptions, type BffSyncMessage, type BffUser } from '@src/auth';
+import {
+  AuthStatus,
+  BffSyncKind,
+  SignedOutAction,
+  type AuthSession,
+  type BffRefreshOptions,
+  type BffSyncMessage,
+  type BffUser,
+} from '@src/auth';
 import { connectBffSession } from '@src/auth/BffSessionSync';
 import { memorySyncHub, type SyncChannel } from '@src/foundation/channels';
 import { AppErrorFactory, ResultExtensions as R, type AppError, type Result } from '@src/foundation/results';
@@ -101,6 +109,42 @@ describe('tab sync', () => {
     expect(b.host.revalidate).toHaveBeenCalledTimes(1);
     expect(a.host.revalidate).not.toHaveBeenCalled();
     expect(b.host.getSession().status).toBe(AuthStatus.Authenticated);
+  });
+
+  it.each<[BffSyncKind, SignedOutAction]>([
+    [BffSyncKind.SignedIn, SignedOutAction.Expire],
+    [BffSyncKind.SignedOut, SignedOutAction.Settle],
+    [BffSyncKind.Expired, SignedOutAction.Expire],
+  ])('a %s hint re-reads the session and asks to %s a signed-in tab that finds it gone', async (kind, action) => {
+    const { make } = tabs();
+    const a = make(signedIn(user(30 * Minute)));
+    const b = make(signedIn(user(30 * Minute)));
+    await vi.advanceTimersByTimeAsync(0);
+    b.host.revalidate.mockClear();
+
+    a.link.announce(kind);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(b.host.revalidate).toHaveBeenCalledOnce();
+    expect(b.host.revalidate).toHaveBeenCalledWith({ onSignedOut: action });
+  });
+
+  it('keeps a sign-out hint out of a read that is already running, so its answer settles', async () => {
+    const { make } = tabs();
+    const a = make(signedIn(user(30 * Minute)));
+    const b = make(signedIn(user(30 * Minute)));
+    await vi.advanceTimersByTimeAsync(0);
+    b.host.revalidate.mockClear();
+    b.host.revalidate.mockImplementation(() => new Promise(() => undefined));
+
+    a.link.announce(BffSyncKind.SignedIn);
+    await vi.advanceTimersByTimeAsync(0);
+    a.link.announce(BffSyncKind.SignedOut);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(b.host.revalidate).toHaveBeenCalledTimes(2);
+    expect(b.host.revalidate).toHaveBeenNthCalledWith(1, { onSignedOut: SignedOutAction.Expire });
+    expect(b.host.revalidate).toHaveBeenNthCalledWith(2, { onSignedOut: SignedOutAction.Settle });
   });
 
   it('does not echo: a tab applying a hint stays silent, so two tabs never ping-pong', async () => {

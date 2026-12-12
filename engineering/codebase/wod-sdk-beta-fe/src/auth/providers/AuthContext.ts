@@ -28,15 +28,32 @@ export interface AuthApi<TUser = unknown, TSignInInput = unknown> {
   readonly isPending: boolean;
 
   /**
+   * Whether the server answered the session read with forbidden: someone is signed in but may not use this app. The
+   * session is `anonymous`; render "no access", not the sign-in gate.
+   */
+  readonly isDenied: boolean;
+
+  /**
+   * The last session read's expected failure, or `null` after a read that succeeded. A failed first read settles
+   * `anonymous` with it set -- render a retry, not the sign-in gate. Cleared by the next successful read, `signOut` and
+   * `setUser`.
+   */
+  readonly failure: AppError | null;
+
+  /**
    * Runs the strategy's sign-in. Resolves the user when the exchange returns one (state →
    * `authenticated`), or `null` when it doesn't (redirect flows navigate away). Expected failures are returned.
    */
   signIn(input?: TSignInInput): Promise<Result<TUser | null, AppError>>;
 
-  /** Runs the strategy's sign-out — state flips to `anonymous` regardless; a server failure is returned. */
+  /** Runs the strategy's sign-out — state flips to `anonymous` regardless; an `unauthorized` answer counts as done. */
   signOut(): Promise<Result<void, AppError>>;
 
-  /** Re-runs the me-resolve (through `resolving`); resolves the settled user, or `null`. */
+  /**
+   * Reads the session again. A settled session stays on screen while the read runs; from `unknown` it goes through
+   * `resolving`. A found user replaces the session; no user ends a signed-in session as one expiry; `forbidden` settles
+   * `anonymous` with `isDenied`; any other failure keeps the session and sets `failure`.
+   */
   refresh(): Promise<Result<TUser | null, AppError>>;
 
   /** Applies an externally obtained user — e.g. a Google ID-token exchange. `null` flips to `anonymous`. */

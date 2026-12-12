@@ -48,17 +48,22 @@ sign-out cannot cancel its own `POST /sign-out`.
 
 `POST /sign-out` with the token, then `navigate(endSessionUrl)`. The URL must be a local path or an absolute `http(s)`
 URL; anything else is a `protocol` failure and no navigation. The provider has already flipped to anonymous. A 401
-counts as already signed out. A server failure is returned and the token is dropped.
+counts as already signed out, here (no end-session navigation) and in `AuthProvider` for every strategy. A server
+failure is returned and the token is dropped.
 
 ## Tab sync
 
 `BroadcastChannel` `wod.auth.bff` (option `sync.channelName`), falling back to the `storage` event through
-`createSyncChannel`; `sync: false` turns it off. Messages are hints (`signed-in` | `signed-out`), never identity: a
-tab that hears one re-reads `GET /session` silently.
+`createSyncChannel`; `sync: false` turns it off. Messages are hints (`signed-in` | `signed-out` | `expired`), never
+identity: a tab that hears one re-reads `GET /session` silently.
 
 - Sign-in: any change to a signed-in identity announces `signed-in`, a fresh load that lands signed in included.
-- Sign-out: announced after `POST /sign-out` answered, and on a bridged 401 — never before, or a peer could read the
-  session before it ended.
+- Sign-out: announced after `POST /sign-out` answered — never before, or a peer could read the session before it
+  ended. A peer that hears it settles anonymous quietly (`revalidate({ onSignedOut: 'settle' })`): no expiry, no
+  redirect, no notice, because a deliberate sign-out is not an expiry. A sign-out hint arriving during that tab's own
+  read (a wake, a timer) upgrades the read it joins to `settle`.
+- Expiry: a bridged 401 announces `expired`; a peer that hears it re-reads and expires too, once (one cookie, one
+  session). A `signed-in` hint also re-reads as an expiry. A tab on an older bundle ignores `expired`.
 - A tab applying a hint never announces, so tabs cannot echo. A hint during this tab's own sign-in or sign-out is
   dropped.
 
@@ -67,8 +72,9 @@ tab that hears one re-reads `GET /session` silently.
 `AuthStrategy.connect(host)` is the seam: the provider calls it once mounted, never under SSR, and calls the disposer
 on unmount or strategy replacement. `host.revalidate()` re-reads the session without passing through `resolving`:
 a found user replaces the snapshot, a signed-out answer expires a signed-in session through the bridge (one expiry,
-same listeners as a 401), a failed read keeps the session and reports through `onResolveError`. It resolves cancelled
-while a sign-in or sign-out runs.
+same listeners as a 401), a failed read keeps the session and reports through `onResolveError`, a `forbidden` answer
+settles anonymous as denied with no expiry. `revalidate({ onSignedOut: SignedOutAction.Settle })` ends a signed-in
+session quietly instead. It resolves cancelled while a sign-in or sign-out runs.
 
 - Timer: at `expiresAt − leadMs` (60 s), then once at `expiresAt`, at most once each per `expiresAt` value. A server
   that does not extend the session cannot loop; an extended one earns a new pair. `minIntervalMs` (15 s) floors the
@@ -87,7 +93,8 @@ while a sign-in or sign-out runs.
 ## Verification
 
 [BffStrategy.test.ts](../../tests/unit/auth/BffStrategy.test.ts) (session read, CSRF, 401 redirect, sign-in/out),
-[BffSessionSync.test.ts](../../tests/unit/auth/BffSessionSync.test.ts) (hub-based sync, refresh schedule, retries),
+[BffSessionSync.test.ts](../../tests/unit/auth/BffSessionSync.test.ts) (hub-based sync, hint kinds, refresh schedule,
+retries),
 [BffSessionSync.dom.test.ts](../../tests/unit/auth/BffSessionSync.dom.test.ts) (focus, visibility, `storage`
 fallback), [BffTabSync.test.ts](../../tests/unit/auth/BffTabSync.test.ts) (real `BroadcastChannel`),
 [BffProvider.dom.test.ts](../../tests/unit/auth/BffProvider.dom.test.ts) (provider, bridge, two tabs, lifetime),

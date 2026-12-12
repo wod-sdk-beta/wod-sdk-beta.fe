@@ -3,7 +3,13 @@ import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '.
 import type { SessionExpiredListener } from './AuthBridge';
 import type { AuthResolveContext, AuthStrategy, AuthStrategyHost } from './AuthSession';
 import { decodeBffSignOut, decodeBffSession, type BffUser } from './BffSession';
-import { connectBffSession, type BffRefreshOptions, type BffSessionLink, type BffSyncOptions } from './BffSessionSync';
+import {
+  BffSyncKind,
+  connectBffSession,
+  type BffRefreshOptions,
+  type BffSessionLink,
+  type BffSyncOptions,
+} from './BffSessionSync';
 import { ReturnUrlExtensions } from './ReturnUrlExtensions';
 
 /** Defines the options for {@link createBffStrategy}. */
@@ -146,14 +152,15 @@ export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffSt
       } finally {
         csrfToken = null;
         // Told after the server answered: a hint sent earlier would let a tab read the session before it ended.
-        link?.announce('signed-out');
+        link?.announce(BffSyncKind.SignedOut);
       }
     },
 
     onUnauthorized(): void {
       generation += 1;
       csrfToken = null;
-      link?.announce('signed-out');
+      // The session expired, which is not a sign-out: the other tabs expire too.
+      link?.announce(BffSyncKind.Expired);
     },
 
     connect(host: AuthStrategyHost<BffUser>): () => void {

@@ -26,8 +26,10 @@
 // Session model + provider
 export {
   AuthStatus,
+  SignedOutAction,
   type AuthSession,
   type AuthResolveContext,
+  type AuthRevalidateOptions,
   type AuthStrategy,
   type AuthStrategyHost,
 } from './AuthSession';

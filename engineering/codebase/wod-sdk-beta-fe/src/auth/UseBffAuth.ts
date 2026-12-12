@@ -5,7 +5,7 @@ import { useAuth } from './providers/AuthContext';
 
 /**
  * Defines the session API of a BFF app, returned by {@link useBffAuth}. Every member reads the provider's session
- * live, as {@link AuthApi} does — bind to the object (`bff.person`, `bff.hasPermission('x')`) in a template or a
+ * live, as `AuthApi` does — bind to the object (`bff.person`, `bff.hasPermission('x')`) in a template or a
  * `computed`; destructuring takes a one-time copy.
  */
 export interface BffAuthApi {
@@ -13,6 +13,10 @@ export interface BffAuthApi {
   readonly isAuthenticated: boolean;
   /** Whether the session has not settled yet — render a splash, not the sign-in gate. */
   readonly isPending: boolean;
+  /** Whether the server answered the session read with forbidden: someone is signed in but may not use this app. */
+  readonly isDenied: boolean;
+  /** The last session read's expected failure, or `null` after a read that succeeded. See `AuthApi.failure`. */
+  readonly failure: AppError | null;
   readonly user: BffUser | null;
   readonly person: BffPerson | null;
   readonly organization: BffOrganization | null;
@@ -26,7 +30,7 @@ export interface BffAuthApi {
   signIn(returnUrl?: string): Promise<Result<BffUser | null, AppError>>;
   /** Signs out through the BFF, then navigates to the identity provider's end-session URL. */
   signOut(): Promise<Result<void, AppError>>;
-  /** Re-reads the session, through `resolving`. */
+  /** Reads the session again; a settled session stays on screen while the read runs. */
   refresh(): Promise<Result<BffUser | null, AppError>>;
 }
 
@@ -42,6 +46,12 @@ export function useBffAuth(): BffAuthApi {
     },
     get isPending() {
       return auth.isPending;
+    },
+    get isDenied() {
+      return auth.isDenied;
+    },
+    get failure() {
+      return auth.failure;
     },
     get user() {
       return auth.user;

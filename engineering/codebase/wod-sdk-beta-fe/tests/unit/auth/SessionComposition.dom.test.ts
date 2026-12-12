@@ -108,8 +108,9 @@ describe('session composition', () => {
       const refresh = auth.refresh();
       const navigation = router.push('/workspace/bob');
       await flushPromises();
-      expect(bridge.getSession().status).toBe(AuthStatus.Resolving);
-      expect(router.currentRoute.value.path).toBe('/edit');
+      // A refresh from a settled session is quiet: alice stays on screen until the read answers bob.
+      expect(bridge.getSession().status).toBe(AuthStatus.Authenticated);
+      expect(bridge.getSession().user).toBe(alice);
       resolveIdentity.resolve(R.ok(bob));
       await refresh;
       await navigation;

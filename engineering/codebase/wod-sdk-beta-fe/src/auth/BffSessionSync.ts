@@ -1,12 +1,20 @@
 import { createSyncChannel, type SyncChannel, type SyncChannelOptions } from '../foundation/channels';
 import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../foundation/results';
-import { AuthStatus, type AuthSession, type AuthStrategyHost } from './AuthSession';
+import {
+  AuthStatus,
+  SignedOutAction,
+  type AuthRevalidateOptions,
+  type AuthSession,
+  type AuthStrategyHost,
+} from './AuthSession';
 import { BffSessionExtensions, type BffUser } from './BffSession';
 
 /** Names what one tab tells the others. The message is a hint to re-read the session, never a credential. */
 export const BffSyncKind = {
   SignedIn: 'signed-in',
   SignedOut: 'signed-out',
+  /** Refers to a tab whose session expired: the others re-read it and expire too. */
+  Expired: 'expired',
 } as const;
 export type BffSyncKind = (typeof BffSyncKind)[keyof typeof BffSyncKind];
 
@@ -69,14 +77,15 @@ const isHint = (message: unknown): message is BffSyncMessage =>
   typeof message === 'object' &&
   message !== null &&
   ((message as BffSyncMessage).kind === BffSyncKind.SignedIn ||
-    (message as BffSyncMessage).kind === BffSyncKind.SignedOut);
+    (message as BffSyncMessage).kind === BffSyncKind.SignedOut ||
+    (message as BffSyncMessage).kind === BffSyncKind.Expired);
 
 /**
  * Connects a BFF strategy to its provider for the life of a mounted app:
  *
  * - Tab sync: a sign-in here tells the other tabs, a sign-out or expiry here tells them, and a tab that hears a hint
- *   re-reads `GET /api/identity/session`. The hint carries no identity; a tab applying one never announces,
- *   so two tabs cannot ping-pong.
+ *   re-reads `GET /api/identity/session`. A peer's sign-out settles this tab anonymous, quietly; a peer's expiry
+ *   expires it too. The hint carries no identity; a tab applying one never announces, so two tabs cannot ping-pong.
  * - Refresh: one timer per `expiresAt` fires at most twice (`lead`, then `expiry`) and never again for the same
  *   value, so a server that does not extend its session cannot make it loop; a new `expiresAt` earns a new pair, and
  *   `minIntervalMs` floors the pace. A failed refresh retries with doubling delay and stops after `maxRetries`.
@@ -106,14 +115,14 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
 
   let pending: Promise<Result<BffUser | null, AppError>> | null = null;
   /**
-   * Re-reads the session; callers that arrive mid-read share it. A throwing strategy counts as a failure, so a timer
-   * never leaks an unhandled rejection.
+   * Re-reads the session; callers that arrive mid-read share it, except a sign-out hint: the host upgrades the read it
+   * joins to `settle`. A throwing strategy counts as a failure, so a timer never leaks an unhandled rejection.
    */
-  function revalidate(): Promise<Result<BffUser | null, AppError>> {
-    if (pending) return pending;
+  function revalidate(options?: AuthRevalidateOptions): Promise<Result<BffUser | null, AppError>> {
+    if (pending && options?.onSignedOut !== SignedOutAction.Settle) return pending;
     const read = (async (): Promise<Result<BffUser | null, AppError>> => {
       try {
-        const outcome = await host.revalidate();
+        const outcome = await host.revalidate(options);
         if (outcome.ok) lastLoadedAt = now();
         return outcome;
       } catch {
@@ -204,11 +213,14 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
     void revalidate();
   }
 
-  async function applyHint(): Promise<void> {
+  async function applyHint(kind: BffSyncKind): Promise<void> {
     peerDepth += 1;
     failures = 0;
+    // A peer's sign-out was deliberate, so a signed-in tab that finds the session gone settles;
+    // any other hint expires it.
+    const onSignedOut = kind === BffSyncKind.SignedOut ? SignedOutAction.Settle : SignedOutAction.Expire;
     try {
-      await revalidate();
+      await revalidate({ onSignedOut });
     } finally {
       peerDepth -= 1;
     }
@@ -221,7 +233,7 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
     const open = channel;
     disposers.push(
       open.subscribe((message) => {
-        if (isHint(message)) void applyHint();
+        if (isHint(message)) void applyHint(message.kind);
       }),
       () => open.close(),
     );

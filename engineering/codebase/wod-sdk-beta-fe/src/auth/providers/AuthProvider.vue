@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { AuthBridge, AuthBridgeOwner } from '../AuthBridge';
-import { AuthStatus, type AuthSession, type AuthStrategy, type AuthStrategyHost } from '../AuthSession';
+import {
+  AuthStatus,
+  SignedOutAction,
+  type AuthSession,
+  type AuthStrategy,
+  type AuthStrategyHost,
+} from '../AuthSession';
 
 const AnonymousSession = { status: AuthStatus.Anonymous, user: null } as const;
 
@@ -41,7 +47,7 @@ import { onMounted, onScopeDispose, provide, shallowRef, watch } from 'vue';
 // blocks compile into ONE module, so importing them again here is a duplicate identifier.
 import { AuthKey, type AuthApi } from './AuthContext';
 import { awaitRequest } from '../../foundation/http/RequestScope';
-import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../../foundation/results';
+import { AppErrorFactory, AppErrorType, ResultExtensions, type AppError, type Result } from '../../foundation/results';
 
 /**
  * Renders no element of its own — the slot passes straight through — while owning the app session state
@@ -67,6 +73,8 @@ const props = withDefaults(defineProps<AuthProviderProps<TUser, TSignInInput>>()
 });
 
 const session = shallowRef<AuthSession<TUser>>({ status: AuthStatus.Unknown, user: null });
+// The last session read's expected failure; `forbidden` reads as denied. Set before the session it explains.
+const failure = shallowRef<AppError | null>(null);
 
 let generation = 0;
 let controller: AbortController | null = null;
@@ -75,6 +83,8 @@ let disposed = false;
 let mounted = false;
 // Sign-ins and sign-outs in flight: a background revalidation yields to them instead of cancelling them.
 let actions = 0;
+// What a signed-out answer does to a signed-in session, for the read in flight; a joining `Settle` upgrades it.
+let inflightSignedOut: SignedOutAction = SignedOutAction.Expire;
 const hostListeners = new Set<(session: AuthSession<TUser>) => void>();
 
 function invalidate(): number {
@@ -150,43 +160,67 @@ function endSession(): void {
   }
 }
 
-function runResolve(silent = false): Promise<Result<TUser | null, AppError>> {
-  if (inflight) return inflight;
-  if (silent && actions > 0) return Promise.resolve(cancelled());
+/** Ends a signed-in session after a peer's sign-out: anonymous, scope invalidated, no expiry and no redirect. */
+function settleSession(): void {
+  invalidate();
+  session.value = AnonymousSession;
+}
+
+/** Applies one owned read's outcome to the session and the failure; `quiet` reads started from a settled session. */
+function applyOutcome(outcome: Result<TUser | null, AppError>, before: AuthSession<TUser>, quiet: boolean): void {
+  if (outcome.ok) {
+    failure.value = null;
+    if (outcome.value !== null) {
+      session.value = { status: AuthStatus.Authenticated, user: outcome.value };
+    } else if (!quiet) {
+      session.value = AnonymousSession;
+    } else if (before.status === AuthStatus.Authenticated) {
+      try {
+        if (inflightSignedOut === SignedOutAction.Settle) settleSession();
+        else endSession();
+      } catch (error) {
+        props.onResolveError?.(error);
+      }
+    }
+    return;
+  }
+  const error = outcome.failure;
+  // A superseded read settles a first read and leaves a settled session as it is.
+  if (error.type === AppErrorType.Cancelled) {
+    if (!quiet) session.value = AnonymousSession;
+    return;
+  }
+  failure.value = error;
+  // `forbidden` settles anonymous with no expiry; another failure settles a first read and keeps a settled session.
+  if (!quiet || error.type === AppErrorType.Forbidden) session.value = AnonymousSession;
+  props.onResolveError?.(error);
+}
+
+function runResolve(options: {
+  background: boolean;
+  onSignedOut: SignedOutAction;
+}): Promise<Result<TUser | null, AppError>> {
+  if (inflight) {
+    if (options.onSignedOut === SignedOutAction.Settle) inflightSignedOut = SignedOutAction.Settle;
+    return inflight;
+  }
+  if (options.background && actions > 0) return Promise.resolve(cancelled());
   const { current, signal } = begin();
+  inflightSignedOut = options.onSignedOut;
   const strategy = props.strategy;
   const before = session.value;
-  // A settled session stays as it is while a background check runs; only a first or explicit resolve shows `resolving`.
-  const quiet = silent && (before.status === AuthStatus.Authenticated || before.status === AuthStatus.Anonymous);
+  // A settled session stays as it is while any read runs; only a read from `unknown` shows `resolving`.
+  const quiet = before.status === AuthStatus.Authenticated || before.status === AuthStatus.Anonymous;
   if (!quiet) session.value = { status: AuthStatus.Resolving, user: null };
   const promise = (async (): Promise<Result<TUser | null, AppError>> => {
     try {
       const outcome = await awaitRequest(() => strategy.resolveUser({ signal }), signal);
       if (!owns(current)) return cancelled();
-      if (quiet) {
-        if (outcome.ok && outcome.value !== null) {
-          session.value = { status: AuthStatus.Authenticated, user: outcome.value };
-        } else if (outcome.ok && before.status === AuthStatus.Authenticated) {
-          try {
-            endSession();
-          } catch (error) {
-            props.onResolveError?.(error);
-          }
-        } else if (!outcome.ok && outcome.failure.type !== 'cancelled') {
-          // A failed check is not proof the session ended: keep it and report.
-          props.onResolveError?.(outcome.failure);
-        }
-        return outcome;
-      }
-      session.value =
-        outcome.ok && outcome.value !== null
-          ? { status: AuthStatus.Authenticated, user: outcome.value }
-          : AnonymousSession;
-      if (!outcome.ok && outcome.failure.type !== 'cancelled') props.onResolveError?.(outcome.failure);
+      applyOutcome(outcome, before, quiet);
       return outcome;
     } catch (error) {
       if (signal.aborted) return cancelled();
-      // A background check that throws is a bug to surface, not proof the session ended.
+      // A read from a settled session that throws is a bug to surface, not proof the session ended.
       if (owns(current) && !quiet) session.value = AnonymousSession;
       throw error;
     }
@@ -196,8 +230,9 @@ function runResolve(silent = false): Promise<Result<TUser | null, AppError>> {
   inflight = promise;
   return promise;
 }
+const foreground = { background: false, onSignedOut: SignedOutAction.Expire } as const;
 async function resolveInitialSession(): Promise<void> {
-  if (props.canResolveOnMount ?? props.resolveOnMount ?? true) await runResolve();
+  if (props.canResolveOnMount ?? props.resolveOnMount ?? true) await runResolve(foreground);
 }
 const host: AuthStrategyHost<TUser> = {
   getSession: () => session.value,
@@ -207,7 +242,8 @@ const host: AuthStrategyHost<TUser> = {
       hostListeners.delete(listener);
     };
   },
-  revalidate: () => runResolve(true),
+  revalidate: (options) =>
+    runResolve({ background: true, onSignedOut: options?.onSignedOut ?? SignedOutAction.Expire }),
 };
 let disconnect: (() => void) | undefined;
 function connectStrategy(): void {
@@ -231,6 +267,7 @@ watch(
   () => props.strategy,
   () => {
     invalidate();
+    failure.value = null;
     session.value = { status: AuthStatus.Unknown, user: null };
     connectStrategy();
     return resolveInitialSession();
@@ -263,16 +300,22 @@ async function signIn(input?: TSignInInput): Promise<Result<TUser | null, AppErr
   if (!owns(current)) return cancelled();
   if (!outcome.ok) return outcome;
   const user = outcome.value ?? null;
-  if (user !== null) session.value = { status: AuthStatus.Authenticated, user };
+  if (user !== null) {
+    failure.value = null;
+    session.value = { status: AuthStatus.Authenticated, user };
+  }
   return ResultExtensions.ok(user);
 }
 async function signOut(): Promise<Result<void, AppError>> {
   const strategy = props.strategy;
   const { current, signal } = begin();
   actions += 1;
+  failure.value = null;
   session.value = AnonymousSession;
   try {
-    return (await awaitRequest(() => strategy.signOut?.({ signal }), signal)) ?? ResultExtensions.ok(undefined);
+    const answer = (await awaitRequest(() => strategy.signOut?.({ signal }), signal)) ?? ResultExtensions.ok(undefined);
+    // An `unauthorized` answer means the server session was already gone: signed out either way.
+    return !answer.ok && answer.failure.type === AppErrorType.Unauthorized ? ResultExtensions.ok(undefined) : answer;
   } catch (error) {
     if (signal.aborted) return cancelled();
     throw error;
@@ -283,6 +326,7 @@ async function signOut(): Promise<Result<void, AppError>> {
 }
 function setUser(user: TUser | null): void {
   invalidate();
+  failure.value = null;
   session.value = user === null ? AnonymousSession : { status: AuthStatus.Authenticated, user };
 }
 
@@ -303,9 +347,15 @@ const api: AuthApi<TUser, TSignInInput> = {
   get isPending() {
     return session.value.status === AuthStatus.Unknown || session.value.status === AuthStatus.Resolving;
   },
+  get isDenied() {
+    return failure.value?.type === AppErrorType.Forbidden;
+  },
+  get failure() {
+    return failure.value;
+  },
   signIn,
   signOut,
-  refresh: () => runResolve(),
+  refresh: () => runResolve(foreground),
   setUser,
 };
 

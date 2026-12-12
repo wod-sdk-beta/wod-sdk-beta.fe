@@ -1,5 +1,11 @@
 import { vi } from 'vitest';
-import { AuthStatus, type AuthSession, type AuthStrategyHost, type BffUser } from '@src/auth';
+import {
+  AuthStatus,
+  type AuthRevalidateOptions,
+  type AuthSession,
+  type AuthStrategyHost,
+  type BffUser,
+} from '@src/auth';
 import { ResultExtensions as R, type AppError, type Result } from '@src/foundation/results';
 
 export const Minute = 60_000;
@@ -15,7 +21,7 @@ export function user(expiresInMs: number | null, sub = 'alice'): BffUser {
 }
 export const signedIn = (value: BffUser): AuthSession<BffUser> => ({ status: AuthStatus.Authenticated, user: value });
 
-export type Revalidate = () => Promise<Result<BffUser | null, AppError>>;
+export type Revalidate = (options?: AuthRevalidateOptions) => Promise<Result<BffUser | null, AppError>>;
 
 /** A provider stand-in: holds a session, notifies subscribers, and answers `revalidate` as the test scripts it. */
 export function fakeHost(initial: AuthSession<BffUser>) {

@@ -9,7 +9,8 @@ package is not a symbol-for-symbol package swap.
 
 ## Next release — audit fixes: app layer (F4)
 
-Measured against `0.0.102`. Contracts: [AuthBridge.spec.md](src/auth/AuthBridge.spec.md).
+Measured against `0.0.102`. Contracts: [AuthBridge.spec.md](src/auth/AuthBridge.spec.md),
+[BffStrategy.spec.md](src/auth/BffStrategy.spec.md).
 
 Breaks:
 
@@ -18,6 +19,12 @@ Breaks:
 | `createAuthBridge({ getIdentity })` was optional and returned `unknown`; without it the bridge compared the user object with `Object.is`, so every re-read user (a BFF wake, a refresh, a peer hint) invalidated the scope: it cleared the query client and reset pending mutations | `getIdentity` is required and returns a `string \| number` key, compared by value: pass `BffSessionExtensions.identity`, or `(user) => user.id` for a plain user. A bare `createAuthBridge()` and a `getIdentity` that returns the user object no longer compile |
 | `AuthBridge.publishSession(session)` published straight to the bridge, past the owner lease | Removed: the owner is the only writer. An app without an `AuthProvider` calls `const owner = bridge.attach()` once and publishes through `owner.publishSession(session)`; a provider attaches itself |
 | A 401 during a bridge's unsettled first read, with no owner listening (no provider, or no `subscribeUnauthorized`), reached nobody: the session stayed `unknown` and `isAuthenticated()` waited unbounded | The bridge settles itself anonymous, so waiting guards resolve `false`; no `subscribeExpired` listener runs, as before for a first read |
+| `auth.refresh()` always went through `resolving`, which unmounts every page gated on a settled session; identity and wheelhouse hand-rolled a quiet one | `refresh()` keeps a settled session on screen while the read runs and goes through `resolving` only from `unknown`; a found user replaces the session, no user ends a signed-in session as one expiry, a failure keeps it. No `quiet` flag: drop the hand-rolled quiet refresh |
+| `AuthApi` and `useBffAuth()` had no read failure: a failed first read settled `anonymous` and the failure reached only `onResolveError` | New `AuthApi.failure` (`AppError \| null`, the last read's expected failure, cleared by the next successful read, `signOut` and `setUser`) and `AuthApi.isDenied`, on `useAuth()` and `useBffAuth()`. A failed first read settles `anonymous` with `failure` set: render a retry, not the sign-in gate |
+| A `forbidden` session read was a plain failure: a first read settled `anonymous`, a background re-read kept the signed-in session | A `forbidden` read settles `anonymous` with `isDenied` true and no expiry (no redirect, no notice), also on a quiet re-read of a signed-in session. The status stays `anonymous`: render "no access" from `isDenied`. A first read that was `cancelled` still settles `anonymous` with no `failure` and no `onResolveError` |
+| A sign-out answered `unauthorized` came back as that failure from the cookie and bearer strategies and from a bespoke one; only the BFF strategy mapped it to ok | `AuthProvider` resolves a sign-out answered `unauthorized` as ok for every strategy; any other failure is still returned, and the state flips to `anonymous` either way. Drop a hand-written 401 special case after `signOut()` |
+| `AuthStrategyHost.revalidate()` took no argument and a signed-out answer always expired a signed-in session | `revalidate(options?: AuthRevalidateOptions)` takes `onSignedOut: SignedOutAction.Expire \| SignedOutAction.Settle` (default `Expire`); `SignedOutAction` and `AuthRevalidateOptions` are exported from `auth` |
+| A BFF tab announced `signed-out` for both a sign-out and an expiry, and a tab that heard it re-read the session and, finding it gone, expired and redirected to sign-in | `BffSyncKind.Expired` is new: a 401 announces `expired`, `signOut` still announces `signed-out`. A peer's sign-out settles the other tabs `anonymous` with no expiry, redirect or notice; a peer's expiry expires them once. A tab on an older bundle ignores `expired` while both versions run |
 
 ## Next release — audit fixes: overlays and actions (F3b)
 

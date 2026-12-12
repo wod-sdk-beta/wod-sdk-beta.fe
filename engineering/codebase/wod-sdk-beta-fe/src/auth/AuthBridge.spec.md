@@ -33,6 +33,30 @@ listens, by the bridge itself, so waiting guards resolve `false`. `feedbackQuery
 
 A strategy's background re-read (`AuthStrategyHost.revalidate`, see [BffStrategy.spec.md](BffStrategy.spec.md))
 that finds the server session gone expires a signed-in session through the same path, so the listeners run once.
+`revalidate({ onSignedOut: SignedOutAction.Settle })` is the one exception: it ends the session quietly -- anonymous,
+scope invalidated, no listener -- for a sign-out another tab already made. A read joining one in flight upgrades it
+to `Settle`; `Expire` is the default and never downgrades it.
+
+## Session reads
+
+`refresh()` keeps a settled session on screen while the read runs; from `unknown` it goes through `resolving`. The
+read's outcome decides the session, the same for `refresh()` and a background re-read:
+
+| Outcome | From `unknown` / `resolving` | From a settled session |
+| --- | --- | --- |
+| a user | `authenticated`, `failure` cleared | `authenticated` with the new user, `failure` cleared |
+| no user | `anonymous`, `failure` cleared | signed in: one expiry (`Settle`: quiet flip); signed out: unchanged |
+| `forbidden` | `anonymous`, `failure` set, `onResolveError` | `anonymous` with no expiry, `failure` set, `onResolveError` |
+| another expected failure | `anonymous`, `failure` set, `onResolveError` | session kept, `failure` set, `onResolveError` |
+| `cancelled` | `anonymous`, no `failure`, no report | unchanged |
+
+`AuthApi.failure` is the last read's expected failure (`null` after a read that succeeded; cleared by `signOut` and
+`setUser`); `AuthApi.isDenied` is `failure` of type `forbidden`. Denied is a reason, not a state: the status stays
+`anonymous`, so the bridge, the scope, guards and waiters treat it as signed out. A first read cancelled by its own
+strategy settles `anonymous` (not left `resolving`).
+
+A sign-out answered `unauthorized` resolves ok, whatever the strategy: the server session was already gone. Any other
+failure is returned, and the state flips to `anonymous` either way.
 
 ```ts
 bridge.subscribeExpired(feedbackSessionExpiry()); // one neutral notice
@@ -43,6 +67,9 @@ bridge.subscribeExpired(signInRedirect(router)); // /login?returnTo=…, restore
 
 [AuthBridgeLifetime.dom.test.ts](../../tests/unit/auth/AuthBridgeLifetime.dom.test.ts) verifies identity changes,
 provider replacement/disposal, cancellation and Alice→Bob late-401 integration.
+[AuthRefresh.dom.test.ts](../../tests/unit/auth/AuthRefresh.dom.test.ts) (quiet refresh, `failure`, `isDenied`) and
+[SignOutUnauthorized.dom.test.ts](../../tests/unit/auth/SignOutUnauthorized.dom.test.ts) (the sign-out rule) verify the
+session reads.
 [SessionExpiry.test.ts](../../tests/unit/auth/SessionExpiry.test.ts) and
 [SessionExpiry.dom.test.ts](../../tests/unit/auth/SessionExpiry.dom.test.ts) verify one expiry across parallel
 401s for cookie and bearer sessions, zero error toasts, one redirect and the return after sign-in.

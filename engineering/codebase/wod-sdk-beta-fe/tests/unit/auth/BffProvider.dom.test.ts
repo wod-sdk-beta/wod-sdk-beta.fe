@@ -34,6 +34,7 @@ interface Tab {
   readonly bridge: ReturnType<typeof createAuthBridge<BffUser>>;
   readonly http: ReturnType<typeof createApiClient>;
   readonly navigate: ReturnType<typeof vi.fn>;
+  readonly expired: ReturnType<typeof vi.fn>;
   readonly statuses: AuthStatus[];
   readonly resolveErrors: unknown[];
   readonly invalidated: ReturnType<typeof vi.fn>;
@@ -65,6 +66,8 @@ async function openTab(
     getReturnUrl: () => ReturnUrl,
   });
   bridge.subscribeExpired(bff.redirectToSignIn);
+  const expired = vi.fn();
+  bridge.subscribeExpired(expired);
   const invalidated = vi.fn();
   bridge.scope.subscribe(invalidated);
   const http = createApiClient({
@@ -99,6 +102,7 @@ async function openTab(
     bridge,
     http,
     navigate,
+    expired,
     statuses,
     resolveErrors,
     invalidated,
@@ -306,7 +310,7 @@ describe('background refresh', () => {
 });
 
 describe('tabs', () => {
-  it('signs a second tab out after the first signed out, reading the session only once the server answered', async () => {
+  it('settles a second tab anonymous once the first signed out, reading the session after the server answered', async () => {
     const hub = memorySyncHub();
     const server = createFakeBff();
     server.signIn();
@@ -318,9 +322,10 @@ describe('tabs', () => {
     await a.api.signOut();
     await settle();
 
+    // A deliberate sign-out is not an expiry: the other tab flips quietly, with no redirect and no notice.
     expect(b.api.status).toBe(AuthStatus.Anonymous);
-    expect(b.navigate).toHaveBeenCalledOnce();
-    expect(b.navigate).toHaveBeenCalledWith(SignInUrl);
+    expect(b.expired).not.toHaveBeenCalled();
+    expect(b.navigate).not.toHaveBeenCalled();
     expect(a.navigate).toHaveBeenCalledOnce();
     expect(a.navigate).toHaveBeenCalledWith(EndSessionUrl);
     expect(server.calls.slice(before).map((call) => `${call.method} ${call.path}`)).toEqual([
@@ -365,6 +370,64 @@ describe('tabs', () => {
     expect(b.api.status).toBe(AuthStatus.Anonymous);
     expect(b.navigate).toHaveBeenCalledOnce();
     expect(a.navigate).toHaveBeenCalledOnce();
+  });
+
+  it('a peer expiry expires this tab once', async () => {
+    const hub = memorySyncHub();
+    const server = createFakeBff();
+    server.signIn();
+    const a = await openTab(server, { hub });
+    const b = await openTab(server, { hub });
+    a.invalidated.mockClear();
+    b.invalidated.mockClear();
+    server.endSession();
+
+    await a.http.get('/api/anything');
+    await settle();
+    await vi.advanceTimersByTimeAsync(31_000);
+    focus();
+    await settle();
+
+    expect(a.expired).toHaveBeenCalledOnce();
+    expect(b.expired).toHaveBeenCalledOnce();
+    expect(b.navigate).toHaveBeenCalledOnce();
+    expect(b.navigate).toHaveBeenCalledWith(SignInUrl);
+    expect(b.invalidated).toHaveBeenCalledOnce();
+    expect(b.api.status).toBe(AuthStatus.Anonymous);
+  });
+
+  it('a sign-out hint during a wake read still settles', async () => {
+    const hub = memorySyncHub();
+    const server = createFakeBff();
+    server.signIn();
+    const a = await openTab(server, { hub });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let gated = false;
+    const b = await openTab(server, {
+      hub,
+      strategy: (bff) => ({
+        ...bff,
+        resolveUser: async (context) => {
+          if (gated) await gate;
+          return bff.resolveUser(context);
+        },
+      }),
+    });
+    gated = true;
+    await vi.advanceTimersByTimeAsync(31_000);
+    focus();
+    await settle();
+
+    // B's wake read waits at the gate; A signs out; the hint joins B's read, which then reads the ended session.
+    await a.api.signOut();
+    await settle();
+    release();
+    await settle();
+
+    expect(b.api.status).toBe(AuthStatus.Anonymous);
+    expect(b.expired).not.toHaveBeenCalled();
+    expect(b.navigate).not.toHaveBeenCalled();
   });
 });
 

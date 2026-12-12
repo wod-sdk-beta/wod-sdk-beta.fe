@@ -28,6 +28,25 @@ export interface AuthResolveContext {
   readonly signal?: AbortSignal;
 }
 
+/** Defines what a background re-read does when it finds a signed-in session gone. */
+export const SignedOutAction = {
+  /**
+   * Refers to one expiry through the bridge: anonymous, scope invalidated, `subscribeExpired` listeners (redirect,
+   * notice).
+   */
+  Expire: 'expire',
+  /** Refers to a quiet flip to anonymous with no expiry -- the session ended by a sign-out another tab already made. */
+  Settle: 'settle',
+} as const;
+
+export type SignedOutAction = (typeof SignedOutAction)[keyof typeof SignedOutAction];
+
+/** Defines the options of {@link AuthStrategyHost.revalidate}. */
+export interface AuthRevalidateOptions {
+  /** What a signed-out answer does to a signed-in session. Default `Expire`. */
+  readonly onSignedOut?: SignedOutAction;
+}
+
 /**
  * Defines what the provider lends a strategy once it runs in a browser: the session to read and watch, and a
  * silent re-read. Absent under SSR — the provider connects from `onMounted`.
@@ -42,10 +61,10 @@ export interface AuthStrategyHost<TUser = unknown> {
   /**
    * Re-runs the me-resolve without leaving a settled session for `resolving`, so a background check never
    * unmounts the page. A found user replaces the snapshot; a signed-out answer ends a signed-in session as an
-   * expiry; an expected failure keeps the session and reports through `onResolveError`. Resolves cancelled while
-   * a sign-in or sign-out runs or after a newer operation.
+   * expiry; an expected failure keeps the session and reports through `onResolveError`. A `forbidden` answer settles
+   * anonymous with no expiry. Resolves cancelled while a sign-in or sign-out runs or after a newer operation.
    */
-  readonly revalidate: () => Promise<Result<TUser | null, AppError>>;
+  readonly revalidate: (options?: AuthRevalidateOptions) => Promise<Result<TUser | null, AppError>>;
 }
 
 /**

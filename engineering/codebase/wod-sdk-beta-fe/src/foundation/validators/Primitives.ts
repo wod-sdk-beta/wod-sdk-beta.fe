@@ -18,6 +18,19 @@ import { Validator } from './Validator';
 
 /** A validator for `string` values, carrying the string-specific refinements. */
 export class StringValidator extends Validator<string> {
+  /**
+   * Fails an empty or whitespace-only string with the `required` code before any other rule of this validator runs, so
+   * an empty field reads "is required", never a format or size complaint. Matches the server's `NotEmpty`.
+   * It wraps rather than refines, so it returns a plain `StringValidator`: chain a subclass's own methods before it.
+   */
+  required(message?: string): StringValidator {
+    return new StringValidator(this.typeName, (value, path) =>
+      typeof value === 'string' && value.trim() === ''
+        ? invalid([{ path, message: message ?? 'is required', code: 'required' }])
+        : this.parseAt(value, path),
+    );
+  }
+
   /** Requires at least `limit` characters (UTF-16 code units, matching `String.length`). */
   min(limit: number, message?: string): this {
     return this.refine(
@@ -108,7 +121,7 @@ export class DateValidator extends Validator<Date> {
   }
 }
 
-/** Accepts any `string`. Chain `.min()`, `.max()`, `.length()`, or `.pattern()` to constrain it. */
+/** Accepts any `string`. Chain `.required()`, `.min()`, `.max()`, `.length()`, or `.pattern()` to constrain it. */
 export function string(message?: string): StringValidator {
   return new StringValidator('string', (value, path) =>
     typeof value === 'string'

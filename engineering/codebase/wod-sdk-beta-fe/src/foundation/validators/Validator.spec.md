@@ -34,6 +34,13 @@ Composable Result-returning validation with independent Standard Schema input an
 - A value that is not `+` and digits, or whose dial code names none of `countries`, fails with code `phone` alone.
 - An empty string fails as `required` unless `isOptional`; the phone control emits `''` for a cleared field.
 
+## Required
+
+- `string().required(message?)` fails an empty or whitespace-only string with code `required` (default message `is required`, the server's `NotEmpty`), before any other rule of the validator runs: an empty `email().required()` reads `required`, never the email format.
+- It wraps the chain, so it returns a plain `StringValidator`: chain a subclass's own methods before it. Rules chained after it (`.min(3)`) still run on a non-blank value.
+- A non-string reaches the inner parse and fails with the `type` code. The value passes untrimmed; trimming stays the caller's choice.
+- `isRequired` on `Field` (the a11y flag) and `required()` (the rule) are separate: `Field` never reads the schema.
+
 ## Messages
 
 - Code aliases, parameter aliases, catalogues and labels use own-key lookups.
@@ -47,3 +54,4 @@ Composable Result-returning validation with independent Standard Schema input an
 independent default results, callback counts, transformed input/output types and lossless HTTP diagnostics.
 `tests/unit/foundation/validators/ExactNumber.test.ts` verifies exact integer boundaries and decimal rejection.
 `tests/unit/foundation/validators/Phone.test.ts` verifies the phone lengths, codes, params and catalogue rendering.
+`tests/unit/foundation/validators/Required.test.ts` verifies the `required` code and message, whitespace, the untrimmed value, chain order and a non-string.

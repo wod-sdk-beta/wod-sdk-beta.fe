@@ -17,14 +17,14 @@ No declared props.
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event    | Signature     | Meaning                                                                   |
+| -------- | ------------- | ------------------------------------------------------------------------- |
 | `action` | `action: [];` | Fires when the reader confirms the action, just before the dialog closes. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

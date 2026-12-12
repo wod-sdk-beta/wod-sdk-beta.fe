@@ -37,20 +37,20 @@ Public import: `import { ModalContent } from '@wod-sdk-beta/fe/presentation/over
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `showBackdrop` | `boolean` | no | `true` | Shows the default backdrop behind the panel. Default `true`.        |
-| `hideBackdrop` | `boolean` | no | — | Deprecated — use `showBackdrop` (inverted); removed next release.   |
-| `isBlurred` | `boolean` | no | — | The backdrop-blur toggle. |
-| `size` | `ModalSize` | no | `md` | The max-width step: `sm` 24rem · `md` 32rem · `lg` 42rem · `xl` 56rem · `full` the window inside its gutter. A `max-w-*` class still overrides it. |
-| `height` | `ModalHeight` | no | `auto` | `auto` fits the content under the window cap; `fixed` holds the height paired with `size`: `sm` 24rem · `md` 32rem · `lg` 40rem · `xl` 48rem · `full` the window. |
-| `variant` | `SurfaceVariant` | no | — | The visual recipe. Default `elevated`. |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | — | The corner rounding. Default `lg`. |
-| `padding` | `SurfacePadding` | no | — | The inner spacing step. Default `xl`. |
-| `elevation` | `SurfaceElevation` | no | — | The shadow depth. |
-| `phoneLayout` | `ModalPhoneLayout` | no | `fullscreen` | The layout below `sm`: `fullscreen` · `sheet` · `card`. |
-| `showHandle` | `boolean` | no | `false` | A grab handle on a phone `sheet`; dragging it down dismisses where outside clicks may. |
+| Prop           | Type               | Required | Default      | Meaning                                                                                                                                                           |
+| -------------- | ------------------ | -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `showBackdrop` | `boolean`          | no       | `true`       | Shows the default backdrop behind the panel. Default `true`.                                                                                                      |
+| `hideBackdrop` | `boolean`          | no       | —            | Deprecated — use `showBackdrop` (inverted); removed next release.                                                                                                 |
+| `isBlurred`    | `boolean`          | no       | —            | The backdrop-blur toggle.                                                                                                                                         |
+| `size`         | `ModalSize`        | no       | `md`         | The max-width step: `sm` 24rem · `md` 32rem · `lg` 42rem · `xl` 56rem · `full` the window inside its gutter. A `max-w-*` class still overrides it.                |
+| `height`       | `ModalHeight`      | no       | `auto`       | `auto` fits the content under the window cap; `fixed` holds the height paired with `size`: `sm` 24rem · `md` 32rem · `lg` 40rem · `xl` 48rem · `full` the window. |
+| `variant`      | `SurfaceVariant`   | no       | —            | The visual recipe. Default `elevated`.                                                                                                                            |
+| `tone`         | `SurfaceTone`      | no       | —            | The color tone the recipe is tinted with.                                                                                                                         |
+| `radius`       | `SurfaceRadius`    | no       | —            | The corner rounding. Default `lg`.                                                                                                                                |
+| `padding`      | `SurfacePadding`   | no       | —            | The inner spacing step. Default `xl`.                                                                                                                             |
+| `elevation`    | `SurfaceElevation` | no       | —            | The shadow depth.                                                                                                                                                 |
+| `phoneLayout`  | `ModalPhoneLayout` | no       | `fullscreen` | The layout below `sm`: `fullscreen` · `sheet` · `card`.                                                                                                           |
+| `showHandle`   | `boolean`          | no       | `false`      | A grab handle on a phone `sheet`; dragging it down dismisses where outside clicks may.                                                                            |
 
 ## Emits
 
@@ -58,8 +58,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

@@ -13,10 +13,10 @@ Public import: `import { HoverCardArrow } from '@wod-sdk-beta/fe/presentation/ov
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `width` | `number` | no | — | The arrow width in px. Default 12. |
-| `height` | `number` | no | — | The arrow height in px. Default 6. |
+| Prop     | Type     | Required | Default | Meaning                            |
+| -------- | -------- | -------- | ------- | ---------------------------------- |
+| `width`  | `number` | no       | —       | The arrow width in px. Default 12. |
+| `height` | `number` | no       | —       | The arrow height in px. Default 6. |
 
 ## Emits
 

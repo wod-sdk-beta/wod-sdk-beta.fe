@@ -21,26 +21,26 @@ Public import: `import { ActionSheet } from '@wod-sdk-beta/fe/presentation/overl
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `title` | `string` | no | `undefined` | The heading above the action rows. Use the `title` slot for rich content. |
-| `description` | `string` | no | `undefined` | The supporting line under the heading. Use the `description` slot for rich content. |
+| Prop          | Type      | Required | Default     | Meaning                                                                             |
+| ------------- | --------- | -------- | ----------- | ----------------------------------------------------------------------------------- |
+| `open`        | `boolean` | no       | `undefined` | The open state, controlled. The `v-model:open` binding target.                      |
+| `defaultOpen` | `boolean` | no       | `false`     | The initial open state when uncontrolled. Default `false`.                          |
+| `title`       | `string`  | no       | `undefined` | The heading above the action rows. Use the `title` slot for rich content.           |
+| `description` | `string`  | no       | `undefined` | The supporting line under the heading. Use the `description` slot for rich content. |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event         | Signature                         | Meaning                                                         |
+| ------------- | --------------------------------- | --------------------------------------------------------------- |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the sheet opens or closes — the `v-model:open` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The action rows — `ActionSheetAction` / `ActionSheetCancel`. the default slot. |
-| `title` | `title?(): unknown;` | The heading, when it is richer than the `title` string prop. |
-| `description` | `description?(): unknown;` | The supporting line, when it is richer than the `description` string prop. |
+| Slot          | Signature                  | Meaning                                                                        |
+| ------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| `default`     | `default(): unknown;`      | The action rows — `ActionSheetAction` / `ActionSheetCancel`. the default slot. |
+| `title`       | `title?(): unknown;`       | The heading, when it is richer than the `title` string prop.                   |
+| `description` | `description?(): unknown;` | The supporting line, when it is richer than the `description` string prop.     |
 
 ## Exposed handle
 

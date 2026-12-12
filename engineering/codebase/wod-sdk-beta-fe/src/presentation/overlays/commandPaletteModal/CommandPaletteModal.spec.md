@@ -14,26 +14,26 @@ Public import: `import { CommandPaletteModal } from '@wod-sdk-beta/fe/presentati
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `inputValue` | `string` | no | `undefined` | The search text, controlled. The `v-model:input-value` binding target. |
-| `defaultInputValue` | `string` | no | `undefined` | The initial search text when uncontrolled. Default `''`. |
-| `triggerKey` | `string` | no | `undefined` | The key that opens the palette with ⌘/Ctrl. Omit to bind no global shortcut. |
-| `filter` | `(searchText: string, search: string) => boolean` | no | `defaultFilter` | The match predicate. Default case-insensitive substring. |
+| Prop                | Type                                              | Required | Default         | Meaning                                                                      |
+| ------------------- | ------------------------------------------------- | -------- | --------------- | ---------------------------------------------------------------------------- |
+| `open`              | `boolean`                                         | no       | `undefined`     | The open state, controlled. The `v-model:open` binding target.               |
+| `defaultOpen`       | `boolean`                                         | no       | `false`         | The initial open state when uncontrolled. Default `false`.                   |
+| `inputValue`        | `string`                                          | no       | `undefined`     | The search text, controlled. The `v-model:input-value` binding target.       |
+| `defaultInputValue` | `string`                                          | no       | `undefined`     | The initial search text when uncontrolled. Default `''`.                     |
+| `triggerKey`        | `string`                                          | no       | `undefined`     | The key that opens the palette with ⌘/Ctrl. Omit to bind no global shortcut. |
+| `filter`            | `(searchText: string, search: string) => boolean` | no       | `defaultFilter` | The match predicate. Default case-insensitive substring.                     |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:open` | `'update:open': [open: boolean];` | Fires when the palette opens or closes — the `v-model:open` half. |
+| Event               | Signature                               | Meaning                                                                       |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------------------------- |
+| `update:open`       | `'update:open': [open: boolean];`       | Fires when the palette opens or closes — the `v-model:open` half.             |
 | `update:inputValue` | `'update:inputValue': [input: string];` | Fires when the reader edits the search text — the `v-model:input-value` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

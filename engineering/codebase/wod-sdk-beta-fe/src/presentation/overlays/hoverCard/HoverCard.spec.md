@@ -15,25 +15,25 @@ Public import: `import { HoverCard } from '@wod-sdk-beta/fe/presentation/overlay
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `openDelay` | `number` | no | `700` | The hover dwell before opening, in ms. Default 700. |
-| `closeDelay` | `number` | no | `300` | The grace period before closing, in ms. Default 300. |
-| `placement` | `Placement` | no | `'bottom'` | The Floating UI placement. Default `bottom`. |
-| `offset` | `number` | no | `8` | The distance between anchor and card in px. Default 8. |
+| Prop          | Type        | Required | Default     | Meaning                                                        |
+| ------------- | ----------- | -------- | ----------- | -------------------------------------------------------------- |
+| `open`        | `boolean`   | no       | `undefined` | The open state, controlled. The `v-model:open` binding target. |
+| `defaultOpen` | `boolean`   | no       | `false`     | The initial open state when uncontrolled. Default `false`.     |
+| `openDelay`   | `number`    | no       | `700`       | The hover dwell before opening, in ms. Default 700.            |
+| `closeDelay`  | `number`    | no       | `300`       | The grace period before closing, in ms. Default 300.           |
+| `placement`   | `Placement` | no       | `'bottom'`  | The Floating UI placement. Default `bottom`.                   |
+| `offset`      | `number`    | no       | `8`         | The distance between anchor and card in px. Default 8.         |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event         | Signature                         | Meaning                                                        |
+| ------------- | --------------------------------- | -------------------------------------------------------------- |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the card opens or closes — the `v-model:open` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

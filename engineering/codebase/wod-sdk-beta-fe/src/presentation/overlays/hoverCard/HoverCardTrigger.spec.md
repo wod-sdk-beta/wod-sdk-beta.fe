@@ -19,9 +19,9 @@ Public import: `import { HoverCardTrigger } from '@wod-sdk-beta/fe/presentation/
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `asChild` | `boolean` | no | `true` | Merge onto the single slot child instead of rendering a `<span>`. Default `true`. Disable asChild to render the default span wrapper. |
+| Prop      | Type      | Required | Default | Meaning                                                                                                                               |
+| --------- | --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `asChild` | `boolean` | no       | `true`  | Merge onto the single slot child instead of rendering a `<span>`. Default `true`. Disable asChild to render the default span wrapper. |
 
 ## Emits
 
@@ -29,8 +29,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

@@ -15,14 +15,14 @@ Public import: `import { PopoverContent } from '@wod-sdk-beta/fe/presentation/ov
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `isBare` | `boolean` | no | — | The bare toggle — skips the surface chrome (bg/border/shadow); keeps only z-index + animation. |
-| `variant` | `SurfaceVariant` | no | `raised` | The visual recipe — `raised` draws an opaque popover fill, a visible border and a large shadow; `glass-menu` the theme's menu glass (`--glass-menu-fill`, `--glass-edge`, `--glass-menu-shadow`). |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | — | The corner rounding. |
-| `padding` | `SurfacePadding` | no | — | The inner spacing step. Defaults to `lg` with chrome on, `none` when bare. |
-| `elevation` | `SurfaceElevation` | no | — | The shadow depth. |
+| Prop        | Type               | Required | Default  | Meaning                                                                                                                                                                                           |
+| ----------- | ------------------ | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isBare`    | `boolean`          | no       | —        | The bare toggle — skips the surface chrome (bg/border/shadow); keeps only z-index + animation.                                                                                                    |
+| `variant`   | `SurfaceVariant`   | no       | `raised` | The visual recipe — `raised` draws an opaque popover fill, a visible border and a large shadow; `glass-menu` the theme's menu glass (`--glass-menu-fill`, `--glass-edge`, `--glass-menu-shadow`). |
+| `tone`      | `SurfaceTone`      | no       | —        | The color tone the recipe is tinted with.                                                                                                                                                         |
+| `radius`    | `SurfaceRadius`    | no       | —        | The corner rounding.                                                                                                                                                                              |
+| `padding`   | `SurfacePadding`   | no       | —        | The inner spacing step. Defaults to `lg` with chrome on, `none` when bare.                                                                                                                        |
+| `elevation` | `SurfaceElevation` | no       | —        | The shadow depth.                                                                                                                                                                                 |
 
 ## Emits
 
@@ -30,8 +30,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

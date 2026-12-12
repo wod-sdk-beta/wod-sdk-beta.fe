@@ -60,11 +60,11 @@ Public import: `import { TypedConfirmModal } from '@wod-sdk-beta/fe/presentation
 
 ## Slots
 
-| Slot          | Signature                 | Meaning                                                          |
-| ------------- | ------------------------- | ---------------------------------------------------------------- |
-| `default`     | `default?(): unknown`     | What the reader weighs before confirming, above the typed field. |
-| `description` | `description?(): unknown` | The rich override for `description`.                             |
-| `confirm-icon` | `'confirm-icon'?(): unknown` | The confirm button's leading icon.                            |
+| Slot           | Signature                    | Meaning                                                          |
+| -------------- | ---------------------------- | ---------------------------------------------------------------- |
+| `default`      | `default?(): unknown`        | What the reader weighs before confirming, above the typed field. |
+| `description`  | `description?(): unknown`    | The rich override for `description`.                             |
+| `confirm-icon` | `'confirm-icon'?(): unknown` | The confirm button's leading icon.                               |
 
 ## Exposed handle
 

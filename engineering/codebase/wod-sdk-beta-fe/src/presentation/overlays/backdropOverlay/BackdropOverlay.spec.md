@@ -13,12 +13,12 @@ Public import: `import { BackdropOverlay } from '@wod-sdk-beta/fe/presentation/o
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `isOpen` | `boolean` | no | `true` | The mount state. Default `true`. |
-| `isBlurred` | `boolean` | no | `false` | The backdrop-blur toggle. |
-| `pointerEvents` | `BackdropOverlayPointerEvents` | no | `'auto'` | The pointer-event behavior; `'none'` lets clicks pass through. Default `'auto'`. |
-| `isInline` | `boolean` | no | `false` | The in-place render toggle — skips the Portal wrap. |
+| Prop            | Type                           | Required | Default  | Meaning                                                                          |
+| --------------- | ------------------------------ | -------- | -------- | -------------------------------------------------------------------------------- |
+| `isOpen`        | `boolean`                      | no       | `true`   | The mount state. Default `true`.                                                 |
+| `isBlurred`     | `boolean`                      | no       | `false`  | The backdrop-blur toggle.                                                        |
+| `pointerEvents` | `BackdropOverlayPointerEvents` | no       | `'auto'` | The pointer-event behavior; `'none'` lets clicks pass through. Default `'auto'`. |
+| `isInline`      | `boolean`                      | no       | `false`  | The in-place render toggle — skips the Portal wrap.                              |
 
 ## Emits
 
@@ -26,8 +26,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature             | Meaning                     |
+| --------- | --------------------- | --------------------------- |
 | `default` | `default?(): unknown` | See the declared signature. |
 
 ## Exposed handle

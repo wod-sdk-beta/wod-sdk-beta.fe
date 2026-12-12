@@ -18,27 +18,27 @@ Public import: `import { LightboxModal, type LightboxImage } from '@wod-sdk-beta
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `images` | `ReadonlyArray<LightboxImage>` | yes | — | The images, in viewing order. Each has `src`, `alt` and optional `caption`, `srcset` and `thumbnailSrc`. The preview uses `src` when `thumbnailSrc` is absent. |
-| `open` | `boolean` | no | `undefined` | The open state, controlled — the `v-model:open` target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. |
-| `index` | `number` | no | `undefined` | The shown position, controlled — the `v-model:index` target. |
-| `defaultIndex` | `number` | no | `0` | The initial position when uncontrolled. |
-| `isLooping` | `boolean` | no | `true` | Wraps past either end. |
-| `label` | `string` | no | `'Image viewer'` | The dialog's name. |
+| Prop           | Type                           | Required | Default          | Meaning                                                                                                                                                        |
+| -------------- | ------------------------------ | -------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `images`       | `ReadonlyArray<LightboxImage>` | yes      | —                | The images, in viewing order. Each has `src`, `alt` and optional `caption`, `srcset` and `thumbnailSrc`. The preview uses `src` when `thumbnailSrc` is absent. |
+| `open`         | `boolean`                      | no       | `undefined`      | The open state, controlled — the `v-model:open` target.                                                                                                        |
+| `defaultOpen`  | `boolean`                      | no       | `false`          | The initial open state when uncontrolled.                                                                                                                      |
+| `index`        | `number`                       | no       | `undefined`      | The shown position, controlled — the `v-model:index` target.                                                                                                   |
+| `defaultIndex` | `number`                       | no       | `0`              | The initial position when uncontrolled.                                                                                                                        |
+| `isLooping`    | `boolean`                      | no       | `true`           | Wraps past either end.                                                                                                                                         |
+| `label`        | `string`                       | no       | `'Image viewer'` | The dialog's name.                                                                                                                                             |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:open` | `'update:open': [open: boolean];` | Fires when the viewer opens or closes. |
+| Event          | Signature                          | Meaning                                       |
+| -------------- | ---------------------------------- | --------------------------------------------- |
+| `update:open`  | `'update:open': [open: boolean];`  | Fires when the viewer opens or closes.        |
 | `update:index` | `'update:index': [index: number];` | Fires when the reader steps to another image. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature                                                      | Meaning                             |
+| --------- | -------------------------------------------------------------- | ----------------------------------- |
 | `default` | `default(props: { openAt: (index: number) => void }): unknown` | The triggers, typically thumbnails. |
 
 ## Exposed handle

@@ -18,14 +18,14 @@ Props follow `AlertModalProps`; resolve the imported contract from the source im
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event         | Signature                         | Meaning                                                          |
+| ------------- | --------------------------------- | ---------------------------------------------------------------- |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the dialog opens or closes — the `v-model:open` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

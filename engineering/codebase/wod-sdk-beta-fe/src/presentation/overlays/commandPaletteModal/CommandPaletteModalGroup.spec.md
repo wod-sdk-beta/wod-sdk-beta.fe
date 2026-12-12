@@ -13,9 +13,9 @@ Public import: `import { CommandPaletteModalGroup } from '@wod-sdk-beta/fe/prese
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `label` | `string \| number` | no | — | The group heading. the scalar form is the prop and `#label` is the rich override. |
+| Prop    | Type               | Required | Default | Meaning                                                                           |
+| ------- | ------------------ | -------- | ------- | --------------------------------------------------------------------------------- |
+| `label` | `string \| number` | no       | —       | The group heading. the scalar form is the prop and `#label` is the rich override. |
 
 ## Emits
 
@@ -23,10 +23,10 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The grouped items — the default slot. |
-| `label` | `label?(): unknown;` | The rich override for the `label` prop. |
+| Slot      | Signature             | Meaning                                 |
+| --------- | --------------------- | --------------------------------------- |
+| `default` | `default(): unknown;` | The grouped items — the default slot.   |
+| `label`   | `label?(): unknown;`  | The rich override for the `label` prop. |
 
 ## Exposed handle
 

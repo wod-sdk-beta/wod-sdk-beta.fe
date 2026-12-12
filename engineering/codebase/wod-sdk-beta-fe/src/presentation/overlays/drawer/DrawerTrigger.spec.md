@@ -13,9 +13,9 @@ Public import: `import { DrawerTrigger } from '@wod-sdk-beta/fe/presentation/ove
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `asChild` | `boolean` | no | `false` | Merge onto the single slot child instead of rendering a `<button>`. |
+| Prop      | Type      | Required | Default | Meaning                                                             |
+| --------- | --------- | -------- | ------- | ------------------------------------------------------------------- |
+| `asChild` | `boolean` | no       | `false` | Merge onto the single slot child instead of rendering a `<button>`. |
 
 ## Emits
 
@@ -23,8 +23,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

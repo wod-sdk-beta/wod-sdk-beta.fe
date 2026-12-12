@@ -14,26 +14,26 @@ Public import: `import { Modal } from '@wod-sdk-beta/fe/presentation/overlays';`
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `canDismissOnOutsideClick` | `boolean` | no | `true` | The outside-click dismissal toggle. Default `true`. |
-| `dismissOnOutsideClick` | `boolean` | no | —      | Deprecated — use `canDismissOnOutsideClick`; removed next release. |
-| `canDismissOnEscape` | `boolean` | no | `true` | The Escape dismissal toggle. Default `true`. |
-| `dismissOnEscape` | `boolean` | no | —      | Deprecated — use `canDismissOnEscape`; removed next release. |
-| `role` | `ModalRole` | no | `'dialog'` | The ARIA dialog role. Internal — `AlertModal` overrides this. |
+| Prop                       | Type        | Required | Default     | Meaning                                                            |
+| -------------------------- | ----------- | -------- | ----------- | ------------------------------------------------------------------ |
+| `open`                     | `boolean`   | no       | `undefined` | The open state, controlled. The `v-model:open` binding target.     |
+| `defaultOpen`              | `boolean`   | no       | `false`     | The initial open state when uncontrolled. Default `false`.         |
+| `canDismissOnOutsideClick` | `boolean`   | no       | `true`      | The outside-click dismissal toggle. Default `true`.                |
+| `dismissOnOutsideClick`    | `boolean`   | no       | —           | Deprecated — use `canDismissOnOutsideClick`; removed next release. |
+| `canDismissOnEscape`       | `boolean`   | no       | `true`      | The Escape dismissal toggle. Default `true`.                       |
+| `dismissOnEscape`          | `boolean`   | no       | —           | Deprecated — use `canDismissOnEscape`; removed next release.       |
+| `role`                     | `ModalRole` | no       | `'dialog'`  | The ARIA dialog role. Internal — `AlertModal` overrides this.      |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event         | Signature                         | Meaning                                                          |
+| ------------- | --------------------------------- | ---------------------------------------------------------------- |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the dialog opens or closes — the `v-model:open` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

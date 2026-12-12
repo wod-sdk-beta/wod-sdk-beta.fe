@@ -29,34 +29,34 @@ Public import: `import { BottomSheet } from '@wod-sdk-beta/fe/presentation/overl
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `snapPoints` | `ReadonlyArray<SnapPoint>` | no | `() => ['40vh', '90vh']` | The heights the sheet snaps between — px numbers or CSS lengths. Default `['40vh', '90vh']`. |
-| `initialSnap` | `number` | no | `0` | The snap index the sheet opens at. Default 0. |
-| `canDismissOnOutsideClick` | `boolean` | no | `true` | The outside-click dismissal toggle. Default `true`. |
-| `dismissOnOutsideClick` | `boolean` | no | —      | Deprecated — use `canDismissOnOutsideClick`; removed next release. |
-| `canDismissOnEscape` | `boolean` | no | `true` | The Escape dismissal toggle. Default `true`. |
-| `dismissOnEscape` | `boolean` | no | —      | Deprecated — use `canDismissOnEscape`; removed next release. |
-| `canDragToDismiss` | `boolean` | no | `true` | The drag-below-lowest-snap dismissal toggle. Default `true`. |
-| `dragToDismiss` | `boolean` | no | —      | Deprecated — use `canDragToDismiss`; removed next release.   |
-| `variant` | `SurfaceVariant` | no | — | The visual recipe. Default `elevated`. |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | — | The corner rounding. Default `none`. |
-| `padding` | `SurfacePadding` | no | — | The inner spacing step. Default `none`. |
-| `elevation` | `SurfaceElevation` | no | — | The shadow depth. Default `5`. |
+| Prop                       | Type                       | Required | Default                  | Meaning                                                                                      |
+| -------------------------- | -------------------------- | -------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| `open`                     | `boolean`                  | no       | `undefined`              | The open state, controlled. The `v-model:open` binding target.                               |
+| `defaultOpen`              | `boolean`                  | no       | `false`                  | The initial open state when uncontrolled. Default `false`.                                   |
+| `snapPoints`               | `ReadonlyArray<SnapPoint>` | no       | `() => ['40vh', '90vh']` | The heights the sheet snaps between — px numbers or CSS lengths. Default `['40vh', '90vh']`. |
+| `initialSnap`              | `number`                   | no       | `0`                      | The snap index the sheet opens at. Default 0.                                                |
+| `canDismissOnOutsideClick` | `boolean`                  | no       | `true`                   | The outside-click dismissal toggle. Default `true`.                                          |
+| `dismissOnOutsideClick`    | `boolean`                  | no       | —                        | Deprecated — use `canDismissOnOutsideClick`; removed next release.                           |
+| `canDismissOnEscape`       | `boolean`                  | no       | `true`                   | The Escape dismissal toggle. Default `true`.                                                 |
+| `dismissOnEscape`          | `boolean`                  | no       | —                        | Deprecated — use `canDismissOnEscape`; removed next release.                                 |
+| `canDragToDismiss`         | `boolean`                  | no       | `true`                   | The drag-below-lowest-snap dismissal toggle. Default `true`.                                 |
+| `dragToDismiss`            | `boolean`                  | no       | —                        | Deprecated — use `canDragToDismiss`; removed next release.                                   |
+| `variant`                  | `SurfaceVariant`           | no       | —                        | The visual recipe. Default `elevated`.                                                       |
+| `tone`                     | `SurfaceTone`              | no       | —                        | The color tone the recipe is tinted with.                                                    |
+| `radius`                   | `SurfaceRadius`            | no       | —                        | The corner rounding. Default `none`.                                                         |
+| `padding`                  | `SurfacePadding`           | no       | —                        | The inner spacing step. Default `none`.                                                      |
+| `elevation`                | `SurfaceElevation`         | no       | —                        | The shadow depth. Default `5`.                                                               |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event         | Signature                         | Meaning                                                         |
+| ------------- | --------------------------------- | --------------------------------------------------------------- |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the sheet opens or closes — the `v-model:open` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

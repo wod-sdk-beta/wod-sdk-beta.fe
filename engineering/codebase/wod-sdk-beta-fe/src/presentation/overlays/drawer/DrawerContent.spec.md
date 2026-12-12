@@ -20,17 +20,17 @@ Public import: `import { DrawerContent } from '@wod-sdk-beta/fe/presentation/ove
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `showBackdrop` | `boolean` | no | `true` | Shows the default backdrop behind the panel. Default `true`.        |
-| `hideBackdrop` | `boolean` | no | — | Deprecated — use `showBackdrop` (inverted); removed next release.   |
-| `isBlurred` | `boolean` | no | — | The backdrop-blur toggle. |
-| `size` | `DrawerSize` | no | `'md'` | The per-side max-size token. Default `md`. |
-| `variant` | `SurfaceVariant` | no | — | The visual recipe. Default `elevated`. |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | — | The corner rounding. Default `none`. |
-| `padding` | `SurfacePadding` | no | — | The inner spacing step. Default `xl`. |
-| `elevation` | `SurfaceElevation` | no | — | The shadow depth. Default `3`. |
+| Prop           | Type               | Required | Default | Meaning                                                           |
+| -------------- | ------------------ | -------- | ------- | ----------------------------------------------------------------- |
+| `showBackdrop` | `boolean`          | no       | `true`  | Shows the default backdrop behind the panel. Default `true`.      |
+| `hideBackdrop` | `boolean`          | no       | —       | Deprecated — use `showBackdrop` (inverted); removed next release. |
+| `isBlurred`    | `boolean`          | no       | —       | The backdrop-blur toggle.                                         |
+| `size`         | `DrawerSize`       | no       | `'md'`  | The per-side max-size token. Default `md`.                        |
+| `variant`      | `SurfaceVariant`   | no       | —       | The visual recipe. Default `elevated`.                            |
+| `tone`         | `SurfaceTone`      | no       | —       | The color tone the recipe is tinted with.                         |
+| `radius`       | `SurfaceRadius`    | no       | —       | The corner rounding. Default `none`.                              |
+| `padding`      | `SurfacePadding`   | no       | —       | The inner spacing step. Default `xl`.                             |
+| `elevation`    | `SurfaceElevation` | no       | —       | The shadow depth. Default `3`.                                    |
 
 ## Emits
 
@@ -38,8 +38,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature            | Meaning                     |
+| --------- | -------------------- | --------------------------- |
 | `default` | `default(): unknown` | See the declared signature. |
 
 ## Exposed handle

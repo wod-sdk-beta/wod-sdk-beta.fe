@@ -53,8 +53,14 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
 
 <template>
   <div :class="wrapperClass">
-    <NumberInput ref="inner" v-bind="{ ...props, ...passthroughAttrs }" class="pr-16" />
-    <span class="pointer-events-none absolute right-12 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+    <NumberInput
+      ref="inner"
+      v-bind="{ ...props, ...passthroughAttrs }"
+      :input-class="cn('pr-18 pointer-coarse:pr-24', props.inputClass)"
+    />
+    <span
+      class="pointer-events-none absolute right-14 top-1/2 -translate-y-1/2 text-sm text-muted-foreground pointer-coarse:right-20"
+    >
       %
     </span>
   </div>

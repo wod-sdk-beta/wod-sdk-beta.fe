@@ -64,6 +64,10 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
       {{ symbol }}
     </span>
-    <NumberInput ref="inner" v-bind="{ ...numberProps, ...passthroughAttrs }" class="pl-7" />
+    <NumberInput
+      ref="inner"
+      v-bind="{ ...numberProps, ...passthroughAttrs }"
+      :input-class="cn('pl-7', props.inputClass)"
+    />
   </div>
 </template>

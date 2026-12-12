@@ -11,6 +11,8 @@ export interface NumberInputProps extends /* @vue-ignore */ NativeInputAttribute
   readonly border?: InputBorder;
   /** The focus-ring weight. */
   readonly ring?: InputRing;
+  /** Classes for the `<input>` itself; `class` lands on the wrapper that also holds the steppers. */
+  readonly inputClass?: string;
 
   /** The increment granularity of the stepper buttons and arrow keys. Default 1. */
   readonly step?: number;
@@ -155,7 +157,7 @@ const passthroughAttrs = computed(() =>
 
 const wrapperClass = computed(() => cn('relative', attrs.class as ClassValue));
 
-const inputClass = computed(() =>
+const inputClasses = computed(() =>
   cn(
     inputBaseVariants({
       size: props.size,
@@ -164,6 +166,7 @@ const inputClass = computed(() =>
       ring: props.ring,
     }),
     'pr-12 pointer-coarse:pr-18 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+    props.inputClass,
   ),
 );
 
@@ -189,7 +192,7 @@ defineExpose({ el: root });
       :readonly="finalReadOnly"
       :aria-invalid="isInvalid"
       :aria-describedby="describedBy"
-      :class="inputClass"
+      :class="inputClasses"
       v-bind="passthroughAttrs"
       @input="onInput"
       @compositionend="onInput"

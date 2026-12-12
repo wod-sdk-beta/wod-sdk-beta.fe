@@ -1,5 +1,6 @@
 <script lang="ts">
-import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import { inject, type ComputedRef, type InjectionKey } from 'vue';
+import type { OverlayRoot } from '../UseOverlayRoot';
 
 /** Defines the ARIA dialog role a `Modal` exposes. */
 export const ModalRole = {
@@ -17,17 +18,10 @@ export type ModalRole = (typeof ModalRole)[keyof typeof ModalRole];
  * The reactive fields stay refs so a child reads the live value without the root
  * re-rendering it.
  */
-export interface ModalContextValue {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
-  /** The trigger element — the focus-return target when the modal closes. */
-  triggerEl: ShallowRef<HTMLElement | null>;
+export interface ModalContextValue extends OverlayRoot {
   titleId: string;
   descriptionId: string;
   role: ComputedRef<ModalRole>;
-  dismissOnOutsideClick: ComputedRef<boolean>;
-  dismissOnEscape: ComputedRef<boolean>;
 }
 
 export const modalContextKey: InjectionKey<ModalContextValue> = Symbol('wod.modal');
@@ -62,9 +56,8 @@ export interface ModalProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef } from 'vue';
-import { useControlled } from '../../../foundation/state';
-import { useId } from '../../../foundation/identifiers';
+import { computed, provide } from 'vue';
+import { useOverlayRoot } from '../UseOverlayRoot';
 
 /**
  * Renders only its slot, owning the open state and a11y ids of the Modal tree below it.
@@ -97,28 +90,9 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
+const root = useOverlayRoot(props, emit, { idPrefix: 'modal' });
 
-const triggerEl = shallowRef<HTMLElement | null>(null);
-const titleId = useId('modal-title');
-const descriptionId = useId('modal-description');
-
-provide(modalContextKey, {
-  open: controlled.value,
-  setOpen: controlled.setValue,
-  triggerEl,
-  titleId,
-  descriptionId,
-  role: computed(() => props.role),
-  dismissOnOutsideClick: computed(() => props.canDismissOnOutsideClick ?? props.dismissOnOutsideClick ?? true),
-  dismissOnEscape: computed(() => props.canDismissOnEscape ?? props.dismissOnEscape ?? true),
-});
+provide(modalContextKey, { ...root, role: computed(() => props.role) });
 </script>
 
 <template>

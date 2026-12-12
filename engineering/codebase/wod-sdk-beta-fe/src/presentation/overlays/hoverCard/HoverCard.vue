@@ -1,14 +1,10 @@
 <script lang="ts">
-import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import { inject, type ComputedRef, type InjectionKey } from 'vue';
 import type { Placement } from '@floating-ui/vue';
+import type { OverlayContext } from '../UseOverlayRoot';
 
 /** The value shared with `HoverCardTrigger` / `HoverCardContent`. */
-export interface HoverCardContextValue {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
-  /** The trigger element — the positioning anchor. */
-  triggerEl: ShallowRef<HTMLElement | null>;
+export interface HoverCardContextValue extends OverlayContext {
   /** Opens after `openDelay`. */
   show: () => void;
   /** Closes after `closeDelay`. */
@@ -50,8 +46,8 @@ export interface HoverCardProps {
 </script>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, provide, shallowRef } from 'vue';
-import { useControlled } from '../../../foundation/state';
+import { computed, onScopeDispose, provide } from 'vue';
+import { useOverlayRoot } from '../UseOverlayRoot';
 import { useEscape } from '../../../foundation/shortcuts';
 
 /**
@@ -78,15 +74,7 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
-
-const triggerEl = shallowRef<HTMLElement | null>(null);
+const { open, setOpen, triggerEl } = useOverlayRoot(props, emit);
 
 let openTimer: ReturnType<typeof setTimeout> | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -100,12 +88,12 @@ function clear(): void {
 
 function show(): void {
   clear();
-  openTimer = setTimeout(() => controlled.setValue(true), props.openDelay);
+  openTimer = setTimeout(() => setOpen(true), props.openDelay);
 }
 
 function hide(): void {
   clear();
-  closeTimer = setTimeout(() => controlled.setValue(false), props.closeDelay);
+  closeTimer = setTimeout(() => setOpen(false), props.closeDelay);
 }
 
 function cancelHide(): void {
@@ -122,14 +110,14 @@ onScopeDispose(clear);
 useEscape(
   () => {
     clear();
-    controlled.setValue(false);
+    setOpen(false);
   },
-  () => controlled.value.value,
+  () => open.value,
 );
 
 provide(hoverCardContextKey, {
-  open: controlled.value,
-  setOpen: controlled.setValue,
+  open,
+  setOpen,
   triggerEl,
   show,
   hide,

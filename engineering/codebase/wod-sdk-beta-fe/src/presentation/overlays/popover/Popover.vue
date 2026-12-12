@@ -1,6 +1,7 @@
 <script lang="ts">
-import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import { inject, type ComputedRef, type InjectionKey } from 'vue';
 import type { Placement } from '@floating-ui/vue';
+import type { OverlayRoot } from '../UseOverlayRoot';
 
 /**
  * The value shared with `PopoverTrigger` / `PopoverContent`.
@@ -9,17 +10,10 @@ import type { Placement } from '@floating-ui/vue';
  * so an initially-open popover re-rendered anchored. A `shallowRef` is already
  * reactive, so one field covers both here.
  */
-export interface PopoverContextValue {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
-  /** The trigger element — the positioning anchor and the focus-return target. */
-  triggerEl: ShallowRef<HTMLElement | null>;
+export interface PopoverContextValue extends OverlayRoot {
   placement: ComputedRef<Placement>;
   offset: ComputedRef<number>;
   isModal: ComputedRef<boolean>;
-  dismissOnOutsideClick: ComputedRef<boolean>;
-  dismissOnEscape: ComputedRef<boolean>;
 }
 
 export const popoverContextKey: InjectionKey<PopoverContextValue> = Symbol('wod.popover');
@@ -60,8 +54,8 @@ export interface PopoverProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef } from 'vue';
-import { useControlled } from '../../../foundation/state';
+import { computed, provide } from 'vue';
+import { useOverlayRoot } from '../UseOverlayRoot';
 
 /**
  * Renders only its slot, owning the open state and placement of the Popover tree below it.
@@ -90,25 +84,13 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
-
-const triggerEl = shallowRef<HTMLElement | null>(null);
+const root = useOverlayRoot(props, emit);
 
 provide(popoverContextKey, {
-  open: controlled.value,
-  setOpen: controlled.setValue,
-  triggerEl,
+  ...root,
   placement: computed(() => props.placement),
   offset: computed(() => props.offset),
   isModal: computed(() => props.isModal),
-  dismissOnOutsideClick: computed(() => props.canDismissOnOutsideClick ?? props.dismissOnOutsideClick ?? true),
-  dismissOnEscape: computed(() => props.canDismissOnEscape ?? props.dismissOnEscape ?? true),
 });
 </script>
 

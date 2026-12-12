@@ -98,6 +98,7 @@ export interface ToggleGroupProps<T extends string = string> extends /* @vue-ign
 </script>
 
 <script setup lang="ts" generic="T extends string = string">
+import { useFieldWiring } from '../UseFieldWiring';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, provide, useAttrs, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
@@ -147,6 +148,8 @@ defineSlots<{
 }>();
 
 const attrs = useAttrs();
+/* The root names the group by the field's label; its items take no field wiring of their own. */
+const wiring = useFieldWiring();
 
 const mode = computed(() => (props.type === ToggleModeValue.Multi ? ToggleModeValue.Multi : ToggleModeValue.Single));
 const isSegmented = computed(() => props.variant === ToggleGroupVariantValue.Segmented);
@@ -287,6 +290,10 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
     :key="formResetRevision"
     ref="root"
     :role="isTablist ? 'tablist' : 'group'"
+    :id="wiring?.id"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
     :aria-orientation="isTablist ? orientation : undefined"
     :data-orientation="orientation"
     :data-skeleton="skeleton.isSkeleton.value || undefined"

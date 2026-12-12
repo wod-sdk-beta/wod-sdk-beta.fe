@@ -4,9 +4,11 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import {
   CalendarPicker,
   CheckboxInput,
+  ChatComposerInput,
   ComboboxPicker,
   ColorInput,
   ComboboxPickerInput,
+  DataGridEditor,
   DateInput,
   DatePicker,
   DateRangePicker,
@@ -14,7 +16,10 @@ import {
   EditableInput,
   EmailInput,
   EmojiPicker,
+  EmojiPickerPopover,
+  EmojiSizePicker,
   Field,
+  ImageCropEditor,
   ImageEditor,
   ListboxPicker,
   MaskedInput,
@@ -22,12 +27,15 @@ import {
   MultiSelectPickerContent,
   MultiSelectPickerItem,
   MultiSelectPickerTrigger,
+  NodeEditor,
   NumberInput,
   OptionTilePicker,
   PasswordInput,
+  PillSelect,
   RadioInput,
   RangeCalendarPicker,
   SearchInput,
+  SegmentedPicker,
   SelectPicker,
   SelectPickerContent,
   SelectPickerItem,
@@ -37,6 +45,7 @@ import {
   TextAreaInput,
   TextInput,
   TimeInput,
+  ToggleGroup,
   ToggleInput,
   TransferPicker,
   UrlInput,
@@ -62,6 +71,13 @@ interface Case {
   /** The attribute that makes the control required, if its element can carry one. */
   readonly required?: 'required' | 'aria-required';
 }
+
+const toggleOptions = {
+  options: [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ],
+};
 
 const cases: ReadonlyArray<Case> = [
   { name: 'TextInput', component: TextInput, target: 'input', invalid: 'aria-invalid', required: 'required' },
@@ -175,6 +191,67 @@ const cases: ReadonlyArray<Case> = [
     target: 'section[id]',
     invalid: 'data-invalid',
   },
+  {
+    name: 'ToggleGroup',
+    component: ToggleGroup as unknown as Component,
+    props: toggleOptions,
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
+  {
+    name: 'SegmentedPicker',
+    component: SegmentedPicker as unknown as Component,
+    props: toggleOptions,
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
+  {
+    name: 'PillSelect',
+    component: PillSelect,
+    props: { label: 'Format', options: [{ value: 'fair', label: 'Fair' }] },
+    target: 'button[role=combobox]',
+    invalid: 'aria-invalid',
+    required: 'aria-required',
+  },
+  {
+    name: 'EmojiSizePicker',
+    component: EmojiSizePicker,
+    props: { glyph: '\u{1F600}' },
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
+  {
+    name: 'ChatComposerInput',
+    component: ChatComposerInput,
+    target: 'textarea',
+    invalid: 'aria-invalid',
+    required: 'required',
+  },
+  {
+    name: 'ImageCropEditor',
+    component: ImageCropEditor,
+    props: { src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' },
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
+  {
+    name: 'DataGridEditor',
+    component: DataGridEditor,
+    props: {
+      columns: [{ key: 'name', header: 'Name', accessor: (row: { name: string }) => row.name }],
+      rows: [{ name: 'Ada' }],
+      rowKey: (row: { name: string }) => row.name,
+    },
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
+  {
+    name: 'NodeEditor',
+    component: NodeEditor,
+    props: { nodes: [{ id: 'n1', x: 0, y: 0 }] },
+    target: '[role=group][id]',
+    invalid: 'data-invalid',
+  },
 ];
 
 const wrappers: VueWrapper[] = [];
@@ -208,19 +285,46 @@ function describedText(wrapper: VueWrapper, target: Element): string {
     .join(' ');
 }
 
+/** The elements a `<label for>` can name: any other element needs `aria-labelledby`. */
+const LabelableTags: ReadonlySet<string> = new Set([
+  'BUTTON',
+  'INPUT',
+  'METER',
+  'OUTPUT',
+  'PROGRESS',
+  'SELECT',
+  'TEXTAREA',
+]);
+
+function isNativelyLabelable(element: Element): boolean {
+  return (
+    LabelableTags.has(element.tagName) && !(element.tagName === 'INPUT' && element.getAttribute('type') === 'hidden')
+  );
+}
+
+/**
+ * The label names the carrier: through `for` and the carrier's id when the element is natively labelable, and always
+ * through `aria-labelledby` when it is not (a `div[role=group]`, a `section`), where `for` names nothing.
+ */
+function expectNamedByLabel(name: string, label: Element | null, target: Element): void {
+  const labelFor = label?.getAttribute('for');
+  const labelledBy = target.getAttribute('aria-labelledby')?.split(/\s+/) ?? [];
+  const byLabelledBy = Boolean(label?.id && labelledBy.includes(label.id));
+  if (isNativelyLabelable(target)) {
+    const byFor = labelFor !== null && labelFor !== undefined && target.id === labelFor;
+    expect(byFor || byLabelledBy, `${name}: the label points at nothing`).toBe(true);
+  } else {
+    expect(byLabelledBy, `${name}: a <${target.tagName.toLowerCase()}> has no aria-labelledby to the label`).toBe(true);
+  }
+}
+
 describe.each(cases)('Field wiring — $name', (entry) => {
   it('names the control from the label', async () => {
     const wrapper = await mountInField(entry, { helper: 'Used on receipts' });
     const target = wrapper.element.querySelector(entry.target);
     expect(target, `${entry.name} rendered no \`${entry.target}\``).not.toBeNull();
 
-    const label = wrapper.element.querySelector('label');
-    const labelFor = label?.getAttribute('for');
-    const labelledBy = target?.getAttribute('aria-labelledby')?.split(/\s+/) ?? [];
-    const named =
-      (labelFor !== null && labelFor !== undefined && target?.id === labelFor) ||
-      Boolean(label?.id && labelledBy.includes(label.id));
-    expect(named, `${entry.name}: the label points at nothing`).toBe(true);
+    expectNamedByLabel(entry.name, wrapper.element.querySelector('label'), target!);
   });
 
   it('describes the control with the helper text, and is not invalid', async () => {
@@ -239,6 +343,13 @@ describe.each(cases)('Field wiring — $name', (entry) => {
     expect(describedText(wrapper, target), `${entry.name}: error text is not announced`).toContain('Enter a name');
     if (entry.invalid === 'aria-invalid') expect(target.getAttribute('aria-invalid')).toBe('true');
     if (entry.invalid === 'data-invalid') expect(target.hasAttribute('data-invalid')).toBe(true);
+  });
+
+  it('puts the field id on one element only', async () => {
+    const wrapper = await mountInField(entry, { helper: 'Used on receipts' });
+    const id = wrapper.element.querySelector('label')!.getAttribute('for')!;
+
+    expect(document.querySelectorAll(`[id="${id}"]`), `${entry.name}: the field id repeats`).toHaveLength(1);
   });
 
   it('passes the required flag on where the element can carry it', async () => {
@@ -260,6 +371,8 @@ interface HostCase {
   readonly embedded: string;
   /** How many elements carry the field id: the host's own element, or none when a tile is not the field's control. */
   readonly carriers: number;
+  /** The embedded control that would take the field's wiring if the host did not claim it. */
+  readonly unwired?: string;
 }
 
 const listItem = (): VNode[] => [
@@ -273,6 +386,7 @@ const hosts: ReadonlyArray<HostCase> = [
     render: () => h(SelectPicker, { defaultOpen: true }, { default: listItem }),
     embedded: '[role=listbox]',
     carriers: 1,
+    unwired: '[role=listbox]',
   },
   {
     name: 'MultiSelectPicker',
@@ -285,6 +399,7 @@ const hosts: ReadonlyArray<HostCase> = [
       ]),
     embedded: '[role=listbox]',
     carriers: 1,
+    unwired: '[role=listbox]',
   },
   {
     name: 'DatePicker',
@@ -329,6 +444,7 @@ const hosts: ReadonlyArray<HostCase> = [
     render: () => h(EmojiPicker, { storage: memoryStorageBroker() }),
     embedded: 'button[aria-pressed]',
     carriers: 1,
+    unwired: 'input[type=search]',
   },
 ];
 
@@ -348,7 +464,9 @@ describe('Field wiring — a host claims the field for the control it embeds', (
 
   it.each(hosts)('$name leaves the control it embeds unwired', async (host) => {
     const wrapper = mount(
-      { render: () => h(Field, { label: 'When', helper: 'Hint' }, host.render) },
+      {
+        render: () => h(Field, { label: 'When', helper: 'Hint', error: 'Pick one', isRequired: true }, host.render),
+      },
       { attachTo: document.body },
     );
     wrappers.push(wrapper);
@@ -367,6 +485,21 @@ describe('Field wiring — a host claims the field for the control it embeds', (
       document.querySelectorAll(`[id="${id}"]`),
       `${host.name}: the field id is on the wrong elements`,
     ).toHaveLength(host.carriers);
+
+    if (host.unwired === undefined) return;
+    const inner = document.querySelector(host.unwired);
+    expect(inner, `${host.name}: no \`${host.unwired}\` to check`).not.toBeNull();
+    expect(inner!.id, `${host.name}: the embedded control took the field id`).not.toBe(id);
+    for (const name of [
+      'aria-labelledby',
+      'aria-describedby',
+      'aria-invalid',
+      'aria-required',
+      'data-invalid',
+      'required',
+    ]) {
+      expect(inner!.hasAttribute(name), `${host.name}: the embedded control took the field's ${name}`).toBe(false);
+    }
   });
 
   it('keeps a single wiring when a ListboxPicker is hosted by a picker', async () => {
@@ -401,6 +534,115 @@ describe('Field wiring — a consumer attribute wins', () => {
     const ids = wrapper.get('input').attributes('aria-describedby')?.split(/\s+/) ?? [];
     expect(ids).toContain('extra');
     expect(ids.length, 'the field description is missing').toBeGreaterThan(1);
+  });
+});
+
+describe("Field wiring — EmojiPicker keeps the field's disabled and read-only state for its inner controls", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function mountPicker(fieldProps: Record<string, unknown>): Promise<void> {
+    const wrapper = mount(
+      {
+        render: () =>
+          h(Field, { label: 'Mood', ...fieldProps }, () => h(EmojiPicker, { storage: memoryStorageBroker() })),
+      },
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    await settle();
+  }
+
+  it('disables the search input and the None button inside a disabled Field', async () => {
+    await mountPicker({ isDisabled: true });
+
+    expect(document.querySelector<HTMLInputElement>('input[type=search]')!.disabled).toBe(true);
+    const none = Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'None',
+    );
+    expect((none as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('makes the search input read-only inside a read-only Field', async () => {
+    await mountPicker({ isReadOnly: true });
+
+    expect(document.querySelector<HTMLInputElement>('input[type=search]')!.readOnly).toBe(true);
+  });
+
+  it('is editable inside a plain Field', async () => {
+    await mountPicker({});
+
+    const search = document.querySelector<HTMLInputElement>('input[type=search]')!;
+    expect(search.disabled).toBe(false);
+    expect(search.readOnly).toBe(false);
+  });
+
+  it.each([
+    ['its own isReadOnly', { isReadOnly: true }, {}],
+    ['a read-only Field', {}, { isReadOnly: true }],
+  ])('makes the search input in the opened popover read-only through %s', async (_name, popoverProps, fieldProps) => {
+    const wrapper = mount(
+      {
+        render: () =>
+          h(Field, { label: 'Mood', ...fieldProps }, () =>
+            h(EmojiPickerPopover, { storage: memoryStorageBroker(), defaultOpen: true, ...popoverProps }),
+          ),
+      },
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    await settle();
+
+    const search = document.querySelector<HTMLInputElement>('[role=dialog] input[type=search]');
+    expect(search, 'the popover panel rendered no search input').not.toBeNull();
+    expect(search!.readOnly).toBe(true);
+  });
+});
+
+describe('Field wiring — ImageEditor keeps its inner controls out of the field', () => {
+  it('puts the id, description and invalid state on the section; its number inputs and checkboxes take none', async () => {
+    const entry = cases.find((candidate) => candidate.name === 'ImageEditor')!;
+    const wrapper = await mountInField(entry, { helper: 'Used on receipts', error: 'Enter a name', isRequired: true });
+    const id = wrapper.element.querySelector('label')!.getAttribute('for')!;
+
+    const carriers = document.querySelectorAll(`[id="${id}"]`);
+    expect(carriers, 'the field id repeats inside ImageEditor').toHaveLength(1);
+    expect(carriers[0]!.tagName).toBe('SECTION');
+
+    const inner = Array.from(carriers[0]!.querySelectorAll('input:not([type=hidden])'));
+    expect(inner.filter((control) => control.getAttribute('type') === 'checkbox')).toHaveLength(2);
+    expect(inner.length, 'the three number inputs and two checkboxes').toBe(5);
+    for (const control of inner) {
+      expect(control.getAttribute('aria-describedby'), 'an inner control is described by the field').toBeNull();
+      expect(control.getAttribute('aria-invalid'), 'an inner control is marked invalid by the field').toBeNull();
+      expect(control.hasAttribute('required'), 'an inner control is required by the field').toBe(false);
+    }
+  });
+});
+
+describe("Field wiring — ImageEditor keeps the field's disabled and read-only state for its inner controls", () => {
+  const imageEditor = (): Case => cases.find((candidate) => candidate.name === 'ImageEditor')!;
+  const innerControls = (): HTMLInputElement[] =>
+    Array.from(document.querySelectorAll<HTMLInputElement>('section[id] input:not([type=hidden])'));
+
+  it('disables every inner control inside a disabled Field', async () => {
+    await mountInField(imageEditor(), { isDisabled: true });
+
+    const inner = innerControls();
+    expect(inner.length, 'the three number inputs and two checkboxes').toBe(5);
+    for (const control of inner) expect(control.disabled, 'an inner control stayed enabled').toBe(true);
+  });
+
+  it('makes the number inputs read-only inside a read-only Field', async () => {
+    await mountInField(imageEditor(), { isReadOnly: true });
+
+    const numbers = innerControls().filter((control) => control.getAttribute('type') !== 'checkbox');
+    expect(numbers.length).toBe(3);
+    for (const control of numbers) expect(control.readOnly, 'a number input stayed editable').toBe(true);
   });
 });
 
@@ -484,24 +726,12 @@ const NoFieldWiring: Readonly<Record<string, string>> = {
   ComboboxPickerEmpty: 'a part; the input carries the field (ComboboxPicker case above)',
 };
 
-/** Field controls that do not take the field's wiring yet: deferred, each one named in the F2a result file. */
-const NotYetWired: ReadonlyArray<string> = [
-  'ToggleGroup',
-  'SegmentedPicker',
-  'PillSelect',
-  'ChatComposerInput',
-  'EmojiSizePicker',
-  'ImageCropEditor',
-  'DataGridEditor',
-  'NodeEditor',
-];
-
 /** Entries whose description sits on the role=group root while the label points at the first unit. */
 const DescribedOnGroup: ReadonlySet<string> = new Set(['DurationInput']);
 
 const handNames = new Set(cases.map((entry) => entry.name));
 const catalogue: ReadonlyArray<SmokeCase> = formsCases.filter(
-  (entry) => !handNames.has(entry.name) && !(entry.name in NoFieldWiring) && !NotYetWired.includes(entry.name),
+  (entry) => !handNames.has(entry.name) && !(entry.name in NoFieldWiring),
 );
 
 async function mountCatalogueEntry(
@@ -534,9 +764,9 @@ function describedElement(entry: SmokeCase, carrier: Element): Element {
 }
 
 describe('Field wiring — every field control of the FormsCases catalogue', () => {
-  it('lists each catalogue entry once: tested, exempt by design, or deferred', () => {
+  it('lists each catalogue entry once: tested or exempt by design', () => {
     const names = formsCases.map((entry) => entry.name);
-    const known = [...handNames, ...Object.keys(NoFieldWiring), ...NotYetWired];
+    const known = [...handNames, ...Object.keys(NoFieldWiring)];
     for (const name of known) expect(names, `${name} is not in the FormsCases catalogue`).toContain(name);
     expect(new Set(names).size, 'a catalogue name repeats').toBe(names.length);
     expect(catalogue.length + known.length).toBeGreaterThanOrEqual(names.length);
@@ -550,6 +780,7 @@ describe('Field wiring — every field control of the FormsCases catalogue', () 
         carrier,
         `${entry.name}: neither the label's id nor its aria-labelledby reaches an element`,
       ).not.toBeNull();
+      expectNamedByLabel(entry.name, wrapper.element.querySelector('label'), carrier!);
       expect(describedText(wrapper, describedElement(entry, carrier!))).toContain('Used on receipts');
       expect(carrier!.getAttribute('aria-invalid')).toBeNull();
       expect(carrier!.hasAttribute('data-invalid')).toBe(false);
@@ -567,14 +798,4 @@ describe('Field wiring — every field control of the FormsCases catalogue', () 
       expect(marked, `${entry.name}: the field error is not marked invalid`).toBe(true);
     });
   });
-
-  it.each(NotYetWired)(
-    '%s still takes no field wiring (deferred: move it into the table when it does)',
-    async (name) => {
-      const entry = formsCases.find((candidate) => candidate.name === name)!;
-      const { carrier } = await mountCatalogueEntry(entry, { helper: 'Used on receipts' });
-
-      expect(carrier, `${name} is wired now: remove it from NotYetWired`).toBeNull();
-    },
-  );
 });

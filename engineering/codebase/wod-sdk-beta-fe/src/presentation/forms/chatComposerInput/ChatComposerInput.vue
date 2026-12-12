@@ -57,6 +57,7 @@ export interface ChatComposerInputProps {
 
 <script setup lang="ts">
 import { useLocaleDefaults, useLocale } from '../../../foundation/i18n';
+import { useFieldWiring } from '../UseFieldWiring';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, nextTick, onMounted, useAttrs, useSlots, useTemplateRef, watch } from 'vue';
 import type { ClassValue } from 'clsx';
@@ -99,6 +100,8 @@ defineSlots<{
 
 const attrs = useAttrs();
 const slots = useSlots();
+/* The text area is the field's control; the form around it and the send button take none of it. */
+const wiring = useFieldWiring();
 
 const controlled = useControlled<string>({
   controlled: () => props.modelValue,
@@ -223,6 +226,11 @@ const locale = useLocale();
     </div>
     <textarea
       ref="textarea"
+      :id="wiring?.id"
+      :aria-labelledby="wiring?.labelledBy"
+      :aria-describedby="wiring?.describedBy"
+      :aria-invalid="wiring?.isInvalid || undefined"
+      :required="wiring?.isRequired || undefined"
       v-bind="textareaPassthrough"
       :value="text"
       :rows="1"

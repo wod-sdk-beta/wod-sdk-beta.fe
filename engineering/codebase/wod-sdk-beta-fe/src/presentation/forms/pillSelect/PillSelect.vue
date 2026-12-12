@@ -117,6 +117,7 @@ import { computed, onMounted, shallowRef, useAttrs, useTemplateRef, watch } from
 import type { ClassValue } from 'clsx';
 import { Check, ChevronDown } from 'lucide-vue-next';
 import { interpolate, useLocaleDefaults, useLocaleFormatters } from '../../../foundation/i18n';
+import { useFieldWiring } from '../UseFieldWiring';
 import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
 import { useResizeObserver } from '../../../foundation/observers';
@@ -166,6 +167,7 @@ defineSlots<{
 }>();
 
 const attrs = useAttrs();
+const wiring = useFieldWiring();
 const formatters = useLocaleFormatters();
 const listboxId = useId('pill-select');
 
@@ -357,7 +359,12 @@ const chevronClass = computed(() =>
         aria-haspopup="listbox"
         :aria-expanded="isOpen"
         :aria-controls="isOpen ? listboxId : undefined"
+        :id="wiring?.id"
         :aria-label="fieldName"
+        :aria-labelledby="wiring?.labelledBy ? `${wiring.labelledBy} ${wiring.id}` : undefined"
+        :aria-describedby="wiring?.describedBy"
+        :aria-invalid="wiring?.isInvalid || undefined"
+        :aria-required="wiring?.isRequired || undefined"
         :disabled="isDisabled"
         :class="fieldClass"
         data-pill-select

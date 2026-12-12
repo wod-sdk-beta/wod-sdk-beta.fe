@@ -61,6 +61,7 @@ export interface EmojiPickerPopoverProps {
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
 import { useTemplateRef } from 'vue';
+import { claimFieldWiring } from '../UseFieldWiring';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { useReadOnlyHint } from '../UseReadOnlyHint';
 import ReadOnlyHint from '../ReadOnlyHint.vue';
@@ -112,6 +113,8 @@ const currentValue = computed(() => props.modelValue ?? null);
    its own form-control wiring. `aria-labelledby` wins the accessible-name computation, so
    "Choose emoji" stays the fallback when there is no Field label. */
 const field = useFormControl();
+/* The trigger carries the field; the picker in the panel is a sub-control and takes none of it. */
+claimFieldWiring();
 
 const fieldId = computed(() => field?.id);
 const fieldLabelledBy = computed(() => field?.labelledBy);

@@ -43,6 +43,7 @@ function castValue(raw: string, type: DataGridEditorCellType): unknown {
 <script setup lang="ts" generic="T">
 import { computed, ref, useAttrs, useTemplateRef, watch } from 'vue';
 import { useFormControl } from '../../../foundation/primitives';
+import { useFieldWiring } from '../UseFieldWiring';
 import { cn } from '../../../foundation/styles';
 import { useId } from '../../../foundation/identifiers';
 import CellEditor from './CellEditor.vue';
@@ -92,6 +93,7 @@ const active = ref<CellPos>({ row: 0, col: 0 });
 const editing = ref(false);
 const draft = ref('');
 const field = useFormControl();
+const wiring = useFieldWiring();
 const disabled = computed(() => props.isDisabled ?? field?.isDisabled);
 const readOnly = computed(() => props.isReadOnly ?? field?.isReadOnly);
 let editOwner: { rowKey: string; columnKey: string; value: unknown } | null = null;
@@ -322,7 +324,16 @@ defineExpose({ el });
        A `grid` may own nothing but rows/rowgroups, so putting `role="grid"`
        on a wrapper whose child is a (role `table`) <table> is an illegal
        accessibility tree (axe: aria-required-children). -->
-  <div ref="el" v-bind="rest" :class="classes">
+  <div
+    ref="el"
+    :id="wiring?.id"
+    :role="wiring ? 'group' : undefined"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
+    v-bind="rest"
+    :class="classes"
+  >
     <table
       ref="tableEl"
       role="grid"

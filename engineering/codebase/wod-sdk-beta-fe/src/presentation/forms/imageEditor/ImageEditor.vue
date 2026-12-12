@@ -21,7 +21,7 @@ export interface ImageEditorProps {
 </script>
 
 <script setup lang="ts">
-import { useFieldWiring } from '../UseFieldWiring';
+import { isolateFieldWiring, useFieldWiring } from '../UseFieldWiring';
 import { computed, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
 import type { ClassValue } from 'clsx';
 import {
@@ -65,6 +65,8 @@ const attrs = useAttrs();
 const locale = useLocale();
 const field = useFormControl();
 const wiring = useFieldWiring();
+/* The section carries the field; its number inputs and checkboxes are sub-controls and read none of it. */
+isolateFieldWiring();
 const id = useId('image-editor');
 const label = (key: string, fallback: string) => locale.t(`ImageEditor.${key}`, undefined, fallback);
 const ctl = useControlled<ImageEditRecipe>({

@@ -59,6 +59,7 @@ type DragState =
 import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef } from 'vue';
 import { Maximize, Minus, Plus } from 'lucide-vue-next';
 import { cn } from '../../../foundation/styles';
+import { useFieldWiring } from '../UseFieldWiring';
 import { Icon } from '../../../foundation/icons';
 
 /**
@@ -100,6 +101,7 @@ const labels = computed(() => ({
   ...props.labels,
 }));
 const attrs = useAttrs();
+const wiring = useFieldWiring();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const viewport = ref<Viewport>({ x: 0, y: 0, zoom: 1 });
@@ -316,6 +318,11 @@ defineExpose({ el });
 <template>
   <div
     ref="el"
+    :id="wiring?.id"
+    :role="wiring ? 'group' : undefined"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
     v-bind="rest"
     :class="classes"
     @pointerdown="onContainerPointerDown"

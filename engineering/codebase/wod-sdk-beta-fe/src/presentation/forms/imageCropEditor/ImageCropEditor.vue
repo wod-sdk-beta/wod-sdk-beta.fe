@@ -82,6 +82,7 @@ import { useLocale } from '../../../foundation/i18n';
 import { useId } from '../../../foundation/identifiers';
 import { useResizeObserver } from '../../../foundation/observers';
 import { useFormControl } from '../../../foundation/primitives';
+import { useFieldWiring } from '../UseFieldWiring';
 import { useControlled } from '../../../foundation/state';
 import { cn } from '../../../foundation/styles';
 
@@ -110,6 +111,7 @@ const emit = defineEmits<{
 const attrs = useAttrs();
 const locale = useLocale();
 const field = useFormControl();
+const wiring = useFieldWiring();
 const hintId = useId('crop-hint');
 
 const disabled = computed(() => props.isDisabled ?? field?.isDisabled ?? false);
@@ -373,7 +375,16 @@ const boxClass = computed(() =>
 </script>
 
 <template>
-  <div v-bind="rest" :class="rootClass" :data-dragging="draft ? '' : undefined">
+  <div
+    :id="wiring?.id"
+    :role="wiring ? 'group' : undefined"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
+    v-bind="rest"
+    :class="rootClass"
+    :data-dragging="draft ? '' : undefined"
+  >
     <img
       ref="image"
       :src="props.src"

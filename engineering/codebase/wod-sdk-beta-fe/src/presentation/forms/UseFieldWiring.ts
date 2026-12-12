@@ -1,5 +1,5 @@
 import { inject, provide, type InjectionKey } from 'vue';
-import { useFormControl, type FormControlContextValue } from '../../foundation/primitives';
+import { FormControlKey, useFormControl, type FormControlContextValue } from '../../foundation/primitives';
 
 const FieldWiringClaimedKey: InjectionKey<boolean> = Symbol('wod.fieldWiringClaimed');
 
@@ -21,4 +21,47 @@ export function useFieldWiring(): FormControlContextValue | undefined {
 /** Claims the field's wiring for a host whose own element carries it, so the controls it embeds stay unwired. */
 export function claimFieldWiring(): void {
   provide(FieldWiringClaimedKey, true);
+}
+
+/**
+ * Hides the surrounding `Field`'s wiring from everything below the caller, for a composite that wires its own element
+ * and whose inner controls (a search input, number inputs, checkboxes) are sub-controls with their own names.
+ *
+ * The inner controls keep the field's `isDisabled` and `isReadOnly`, so a disabled or read-only field still locks
+ * them, and lose its id, label, description, errors, invalid and required state, so none of them repeats what the
+ * caller's element carries. Call it from the same place as {@link useFieldWiring}; outside a `Field` it does nothing
+ * beyond the claim.
+ */
+export function isolateFieldWiring(): void {
+  provide(FieldWiringClaimedKey, true);
+  const field = useFormControl();
+  if (field === null) return;
+  provide(FormControlKey, withoutWiring(field));
+}
+
+/**
+ * A stand-in context that reads the field's two flags live and nothing else. The ids are `undefined` at run time,
+ * which every control already reads as "no field id" (`props.id ?? ctx?.id`); the interface types them as `string`
+ * because a real `FormControlProvider` always has one.
+ */
+function withoutWiring(field: FormControlContextValue): FormControlContextValue {
+  const noId = undefined as unknown as string;
+  return {
+    id: noId,
+    labelId: noId,
+    helperId: noId,
+    errorId: noId,
+    labelledBy: undefined,
+    describedBy: undefined,
+    errors: undefined,
+    isInvalid: false,
+    isRequired: false,
+    get isDisabled() {
+      return field.isDisabled;
+    },
+    get isReadOnly() {
+      return field.isReadOnly;
+    },
+    registerChrome: () => () => undefined,
+  };
 }

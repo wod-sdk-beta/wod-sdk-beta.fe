@@ -39,7 +39,7 @@ export interface EmojiPickerProps {
 </script>
 
 <script setup lang="ts">
-import { claimFieldWiring } from '../UseFieldWiring';
+import { isolateFieldWiring, useFieldWiring } from '../UseFieldWiring';
 import { useLocaleDefaults, useLocale } from '../../../foundation/i18n';
 import { useTemplateRef } from 'vue';
 import { useNativeFormReset } from '../UseNativeFormReset';
@@ -69,8 +69,10 @@ import {
    `EmojiSizePicker` (passing `entry.glyph`) when a host needs a per-emoji scale. */
 defineOptions({ name: 'EmojiPicker' });
 
-/* The field's id belongs to the picker as a whole, not to each toggle it renders. */
-claimFieldWiring();
+/* The field's id belongs to the picker as a whole: its root is the group the label names, and its search input and
+   category toggles are sub-controls that read none of the field. */
+const wiring = useFieldWiring();
+isolateFieldWiring();
 
 const inputProps = withDefaults(defineProps<EmojiPickerProps>(), {
   categoryNavVariant: CategoryNavVariantValue.Strip,
@@ -123,7 +125,15 @@ const locale = useLocale();
 </script>
 
 <template>
-  <StackLayout :key="formResetRevision" gap="3">
+  <StackLayout
+    :key="formResetRevision"
+    :id="wiring?.id"
+    :role="wiring ? 'group' : undefined"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
+    gap="3"
+  >
     <div class="flex items-center justify-between">
       <span class="text-sm font-medium">{{ props.label }}</span>
       <Button

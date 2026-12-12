@@ -33,6 +33,7 @@ export interface EmojiSizePickerProps {
 
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
+import { useFieldWiring } from '../UseFieldWiring';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed } from 'vue';
 import { OptionTilePicker, OptionTileGroupField } from '..';
@@ -55,6 +56,9 @@ const emit = defineEmits<{
   /** Fires when the reader picks a size tile — the `v-model` half. */
   'update:modelValue': [ratio: number];
 }>();
+
+/* Inside a `Field` the size group is the field's control: the Field's label names it, and its tiles take none. */
+const wiring = useFieldWiring();
 
 /* Controlled-only — the component owns no state, the host does. */
 const currentRatio = computed(() => props.modelValue ?? DefaultEmojiSize);
@@ -88,7 +92,17 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
 </script>
 
 <template>
-  <ControlGroupField :key="formResetRevision" label="Size" orientation="vertical" :has-divider="false">
+  <ControlGroupField
+    :key="formResetRevision"
+    :id="wiring?.id"
+    :role="wiring ? 'group' : undefined"
+    :aria-labelledby="wiring?.labelledBy"
+    :aria-describedby="wiring?.describedBy"
+    :data-invalid="wiring?.isInvalid || undefined"
+    label="Size"
+    orientation="vertical"
+    :has-divider="false"
+  >
     <OptionTileGroupField label="Emoji size">
       <OptionTilePicker
         v-for="entry in presets"

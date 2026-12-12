@@ -182,9 +182,9 @@ Currently **EVERY** component is en-US-locked. The largest single gap. Plan:
 | Sub-vector | Verdict |
 |---|---|
 | Field state primitives | **DONE** — `FormControlContext` wires id/disabled/required/invalid/describedBy + chrome registration |
-| `Field` molecule | **DONE** — props-driven, adopts the glue provider inside `form.Field` (auto multi-error) |
+| `Field` molecule | **DONE** — props-driven, binds a form field with `:field="form.field(path)"` (auto multi-error) |
 | Controlled / uncontrolled | **DONE** — `useControlled` |
-| **Form root** | **DONE** — `useAppForm` owns submit + field bag (`form.Field`/`Subscribe`/`array`); agnostic call, no `<Form>` wrapper |
+| **Form root** | **DONE** — `useAppForm` owns submit + field bag (`form.field`/`array`; `Subscribe` is gone); agnostic call, no `<Form>` wrapper |
 | Validation engine | **DONE — agnostic via adapters** — swappable `house`/`tanstack`, app pins one in `src/form.ts`; RHF adapter design-checked, deferred |
 | Schema lib adapter | **DONE** — Standard Schema v1 seam (types vendored); zod 4 default, valibot size-first swap — both pinned in conformance |
 | Async validation | **DONE** — gated `isValidating`, submit awaits |

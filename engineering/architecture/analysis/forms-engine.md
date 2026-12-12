@@ -1,5 +1,7 @@
 # `/forms-engine` — engine choice + plug-and-play adapter architecture
 
+> **Update (F2c, 2026-12-12):** the `form.Field` component and `createFieldComponent` are gone. A field is data, `form.field(path)` (`AppFieldApi` = foundation `FieldBinding`, plus `isDisabled`), and the presentation `Field` binds it: `<Field :field="form.field('slug')" v-slot="{ field }">`. The glue wires no `onBlur`: bind `@blur="field.onBlur"`. The component examples below are the original design sketch.
+
 *Last updated: 2026-07-11*
 
 > Design doc for the Wave-2 `/forms-engine` subpath. Owner direction: **adapter-first from day one** — one house facade over swappable engines, so apps never couple to a vendor; validation swappable too.

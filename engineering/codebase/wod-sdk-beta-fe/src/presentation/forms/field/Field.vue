@@ -10,7 +10,7 @@ export interface FieldProps<TValue = never> {
 
   /**
    * The error text — renders only when truthy. Sets `isInvalid` on the form context.
-   * Inside a forms-engine `Field` this is an OVERRIDE: leave it unset and the
+   * On a bound `Field` (`:field="form.field(path)"`) this is an OVERRIDE: leave it unset and the
    * field's own errors (client + server, all of them) render automatically.
    */
   readonly error?: string | number;

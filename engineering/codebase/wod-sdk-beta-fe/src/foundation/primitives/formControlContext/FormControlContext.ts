@@ -35,8 +35,8 @@ export interface FormControlContextValue {
   readonly describedBy?: string;
   /**
    * The field's error messages (client + server merged, client first) — fed by the
-   * forms-engine `Field` glue so error chrome (`FormErrorMessage`) renders them
-   * without hand-wiring. `undefined` outside an engine-driven field.
+   * bound `Field` (`form.field(path)`) so error chrome (`FormErrorMessage`) renders them
+   * without hand-wiring. `undefined` outside a bound field.
    */
   readonly errors?: ReadonlyArray<string>;
   readonly isInvalid: boolean;

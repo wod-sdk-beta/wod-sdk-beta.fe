@@ -20,7 +20,7 @@ import { FormControlKey, type FormControlChromeKind, type FormControlContextValu
 /**
  * Renders no element of its own — the slot passes straight through — while wiring
  * Label ↔ control ↔ HelperText/ErrorMessage via stable IDs and shared state flags.
- * Used by `Field` (L4) and the forms-engine `Field` glue — atoms (Input, Label,
+ * Used by `Field` (L4), bound or not — atoms (Input, Label,
  * etc.) read via `useFormControl()` to get the right `id`/`for`/`aria-describedby`.
  * Chrome nodes self-register on mount, so `labelledBy`/`describedBy` only ever
  * reference ids that exist in the DOM.

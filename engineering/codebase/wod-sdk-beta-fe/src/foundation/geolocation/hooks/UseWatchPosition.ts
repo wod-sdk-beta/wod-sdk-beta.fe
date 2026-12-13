@@ -1,4 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import { applyPositionResult, IdleGeolocationReading, type GeolocationReading } from '../models/GeolocationReading';
 import type { PositionRequestOptions } from '../PositionMapping';
@@ -7,14 +9,14 @@ import { watchPosition } from '../WatchPosition';
 /**
  * Tracks the device's position for as long as the scope lives, clearing the watch when it is disposed.
  *
- * Starts on mount — see the header. Every fix and every failure arrives through the same
- * {@link GeolocationReading} shape `useGeolocation` exposes, minus the manual `request`; the last successful
- * fix survives a later failure, so a map keeps its pin when the signal drops.
+ * Starts once the client is ready: on mount inside a component, at once in a bare `effectScope`. Every fix and every
+ * failure arrives through the same {@link GeolocationReading} shape `useGeolocation` exposes, minus the manual
+ * `request`; the last successful fix survives a later failure, so a map keeps its pin when the signal drops.
  *
  * Inherits the slice's never-throws contract.
  *
  * @param options Accuracy / timeout / cache-age tuning. Changing any of the three values restarts the watch.
- * @returns The current reading. Holds {@link IdleGeolocationReading} during SSR and until mount.
+ * @returns The current reading. Holds {@link IdleGeolocationReading} during SSR and until the watch starts.
  */
 export function useWatchPosition(
   options?: MaybeRefOrGetter<PositionRequestOptions | undefined>,
@@ -45,7 +47,7 @@ export function useWatchPosition(
     );
   }
 
-  onMounted(start);
+  onClientReady(start);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` is absent. Three
   // separate getters rather than one returning a tuple — Vue compares each source with `Object.is`, so an
   // options object of a fresh identity carrying the same three values does not restart the watch.

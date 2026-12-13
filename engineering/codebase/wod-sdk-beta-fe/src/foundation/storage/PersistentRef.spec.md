@@ -19,8 +19,9 @@ Public import: `import { createPersistentRef } from '@wod-sdk-beta/fe/foundation
   default), a write under `key` in another tab is decoded and adopted, and removal or `localStorage.clear()` returns it
   to `initial`; session storage and other keys are ignored. Adoption never writes back. A broker without `subscribe`
   (`sessionStorageStorageBroker`, `memoryStorageBroker`) syncs nothing: each tab holds its own value.
-- `usePersistentState(key, initial, { broker?, decode? })` follows the same rules per component: it hydrates on mount,
-  reads a value `decode` rejects as `initial`, and follows a key swap by re-subscribing. Both share `decodeStored`.
+- `usePersistentState(key, initial, { broker?, decode? })` follows the same rules per component: it hydrates through
+  `onClientReady` (on mount in a component, at once in an `effectScope`), reads a value `decode` rejects as `initial`,
+  and follows a key swap by re-subscribing. Both share `decodeStored`.
 - Created inside an effect scope, its `storage` listener detaches when the scope stops; at module scope it lives with
   the page.
 - The broker's JSON contract applies: a raw string an app stored before the move is not JSON and reads as `initial`.

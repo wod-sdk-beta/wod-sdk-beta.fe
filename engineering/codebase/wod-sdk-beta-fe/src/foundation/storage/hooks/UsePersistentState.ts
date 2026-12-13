@@ -1,6 +1,5 @@
 import {
   computed,
-  onMounted,
   onScopeDispose,
   shallowRef,
   toValue,
@@ -9,6 +8,8 @@ import {
   type ShallowRef,
   type WritableComputedRef,
 } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import { decodeStored, type PersistentDecoder } from '../DecodeStored';
 import { localStorageStorageBroker, type StorageBroker } from '../StorageBroker';
@@ -89,7 +90,7 @@ export function usePersistentState<T>(
     detachStorage = mounted ? (broker.subscribe?.(toValue(key), hydrate) ?? null) : null;
   }
 
-  onMounted(() => {
+  onClientReady(() => {
     mounted = true;
     hydrate();
     follow();

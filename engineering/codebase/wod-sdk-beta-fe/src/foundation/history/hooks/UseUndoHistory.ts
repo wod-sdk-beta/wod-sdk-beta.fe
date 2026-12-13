@@ -18,12 +18,12 @@
 //   `record` from its own reducer.
 // - The setter takes per-call record options, because `coalesceKey` is a property of the interaction (a drag, a
 //   typing burst), not of the composable. A component types with one key and drags a slider with another.
-// - Nothing here touches a platform global, so the subscription could run at setup — it is still attached in
-//   `onMounted` and dropped in `onScopeDispose`, matching every other subscription in the port.
+// - Nothing here touches a platform global, so the subscription could run at setup — it is still attached through
+//   `onClientReady` (on mount in a component, at once in a bare `effectScope`) and dropped in `onScopeDispose`,
+//   matching every other subscription in the port.
 
 import {
   computed,
-  onMounted,
   onScopeDispose,
   shallowRef,
   toValue,
@@ -31,6 +31,8 @@ import {
   type ShallowRef,
   type WritableComputedRef,
 } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import type { HistoryOptions, HistoryStore } from '../HistoryCore';
 import { createSnapshotHistory, type SnapshotHistory, type SnapshotRecordOptions } from '../SnapshotHistory';
@@ -46,7 +48,7 @@ export function useHistoryVersion(store: HistoryStore): Readonly<ShallowRef<numb
 
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
+  onClientReady(() => {
     // Re-read first: a change between setup and mount would otherwise be missed entirely.
     version.value = store.version();
     unsubscribe = store.subscribe(() => {

@@ -1,4 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import {
   enterFullscreen,
@@ -46,7 +48,7 @@ export function useFullscreen(target?: MaybeRefOrGetter<Element | null | undefin
 
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
+  onClientReady(() => {
     const sync = (): void => {
       active.value = isFullscreen();
       supported.value = isFullscreenSupported();

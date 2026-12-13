@@ -5,14 +5,17 @@
 // read. The monotonic version number is identity-stable between mutations, so it is what the subscription
 // mirrors into a `shallowRef`; the arrays are derived from it through a `computed` that touches the version.
 //
-// The subscription is attached in `onMounted` and dropped in `onScopeDispose`, matching every other subscription
-// in the port. Nothing here reads a platform global — a registry is plain in-memory state — so the SSR pass
-// reads a correct version rather than a placeholder; the mount hook exists for the listener alone.
+// The subscription is attached through `onClientReady` (on mount in a component, at once in a bare `effectScope`)
+// and dropped in `onScopeDispose`, matching every other subscription in the port. Nothing here reads a platform
+// global — a registry is plain in-memory state — so the SSR pass reads a correct version rather than a
+// placeholder; the ready hook exists for the listener alone.
 //
 // These composables take the registry explicitly (no injection), so a scoped palette can drive its own registry.
 // `CommandsContext.ts` provides the ambient-registry conveniences on top.
 
-import { computed, onMounted, onScopeDispose, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
+import { computed, onScopeDispose, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import type { Command } from '../Command';
 import type { CommandRegistry } from '../CommandRegistry';
@@ -27,7 +30,7 @@ export function useCommandRegistryVersion(registry: CommandRegistry): Readonly<S
 
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
+  onClientReady(() => {
     // Re-read first: a mutation between setup and mount would otherwise be missed entirely.
     version.value = registry.version();
     unsubscribe = registry.subscribe(() => {

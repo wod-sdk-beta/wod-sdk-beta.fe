@@ -1,4 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import { holdWakeLock, IdleWakeLockState } from '../WakeLock';
 import type { WakeLockHold, WakeLockKind, WakeLockState } from '../WakeLock';
@@ -44,7 +46,7 @@ export function useWakeLock(
     });
   }
 
-  onMounted(apply);
+  onClientReady(apply);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` and `document` are
   // absent. Two getters, so Vue compares each with `Object.is` and only a genuine change re-acquires.
   watch([() => toValue(active), () => toValue(type)], apply);

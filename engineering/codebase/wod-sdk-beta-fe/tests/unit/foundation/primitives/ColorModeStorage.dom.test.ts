@@ -5,10 +5,12 @@ import {
   ColorMode,
   ColorModeProvider,
   ColorModeStorageKey,
+  colorModeScript,
   useColorMode,
   type ColorModeContextValue,
+  type ColorModeScriptOptions,
 } from '@src/foundation/primitives/colorModeProvider';
-import { memoryStorageBroker, type StorageBroker } from '@src/foundation/storage';
+import { localStorageStorageBroker, memoryStorageBroker, type StorageBroker } from '@src/foundation/storage';
 
 const StorageKey = 'test.color-mode';
 
@@ -59,6 +61,22 @@ function sharedBroker(): StorageBroker & { fire(): void; readonly subscribers: n
       return listeners.size;
     },
   };
+}
+
+/** Runs the pre-paint script on a clean `<html>` and reports whether it made the page dark. */
+function scriptMakesDark(options: ColorModeScriptOptions): boolean {
+  document.documentElement.classList.remove('dark');
+  document.documentElement.style.removeProperty('color-scheme');
+  new Function(colorModeScript(options))();
+  const isDark = document.documentElement.classList.contains('dark');
+  document.documentElement.classList.remove('dark');
+  document.documentElement.style.removeProperty('color-scheme');
+  return isDark;
+}
+
+/** The `storage` event another tab's write to `localStorage` raises in this one. */
+function storageEvent(key: string, newValue: string | null): void {
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea: localStorage }));
 }
 
 beforeEach(() => {
@@ -121,6 +139,59 @@ describe('color mode storage', () => {
     expect(localStorage.getItem('wod-color-mode')).toBe('light');
     context.followSystem();
     expect(localStorage.getItem('wod-color-mode')).toBe('system');
+    unmount();
+  });
+
+  it('the default broker adopts a storage event from another tab and returns to the default when the key is removed', async () => {
+    const { context, unmount } = mountProvider({ defaultMode: ColorMode.Light });
+    await nextTick();
+    expect(context.mode).toBe(ColorMode.Light);
+
+    localStorage.setItem(ColorModeStorageKey, 'dark');
+    storageEvent(ColorModeStorageKey, 'dark');
+    await nextTick();
+    expect(context.mode).toBe(ColorMode.Dark);
+    expect(context.followsSystem).toBe(false);
+
+    localStorage.removeItem(ColorModeStorageKey);
+    storageEvent(ColorModeStorageKey, null);
+    await nextTick();
+    expect(context.mode).toBe(ColorMode.Light);
+
+    unmount();
+    localStorage.setItem(ColorModeStorageKey, 'dark');
+    storageEvent(ColorModeStorageKey, 'dark');
+    await nextTick();
+    expect(context.mode).toBe(ColorMode.Light);
+  });
+
+  it('colorModeScript applies the mode the default broker wrote', async () => {
+    const { context, unmount } = mountProvider({ defaultMode: ColorMode.Light });
+    await nextTick();
+    expect(scriptMakesDark({ defaultMode: ColorMode.Light })).toBe(false);
+
+    context.setMode(ColorMode.Dark);
+    expect(localStorage.getItem(ColorModeStorageKey)).toBe('dark');
+    expect(scriptMakesDark({ defaultMode: ColorMode.Light })).toBe(true);
+
+    context.setMode(ColorMode.Light);
+    expect(scriptMakesDark({ defaultMode: ColorMode.Dark })).toBe(false);
+    unmount();
+  });
+
+  it('a localStorage JSON broker stores the quoted mode and reads a bare stored value as a miss', async () => {
+    localStorage.setItem(StorageKey, 'dark');
+    const { context, unmount } = mountProvider({
+      defaultMode: ColorMode.Light,
+      storageKey: StorageKey,
+      broker: localStorageStorageBroker,
+    });
+    await nextTick();
+    expect(context.mode).toBe(ColorMode.Light);
+
+    context.setMode(ColorMode.Dark);
+    expect(localStorage.getItem(StorageKey)).toBe('"dark"');
+    expect(scriptMakesDark({ storageKey: StorageKey, defaultMode: ColorMode.Light })).toBe(false);
     unmount();
   });
 });

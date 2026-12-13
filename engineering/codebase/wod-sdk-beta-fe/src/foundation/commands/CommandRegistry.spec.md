@@ -9,3 +9,6 @@ Disposal unregisters from the current owner; live reads and subscriptions observ
 Command handlers, availability predicates, and icons resolve from the latest command source.
 
 Registry handler exceptions still report through onError and reject the command promise.
+
+`useCommandRegistryVersion` (under `useCommandList`, `useAvailableCommands` and the shortcut hooks) subscribes through
+`onClientReady`: on mount inside a component, at once inside an `effectScope`; disposing the scope unsubscribes.

@@ -3,7 +3,6 @@ import {
   provide,
   shallowRef,
   type InjectionKey,
-  onMounted,
   onScopeDispose,
   readonly,
   ref,
@@ -13,6 +12,8 @@ import {
   type MaybeRefOrGetter,
   type Ref,
 } from 'vue';
+
+import { onClientReady } from '../dom';
 
 /* The Google Identity Services client. Loaded once per document and cached at module scope — the
    script installs a single `window.google.accounts.id` namespace, so a second <script> is wasted
@@ -108,7 +109,7 @@ export interface LoadGoogleIdentityOptions {
  * Loads the Google Identity Services client, returning the shared `accounts.id` namespace.
  *
  * Resolves immediately when the script is already present. Rejects (and clears the cache) when the
- * script fails to load, so the next caller retries. Throws under SSR — call it from `onMounted`.
+ * script fails to load, so the next caller retries. Throws under SSR — call it from `onClientReady`.
  * A `<script>` tag the host page added is awaited, and left in the document when it fails: only a tag
  * this loader created is removed.
  */
@@ -287,8 +288,9 @@ export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): Go
     }
   }
 
-  // Mount-only: `initialize` reaches for `document`, so it must not run during SSR.
-  onMounted(() => {
+  // Client-only: `initialize` reaches for `document`, so it must not run during SSR. Inside a component it waits for
+  // mount; in a bare `effectScope` it starts at once.
+  onClientReady(() => {
     watch(
       () => [toValue(options.clientId), toValue(options.autoSelect), toValue(options.cancelOnTapOutside)] as const,
       ([clientId]) => void initialize(clientId),

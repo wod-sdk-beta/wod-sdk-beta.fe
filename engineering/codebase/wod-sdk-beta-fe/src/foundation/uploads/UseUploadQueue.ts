@@ -5,10 +5,10 @@
 // - These track `queue.version()` as the subscription snapshot, NOT `items()` / `state()`. Both build a fresh
 //   value per call, so either as the snapshot would look changed on every read. The monotonic counter is
 //   identity-stable between mutations; the arrays and the aggregate derive from it through a `computed`.
-// - The subscription is attached in `onMounted` and dropped in `onScopeDispose`, the same shape
-//   `foundation/device`' `useMediaQuery` uses. The queue is plain in-memory state with no client-only source, so
-//   the SSR pass reads a correct version rather than a placeholder — the mount hook exists for the listener, not
-//   for a platform global.
+// - The subscription is attached through `onClientReady` (on mount in a component, at once in a bare
+//   `effectScope`) and dropped in `onScopeDispose`, the same shape `foundation/device`' `useMediaQuery` uses. The
+//   queue is plain in-memory state with no client-only source, so the SSR pass reads a correct version rather than
+//   a placeholder — the ready hook exists for the listener, not for a platform global.
 // - `useUploadQueueSnapshot(queue)` takes the queue EXPLICITLY, so an app that owns a module-scope queue (uploads
 //   that must survive tearing down the panel) can subscribe without this file creating anything.
 // - `useUploadQueue(options)` is the convenience on top and creates its queue ONCE, at setup — the queue holds
@@ -22,7 +22,6 @@
 
 import {
   computed,
-  onMounted,
   onScopeDispose,
   shallowRef,
   toValue,
@@ -30,6 +29,8 @@ import {
   type MaybeRefOrGetter,
   type ShallowRef,
 } from 'vue';
+
+import { onClientReady } from '../dom';
 
 import type { UploadItem } from './UploadItem';
 import { createUploadQueue, type UploadQueue, type UploadQueueOptions, type UploadQueueState } from './UploadQueue';
@@ -44,7 +45,7 @@ export function useUploadQueueVersion<TResult = unknown>(queue: UploadQueue<TRes
 
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
+  onClientReady(() => {
     // Re-read first: a mutation between setup and mount would otherwise be missed entirely.
     version.value = queue.version();
     unsubscribe = queue.subscribe(() => {

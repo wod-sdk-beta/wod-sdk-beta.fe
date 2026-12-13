@@ -1,4 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 import {
   getOrientation,
@@ -47,7 +49,7 @@ export function useOrientation(): OrientationControls {
 
   let unsubscribe: (() => void) | undefined;
 
-  onMounted(() => {
+  onClientReady(() => {
     const sync = (): void => {
       orientation.value = getOrientation();
       angle.value = getOrientationAngle();

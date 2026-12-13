@@ -5,6 +5,8 @@
 - Subscriber exceptions cannot interrupt scheduling, settlement or cancellation.
 - A retry-policy failure settles the item as failed; background queue promises do not reject unobserved.
 - The owned Vue queue cancels its remaining uploads on scope disposal.
+- `useUploadQueueVersion` (under `useUploadQueueSnapshot` and `useUploadQueue`) subscribes through `onClientReady`: on
+  mount inside a component, at once inside an `effectScope`; disposing the scope unsubscribes.
 - Synchronous XHR send failure removes the abort listener and rejects the upload promise.
 
 ## XHR transport headers

@@ -35,6 +35,7 @@ import { useId } from '../../../foundation/identifiers';
 import { FormControlProvider, useFormControl } from '../../../foundation/primitives';
 import { useCheckboxGroup } from '../checkboxGroup/CheckboxGroupContext';
 import CheckboxInput from '../checkboxInput/CheckboxInput.vue';
+import { useChoiceNames } from '../UseChoiceNames';
 
 /** Renders a checkbox, its right-side label and an optional description in one clickable `<label>`. */
 /* `inheritAttrs: false` so `class` reaches the inner CheckboxInput (React's `className`) rather
@@ -82,6 +83,17 @@ function onGroupChange(): void {
 
 const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
 
+/* The control is named by the label text alone and described by the description; the wrapping `<label>` stays the click
+   target (see `useChoiceNames`). */
+const hasLabel = computed(() => (props.label !== undefined && props.label !== '' ? true : Boolean(slots.label)));
+const { labelId, descriptionId, ariaAttrs } = useChoiceNames({
+  attrs,
+  hasLabel: () => hasLabel.value,
+  hasDescription: () => hasDescription.value,
+  inheritedLabelledBy: () => (group ? undefined : ctx?.labelledBy),
+  inheritedDescribedBy: () => (group ? undefined : ctx?.describedBy),
+});
+
 /*
  * No `defineEmits` on purpose: `update:modelValue` are NOT re-declared, so a
  * consumer's listeners stay in `useAttrs()` and reach `CheckboxInput` through the passthrough —
@@ -125,7 +137,7 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     <FormControlProvider v-if="isInGroup" :is-disabled="groupDisabled" :is-invalid="groupInvalid">
       <CheckboxInput
         ref="inner"
-        v-bind="{ ...checkboxProps, ...passthroughAttrs }"
+        v-bind="{ ...checkboxProps, ...passthroughAttrs, ...ariaAttrs }"
         :id="inputId"
         :model-value="groupChecked"
         :class="checkboxClass"
@@ -135,15 +147,15 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     <CheckboxInput
       v-else
       ref="inner"
-      v-bind="{ ...checkboxProps, ...passthroughAttrs }"
+      v-bind="{ ...checkboxProps, ...passthroughAttrs, ...ariaAttrs }"
       :id="inputId"
       :class="checkboxClass"
     />
     <span class="flex flex-col gap-0.5 text-sm">
-      <span class="font-medium text-foreground">
+      <span :id="labelId" class="font-medium text-foreground">
         <slot name="label">{{ label }}</slot>
       </span>
-      <span v-if="hasDescription" class="text-muted-foreground">
+      <span v-if="hasDescription" :id="descriptionId" class="text-muted-foreground">
         <slot name="description">{{ description }}</slot>
       </span>
     </span>

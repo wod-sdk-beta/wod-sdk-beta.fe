@@ -35,6 +35,7 @@ import { useId } from '../../../foundation/identifiers';
 import { FormControlProvider, useFormControl } from '../../../foundation/primitives';
 import { useRadioGroup } from '../radioGroup/RadioGroupContext';
 import RadioInput from '../radioInput/RadioInput.vue';
+import { useChoiceNames } from '../UseChoiceNames';
 
 /** Renders a radio, its right-side label and an optional description in one clickable `<label>`. */
 /* `inheritAttrs: false` so `class` reaches the inner RadioInput (React's `className`) rather
@@ -82,6 +83,16 @@ function onGroupChange(): void {
 }
 
 const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
+
+/* The control is named by the label text alone and described by the description; the wrapping `<label>` stays the click
+   target (see `useChoiceNames`). */
+const hasLabel = computed(() => (props.label !== undefined && props.label !== '' ? true : Boolean(slots.label)));
+const { labelId, descriptionId, ariaAttrs } = useChoiceNames({
+  attrs,
+  hasLabel: () => hasLabel.value,
+  hasDescription: () => hasDescription.value,
+  inheritedLabelledBy: () => (group ? undefined : ctx?.labelledBy),
+});
 
 /* No `defineEmits`: the consumer's `v-model` listeners must stay in `useAttrs()` to reach
    the inner `RadioInput` — see the CheckboxField note. */
@@ -139,7 +150,7 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     >
       <RadioInput
         ref="inner"
-        v-bind="{ ...radioProps, ...passthroughAttrs }"
+        v-bind="{ ...radioProps, ...passthroughAttrs, ...ariaAttrs }"
         :id="inputId"
         :name="groupName"
         :model-value="groupChecked"
@@ -147,12 +158,18 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
         @change="onGroupChange"
       />
     </FormControlProvider>
-    <RadioInput v-else ref="inner" v-bind="{ ...radioProps, ...passthroughAttrs }" :id="inputId" :class="radioClass" />
+    <RadioInput
+      v-else
+      ref="inner"
+      v-bind="{ ...radioProps, ...passthroughAttrs, ...ariaAttrs }"
+      :id="inputId"
+      :class="radioClass"
+    />
     <span class="flex flex-col gap-0.5 text-sm">
-      <span class="font-medium text-foreground">
+      <span :id="labelId" class="font-medium text-foreground">
         <slot name="label">{{ label }}</slot>
       </span>
-      <span v-if="hasDescription" class="text-muted-foreground">
+      <span v-if="hasDescription" :id="descriptionId" class="text-muted-foreground">
         <slot name="description">{{ description }}</slot>
       </span>
     </span>

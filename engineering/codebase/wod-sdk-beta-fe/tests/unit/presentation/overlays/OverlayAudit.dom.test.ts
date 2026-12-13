@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, type Component } from 'vue';
+import { defineComponent, h, nextTick, ref, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
+import { LocaleProvider } from '@src/foundation/i18n';
 import {
   AlertModal,
   CommandPaletteModal,
@@ -213,5 +214,151 @@ describe('Tooltip attributes', () => {
     // Nothing lands on the trigger: the body is the one element that takes them.
     expect(trigger.attributes('data-testid')).toBeUndefined();
     expect(trigger.classes()).not.toContain('tip-extra');
+  });
+});
+
+/* The F5 P11 riders on the P9 audit: the second layer of each pending guard, the palette's locale key, a Tooltip whose
+   attributes change, and the sheet drag. */
+
+describe('the pending guards, second layer', () => {
+  it('ConfirmPopover turns off the Popover dismiss flags while pending', async () => {
+    let resolve!: () => void;
+    const onConfirm = vi.fn(() => new Promise<void>((accept) => (resolve = accept)));
+    const wrapper = track(
+      mount(ConfirmPopover, {
+        props: { title: 'Delete this code?', onConfirm },
+        slots: { default: () => h('button', { type: 'button', 'data-trigger': '' }, 'Delete') },
+        attachTo: document.body,
+      }),
+    );
+    await wrapper.get('[data-trigger]').trigger('click');
+    await settle();
+    const popover = wrapper.findComponent(Popover);
+    expect(popover.props('canDismissOnEscape')).toBe(true);
+    expect(popover.props('canDismissOnOutsideClick')).toBe(true);
+
+    button('Confirm').click();
+    await settle();
+    expect(document.querySelector('[role=dialog]')?.getAttribute('aria-busy')).toBe('true');
+    expect(popover.props('canDismissOnEscape')).toBe(false);
+    expect(popover.props('canDismissOnOutsideClick')).toBe(false);
+
+    resolve();
+    await settle();
+  });
+
+  it('TypedConfirmModal keeps a sheet drag closed while pending', async () => {
+    let resolve!: () => void;
+    const onConfirm = vi.fn(() => new Promise<void>((accept) => (resolve = accept)));
+    const wrapper = track(
+      mount(TypedConfirmModal, {
+        props: { title: 'Reconcile prod-local?', expected: 'prod-local', defaultOpen: true, onConfirm },
+        attrs: { canDragToDismiss: true },
+        attachTo: document.body,
+      }),
+    );
+    await settle();
+    const dialog = (): HTMLElement | null => document.querySelector<HTMLElement>('[role=alertdialog]');
+    const dragDown = async (): Promise<void> => {
+      const handle = dialog()!.querySelector('[data-sheet-handle]')!;
+      const press = (type: string, clientY: number): boolean =>
+        handle.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, button: 0, clientX: 180, clientY }),
+        );
+      press('pointerdown', 10);
+      press('pointermove', 310);
+      press('pointerup', 310);
+      await settle();
+    };
+
+    // Idle, a long drag down closes it: the drag is a real dismissal path, so the pending case below is not vacuous.
+    await dragDown();
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
+    await wrapper.setProps({ open: true });
+    await settle();
+
+    const field = dialog()!.querySelector<HTMLInputElement>('input')!;
+    field.value = 'prod-local';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    field.form!.requestSubmit();
+    await settle();
+    expect(dialog()!.getAttribute('aria-busy')).toBe('true');
+    const requests = wrapper.emitted('update:open')?.length ?? 0;
+
+    await dragDown();
+    expect(dialog()).not.toBeNull();
+    expect(wrapper.emitted('update:open')).toHaveLength(requests);
+
+    resolve();
+    await settle();
+  });
+});
+
+describe('the command palette input name and the locale', () => {
+  it('the command palette input name follows a LocaleProvider override of CommandPaletteModalInput.label', async () => {
+    track(
+      mount(
+        defineComponent({
+          render: () =>
+            h(LocaleProvider, { messages: { 'CommandPaletteModalInput.label': 'Chercher une commande' } }, () =>
+              h(CommandPaletteModal, { defaultOpen: true }, () =>
+                h(CommandPaletteModalContent, null, () => [
+                  h(CommandPaletteModalInput),
+                  h(CommandPaletteModalList, null, () => 'Items'),
+                ]),
+              ),
+            ),
+        }),
+        { attachTo: document.body },
+      ),
+    );
+    await settle();
+    expect(document.querySelector('input[role=combobox]')?.getAttribute('aria-label')).toBe('Chercher une commande');
+  });
+});
+
+describe('Tooltip attributes that change', () => {
+  it('Tooltip body follows a caller class, id and data attribute that change after mount', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const klass = ref('tip-first');
+    const id = ref('tip-first-id');
+    const data = ref('first');
+    const wrapper = track(
+      mount(
+        defineComponent({
+          render: () =>
+            h(
+              Tooltip as Component,
+              {
+                content: 'Filter options',
+                openDelay: 0,
+                closeDelay: 0,
+                class: klass.value,
+                id: id.value,
+                'data-testid': data.value,
+              },
+              () => h('button', 'Filter'),
+            ),
+        }),
+        { attachTo: document.body },
+      ),
+    );
+    const trigger = wrapper.get('button');
+    await trigger.trigger('pointerenter');
+    await vi.advanceTimersByTimeAsync(10);
+    const body = (): HTMLElement => document.querySelector<HTMLElement>('[role=tooltip]')!;
+    expect(body().id).toBe('tip-first-id');
+    expect(body().classList.contains('tip-first')).toBe(true);
+
+    klass.value = 'tip-second';
+    id.value = 'tip-second-id';
+    data.value = 'second';
+    await nextTick();
+    expect(body().id).toBe('tip-second-id');
+    expect(body().classList.contains('tip-second')).toBe(true);
+    expect(body().classList.contains('tip-first')).toBe(false);
+    expect(body().getAttribute('data-testid')).toBe('second');
+    expect(trigger.attributes('aria-describedby')).toBe('tip-second-id');
   });
 });

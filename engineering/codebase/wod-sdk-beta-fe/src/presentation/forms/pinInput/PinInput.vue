@@ -32,6 +32,12 @@ export interface PinInputProps {
 
   /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
   readonly isDisabled?: boolean;
+
+  /** Keeps the value but blocks changes. Falls back to the surrounding form control's `isReadOnly`. */
+  readonly isReadOnly?: boolean;
+
+  /** Marks the first cell required. Falls back to the surrounding form control's `isRequired`. */
+  readonly isRequired?: boolean;
 }
 
 /* Sizes not listed fall back to the `md` row at the call site. */
@@ -66,6 +72,8 @@ const props = withDefaults(defineProps<PinInputProps>(), {
      control context, and Vue casts an absent `boolean` prop to `false`. */
   isMasked: undefined,
   isDisabled: undefined,
+  isReadOnly: undefined,
+  isRequired: undefined,
 });
 
 const emit = defineEmits<{
@@ -110,7 +118,7 @@ function setCellRef(el: unknown, index: number): void {
 const ctx = useFormControl();
 const isDisabled = computed(() => props.isDisabled ?? ctx?.isDisabled);
 const isInvalid = computed(() => ctx?.isInvalid ?? false);
-const isReadOnly = computed(() => ctx?.isReadOnly || undefined);
+const isReadOnly = computed(() => (props.isReadOnly ?? ctx?.isReadOnly) || undefined);
 
 function isAllowed(ch: string): boolean {
   return props.type === PinInputType.Numeric ? /^[0-9]$/.test(ch) : /^[A-Za-z0-9]$/.test(ch);
@@ -122,9 +130,27 @@ function update(next: ReadonlyArray<string>): void {
   if (next.every(Boolean)) emit('complete', next.join(''));
 }
 
+/** Spreads a whole code over the cells, from the first: what a paste does, and what an autofill does to one cell. */
+function spread(text: string): boolean {
+  const filtered = text.replace(/\s+/g, '').split('').filter(isAllowed).join('');
+  if (!filtered) return false;
+  update(toCells(filtered));
+  inputs[Math.min(filtered.length, props.length - 1)]?.focus();
+  return true;
+}
+
 function onCellInput(index: number, event: Event): void {
   const cell = event.target as HTMLInputElement;
-  const ch = cell.value.slice(-1);
+  if (isDisabled.value || isReadOnly.value) {
+    cell.value = cells.value[index] ?? '';
+    return;
+  }
+  /* A cell holds one character (`maxlength`), so a longer value is a one-time code an autofill dropped in. */
+  if (cell.value.length > 1) {
+    if (!spread(cell.value)) cell.value = cells.value[index] ?? '';
+    return;
+  }
+  const ch = cell.value;
   if (ch && !isAllowed(ch)) {
     /* The rejected character stays out of the cell, so the screen shows what the model holds. */
     cell.value = cells.value[index] ?? '';
@@ -151,14 +177,7 @@ function onCellKeydown(index: number, event: KeyboardEvent): void {
 
 function onPaste(event: ClipboardEvent): void {
   if (event.defaultPrevented || isDisabled.value || isReadOnly.value) return;
-  const pasted = event.clipboardData?.getData('text').replace(/\s+/g, '') ?? '';
-  const filtered = pasted.split('').filter(isAllowed).join('');
-  if (filtered) {
-    event.preventDefault();
-    update(toCells(filtered));
-    const focusIdx = Math.min(filtered.length, props.length - 1);
-    inputs[focusIdx]?.focus();
-  }
+  if (spread(event.clipboardData?.getData('text') ?? '')) event.preventDefault();
 }
 
 const cellType = computed(() => (props.isMasked ? 'password' : 'text'));
@@ -174,7 +193,7 @@ function cellLabel(index: number): string {
 
 const firstCellId = computed(() => ctx?.id);
 const firstCellDescribedBy = computed(() => ctx?.describedBy);
-const firstCellRequired = computed(() => ctx?.isRequired || undefined);
+const firstCellRequired = computed(() => (props.isRequired ?? ctx?.isRequired) || undefined);
 
 const cellClass = computed(() =>
   cn(

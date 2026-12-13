@@ -96,8 +96,10 @@ export function compareValues(a: unknown, b: unknown, options: LocaleOptions = {
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
   // Temporal values are told apart by their `Symbol.toStringTag`, not `instanceof`: this slice imports the polyfill
   // as types only, and a value from a native `Temporal` (or another copy of the polyfill) sorts the same way.
+  // A plain object that only wears the tag has no `compare`: it falls through to the text comparison, never throws.
   if (isTemporalValue(a) && isTemporalValue(b) && a[Symbol.toStringTag] === b[Symbol.toStringTag]) {
-    return (a.constructor as unknown as { compare(x: unknown, y: unknown): number }).compare(a, b);
+    const temporal = a.constructor as unknown as { compare?: (x: unknown, y: unknown) => number };
+    if (typeof temporal.compare === 'function') return temporal.compare(a, b);
   }
   // Native `Date` stays supported: a consumer's row data is arbitrary, and a `Date` in a column must not
   // silently degrade to a string comparison of its locale form.

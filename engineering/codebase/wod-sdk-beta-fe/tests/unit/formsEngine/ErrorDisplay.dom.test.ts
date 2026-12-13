@@ -10,7 +10,7 @@ import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
 /*
  * Per-field error display. Validation is form-wide; a field shows its client error only once it was
  * blurred, after a submit attempt, or — under `validateOn: 'change'` — once it changed. Server errors
- * always show. The submit, server and scoped-gate cases run under both mounted Vue adapters. The
+ * always show. The submit, server, scoped-gate and `validateOnMount` cases run under both mounted Vue adapters. The
  * blur / change-time cases are house-only: the tanstack facade mounts no TanStack field instances, so
  * its `validateField` change pass validates and its blur pass validates under `validateOn: 'blur'`.
  */
@@ -125,6 +125,13 @@ for (const [name, engine] of [
       expect(view.api.password.isTouched).toBe(false);
       expect(view.shown('password')).toBe('');
     });
+
+    it('validateOnMount seeds validity without displaying any field error', async () => {
+      const view = mountForm(engine, { validateOnMount: true, validateOn: 'blur' });
+      await settle();
+      expect(view.form.state.isValid).toBe(false);
+      for (const field of fields) expect(view.shown(field)).toBe('');
+    });
   });
 }
 
@@ -210,13 +217,6 @@ describe('house blur and change-time error display', () => {
     view.api.email.onBlur();
     await settle();
     expect(view.shown('email')).toBe('Email is required|Already taken');
-  });
-
-  it('validateOnMount seeds validity without displaying any field error', async () => {
-    const view = mountForm(engine, { validateOnMount: true, validateOn: 'blur' });
-    await settle();
-    expect(view.form.state.isValid).toBe(false);
-    for (const field of fields) expect(view.shown(field)).toBe('');
   });
 
   it('reset() hides errors again', async () => {

@@ -13,10 +13,10 @@ export interface TextInputProps extends /* @vue-ignore */ NativeInputAttributes 
   readonly ring?: InputRing;
 
   /** The value, controlled. The `v-model` binding target. */
-  readonly modelValue?: string | number;
+  readonly modelValue?: string;
 
   /** The initial value when uncontrolled. */
-  readonly defaultValue?: string | number;
+  readonly defaultValue?: string;
 
   /** The control's id. Auto-filled from `FormControl` context when omitted. */
   readonly id?: string;
@@ -83,11 +83,11 @@ const emit = defineEmits<{
 
 const attrs = useAttrs();
 
-const controlled = useControlled<string | number>({
+const controlled = useControlled<string>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? '',
   onChange: (next) => {
-    emit('update:modelValue', String(next));
+    emit('update:modelValue', next);
   },
 });
 
@@ -121,7 +121,7 @@ const root = useTemplateRef<HTMLInputElement>('root');
 
 /** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 useNativeFormReset(root, controlled.reset, () => {
-  if (root.value) root.value.value = String(currentValue.value ?? '');
+  if (root.value) root.value.value = currentValue.value ?? '';
 });
 
 defineExpose({ el: root });

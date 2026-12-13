@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { h, nextTick, ref } from 'vue';
+import { h, nextTick, ref, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { Temporal } from 'temporal-polyfill';
 import {
@@ -44,7 +44,7 @@ describe('v-model bound to a ref that starts undefined (FE3-01 at the control le
     const wrapper = track(
       mount({
         render: () =>
-          h(component, {
+          h(component as Component, {
             ...(component === MaskedInput ? { mask: '######' } : {}),
             modelValue: model.value,
             'onUpdate:modelValue': (next: string) => {

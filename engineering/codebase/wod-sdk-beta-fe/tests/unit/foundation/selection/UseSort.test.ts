@@ -136,4 +136,18 @@ describe('sorting Temporal values', () => {
     expect(applySort(rows, [{ field: 'at', direction: 'asc' }]).map((row) => row.id)).toEqual(['a', 'b', 'c']);
     expect(applySort(rows, [{ field: 'at', direction: 'desc' }]).map((row) => row.id)).toEqual(['c', 'b', 'a']);
   });
+
+  // A plain object that only wears the Temporal tag has no `compare` to call: it orders as text and never throws.
+  it('sorts a tag-only Temporal-looking object as text without throwing', () => {
+    const tagged = (text: string): object => ({ [Symbol.toStringTag]: 'Temporal.PlainDate', toString: () => text });
+    expect(() => compareValues(tagged('b'), tagged('a'))).not.toThrow();
+    expect(compareValues(tagged('a'), tagged('b'))).toBeLessThan(0);
+    expect(compareValues(tagged('b'), tagged('a'))).toBeGreaterThan(0);
+    const rows = [
+      { id: 'c', at: tagged('c') },
+      { id: 'a', at: tagged('a') },
+      { id: 'b', at: tagged('b') },
+    ];
+    expect(applySort(rows, [{ field: 'at', direction: 'asc' }]).map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
 });

@@ -407,6 +407,8 @@ function createAdapterPrelude<TValues extends object, TOutput>(
 /** What `buildAppForm` returns — the contract surface plus the teardown the adapter's own timer needs. */
 interface BuiltForm<TValues extends object> {
   readonly form: AppForm<TValues, TanstackFormEngine<TValues>>;
+  /** Validates the whole form once without touching a field: the `validateOnMount` pass. */
+  readonly seedValidity: () => Promise<boolean>;
   /** Releases the pending `submitOn: 'change'` debounce timer on scope teardown. */
   readonly dispose: () => void;
 }
@@ -513,14 +515,15 @@ function buildAppForm<TValues extends object, TOutput>(
   }
 
   /** Validate without submitting — marks touched, runs the whole-form schema, resolves client validity. */
-  async function validate(options?: AppFormValidationOptions<TValues>): Promise<boolean> {
+  async function validate(options?: AppFormValidationOptions<TValues>, isSeeding = false): Promise<boolean> {
     if (disposed) return false;
     const epoch = ++validationEpoch;
     const lifecycle = lifecycleEpoch;
     if (options) {
       for (const meta of Object.values(engine.state.validationMetaMap)) meta?.lastAbortController.abort();
       const values = snapshotFormValues(engine.store.state.values);
-      for (const path of options.fields ?? Object.keys(values)) overlay.markBlurred(path);
+      // The mount pass only seeds validity: it must not count as the reader touching a field.
+      if (!isSeeding) for (const path of options.fields ?? Object.keys(values)) overlay.markBlurred(path);
       overlay.setScopeValidating(true);
       const errors = await untilFormAbort(
         validateFormScope(
@@ -680,7 +683,7 @@ function buildAppForm<TValues extends object, TOutput>(
       const epoch = ++focusEpoch;
       return submitWithFocus(guardedSubmit, () => epoch === focusEpoch, event, getOptions().focusRoot?.());
     },
-    validate,
+    validate: (options?: AppFormValidationOptions<TValues>) => validate(options),
     cancelSubmit: () => {
       invalidateWork();
       overlay.applySubmitFailure({ fieldErrors: {}, submitError: AppErrorFactory.cancelled() });
@@ -725,6 +728,7 @@ function buildAppForm<TValues extends object, TOutput>(
 
   return {
     form,
+    seedValidity: () => validate({}, true),
     dispose: () => {
       invalidateWork();
       disposed = true;
@@ -753,8 +757,12 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
 
   // Validate once on mount when flagged — seeds `isValid` / field errors WITHOUT marking touched
   // (the mount pass shows validity without asserting the user interacted).
+  // TanStack schedules its pass on a timer, so the facade's own whole-form pass seeds `isValid` first and
+  // TanStack's pass takes over from there.
   onMounted(() => {
-    if (toValue(options).validateOnMount) void engine.validate('submit');
+    if (!toValue(options).validateOnMount) return;
+    void built.seedValidity();
+    void engine.validate('submit');
   });
   onScopeDispose(built.dispose, true);
 

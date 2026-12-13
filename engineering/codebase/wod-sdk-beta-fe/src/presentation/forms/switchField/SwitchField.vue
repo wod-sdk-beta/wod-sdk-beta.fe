@@ -30,6 +30,7 @@ import { cn, CoarseHitArea, Side as SideValue } from '../../../foundation/styles
 import { useId } from '../../../foundation/identifiers';
 import { useFormControl } from '../../../foundation/primitives';
 import SwitchInput from '../switchInput/SwitchInput.vue';
+import { useChoiceNames } from '../UseChoiceNames';
 
 /** Renders a switch, its label and an optional description in one clickable `<label>`; `side` picks the order. */
 /* `inheritAttrs: false` so `class` reaches the inner SwitchInput (React's `className`) rather
@@ -65,6 +66,16 @@ const inputId = computed(() => props.id ?? ctx?.id ?? generated);
 
 const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
 
+/* The control is named by the label text alone and described by the description; the wrapping `<label>` stays the click
+   target (see `useChoiceNames`). */
+const hasLabel = computed(() => (props.label !== undefined && props.label !== '' ? true : Boolean(slots.label)));
+const { labelId, descriptionId, ariaAttrs } = useChoiceNames({
+  attrs,
+  hasLabel: () => hasLabel.value,
+  hasDescription: () => hasDescription.value,
+  inheritedLabelledBy: () => ctx?.labelledBy,
+});
+
 /* No `defineEmits`: the consumer's `v-model` listeners must stay in `useAttrs()` to reach
    the inner `SwitchInput` — see the CheckboxField note. */
 const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
@@ -98,12 +109,17 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
 
 <template>
   <label :for="inputId" :class="wrapperClass">
-    <SwitchInput ref="inner" v-bind="{ ...switchProps, ...passthroughAttrs }" :id="inputId" :class="switchClass" />
+    <SwitchInput
+      ref="inner"
+      v-bind="{ ...switchProps, ...passthroughAttrs, ...ariaAttrs }"
+      :id="inputId"
+      :class="switchClass"
+    />
     <span class="flex flex-col gap-0.5 text-sm">
-      <span class="font-medium text-foreground">
+      <span :id="labelId" class="font-medium text-foreground">
         <slot name="label">{{ label }}</slot>
       </span>
-      <span v-if="hasDescription" class="text-muted-foreground">
+      <span v-if="hasDescription" :id="descriptionId" class="text-muted-foreground">
         <slot name="description">{{ description }}</slot>
       </span>
     </span>

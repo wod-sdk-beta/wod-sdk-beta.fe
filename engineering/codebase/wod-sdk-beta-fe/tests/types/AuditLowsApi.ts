@@ -4,6 +4,7 @@ import { ShareFailureCode, type ShareFailure } from '@src/foundation/share';
 import type { OrientationLockFailure, ScreenFailure } from '@src/foundation/screen';
 import type { FloatingCorner } from '@src/foundation/styles';
 import { SpeedDialGroupDirection } from '@src/presentation/actions';
+import type { TextInputProps } from '@src/presentation/forms/textInput';
 
 /* Compiled by vue-tsc: the F5 audit-lows API. Each `@ts-expect-error` marks an API the SDK dropped or renamed; an
    unused directive means the old API compiles again. The file grows phase by phase. */
@@ -55,7 +56,15 @@ const oldLeft = SpeedDialGroupDirection.Left;
 // @ts-expect-error SpeedDialGroupDirection.Right was renamed End
 const oldRight = SpeedDialGroupDirection.Right;
 
+// P11: a TextInput holds text; numbers go to NumberInput (FE3-07).
+const textValue: TextInputProps = { modelValue: 'text' };
+
+// @ts-expect-error TextInput's modelValue is a string; a number belongs to NumberInput
+const numberValue: TextInputProps = { modelValue: 3 };
+
 void [
+  textValue,
+  numberValue,
   corner,
   oldCorner,
   oldLeft,

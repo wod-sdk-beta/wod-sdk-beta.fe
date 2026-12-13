@@ -8,6 +8,7 @@ Public import: `import { ChoiceCard } from '@wod-sdk-beta/fe/presentation/forms'
 
 ## Contract
 
+- The control is named by its label text alone and described by its description: with a description, the input carries `aria-labelledby` (the label text element, after the surrounding `Field`'s label) and `aria-describedby` (the description id, then the caller's, then the surrounding `Field`'s). The wrapping `<label>` stays the click target, so a click on the description still toggles the control. A caller `aria-label` or `aria-labelledby` keeps the name; without a description nothing is added. Query the control by its label alone.
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -43,4 +44,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Names and descriptions: [ChoiceNames.dom.test.ts](../../../../tests/unit/presentation/forms/ChoiceNames.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

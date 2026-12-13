@@ -40,6 +40,7 @@ import { useId } from '../../../foundation/identifiers';
 import { FormControlProvider, useFormControl } from '../../../foundation/primitives';
 import { useRadioGroup } from '../radioGroup/RadioGroupContext';
 import RadioInput from '../radioInput/RadioInput.vue';
+import { useChoiceNames } from '../UseChoiceNames';
 
 /** Renders a radio as a whole clickable card carrying a title, description and optional icon. */
 /* `inheritAttrs: false` so `class` folds into the card's own `cn()` call — plain fallthrough
@@ -92,6 +93,16 @@ function onGroupChange(): void {
 
 const hasIcon = computed(() => Boolean(props.icon) || Boolean(slots.icon));
 const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
+
+/* The control is named by the label text alone and described by the description; the wrapping `<label>` stays the click
+   target (see `useChoiceNames`). */
+const hasLabel = computed(() => (props.label !== undefined && props.label !== '' ? true : Boolean(slots.label)));
+const { labelId, descriptionId, ariaAttrs } = useChoiceNames({
+  attrs,
+  hasLabel: () => hasLabel.value,
+  hasDescription: () => hasDescription.value,
+  inheritedLabelledBy: () => (group ? undefined : ctx?.labelledBy),
+});
 
 /* No `defineEmits`: the consumer's `v-model` listeners must stay in `useAttrs()` to reach
    the inner `RadioInput` — see the CheckboxField note. */
@@ -146,7 +157,7 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     >
       <RadioInput
         ref="inner"
-        v-bind="{ ...radioProps, ...passthroughAttrs }"
+        v-bind="{ ...radioProps, ...passthroughAttrs, ...ariaAttrs }"
         :id="inputId"
         :name="groupName"
         :model-value="groupChecked"
@@ -157,7 +168,7 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
     <RadioInput
       v-else
       ref="inner"
-      v-bind="{ ...radioProps, ...passthroughAttrs }"
+      v-bind="{ ...radioProps, ...passthroughAttrs, ...ariaAttrs }"
       :id="inputId"
       class="absolute right-3 top-3"
     />
@@ -166,10 +177,10 @@ defineExpose({ el: computed(() => inner.value?.el ?? null) });
         <slot name="icon">{{ icon }}</slot>
       </span>
       <div class="min-w-0 flex-1">
-        <div class="font-medium text-foreground">
+        <div :id="labelId" class="font-medium text-foreground">
           <slot name="label">{{ label }}</slot>
         </div>
-        <div v-if="hasDescription" class="mt-0.5 text-muted-foreground">
+        <div v-if="hasDescription" :id="descriptionId" class="mt-0.5 text-muted-foreground">
           <slot name="description">{{ description }}</slot>
         </div>
       </div>

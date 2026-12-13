@@ -8,6 +8,7 @@ Public import: `import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 ## Contract
 
+- The value is text: `modelValue` and `defaultValue` are `string` and `update:modelValue` carries the typed text unchanged. Bind a number to `NumberInput`, or convert at the boundary. `tests/types/AuditLowsApi.ts` fails to compile on a number `modelValue`.
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
@@ -34,8 +35,8 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `state`        | `InputState`       | no       | —           | The validity surface.                                                                         |
 | `border`       | `InputBorder`      | no       | —           | The border weight.                                                                            |
 | `ring`         | `InputRing`        | no       | —           | The focus-ring weight.                                                                        |
-| `modelValue`   | `string \| number` | no       | —           | The value, controlled. The `v-model` binding target.                                          |
-| `defaultValue` | `string \| number` | no       | —           | The initial value when uncontrolled.                                                          |
+| `modelValue`   | `string`           | no       | —           | The value, controlled. The `v-model` binding target.                                          |
+| `defaultValue` | `string`           | no       | —           | The initial value when uncontrolled.                                                          |
 | `id`           | `string`           | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.                        |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
 | `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |

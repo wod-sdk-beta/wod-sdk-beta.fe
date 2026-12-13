@@ -1,6 +1,6 @@
 # PinInput
 
-Renders a row of single-character PIN cells with auto-advance, paste-spread and backspace-to-previous.
+Renders a row of single-character PIN cells with auto-advance, paste-spread, autofill-spread and backspace-to-previous.
 
 Source: [PinInput.vue](PinInput.vue).
 
@@ -8,6 +8,7 @@ Public import: `import { PinInput } from '@wod-sdk-beta/fe/presentation/forms';`
 
 ## Contract
 
+- A cell holds one character, so a longer value in a cell is a one-time code an autofill inserted: it spreads over the cells from the first like a paste (characters the `type` rejects are dropped, extra ones cut at `length`) and `update:modelValue` / `complete` fire. With `isDisabled` or `isReadOnly` the cell goes back to the model's character.
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
 
@@ -36,6 +37,8 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `size`         | `Size`         | no       | `SizeValue.Md`         | The cell visual size. Default `md`.                                                                 |
 | `isMasked`     | `boolean`      | no       | `undefined`            | The masked mode — renders each cell as `*` (good for verification codes).                           |
 | `isDisabled`   | `boolean`      | no       | `undefined`            | The disabled state. Falls back to the surrounding form control's `isDisabled`.                      |
+| `isReadOnly`   | `boolean`      | no       | `undefined`            | Keeps the value but blocks changes: every cell is `readonly` and an input is refused. A set prop wins over the surrounding form control's `isReadOnly`. |
+| `isRequired`   | `boolean`      | no       | `undefined`            | Marks the first cell `aria-required`. A set prop wins over the surrounding form control's `isRequired`. |
 
 ## Emits
 
@@ -58,6 +61,7 @@ None declared.
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Focused test references: [Forms.contract.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.contract.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Autofill, `isReadOnly` and `isRequired`: [PinInputAutofill.dom.test.ts](../../../../tests/unit/presentation/forms/PinInputAutofill.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees

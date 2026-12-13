@@ -36,7 +36,7 @@ Validation is form-wide (cross-field rules keep working), but a field shows its 
 - Changed: a write reached the path (`field.value`, `setValue`, array operations on its array). It displays only under `validateOn: 'change'`; `'blur'` and `'submit'` wait for blur or submit, so typing never shows an error mid-edit.
 - Submit attempts (`handleSubmit`, auto-submit, `validate()` without scope) show every error. `reset()` clears all marks.
 - Server errors (`setFieldErrors`, mapped submit failures) always display, whatever the marks, until the field changes.
-- `state.isValid` stays form-wide: hidden client errors still make it false. `validateOnMount` seeds `isValid` and surfaces no field error until interaction.
+- `state.isValid` stays form-wide: hidden client errors still make it false. `validateOnMount` seeds `isValid` and surfaces no field error until interaction. Both engines seed it in the turn of the mount: the tanstack adapter runs the facade's whole-form pass (touching no field) ahead of TanStack's own timer-scheduled pass, which then takes over (`tests/unit/formsEngine/ErrorDisplay.dom.test.ts`, run under both engines).
 
 ## Discriminated array rows
 

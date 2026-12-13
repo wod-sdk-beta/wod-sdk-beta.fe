@@ -10,7 +10,8 @@ Public import: `import { AppShellMain } from '@wod-sdk-beta/fe/presentation/layo
 
 - In a `region` shell the element is the one scroll container and carries `ScrollRegionAttribute`
   (`data-scroll-region`), so `createAppRouter` restores its offset on back/forward, resets it on a navigation to
-  another path and keeps it when only the query or hash changes, as it does the window's.
+  another path and keeps it when only the query or hash changes, as it does the window's. A hash scrolls to the element
+  whose `id` equals the decoded fragment; a hash that names no element is ignored, never read as a selector.
 - `hasAutoHideScrollbar` opts the region in to the `scrollbar-auto-hide` styles and marks it with `data-scrolling` while it scrolls; by default the themed scrollbar stays visible.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.

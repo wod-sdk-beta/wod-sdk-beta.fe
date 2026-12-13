@@ -34,6 +34,15 @@ function isSamePage(to: RouteLocationNormalized, from: RouteLocationNormalized):
   return from.matched.length > 0 && to.path === from.path;
 }
 
+/**
+ * The element whose id equals the fragment, or `null` for no fragment or no such element. vue-router has already
+ * decoded `to.hash` once, so it is matched as it is: decoding it again would miss an id holding a `%` (`#100%25` is
+ * the id `100%`). The hash is never used as a CSS selector: a fragment such as `#token=abc%2B…` is not one.
+ */
+function findHashTarget(hash: string): HTMLElement | null {
+  return hash.length < 2 ? null : document.getElementById(hash.slice(1));
+}
+
 function scrollRegion(region: HTMLElement, offset: ScrollOffset): void {
   if (typeof region.scrollTo === 'function') region.scrollTo({ ...offset, behavior: 'instant' });
   else {
@@ -43,12 +52,13 @@ function scrollRegion(region: HTMLElement, offset: ScrollOffset): void {
 }
 
 /**
- * Builds the router's scroll policy. The window restores its saved position on back/forward, honours a hash
- * target, and returns to the top when the path changes. Every element marked with `ScrollRegionAttribute` (the main
- * region of a `region` AppShell) follows the same policy: its offset is saved when a history entry is left, restored
- * when back/forward revisits the entry, and reset to the top on a navigation to another path. A navigation that keeps
- * the path — only the query or hash changes, as a page writing its filters or scroll offset to the address does —
- * leaves every offset where it is, and scrolls only to a newly named hash target.
+ * Builds the router's scroll policy. The window restores its saved position on back/forward, scrolls to the element
+ * whose id equals the router's decoded hash (a hash naming no element is ignored, never read as a selector), and
+ * returns to the top when the path changes. Every element marked with `ScrollRegionAttribute` (the main region of a
+ * `region` AppShell) follows the same policy: its offset is saved when a history entry is left, restored when
+ * back/forward revisits the entry, and reset to the top on a navigation to another path. A navigation that keeps the
+ * path — only the query or hash changes, as a page writing its filters or scroll offset to the address does — leaves
+ * every offset where it is, and scrolls only to a newly named hash target.
  */
 export function createScrollRestoration(): ScrollRestoration {
   const offsets = new Map<string, ReadonlyArray<ScrollOffset>>();
@@ -74,23 +84,22 @@ export function createScrollRestoration(): ScrollRestoration {
     const restoring = isRestoring;
     isRestoring = false;
     const regions = findScrollRegions();
+    const target = findHashTarget(to.hash);
     if (!restoring && isSamePage(to, from)) {
       if (!to.hash || to.hash === from.hash) return false;
-      const target = document.getElementById(decodeURIComponent(to.hash.slice(1)));
       if (target && regions.some((region) => region.contains(target))) target.scrollIntoView({ block: 'start' });
-      return { el: to.hash };
+      return target ? { el: target } : false;
     }
     if (regions.length > 0) {
       const run = ++generation;
       const saved = restoring ? offsets.get(`${current}|${to.fullPath}`) : undefined;
       regions.forEach((region, index) => settle(region, saved?.[index] ?? Origin, run, saved ? RetryFrames : 0));
-      if (!restoring && to.hash) {
-        const target = document.getElementById(decodeURIComponent(to.hash.slice(1)));
-        if (target && regions.some((region) => region.contains(target))) target.scrollIntoView({ block: 'start' });
+      if (!restoring && target && regions.some((region) => region.contains(target))) {
+        target.scrollIntoView({ block: 'start' });
       }
     }
     if (savedPosition) return savedPosition;
-    if (to.hash) return { el: to.hash };
+    if (target) return { el: target };
     return Origin;
   };
 

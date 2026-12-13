@@ -7,6 +7,18 @@ the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; 
 continues the same `0.0.y` sequence from `0.0.89`. React is parked and has a different public API; importing the Vue
 package is not a symbol-for-symbol package swap.
 
+## Next release — router: scroll to a fragment (F5 follow-up)
+
+Measured against `0.0.118`. The scroll policy of `createAppRouter` (`scrollRestoration`, on by default) no longer hands
+the hash to vue-router as a CSS selector. No product needs a change.
+
+Breaks:
+
+| Was (`0.0.118`) | Now |
+| --- | --- |
+| A navigation to a fragment that is not a valid selector (`#token=abc%2B…` in an email link) made vue-router log `The selector "…" is invalid`, and a fragment with a malformed `%` escape (`#100%`) made the policy throw while it decoded it | The policy looks up `document.getElementById(fragment)` on the hash vue-router has already decoded (`#caf%C3%A9` is `id="café"`, `#100%25` is `id="100%"`; it decodes nothing a second time) and hands vue-router that element (`{ el: element }`), never a selector string: no warning, no throw. A class or attribute selector in the fragment never matched an element either (vue-router read a `#…` selector as an id), so nothing that scrolled before stops |
+| A navigation to another path whose fragment names no element left the window where the previous page had it (vue-router found nothing to scroll to) | A fragment that names no element, or a malformed one, is ignored: the navigation falls back to the saved position on back/forward and to the top otherwise. On the same page a new fragment that names no element keeps every offset where it is |
+
 ## Next release — audit fixes: lows and pruning (F5)
 
 Measured against `0.0.111`. No product, no app and no script imported the removed subpaths or the removed single

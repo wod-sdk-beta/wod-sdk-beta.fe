@@ -69,6 +69,7 @@ export interface CreateAppRouterOptions {
    * Whether to restore scroll position across navigations. Default `true`. Covers the window and every
    * `ScrollRegionAttribute` element, such as the main region of a `region` AppShell: back/forward restores
    * their offsets, a navigation to another path returns them to the top, and a query- or hash-only change keeps them.
+   * A hash scrolls to the element whose `id` equals the decoded fragment; a hash that names none is ignored.
    */
   readonly scrollRestoration?: boolean;
 

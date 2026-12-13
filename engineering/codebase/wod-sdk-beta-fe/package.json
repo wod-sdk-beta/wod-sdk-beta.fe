@@ -1,6 +1,6 @@
 {
   "name": "@wod-sdk-beta/fe",
-  "version": "0.0.103",
+  "version": "0.0.104",
   "description": "Beta-forever Vue 3 fe sdk for the WoD ecosystem — components, application adapters and browser capabilities.",
   "license": "MIT",
   "repository": {

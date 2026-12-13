@@ -16,7 +16,9 @@ The owner lease is the only writer: `bridge.attach()` returns the `AuthBridgeOwn
 session. `AuthProvider` attaches itself; an app without a provider calls `attach()` once and publishes through the
 owner. A newer `attach()` replaces the previous owner, whose publish and detach then do nothing.
 Unmounting a provider settles unresolved authentication guards as false and removes its authenticated snapshot.
-`isAuthenticated(signal)` lets an abandoned navigation cancel its own wait without changing the app session.
+`isAuthenticated(signal)` lets an abandoned navigation cancel its own wait without changing the app session: the
+router's `requireAuth(bridge)` passes the bridge as its gate and hands it each navigation's signal, so a superseded
+navigation ends its wait (answered `false`, which the router's guard engine does not read as signed out).
 
 Strategies receive cancellation signals. Superseded provider work resolves a cancelled Result even when the
 strategy ignores its signal. Actual remote side effects cannot be undone by cancelling the local wait.
@@ -67,7 +69,9 @@ bridge.subscribeExpired(signInRedirect(router)); // /sign-in?returnUrl=…, hash
 
 `signInRedirect(router, signInPath = '/sign-in')` reads the router's own location (`fullPath`: path, search and hash)
 instead of the listener's `returnUrl`, so a base path and memory history stay correct, and does nothing while the
-router is on the sign-in page. `requireAuth` builds its redirect the same way (`buildSignInLocation`). Both use the
+router is on the sign-in page. `requireAuth(gate, signInPath)` builds its redirect the same way
+(`buildSignInLocation`); the router runs it, like every guard, before each navigation that matches its route or a
+child, so a layout guard sees a sign-out on the next link. Both use the
 router's `returnUrl` parameter, read back by `resolveReturnUrl` and `useReturnUrl` under the same
 `ReturnUrlExtensions.isLocal` rule as the strategies.
 

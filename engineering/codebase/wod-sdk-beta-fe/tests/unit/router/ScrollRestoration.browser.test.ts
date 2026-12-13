@@ -32,7 +32,7 @@ async function mountShell(scroll: 'region' | 'document') {
       { path: '/a', component: Tall('A') },
       { path: '/b', component: Tall('B') },
     ],
-    { history: 'memory', routePersistence: false },
+    { history: 'memory' },
   );
   await router.push('/a');
   await router.isReady();

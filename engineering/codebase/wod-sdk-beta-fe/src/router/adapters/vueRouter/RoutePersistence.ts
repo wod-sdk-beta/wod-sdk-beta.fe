@@ -2,37 +2,30 @@ import type { Router } from 'vue-router';
 
 import { ReturnUrlExtensions } from '../../../foundation/http';
 
-/** The default localStorage key the last visited route is stored under. */
-const DefaultStorageKey = 'app:lastRoute';
-
 /** Defines options for `installRoutePersistence`. */
 export interface RoutePersistenceOptions {
-  /** The localStorage key the current route is stored under. */
-  readonly storageKey?: string;
-
-  /** Whether to redirect to the saved route on the first navigation when the app opened at its root. */
-  readonly restore?: boolean;
+  /** The localStorage key, unique to the app on its origin — `'{app}:route'`. */
+  readonly storageKey: string;
 }
 
 /**
- * Persists the current route to localStorage on each navigation and, when `restore` is set, sends
- * the first navigation back to the saved route if the app opened at its root. Returns the unregister
- * function.
+ * Saves the path (never its query or hash) after each navigation, and sends a first navigation that lands on `/`
+ * back to the saved path. Returns the unregister function. No-op without a `window`.
  *
  * The restore is a `beforeEach` REDIRECT — it lands before the root route ever renders, so there is
- * no flash of the wrong page and no history entry to replace.
+ * no flash of the wrong page and no history entry to replace. It is a new navigation, so the restored route
+ * meets its guards.
  *
- * No-op without a `window` (SSR), and every storage touch is wrapped: `localStorage` throws in
- * private mode and at quota.
+ * Every storage touch is wrapped: `localStorage` throws in private mode and at quota.
  */
-export function installRoutePersistence(router: Router, options: RoutePersistenceOptions = {}): () => void {
+export function installRoutePersistence(router: Router, options: RoutePersistenceOptions): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  const { storageKey = DefaultStorageKey, restore = false } = options;
+  const { storageKey } = options;
 
   // Restore fires at most once, on the first navigation — a later return to `/` is a deliberate
   // navigation and must not be hijacked.
-  let didRestore = !restore;
+  let didRestore = false;
   const unregisterRestore = router.beforeEach((to) => {
     if (didRestore) return true;
     didRestore = true;
@@ -48,13 +41,23 @@ export function installRoutePersistence(router: Router, options: RoutePersistenc
 
   const unregisterPersist = router.afterEach((to, _from, failure) => {
     if (failure) return;
-    writeRoute(storageKey, to.fullPath);
+    writeRoute(storageKey, to.path);
   });
 
   return () => {
     unregisterRestore();
     unregisterPersist();
   };
+}
+
+/** Removes the saved path — call it on sign-out and on `bridge.subscribeExpired`. */
+export function clearPersistedRoute(storageKey: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(storageKey);
+  } catch {
+    // Storage unavailable — there is nothing saved to clear.
+  }
 }
 
 /** Reads the saved route from localStorage, tolerating storage being unavailable. */

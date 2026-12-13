@@ -4,7 +4,7 @@ Source: [ReturnUrlExtensions.ts](ReturnUrlExtensions.ts).
 
 One same-origin rule for every place a page is remembered across a sign-in: `createBffStrategy`,
 `createRedirectStrategy`, the BFF end-session check, the bridge's expiry location, and the router's `resolveReturnUrl`,
-`useReturnUrl` and route restore (`installRoutePersistence`). A return URL is `path + search + hash`, passed whole;
+`useReturnUrl` and route restore (`installRoutePersistence`, opt-in). A return URL is `path + search + hash`, passed whole;
 the router carries it in one `returnUrl` query parameter (`buildSignInLocation`, `requireAuth`, `signInRedirect`).
 
 ## API
@@ -23,4 +23,6 @@ Callers validate with `isLocal` before they navigate or encode a return URL, inc
 [ReturnUrlExtensions.test.ts](../../../tests/unit/foundation/http/ReturnUrlExtensions.test.ts) covers accepted and
 rejected targets and the location read. The strategies' use is covered by `Strategies.test.ts` and `BffStrategy.test.ts`
 under `tests/unit/auth`; the router's by [ReturnUrl.dom.test.ts](../../../tests/unit/router/ReturnUrl.dom.test.ts)
-(`buildSignInLocation`, `signInRedirect`, `resolveReturnUrl`, `useReturnUrl`, `requireAuth`).
+(`buildSignInLocation`, `signInRedirect`, `resolveReturnUrl`, `useReturnUrl`, `requireAuth`) and the route restore by
+[RoutePersistence.dom.test.ts](../../../tests/unit/router/RoutePersistence.dom.test.ts) (a tampered saved path is
+refused, a restored path meets its guards).

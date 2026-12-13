@@ -4,7 +4,6 @@ import {
   createRouter,
   createWebHashHistory,
   createWebHistory,
-  type RouteLocationNormalized,
   type RouteRecordRaw,
   type Router,
   type RouterHistory as VueRouterHistory,
@@ -16,6 +15,7 @@ import { toAsyncComponent } from './LazyRoute';
 import NotFound from './notFound/NotFound.vue';
 import { installPageViewTracker, type PageView } from './PageViewTracker';
 import type { AppRoute, RouteConfig, RouteGuard } from './RouteConfig';
+import { installRouteGuards, RouteGuardsMeta, type CompiledGuards } from './RouteGuards';
 import { installRoutePersistence, type RoutePersistenceOptions } from './RoutePersistence';
 import { installRouteNavigating } from './hooks/UseRouteNavigating';
 import { createScrollRestoration } from './ScrollRestoration';
@@ -25,6 +25,13 @@ import { createScrollRestoration } from './ScrollRestoration';
  * using a param with a custom regexp"), so a `*` authored in a `RouteConfig` is rewritten to it.
  */
 const CatchAllPath = '/:pathMatch(.*)*';
+
+/**
+ * Stands in for the component of a guarded redirect route that has none. vue-router never matches a record with no
+ * component, name or native `redirect`, and the guards' redirect is folded into the record's meta, so without a
+ * component the route would fall through to the catch-all and its guards would never run.
+ */
+const RedirectPlaceholder: Component = { name: 'RouteRedirect', render: () => null };
 
 /**
  * Defines the history strategy the router uses.
@@ -74,8 +81,8 @@ export interface CreateAppRouterOptions {
   /** Emits a page-view on each navigation — an analytics sink; when set, installs a page-view tracker. */
   readonly onPageView?: (view: PageView) => void;
 
-  /** Route persistence settings, or `false` to install none. Default: installed (persist on, restore off). */
-  readonly routePersistence?: RoutePersistenceOptions | false;
+  /** Reopens the app at its last path when it starts at `/`. Off unless set. */
+  readonly routePersistence?: RoutePersistenceOptions;
 }
 
 /** Normalizes a route's `guard` (one or a chain) into an array. */
@@ -84,47 +91,30 @@ function toGuards(guard: AppRoute['guard']): ReadonlyArray<RouteGuard> {
   return ([] as RouteGuard[]).concat(guard);
 }
 
-/**
- * Compiles a route's guards into vue-router's `beforeEnter`.
- *
- * `redirect` is folded in only when the route ALSO has guards: vue-router resolves a record's native
- * `redirect` during matching, before any guard runs, which would invert the intended order — guards
- * first, then the redirect. With no guards the native field is used and this returns `undefined`.
- */
-function toBeforeEnter(guards: ReadonlyArray<RouteGuard>, redirectTo: AppRoute['redirect']) {
-  if (!guards.length) return undefined;
-
-  // Two parameters on purpose — vue-router reads `guard.length` to decide whether the guard uses the
-  // legacy `next` callback or returns its verdict. A third parameter would silently hang navigation.
-  return async (to: RouteLocationNormalized, from: RouteLocationNormalized) => {
-    for (const guard of guards) {
-      const result = await guard({ to, from, params: to.params });
-      if (result !== true) return result.redirect;
-    }
-    return redirectTo ?? true;
-  };
-}
-
 /** Maps one `AppRoute` (our model) to a vue-router `RouteRecordRaw`. */
 function toRouteRecord(route: AppRoute, isRoot: boolean): RouteRecordRaw {
   const { path, index, component, layout, lazy, redirect, guard, handle, errorComponent, children, id } = route;
 
   const guards = toGuards(guard);
-  const beforeEnter = toBeforeEnter(guards, redirect);
 
   const record: Record<string, unknown> = { path: toPath(path, index, isRoot) };
 
   if (id !== undefined) record.name = id;
-  if (beforeEnter) record.beforeEnter = beforeEnter;
-  else if (redirect !== undefined) record.redirect = redirect;
+  // `redirect` is folded into the compiled guards only when the route ALSO has guards: vue-router resolves a
+  // record's native `redirect` during matching, before any guard runs, which would invert the intended order —
+  // guards first, then the redirect. With no guards the native field is used.
+  if (guards.length === 0 && redirect !== undefined) record.redirect = redirect;
 
   if (lazy) record.component = toAsyncComponent(lazy);
   else if (component ?? layout) record.component = component ?? layout;
+  else if (guards.length > 0 && redirect !== undefined && !children) record.component = RedirectPlaceholder;
 
   // `handle` becomes the record's native `meta`, so `route.meta.title` reads it with no helper.
   // `errorComponent` rides along there too — `AppErrorBoundary` looks it up off the deepest match.
-  const meta = { ...handle, ...(errorComponent ? { errorComponent } : {}) };
-  if (Object.keys(meta).length > 0) record.meta = meta;
+  // The guards ride under a symbol key, which `installRouteGuards` reads off each matched record.
+  const meta: Record<string | symbol, unknown> = { ...handle, ...(errorComponent ? { errorComponent } : {}) };
+  if (guards.length > 0) meta[RouteGuardsMeta] = { guards, redirect } satisfies CompiledGuards;
+  if (Reflect.ownKeys(meta).length > 0) record.meta = meta;
 
   if (children) record.children = children.map((child) => toRouteRecord(child, false));
 
@@ -154,7 +144,7 @@ function toHistory(options: CreateAppRouterOptions): VueRouterHistory {
 
 /**
  * Builds the app's router from a declarative `RouteConfig`. The app declares its routes; this wrapper
- * owns the vue-router machinery — scroll behavior, the catch-all, and the root-mounted behaviors
+ * owns the vue-router machinery — scroll behavior, the catch-all, the route guards, and the root-mounted behaviors
  * (title · meta tags · route persistence · page views). vue-router installs as a plugin and has no
  * root element, so those behaviors are router hooks registered here; each is separately exported as
  * an `install*` function.
@@ -177,6 +167,8 @@ export function createAppRouter(config: RouteConfig, options: CreateAppRouterOpt
     routes,
     scrollBehavior: scroll?.scrollBehavior,
   });
+  // First, before every other hook, so a restored route still meets its guards.
+  installRouteGuards(router);
   scroll?.install(router);
 
   // Eager, so the FIRST navigation is already observable by `<NavigationProgress mode="auto">` —
@@ -185,7 +177,7 @@ export function createAppRouter(config: RouteConfig, options: CreateAppRouterOpt
 
   installDocumentTitle(router, { suffix: options.titleSuffix });
   installDocumentMeta(router);
-  if (options.routePersistence !== false) installRoutePersistence(router, options.routePersistence ?? {});
+  if (options.routePersistence) installRoutePersistence(router, options.routePersistence);
   if (options.onPageView) installPageViewTracker(router, { onPageView: options.onPageView });
 
   return router;

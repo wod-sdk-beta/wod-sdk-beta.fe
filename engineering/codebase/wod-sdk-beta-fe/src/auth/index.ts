@@ -4,7 +4,7 @@
 // setUser actions, generic `TUser` typing. `createAuthBridge({ getIdentity })` is the app-owned hub for the
 // non-Vue seams — the provider (or an app's own `bridge.attach()`) is its one writer; feed `bridge.scope` and
 // `bridge.onUnauthorized` to `createApiClient` so a 401 flips the session, and
-// `bridge.isAuthenticated` to the router's `requireAuth(...)` guard so protected routes await the
+// the bridge itself to the router's `requireAuth(bridge)` guard so protected routes await the
 // resolve before redirecting. A signed-in session's first 401 (or `bridge.expire()`) expires it once:
 // anonymous, scope invalidated, then `bridge.subscribeExpired` listeners route to sign-in.
 // Strategies cover the four evidenced product shapes: cookie
@@ -22,8 +22,8 @@
 //     Read them off the object; destructuring snapshots.
 //   - The me-resolve runs from `onMounted`, so it never fires under SSR — the Vue equivalent of
 //     React's mount effect, and the reason no browser-global guard is needed here.
-//   - `bridge.isAuthenticated` still names the router's `requireAuth(...)`, which lands with
-//     `/router` in v0.2. The bridge itself is framework-free and wired today.
+//   - The router's `requireAuth(bridge)` takes the bridge itself as its gate (`isAuthenticated(signal)`).
+//     The bridge is framework-free.
 
 // Session model + provider
 export {

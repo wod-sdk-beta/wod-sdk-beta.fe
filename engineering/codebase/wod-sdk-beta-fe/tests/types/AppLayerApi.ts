@@ -10,10 +10,14 @@ import type { AppError } from '@src/foundation/results';
 import * as router from '@src/router';
 import {
   buildSignInLocation,
+  clearPersistedRoute,
+  createAppRouter,
   requireAuth,
   resolveReturnUrl,
   signInRedirect,
   useReturnUrl,
+  type AuthGate,
+  type GuardContext,
   type ReturnUrlSource,
 } from '@src/router';
 
@@ -67,7 +71,7 @@ const source: ReturnUrlSource = new URLSearchParams({ returnUrl: '/a#b' });
 const signInLocation: string = buildSignInLocation('/sign-in', '/a?b=1#c');
 const returnUrl: string = resolveReturnUrl(source, '/');
 const returnUrlRef: ReturnType<typeof useReturnUrl> = useReturnUrl('/');
-const guard = requireAuth(() => true, '/sign-in');
+const guard = requireAuth(bridge, '/sign-in');
 const redirect: () => void = signInRedirect({} as Parameters<typeof signInRedirect>[0], '/sign-in');
 
 // @ts-expect-error `useReturnTo` is `useReturnUrl`
@@ -80,3 +84,23 @@ void router.buildReturnTo;
 void router.resolveReturnTo;
 
 void [signInLocation, returnUrl, returnUrlRef, guard, redirect];
+
+// One guard engine: `requireAuth` takes a gate the bridge fits, and every guard gets the navigation's signal.
+// @ts-expect-error `requireAuth` takes a gate (`{ isAuthenticated(signal) }`), not a callback: pass the bridge
+requireAuth(() => true);
+
+const gate: AuthGate = { isAuthenticated: (signal: AbortSignal) => !signal.aborted };
+const gated = requireAuth(gate);
+const signal: GuardContext['signal'] = new AbortController().signal;
+
+// Route persistence is off unless `{ storageKey }` is set; `false` and `restore` are gone.
+// @ts-expect-error `routePersistence: false` is gone: off is the default
+createAppRouter([], { routePersistence: false });
+
+// @ts-expect-error `restore` is gone: a saved path is always restored, and the storage key is required
+createAppRouter([], { routePersistence: { restore: true } });
+
+const persisted = createAppRouter([], { routePersistence: { storageKey: 'app:route' } });
+clearPersistedRoute('app:route');
+
+void [gated, signal, persisted];

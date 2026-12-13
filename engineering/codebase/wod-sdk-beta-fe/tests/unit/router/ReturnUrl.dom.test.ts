@@ -130,7 +130,9 @@ describe('useReturnUrl', () => {
 
 describe('requireAuth', () => {
   it('sends the anonymous to /sign-in by default', async () => {
-    const router = memoryRouter([{ path: '/private', component: Page, guard: requireAuth(() => false) }]);
+    const router = memoryRouter([
+      { path: '/private', component: Page, guard: requireAuth({ isAuthenticated: () => false }) },
+    ]);
     await router.push('/private?x=1#top');
 
     expect(router.currentRoute.value.path).toBe('/sign-in');
@@ -140,7 +142,7 @@ describe('requireAuth', () => {
   it('sends the anonymous to the sign-in path it is given', async () => {
     const router = memoryRouter([
       { path: '/enter', component: Page },
-      { path: '/private', component: Page, guard: requireAuth(() => false, '/enter') },
+      { path: '/private', component: Page, guard: requireAuth({ isAuthenticated: () => false }, '/enter') },
     ]);
     await router.push('/private');
 
@@ -149,7 +151,9 @@ describe('requireAuth', () => {
   });
 
   it('lets a signed-in session through', async () => {
-    const router = memoryRouter([{ path: '/private', component: Page, guard: requireAuth(() => true) }]);
+    const router = memoryRouter([
+      { path: '/private', component: Page, guard: requireAuth({ isAuthenticated: () => true }) },
+    ]);
     await router.push('/private');
 
     expect(router.currentRoute.value.path).toBe('/private');

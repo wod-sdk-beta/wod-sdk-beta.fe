@@ -31,13 +31,7 @@ export type RouteHandleResolver<TValue> = (route: RouteLocationNormalized) => TV
 /** Defines the outcome of a route guard — `true` to allow activation, or a location to redirect to. */
 export type GuardDecision = true | { readonly redirect: RouteLocationRaw };
 
-/**
- * Defines the context a route guard receives.
- *
- * React's guards ran inside a react-router loader and read a `Request`; vue-router guards run as
- * `beforeEnter` and receive the two normalized locations instead. `params` is `to.params`, kept
- * under React's name because guards read it constantly.
- */
+/** Defines the context a route guard receives. */
 export interface GuardContext {
   /** The location being navigated to. */
   readonly to: RouteLocationNormalized;
@@ -47,9 +41,12 @@ export interface GuardContext {
 
   /** The matched path params — the same object as `to.params`. */
   readonly params: RouteParamsGeneric;
+
+  /** Aborted when a newer navigation supersedes this one — pass it to every wait. */
+  readonly signal: AbortSignal;
 }
 
-/** Defines a route guard — runs before the route activates; returns allow (`true`) or a redirect. */
+/** Defines a route guard — runs before a navigation to its route or a child; returns allow (`true`) or a redirect. */
 export type RouteGuard = (context: GuardContext) => GuardDecision | Promise<GuardDecision>;
 
 /**
@@ -78,7 +75,7 @@ export type LazyRoute = () => Promise<{ default: Component } | { Component: Comp
 
 /**
  * Defines the declarative route unit an app authors — a curated subset of vue-router's
- * `RouteRecordRaw`. `createAppRouter` compiles it: guards become `beforeEnter`, `handle` becomes
+ * `RouteRecordRaw`. `createAppRouter` compiles it: guards run from one `beforeEach`, `handle` becomes
  * `meta`, `id` becomes `name`, and the `*` catch-all is appended for you.
  */
 export interface AppRoute {
@@ -97,10 +94,16 @@ export interface AppRoute {
   /** A code-split module for this route — preferred for pages. */
   readonly lazy?: LazyRoute;
 
-  /** Redirect this route to another location. Combined with `guard`, the guards run first (React's ordering). */
+  /**
+   * Redirect this route to another location. Combined with `guard`, the guards run first, and the redirect runs only
+   * while this route is the deepest match: a parent with children does not redirect its own children.
+   */
   readonly redirect?: RouteLocationRaw;
 
-  /** A guard (or chain) run before activation — compiles to the record's `beforeEnter`. */
+  /**
+   * A guard (or chain) that runs before every navigation that matches this route or a child — param, query and hash
+   * changes included — parent guards first. The first redirect wins.
+   */
   readonly guard?: RouteGuard | ReadonlyArray<RouteGuard>;
 
   /** Per-route metadata (crumb / title / meta / app keys) — compiles to the record's `meta`. */

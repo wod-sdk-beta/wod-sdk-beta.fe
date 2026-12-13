@@ -11,8 +11,9 @@
 // installs all of them from the same options React's `AppRoot` took, so an app that only calls
 // `createAppRouter` sees no difference. `RouteAnnouncer` stayed a component: it owns a live region.
 //
-// Guards replace loaders: a route's `guard` chain compiles to the record's `beforeEnter`, and its
-// `handle` compiles to the record's native `meta` — `route.meta.title` reads it with no helper, and
+// Guards replace loaders: a route's `guard` chain compiles onto the record, and one `beforeEach` runs every matched
+// record's guards on every navigation, parent first — a param change or a move between a layout's children included.
+// Its `handle` compiles to the record's native `meta` — `route.meta.title` reads it with no helper, and
 // there is no `useMatches()` to reach for.
 //
 // `vue-router` is an OPTIONAL peer — this subpath carries it so every other entry stays
@@ -37,7 +38,7 @@ export type {
 // hooks `createAppRouter` installs, each returning its own unregister function.
 export { installDocumentTitle, type DocumentTitleOptions } from './DocumentTitle';
 export { installDocumentMeta } from './DocumentMeta';
-export { installRoutePersistence, type RoutePersistenceOptions } from './RoutePersistence';
+export { installRoutePersistence, clearPersistedRoute, type RoutePersistenceOptions } from './RoutePersistence';
 export { installPageViewTracker, type PageView, type PageViewTrackerOptions } from './PageViewTracker';
 
 // Components
@@ -73,6 +74,7 @@ export {
   resolveReturnUrl,
   useReturnUrl,
   signInRedirect,
+  type AuthGate,
   type ReturnUrlSource,
 } from './Guards';
 

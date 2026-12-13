@@ -84,9 +84,9 @@ async function mountApp(
   const router = createAppRouter(
     [
       { path: '/sign-in', component: Page },
-      { path: '/servers', component: Page, guard: requireAuth(bridge.isAuthenticated) },
+      { path: '/servers', component: Page, guard: requireAuth(bridge) },
     ],
-    { history: RouterHistoryMode.Memory, routePersistence: false, scrollRestoration: false },
+    { history: RouterHistoryMode.Memory, scrollRestoration: false },
   );
   const expired = vi.fn();
   // The app's whole expiry wiring: one neutral notice and one sign-in redirect.

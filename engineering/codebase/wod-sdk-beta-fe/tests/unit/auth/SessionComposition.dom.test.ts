@@ -47,12 +47,12 @@ describe('session composition', () => {
     const router = createAppRouter(
       [
         { path: '/', component: EmptyPage },
-        { path: '/edit', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
-        { path: '/workspace/:id', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
-        { path: '/saved/:id', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
+        { path: '/edit', component: EmptyPage, guard: requireAuth(bridge) },
+        { path: '/workspace/:id', component: EmptyPage, guard: requireAuth(bridge) },
+        { path: '/saved/:id', component: EmptyPage, guard: requireAuth(bridge) },
         { path: '/sign-in', component: EmptyPage },
       ],
-      { history: RouterHistoryMode.Memory, routePersistence: false, scrollRestoration: false },
+      { history: RouterHistoryMode.Memory, scrollRestoration: false },
     );
     const confirmed = vi.fn((profile: Profile) => {
       queries.setQueryData(['profile'], profile);

@@ -10,18 +10,26 @@ import type { GuardContext, GuardDecision, RouteGuard } from './RouteConfig';
 export type ReturnUrlSource = URLSearchParams | string | LocationQuery;
 
 /**
- * Builds a route guard that allows activation when authenticated, else redirects to `signInPath`
- * with the attempted path, search and hash captured as a `returnUrl` query param for post-sign-in restore.
+ * Defines what `requireAuth` asks: whether the session is signed in, settled first. An `AuthBridge` fits as it is.
+ * The signal is the navigation's; a wait that honours it ends when a newer navigation starts.
+ */
+export interface AuthGate {
+  readonly isAuthenticated: (signal: AbortSignal) => boolean | Promise<boolean>;
+}
+
+/**
+ * Builds a guard that allows a signed-in session and sends the rest to `{signInPath}?returnUrl=…`, with the attempted
+ * path, search and hash captured for the post-sign-in restore.
  *
- * Takes an `isAuthenticated` callback so the check stays app-owned — pass the bridge's, which waits for the
- * session to settle.
+ * Takes a gate so the check stays app-owned — pass the bridge, whose `isAuthenticated` waits for the session to settle
+ * and stops waiting when the navigation is superseded.
  *
  * @example
- * // { path: '/library', guard: requireAuth(() => bridge.isAuthenticated(), '/sign-in'), lazy: … }
+ * // { path: '/library', guard: requireAuth(bridge, '/sign-in'), lazy: … }
  */
-export function requireAuth(isAuthenticated: () => boolean | Promise<boolean>, signInPath = '/sign-in'): RouteGuard {
+export function requireAuth(gate: AuthGate, signInPath = '/sign-in'): RouteGuard {
   return async (context: GuardContext): Promise<GuardDecision> => {
-    if (await isAuthenticated()) return true;
+    if (await gate.isAuthenticated(context.signal)) return true;
     // vue-router hands guards a normalized location, not a `Request` — `fullPath` is already
     // `pathname + search + hash`.
     return { redirect: buildSignInLocation(signInPath, context.to.fullPath) };

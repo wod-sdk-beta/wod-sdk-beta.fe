@@ -3,6 +3,9 @@ import { getCurrentScope, onScopeDispose, shallowRef, type ShallowRef } from 'vu
 /** The default easing: fast at first, settling into the target. */
 export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 
+/** Whether this runtime has animation frames: the browser does, the server does not. */
+const hasFrames = (): boolean => typeof requestAnimationFrame === 'function';
+
 /** Defines one tween run. */
 export interface NumberTweenOptions {
   /** The value to start from. Defaults to the value the tween shows now, so a retarget continues from where it is. */
@@ -20,7 +23,10 @@ export interface NumberTween {
   /** The value being shown now. */
   readonly value: Readonly<ShallowRef<number>>;
 
-  /** Tweens the shown value to `target` on animation frames, replacing any run in flight. */
+  /**
+   * Tweens the shown value to `target` on animation frames, replacing any run in flight. Where there are no animation
+   * frames (the server) the value jumps to `target` and no frame function is called.
+   */
   tweenTo: (target: number, options: NumberTweenOptions) => void;
 
   /** Stops any run and shows `target` at once. */
@@ -34,7 +40,8 @@ export interface NumberTween {
  * Tweens a number on animation frames — the one loop behind `CountUpText` and `AnimatedNumberText`.
  *
  * The run stops with the surrounding scope. Reduced motion is the caller's decision: it calls
- * {@link NumberTween.settle} instead of {@link NumberTween.tweenTo}.
+ * {@link NumberTween.settle} instead of {@link NumberTween.tweenTo}. Server-safe: with no `requestAnimationFrame` the
+ * value is the target, and neither frame function is called.
  *
  * @param initial The value shown before any run.
  * @returns The live handle.
@@ -44,6 +51,8 @@ export function useNumberTween(initial: number): NumberTween {
   let frame = 0;
 
   const cancel = (): void => {
+    // A frame id exists only once a frame was requested, which never happens where there are no frames.
+    if (frame === 0) return;
     cancelAnimationFrame(frame);
     frame = 0;
   };
@@ -58,7 +67,7 @@ export function useNumberTween(initial: number): NumberTween {
     { from = value.value, duration, easing = easeOutCubic }: NumberTweenOptions,
   ): void => {
     cancel();
-    if (!Number.isFinite(duration) || duration <= 0 || from === target) {
+    if (!hasFrames() || !Number.isFinite(duration) || duration <= 0 || from === target) {
       value.value = target;
       return;
     }

@@ -13,6 +13,7 @@ Public import: `import { Carousel } from '@wod-sdk-beta/fe/presentation/display'
 - User pause, pointer hover and focus within are independent reasons to suspend autoplay.
 - The pause button has one name (`pauseLabel`) in both states; `aria-pressed` carries whether autoplay is paused. `CarouselSlides` is a polite live region whenever the slides do not advance by themselves (autoplay off, paused by the reader, hover or focus, or reduced motion), and `off` while they do.
 - Reduced motion suppresses autoplay.
+- The carousel context (`CarouselContextValue`, read through `useCarouselContext`) carries a read-only `rotating`: `true` while autoplay is on and none of the reader's pause, hover, focus within or reduced motion holds it. `CarouselSlides` reads it for `aria-live`; a part that must know whether the slides move by themselves reads it too, not `autoPlay` alone.
 - `controls` decides when `CarouselPrev` / `CarouselNext` show. `hover` hides them until the root is hovered or
   holds focus within, and shows them always under `(hover: none)`, where nothing could reveal them. The root carries
   the named `group/carousel` class the arrows listen to; a consumer's own `group` stays theirs.

@@ -12,6 +12,7 @@ Public import: `import { AnimatedNumberText } from '@wod-sdk-beta/fe/presentatio
 - The frame loop is `useNumberTween` from `foundation/animation`.
 - Non-positive or non-finite durations settle at the target without starting animation frames.
 - Enabling reduced motion cancels the active tween and displays the target.
+- On the server there are no animation frames: the value is the target and no `requestAnimationFrame` or `cancelAnimationFrame` call is made (`useNumberTween` guards both), so the `immediate` watch is safe to run during `renderToString`.
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -42,6 +43,6 @@ None declared.
 
 ## Verification
 
-- Tween test: [NumberTween.dom.test.ts](../../../../tests/unit/presentation/display/NumberTween.dom.test.ts).
+- Tween test: [NumberTween.dom.test.ts](../../../../tests/unit/presentation/display/NumberTween.dom.test.ts); on the server: [UseNumberTween.ssr.test.ts](../../../../tests/unit/foundation/animation/UseNumberTween.ssr.test.ts) and `AnimatedNumberText server-renders` in [Display.ssr.test.ts](../../../../tests/unit/presentation/display/Display.ssr.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

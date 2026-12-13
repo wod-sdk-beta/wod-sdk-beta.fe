@@ -14,6 +14,7 @@ Public import: `import { CountUpText } from '@wod-sdk-beta/fe/presentation/displ
 - The frame loop is `useNumberTween` from `foundation/animation`.
 - Non-positive or non-finite durations settle at the target without starting animation frames.
 - Enabling reduced motion cancels the active tween and displays the target.
+- On the server there are no animation frames: the value is the target and no `requestAnimationFrame` or `cancelAnimationFrame` call is made (`useNumberTween` guards both).
 
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -46,6 +47,6 @@ None declared.
 
 ## Verification
 
-- Tween test: [NumberTween.dom.test.ts](../../../../tests/unit/presentation/display/NumberTween.dom.test.ts).
+- Tween test: [NumberTween.dom.test.ts](../../../../tests/unit/presentation/display/NumberTween.dom.test.ts); on the server: [UseNumberTween.ssr.test.ts](../../../../tests/unit/foundation/animation/UseNumberTween.ssr.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

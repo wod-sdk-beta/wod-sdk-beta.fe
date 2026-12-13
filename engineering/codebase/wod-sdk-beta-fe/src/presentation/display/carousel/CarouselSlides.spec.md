@@ -9,7 +9,7 @@ Public import: `import { CarouselSlides } from '@wod-sdk-beta/fe/presentation/di
 ## Contract
 
 - Mount within the owner supplying `useCarouselContext`; a compound part is not an independent root.
-- The track is `aria-live="polite"` unless the carousel is advancing by itself, when it is `off`: a paused, hovered, focused or reduced-motion carousel announces the slide it shows.
+- The track is `aria-live="polite"` unless the carousel context's `rotating` is `true` (advancing by itself), when it is `off`: a paused, hovered, focused or reduced-motion carousel announces the slide it shows.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

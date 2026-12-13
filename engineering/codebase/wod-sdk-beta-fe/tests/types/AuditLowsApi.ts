@@ -3,7 +3,7 @@ import type { PositionFailure } from '@src/foundation/geolocation';
 import { ShareFailureCode, type ShareFailure } from '@src/foundation/share';
 import type { OrientationLockFailure, ScreenFailure } from '@src/foundation/screen';
 import type { FloatingCorner } from '@src/foundation/styles';
-import { SpeedDialGroupDirection } from '@src/presentation/actions';
+import { BackToTopButton, FabButton, SpeedDialGroup, SpeedDialGroupDirection } from '@src/presentation/actions';
 import type { TextInputProps } from '@src/presentation/forms/textInput';
 
 /* Compiled by vue-tsc: the F5 audit-lows API. Each `@ts-expect-error` marks an API the SDK dropped or renamed; an
@@ -56,6 +56,28 @@ const oldLeft = SpeedDialGroupDirection.Left;
 // @ts-expect-error SpeedDialGroupDirection.Right was renamed End
 const oldRight = SpeedDialGroupDirection.Right;
 
+/* The props a template is checked against, read off the three components: each takes the logical corner. */
+type FloatingPropsContract = {
+  backToTop: InstanceType<typeof BackToTopButton>['$props'];
+  fab: InstanceType<typeof FabButton>['$props'];
+  speedDial: InstanceType<typeof SpeedDialGroup>['$props'];
+};
+
+const floatingProps: FloatingPropsContract = {
+  backToTop: { position: 'bottom-end' },
+  fab: { position: 'top-center', 'aria-label': 'Add' },
+  speedDial: { position: 'bottom-start' },
+};
+
+// @ts-expect-error BackToTopButton `position: 'bottom-right'` was renamed `bottom-end`
+const oldBackToTop: FloatingPropsContract['backToTop'] = { position: 'bottom-right' };
+
+// @ts-expect-error FabButton `position: 'bottom-left'` was renamed `bottom-start`
+const oldFab: FloatingPropsContract['fab'] = { position: 'bottom-left', 'aria-label': 'Add' };
+
+// @ts-expect-error SpeedDialGroup `position: 'top-right'` was renamed `top-end`
+const oldSpeedDial: FloatingPropsContract['speedDial'] = { position: 'top-right' };
+
 // P11: a TextInput holds text; numbers go to NumberInput (FE3-07).
 const textValue: TextInputProps = { modelValue: 'text' };
 
@@ -69,6 +91,10 @@ void [
   oldCorner,
   oldLeft,
   oldRight,
+  floatingProps,
+  oldBackToTop,
+  oldFab,
+  oldSpeedDial,
   orientationLockCode,
   orientationLockStatus,
   clipboardCode,

@@ -1,7 +1,7 @@
 // The test double — a sink that ships nowhere and remembers everything.
 //
 // `records` surfaces through a getter typed `readonly`, so a test reads the live capture without being able
-// to push into it, and the array identity stays stable across a `reset` (mirrors `memoryAnalyticsProvider`).
+// to push into it, and the array identity stays stable across a `reset`.
 // Records are stored by reference, not copied: they are already frozen in shape and fully `readonly`, and a
 // copy would defeat the assertion that every sink in a fan-out received the SAME object.
 

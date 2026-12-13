@@ -1,19 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { memorySyncHub } from '@src/foundation/channels';
-import type { WorkerScope } from '@src/foundation/workers/WorkerHost';
 import { retryAsync } from '@src/foundation/async';
 import { createUndoHistory } from '@src/foundation/history';
-import { withTransaction } from '@src/foundation/idb';
 import { createEventStream, createPoller, createSocketClient } from '@src/foundation/net';
-import { subscribeToPermissionChange } from '@src/foundation/notifications/QueryPermission';
+import { subscribeToPermissionChange } from '@src/foundation/device/Permissions';
 import { holdWakeLock } from '@src/foundation/screen';
 import { applyFilters, applySort } from '@src/foundation/selection';
-import { onVoicesChanged } from '@src/foundation/speech/ListVoices';
-import { toSpeechRecognitionFailure } from '@src/foundation/speech/SpeechRecognitionResult';
 import { DefaultRetryPolicy } from '@src/foundation/resilience';
 import { createUploadQueue, type UploadTransportContext } from '@src/foundation/uploads';
-import { exposeWorkerApi } from '@src/foundation/workers';
-import { createRequestMessage } from '@src/foundation/workers/WorkerProtocol';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -85,28 +79,6 @@ describe('browser runtime lifetimes', () => {
     expect(history.undo()).toBe(false);
     history.push(action);
     expect(history.size).toBe(1);
-  });
-
-  it('observes an early IndexedDB abort while the transaction delegate is pending', async () => {
-    const transaction = {
-      error: new Error('transaction aborted'),
-      abort: vi.fn(),
-      onabort: undefined as (() => void) | undefined,
-    };
-    transaction.error = new Error('transaction aborted');
-    transaction.abort = vi.fn();
-    const delegate = deferred<number>();
-    const result = withTransaction(
-      { transaction: () => transaction } as unknown as IDBDatabase,
-      'rows',
-      'readonly',
-      () => delegate.promise,
-    );
-    const assertion = expect(result).rejects.toThrow('transaction aborted');
-    transaction.onabort?.();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    delegate.resolve(1);
-    await assertion;
   });
 
   it('keeps socket queue flush and reconnect alive after observer failures', async () => {
@@ -230,24 +202,6 @@ describe('browser runtime lifetimes', () => {
     expect(applyFilters(rows, [{ field: 'constructor', op: 'equals', value: 'a' }], {})).toEqual([rows[1]]);
   });
 
-  it('normalizes unknown speech codes even when they name object prototype properties', () => {
-    expect(toSpeechRecognitionFailure({ error: 'constructor' }).status).toBe('failed');
-  });
-
-  it('keeps later voice subscribers attached when an earlier fallback subscriber stops', () => {
-    const synth = { getVoices: () => [], onvoiceschanged: null as ((event: Event) => void) | null };
-    vi.stubGlobal('speechSynthesis', synth);
-    const first = vi.fn();
-    const second = vi.fn();
-    const stopFirst = onVoicesChanged(first);
-    const stopSecond = onVoicesChanged(second);
-    stopFirst();
-    synth.onvoiceschanged?.(new Event('voiceschanged'));
-    expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledOnce();
-    stopSecond();
-  });
-
   it('ignores stale upload progress from a previous retry attempt', async () => {
     const calls: { pending: ReturnType<typeof deferred<void>>; options: UploadTransportContext }[] = [];
     const queue = createUploadQueue({
@@ -300,29 +254,5 @@ describe('browser runtime lifetimes', () => {
     const [id] = queue.add(new File(['x'], 'item'));
     await settle();
     expect(queue.get(id!)).toMatchObject({ status: 'failed', error: { message: 'retry callback' } });
-  });
-
-  it('drops a worker response completed after host disposal', async () => {
-    const pending = deferred<number>();
-    const scope = Object.assign(new EventTarget(), { postMessage: vi.fn() });
-    const stop = exposeWorkerApi({ get: () => pending.promise }, scope as unknown as WorkerScope);
-    scope.dispatchEvent(new MessageEvent('message', { data: createRequestMessage(1, 'get', []) }));
-    stop();
-    pending.resolve(1);
-    await settle();
-    expect(scope.postMessage).not.toHaveBeenCalled();
-  });
-
-  it('absorbs failure to post both a worker success and its fallback failure', async () => {
-    const scope = Object.assign(new EventTarget(), {
-      postMessage: vi.fn(() => {
-        throw new Error('closed port');
-      }),
-    });
-    const stop = exposeWorkerApi({ get: () => 1 }, scope as unknown as WorkerScope);
-    scope.dispatchEvent(new MessageEvent('message', { data: createRequestMessage(1, 'get', []) }));
-    await settle();
-    expect(scope.postMessage).toHaveBeenCalledTimes(2);
-    stop();
   });
 });

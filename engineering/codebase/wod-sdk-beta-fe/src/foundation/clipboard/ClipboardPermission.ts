@@ -1,4 +1,4 @@
-import { queryPermission, type PermissionQueryState } from '../notifications/QueryPermission';
+import { queryPermission, type PermissionQueryState } from '../device';
 
 /** Which half of the clipboard a permission query is about. */
 export const ClipboardPermissionMode = {

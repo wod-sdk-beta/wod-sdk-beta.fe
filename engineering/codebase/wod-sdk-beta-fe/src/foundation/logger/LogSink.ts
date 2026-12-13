@@ -1,7 +1,7 @@
 // The sink seam — one method between the logger and wherever records actually go (console, an HTTP
 // shipper, Sentry, a test double).
 //
-// `write` is synchronous and returns nothing, unlike `AnalyticsProvider`'s promise-tolerant methods. A
+// `write` is synchronous and returns nothing, unlike a vendor client's promise-tolerant methods. A
 // logger is called from `catch` blocks and unhandled-rejection handlers where there is nobody left to await
 // a result, so a batching sink owns its own queue and flush schedule rather than handing the logger a
 // promise it would have to drop on the floor anyway.

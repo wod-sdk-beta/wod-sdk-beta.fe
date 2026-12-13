@@ -2,12 +2,8 @@ import { effectScope } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText, readText, useClipboardCopy } from '@src/foundation/clipboard';
 import { share, shareOrCopy, useShare } from '@src/foundation/share';
-import { requestMediaStream, useMediaStream } from '@src/foundation/media';
-import { notify } from '@src/foundation/notifications';
 import { enterFullscreen, requestWakeLock, lockOrientation } from '@src/foundation/screen';
 import { getCurrentPosition, watchPosition } from '@src/foundation/geolocation';
-import { speak } from '@src/foundation/speech';
-import { runInWorker } from '@src/foundation/workers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,27 +18,15 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function mediaStream() {
-  const stop = vi.fn();
-  return { stream: { getTracks: () => [{ stop }] } as unknown as MediaStream, stop };
-}
-
 describe('browser operation results', () => {
   it('reports unsupported capabilities without DOM globals', async () => {
     expect(await copyText('x')).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await readText()).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await share({ text: 'x' })).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await requestMediaStream({ video: true })).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(notify('x')).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await enterFullscreen()).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await requestWakeLock()).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await lockOrientation('portrait')).toEqual({ ok: false, failure: { status: 'unsupported' } });
     expect(await getCurrentPosition()).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await speak('x')).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await runInWorker((x: number) => x + 1, [1])).toEqual({
-      ok: false,
-      failure: { status: 'unsupported' },
-    });
   });
 
   it('keeps an empty clipboard read successful and classifies permission refusal', async () => {
@@ -116,112 +100,6 @@ describe('browser operation results', () => {
       expect(sharing.sharing.value).toBe(false);
     } finally {
       scope.stop();
-    }
-  });
-
-  it('keeps capture permission denial separate from a missing device', async () => {
-    const capture = vi
-      .fn()
-      .mockRejectedValueOnce({ name: 'NotAllowedError' })
-      .mockRejectedValueOnce({ name: 'NotFoundError' });
-    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: capture } });
-    expect(await requestMediaStream({ video: true })).toEqual({ ok: false, failure: { status: 'denied' } });
-    expect(await requestMediaStream({ video: true })).toEqual({ ok: false, failure: { status: 'unavailable' } });
-  });
-
-  it('releases stale capture completions without replacing the latest stream', async () => {
-    const first = deferred<MediaStream>();
-    const second = deferred<MediaStream>();
-    vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise) },
-    });
-    const scope = effectScope();
-    const controls = scope.run(() => useMediaStream())!;
-    const old = mediaStream();
-    const current = mediaStream();
-    try {
-      const firstRequest = controls.start();
-      const secondRequest = controls.start();
-      second.resolve(current.stream);
-      await secondRequest;
-      first.resolve(old.stream);
-      expect(await firstRequest).toEqual({ ok: false, failure: { status: 'cancelled' } });
-      expect(controls.stream.value).toBe(current.stream);
-      expect(old.stop).toHaveBeenCalledOnce();
-      expect(current.stop).not.toHaveBeenCalled();
-      controls.stop();
-      expect(current.stop).toHaveBeenCalledOnce();
-    } finally {
-      scope.stop();
-    }
-  });
-
-  it('releases capture resolving after stop', async () => {
-    const pending = deferred<MediaStream>();
-    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => pending.promise } });
-    const scope = effectScope();
-    const controls = scope.run(() => useMediaStream())!;
-    const late = mediaStream();
-    try {
-      const request = controls.start();
-      controls.stop();
-      pending.resolve(late.stream);
-      expect(await request).toEqual({ ok: false, failure: { status: 'cancelled' } });
-      expect(late.stop).toHaveBeenCalledOnce();
-      expect(controls.stream.value).toBeNull();
-      expect(controls.status.value).toBe('idle');
-    } finally {
-      scope.stop();
-    }
-  });
-
-  it('returns notification handles only when permission is granted', () => {
-    class FakeNotification {
-      static permission = 'granted';
-      addEventListener = vi.fn();
-    }
-    vi.stubGlobal('Notification', FakeNotification);
-    const result = notify('Ready');
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value).toBeInstanceOf(FakeNotification);
-    FakeNotification.permission = 'denied';
-    expect(notify('Ready')).toEqual({ ok: false, failure: { status: 'denied' } });
-  });
-
-  it('settles cancelled speech without relying on a browser end event', async () => {
-    expect(await speak('')).toEqual({ ok: true, value: undefined });
-    class FakeUtterance {
-      onend: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-    }
-    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
-    vi.stubGlobal('speechSynthesis', { speak: vi.fn(), cancel: vi.fn() });
-    const utterance = speak('Pending');
-    utterance.cancel();
-    expect(await utterance).toEqual({ ok: false, failure: { status: 'cancelled' } });
-  });
-
-  it('releases worker resources when posting arguments throws', async () => {
-    vi.useFakeTimers();
-    const terminate = vi.fn();
-    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
-    class FakeWorker {
-      addEventListener = vi.fn();
-      terminate = terminate;
-      postMessage() {
-        throw new Error('cannot clone');
-      }
-    }
-    vi.stubGlobal('Worker', FakeWorker);
-    try {
-      const result = await runInWorker((x: number) => x, [1], { timeoutMs: 1000 });
-      expect(result.ok).toBe(false);
-      expect(terminate).toHaveBeenCalledOnce();
-      expect(revoke).toHaveBeenCalledWith('blob:test');
-      expect(vi.getTimerCount()).toBe(0);
-    } finally {
-      vi.useRealTimers();
     }
   });
 

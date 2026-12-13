@@ -198,7 +198,7 @@ const saved = await api.post('/api/codes', { body, unwrap: false, decode: decode
 | `foundation/*`       | Primitives, infrastructure and browser capabilities                |
 | `domain/*`           | Color and emoji models and operations                              |
 | `presentation/*`     | Actions, display, feedback, forms, layout, navigation and overlays |
-| Application adapters | Router, query, auth, feedback, reporting, forms, analytics, flags  |
+| Application adapters | Router, query, auth, feedback, reporting, forms, flags             |
 
 ESLint enforces dependency direction. Foundation cannot import higher layers.
 Application adapters have separate entries to scope optional vendor dependencies.
@@ -288,30 +288,23 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./foundation/share`           | import only                                                                        | Web Share or selected clipboard fallback; activation/permission policy                    |
 | `./foundation/logger`          | import only                                                                        | Caller log sink; console sink uses host console                                           |
 | `./foundation/device`          | import only                                                                        | Browser preference/device APIs when observed; server fallback is operation-specific       |
-| `./foundation/notifications`   | import only                                                                        | Notification/Permissions APIs; secure context and permission for requests                 |
 | `./foundation/uploads`         | import only                                                                        | Caller upload transport; File/Blob and AbortSignal                                        |
 | `./foundation/gestures`        | import only                                                                        | Mounted DOM, Pointer/Touch events and geometry                                            |
 | `./foundation/selection`       | import only                                                                        | Vue state; DOM only when consumer binds interactions                                      |
-| `./foundation/media`           | import only                                                                        | HTML media APIs; MediaDevices/MediaRecorder for selected operations and permissions       |
 | `./foundation/animation`       | import only                                                                        | DOM geometry + Web Animations when animation runs; reduced-motion preference              |
 | `./foundation/virtualization`  | import only                                                                        | Mounted scroll container and geometry/ResizeObserver                                      |
 | `./foundation/observers`       | import only                                                                        | Selected IntersectionObserver/ResizeObserver/MutationObserver; mounted target             |
-| `./foundation/crypto`          | import only                                                                        | Web Crypto + TextEncoder; secure context for SubtleCrypto operations                      |
 | `./foundation/channels`        | import only                                                                        | BroadcastChannel or configured channel backend; owned cleanup/timers                      |
-| `./foundation/idb`             | import only                                                                        | IndexedDB for database operations; explicit availability checks                           |
-| `./foundation/workers`         | import only                                                                        | Worker supplied/created by caller; CSP and worker loading policy                          |
 | `./foundation/screen`          | import only                                                                        | Selected Fullscreen/Wake Lock/orientation API; activation/secure-context policy           |
 | `./foundation/geolocation`     | import only                                                                        | Geolocation; secure context and permission                                                |
 | `./foundation/async`           | import only                                                                        | Promises, timers and AbortSignal; no DOM requirement for pure coordination                |
 | `./foundation/history`         | import only                                                                        | Caller-owned undo state; shortcut binding needs DOM                                       |
 | `./foundation/clipboard`       | import only                                                                        | Clipboard API or selected fallback; permissions/activation may apply                      |
-| `./foundation/speech`          | import only                                                                        | SpeechSynthesis/voice events for speech operations                                        |
 | `./foundation/collections`     | import only                                                                        | No browser API                                                                            |
 | `./foundation/datetime`        | import only                                                                        | Imported temporal-polyfill implementation; no global installation                         |
 | `./foundation/validators`      | import only                                                                        | No browser API for native schemas; caller Standard Schema may add requirements            |
 | `./foundation/net`             | import only                                                                        | EventSource/WebSocket for connections; timers, online events and caller polling transport |
 | `./foundation/oauth`           | import only                                                                        | Mounted DOM + Google Identity script/network; CSP and provider configuration              |
-| `./analytics`                  | import only                                                                        | Caller-owned adapter/client; browser sinks require their platform APIs                    |
 | `./flags`                      | fixtures: `tests/unit/providers/Providers.ssr.test.ts` (registered cases only)     | Caller-owned provider/flag source                                                         |
 | `./domain/color`               | import only                                                                        | No browser API for color math                                                             |
 | `./domain/emoji`               | import only                                                                        | No browser API for emoji data/search                                                      |

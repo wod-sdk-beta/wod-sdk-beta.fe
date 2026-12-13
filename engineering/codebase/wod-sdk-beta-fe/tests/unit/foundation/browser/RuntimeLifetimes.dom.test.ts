@@ -13,7 +13,6 @@ import { useEscape, useHotkeys, useHotkeyMap } from '@src/foundation/shortcuts';
 import { memoryStorageBroker } from '@src/foundation/storage';
 import { xhrUploadTransport } from '@src/foundation/uploads';
 import { useVirtualList, type VirtualList } from '@src/foundation/virtualization';
-import { useWorker, type UseWorkerControls } from '@src/foundation/workers';
 
 const wrappers: { unmount: () => void }[] = [];
 function setup(fn: () => void) {
@@ -260,22 +259,6 @@ describe('browser hooks lifetime boundaries', () => {
     horizontal.value = true;
     await nextTick();
     expect(list.totalSize.value).toBe(20);
-  });
-
-  it('reports worker construction failure without failing component mount', () => {
-    vi.stubGlobal('Worker', class {});
-    const onError = vi.fn();
-    let state!: UseWorkerControls<{ run: () => number }>;
-    setup(() => {
-      state = useWorker(
-        () => {
-          throw new Error('CSP blocked worker');
-        },
-        { onError },
-      );
-    });
-    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'CSP blocked worker' }));
-    expect(state.client.value).toBeNull();
   });
 
   it('removes an upload abort listener if sending fails synchronously', async () => {

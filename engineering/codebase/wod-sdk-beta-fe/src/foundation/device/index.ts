@@ -38,3 +38,6 @@ export {
 
 export { useMediaQuery, type MediaQueryOptions } from './hooks/UseMediaQuery';
 export * from './hooks/UseReducedMotion';
+
+export { queryPermission, type PermissionQueryName, type PermissionQueryState } from './Permissions';
+export { usePermissionState } from './hooks/UsePermissionState';

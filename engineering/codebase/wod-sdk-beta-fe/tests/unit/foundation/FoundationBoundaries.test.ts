@@ -1,10 +1,8 @@
 import { expect, it } from 'vitest';
 import { deepEqual, omitKeys } from '@src/foundation/collections';
 import { createCommandRegistry } from '@src/foundation/commands';
-import { base64ToBytes, base64UrlToBytes, sha256Hex, stableStringify } from '@src/foundation/crypto';
 import { Guid } from '@src/foundation/identifiers';
 import { createLogger, memoryLogSink } from '@src/foundation/logger';
-import { createAnalytics, memoryAnalyticsProvider } from '@src/analytics';
 import { EmojiCatalog } from '@src/domain/emoji';
 import { ExactNumber } from '@src/foundation/numbers';
 import { LosslessJson } from '@src/foundation/json';
@@ -44,33 +42,18 @@ it('keeps newer registrations even when the exact same command object is reused'
   expect(registry.get('save')).toBeUndefined();
 });
 
-it('rejects noncanonical base64 padding bits while supporting unpadded canonical input', () => {
-  expect(base64ToBytes('YQ')).toEqual(new Uint8Array([97]));
-  expect(() => base64ToBytes('YR==')).toThrow('padding bits');
-  expect(() => base64UrlToBytes('YR')).toThrow('padding bits');
-});
-
 it('rejects UUIDv7 timestamps that cannot fit their specified wire field', () => {
   for (const timestamp of [-1, 1.5, NaN, Infinity, 2 ** 48]) expect(() => Guid.createV7(timestamp)).toThrow(RangeError);
   expect(Guid.createV7(2 ** 48 - 1).startsWith('ffffffff-ffff-7')).toBe(true);
 });
 
-it('owns configured redaction keys and queued identity traits', () => {
+it('owns configured redaction keys', () => {
   const keys = ['private'];
   const sink = memoryLogSink();
   const logger = createLogger({ sinks: [sink], redactKeys: keys });
   keys.length = 0;
   logger.info('message', { private: 'secret' });
   expect(sink.records[0]?.context.private).toBe('[redacted]');
-  const analytics = createAnalytics();
-  const traits = { role: 'reader' };
-  analytics.identify('user', traits);
-  traits.role = 'admin';
-  const memory = memoryAnalyticsProvider();
-  analytics.register(memory);
-  expect(memory.identities[0]?.traits?.role).toBe('reader');
-  for (const maxQueueSize of [NaN, Infinity, -1, 0.5])
-    expect(() => createAnalytics({ maxQueueSize })).toThrow(RangeError);
 });
 
 it('prevents one consumer from rewriting the shared emoji catalog', () => {
@@ -88,19 +71,4 @@ it('pretty prints exact JSON without altering numeric tokens or reserved keys', 
     value: '{\n  "__proto__": 9007199254740993.125,\n  "nested": [\n    true\n  ]\n}',
   });
   if (result.ok) expect(LosslessJson.parse(result.value).ok).toBe(true);
-});
-
-it('hashes shared-buffer byte views by taking a supported ArrayBuffer snapshot', async () => {
-  const shared = new Uint8Array(new SharedArrayBuffer(3));
-  shared.set([97, 98, 99]);
-  await expect(sha256Hex(shared)).resolves.toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-});
-
-it('hash representations preserve exact values and reject silently lossy inputs', () => {
-  const parsed = ExactNumber.parse('9007199254740993.125');
-  if (!parsed.ok) throw new Error('fixture');
-  expect(stableStringify({ z: parsed.value, a: 1 })).toBe('{"a":1,"z":9007199254740993.125}');
-  for (const value of [new Map(), new Set(), { lost: undefined }, 0.1, new Date()]) {
-    expect(() => stableStringify(value)).toThrow(TypeError);
-  }
 });

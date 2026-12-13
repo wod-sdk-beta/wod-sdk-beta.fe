@@ -1,4 +1,4 @@
-import { queryPermission, type PermissionQueryState } from '../notifications';
+import { queryPermission, type PermissionQueryState } from '../device';
 
 export type { PermissionQueryState };
 
@@ -6,7 +6,7 @@ export type { PermissionQueryState };
  * Reads the current geolocation grant without prompting for it.
  *
  * A snapshot — the returned promise fires no event on a later change. Use `usePermissionState('geolocation')`
- * from `foundation/notifications` to follow changes (a revoke from site settings, a grant given in another tab).
+ * from `foundation/device` to follow changes (a revoke from site settings, a grant given in another tab).
  *
  * Never throws, never rejects.
  *

@@ -1,8 +1,8 @@
 // The deadline primitive `foundation/resilience` does not have. That slice models RETRIES over HTTP statuses
 // (`shouldRetry(policy, count, status)` · `computeRetryDelay`) and deliberately owns no timeout, so every
-// caller needing "fail if this takes longer than N ms" had to hand-roll one — `foundation/workers`'
-// `WorkerClient` did exactly that for its per-call deadline. This is the shared implementation; retry and
-// timeout stay orthogonal, and a caller wanting both composes them (`retryAsync` around `withTimeout`).
+// caller needing "fail if this takes longer than N ms" had to hand-roll one. This is the shared
+// implementation; retry and timeout stay orthogonal, and a caller wanting both composes them (`retryAsync`
+// around `withTimeout`).
 //
 // THE TIMER MUST DIE ON EVERY EXIT PATH, which is the entire reason this is a shared primitive rather than
 // four lines inlined per call site. A pending `setTimeout` is a live handle: in node it keeps the event loop

@@ -127,10 +127,9 @@ export default tseslint.config(
         // seams) — NEVER presentation: label/error chrome (presentation `Field`,
         // `FormErrorMessage`) composes INSIDE the slot, app- or presentation-side.
         { type: 'formsEngine', pattern: 'src/formsEngine/**' },
-        // Analytics + flags = standalone top-level subpath layers, peer-free, composing foundation only.
-        // Like `feedback`, they are headless buses/evaluators a presentation adapter may consume — never
+        // Flags = a standalone top-level subpath layer, peer-free, composing foundation only.
+        // Like `feedback`, it is a headless evaluator a presentation adapter may consume — never
         // the other way round.
-        { type: 'analytics', pattern: 'src/analytics/**' },
         { type: 'flags', pattern: 'src/flags/**' },
         { type: 'root', pattern: 'src/index.ts' },
       ],
@@ -161,7 +160,6 @@ export default tseslint.config(
             { from: ['feedback'], allow: ['foundation', 'feedback', 'reporting'] },
             { from: ['reporting'], allow: ['foundation', 'reporting'] },
             { from: ['formsEngine'], allow: ['foundation', 'formsEngine'] },
-            { from: ['analytics'], allow: ['foundation', 'analytics'] },
             { from: ['flags'], allow: ['foundation', 'flags'] },
             { from: ['root'], allow: ['foundation', 'domain', 'presentation'] },
           ],

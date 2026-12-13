@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderElection, memorySyncHub } from '@src/foundation/channels';
-import { hexToBytes, base64ToBytes, base64UrlToBytes } from '@src/foundation/crypto';
 import { distanceBetween, EarthRadiusMetres } from '@src/foundation/geolocation';
 import { ExactNumber } from '@src/foundation/numbers';
 import { applySort, applyFilters } from '@src/foundation/selection';
-import { probeIndexedDb, openDatabase, deleteDatabase } from '@src/foundation/idb';
 import { createUploadQueue } from '@src/foundation/uploads';
 import { buildMeasurements, withMeasuredSize, findIndexByOffsetAccessor } from '@src/foundation/virtualization';
 import { createSocketClient, type SocketClient } from '@src/foundation/net';
-import { runInWorker } from '@src/foundation/workers';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -47,27 +44,6 @@ describe('browser capability regression coverage', () => {
     expect(vi.getTimerCount()).toBe(0);
     channel.close();
   });
-
-  it('closes a probe connection that succeeds after the timeout', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-    const close = vi.fn();
-    const request = { result: { close }, onsuccess: () => undefined };
-    vi.stubGlobal('indexedDB', { open: () => request, deleteDatabase: vi.fn() });
-    const result = probeIndexedDb(10);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(await result).toBe(false);
-    request.onsuccess();
-    expect(close).toHaveBeenCalledOnce();
-  });
-
-  it.each(['\n', '\r', '\r\n', '\u2028', '\u2029'])(
-    'rejects trailing line terminator %j in binary encodings',
-    (tail) => {
-      expect(() => hexToBytes('ff' + tail)).toThrow(TypeError);
-      expect(() => base64ToBytes('/w==' + tail)).toThrow(TypeError);
-      expect(() => base64UrlToBytes('_w' + tail)).toThrow(TypeError);
-    },
-  );
 
   it('keeps antipodal distances finite at the half-circumference', () => {
     for (let latitude = -89.9; latitude < 90; latitude += 0.1) {
@@ -137,23 +113,6 @@ describe('browser capability regression coverage', () => {
     expect(reads).toBeLessThan(40);
   });
 
-  it('settles a worker reply deserialization failure and releases its resources', async () => {
-    const terminate = vi.fn();
-    vi.stubGlobal(
-      'Worker',
-      class extends EventTarget {
-        terminate = terminate;
-        postMessage() {
-          queueMicrotask(() => this.dispatchEvent(new Event('messageerror')));
-        }
-      },
-    );
-    const revoke = vi.spyOn(URL, 'revokeObjectURL');
-    const result = await runInWorker(() => 1, []);
-    expect(result).toMatchObject({ ok: false, failure: { status: 'failed' } });
-    expect(terminate).toHaveBeenCalledOnce();
-    expect(revoke).toHaveBeenCalledOnce();
-  });
   it('sorts and filters lossless numeric values by magnitude and numeric equality', () => {
     const number = (text: string) => {
       const parsed = ExactNumber.parse(text);
@@ -166,22 +125,6 @@ describe('browser capability regression coverage', () => {
     expect(applyFilters(rows, [{ field: 'value', op: 'gt', value: number('2') }])).toEqual([rows[0]]);
   });
 
-  it.each(['open', 'delete'] as const)(
-    'rejects a throwing %s blocked callback instead of hanging',
-    async (operation) => {
-      const request = { onblocked: () => undefined };
-      vi.stubGlobal('indexedDB', { open: () => request, deleteDatabase: () => request });
-      const error = new Error('blocked callback failed');
-      const options = {
-        onBlocked: () => {
-          throw error;
-        },
-      };
-      const pending = operation === 'open' ? openDatabase('x', options) : deleteDatabase('x', options);
-      request.onblocked();
-      await expect(pending).rejects.toBe(error);
-    },
-  );
   it('does not install a heartbeat when an open callback closes the socket', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const transport = Object.assign(new EventTarget(), { readyState: 1, send: vi.fn(), close: vi.fn() });

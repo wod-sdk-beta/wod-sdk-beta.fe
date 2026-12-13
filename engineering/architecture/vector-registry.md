@@ -25,7 +25,6 @@ Concrete deliverables — each an `@wod-beta/ui/*` subpath export.
 | Files | `foundation/files` | **shipped** (Wave 3) | `accept` matching (authoritative + advisory pre-drop) · name parsing / `safeFileName` · promise `FileReader` reads · object-URL downloads that always revoke. `FileUpload`/`FilePicker` are consumers; adoption pending |
 | Commands | `foundation/commands` | **shipped** (Wave 3) | headless registry (`createCommandRegistry`: dispose · dup-id replaces · `available()` · total `run` outcomes · `subscribe`+`version`) · ranked `searchCommands` · `useCommandShortcuts` over `useHotkeyMap` · `CommandsProvider`/`useRegisterCommands`. `CommandPalette` adoption pending |
 | Errors (generic) | `foundation/errors` | **shipped** (Wave 3) | `toError` · `getErrorMessage` · cause-chain walk (cycle + depth capped) · `isAbortError`/`isTimeoutError` · `serializeError`. **Never throws** — every helper runs inside a `catch`. API errors stay in `foundation/http` |
-| Analytics | `analytics` | **shipped** (Wave 3) | headless bus: `track`/`identify`/`page` · provider fan-out (+console/memory) · consent gate · super-properties · isolated provider failures · pre-register queue · `flush()` |
 | Collections | `foundation/collections` | **shipped** (Wave 7) | immutable array/set/record/tree helpers · `deepEqual` (circular-safe) · `buildTree` w/ cycle promotion. No sort — ordering stays `foundation/selection` |
 | Date / time | `foundation/datetime` | **shipped** (Wave 7) | arithmetic + comparison + intervals + ISO parse/serialize (local-day correct, DST-asserted). Formatting stays `foundation/i18n`. **Temporal-vs-Date decision open before adoption** |
 | Validation | `foundation/validation` | **shipped** (Wave 7) | dependency-free validators with a verified `~standard` bridge, usable outside forms. `forms-engine` could later import the spec type from here |
@@ -34,22 +33,16 @@ Concrete deliverables — each an `@wod-beta/ui/*` subpath export.
 | Async primitives | `foundation/async` | **shipped** (Wave 6) | `withTimeout` (the gap `resilience` left) · `abortable` · `pLimit`/`mapLimit` · `retryAsync` over `resilience` · `debounceAsync`/`throttleAsync` · `deferred`. Zero deps |
 | Undo / redo | `foundation/undo` | **shipped** (Wave 6) | command + snapshot flavors over one core: redo-branch truncation · depth limit · coalescing · transactions · `useUndoShortcuts` |
 | Clipboard | `foundation/clipboard` | **shipped** (Wave 6) | discriminated write/read results · multi-format copy · `execCommand` fallback · paste-event extraction · `useClipboardCopy`. Supersedes `useClipboard`'s failure-swallowing; that hook stays until a migration pass |
-| Speech | `foundation/speech` | **shipped** (Wave 6) | synthesis (`speak`, voice list awaiting `voiceschanged`) + recognition (prefixed, error-code mapped). `supported` is prominent — Firefox lacks recognition |
-| IndexedDB | `foundation/idb` | **shipped** (Wave 5) | zero-dep promise wrappers · `openDatabase` w/ blocked-timeout · `withTransaction` · cursor `iterate` · `createKeyValueStore`. Async/structured-clone sibling of the sync `foundation/storage` |
-| Workers | `foundation/workers` | **shipped** (Wave 5) | zero-dep typed RPC (id-correlated, out-of-order safe) · `exposeWorkerApi` · transferables · `useWorker` · `runInWorker` |
 | Screen | `foundation/screen` | **shipped** (Wave 5) | fullscreen (+WebKit prefixes) · wake lock w/ visibility re-acquire · orientation lock. Acts on the screen; `foundation/device` observes it |
-| Geolocation | `foundation/geolocation` | **shipped** (Wave 5) | plain position snapshot · error-code mapping · leak-free `watchPosition` · haversine `distanceBetween` · permission via `notifications` |
+| Geolocation | `foundation/geolocation` | **shipped** (Wave 5) | plain position snapshot · error-code mapping · leak-free `watchPosition` · haversine `distanceBetween` · permission via `foundation/device` |
 | Virtualization | `foundation/virtualization` | **shipped** (Wave 5) | §2.10 closed. Headless windowing, zero deps: prefix-sum measurements · binary-search variable path · `useVirtualList` w/ dynamic measure + scroll anchoring. Composes with `ScrollViewport` |
 | Observers | `foundation/observers` | **shipped** (Wave 5) | Intersection + Mutation (`useInView`/`once`, shared-instance `useIntersectionObserver`, `useVisibility`, `useMutationObserver`). Resize stays in `foundation/hooks` |
-| Crypto | `foundation/crypto` | **shipped** (Wave 5) | digests (FIPS-vector verified) · bias-free random · hex/base64/base64url codecs · `timingSafeEqual` · `hashObject`. IDs stay in `foundation/identifiers` |
 | Cross-tab sync | `foundation/sync` | **shipped** (Wave 5) | typed `BroadcastChannel` + `storage` fallback + inert · leader election w/ crash reclaim · `memorySyncHub` double · React bindings |
 | Gestures | `foundation/gestures` | **shipped** (Wave 4) | Pointer-Events `useDrag`/`useSwipe`/`useLongPress`/`usePinch` + pure math core. Unblocks the Toaster swipe-to-dismiss tail |
 | Selection / sort / filter | `foundation/selection` | **shipped** (Wave 4) | §2.11 canonized: immutable selection (range + tri-state) · multi-field sort (nullish-last, existing collator) · 7-operator filters · controlled/uncontrolled hooks. `DataTable` migration pending |
-| Media capture | `foundation/media` | **shipped** (Wave 4) | `getUserMedia` camera/mic → discriminated result over real `DOMException` names · device enumeration · track-stopping lifecycle · `useMediaStream` |
 | Animation / FLIP | `foundation/animation` | **shipped** (Wave 4) | WAAPI wrapper + FLIP (`measureRect`/`computeFlipTransform`/`playFlip`/`useFlip`/`AnimatedLayout`), reduced-motion honored. Geometry layer beside `Presence` (lifecycle) |
 | Logger | `foundation/logger` | **shipped** (Wave 4) | leveled + multi-sink + `child(context)` + runtime `setLevel` + secret redaction (nested, circular-safe). Errors serialized via `foundation/errors`. Never throws |
 | Device / capability | `foundation/device` | **shipped** (Wave 4) | `usePointerType`/`useHoverCapability` · `useOnlineStatus` · `useDisplayMode`/`useIsInstalled` · `getPlatform` · `useBreakpoint` (caller-owned scale). Built on `useMediaQuery`/`useEventListener`/`isApplePlatform` — no second implementation |
-| Notifications (OS) | `foundation/notifications` | **shipped** (Wave 4) | Web Notification + Permissions API. Discriminated `notify` result · `autoCloseMs` · legacy-callback `requestPermission` · `queryPermission`. **Not** the in-app toast — that stays `feedback` + `presentation/feedback` |
 | Uploads | `foundation/uploads` | **shipped** (Wave 4) | queue w/ bounded concurrency · transport seam (+`xhrUploadTransport` for real progress) · retry via `foundation/resilience` · abort-aware cancel · `useUploadQueue`. Composes `files`/`resilience`/`errors` |
 | Share | `foundation/share` | **shipped** (Wave 3) | Web Share + clipboard fallback: `canShare` · `share` → `shared`/`dismissed`/`unsupported`/`failed` · `shareOrCopy` (falls back on unsupported only, never on user-cancel) · `useShare`. Never throws; reuses `errors.isAbortError` |
 | Feature flags | `flags` | **shipped** (Wave 3) | OpenFeature-*shaped*, zero dependency: typed total evaluation w/ `reason`/`variant`, default on mismatch/error · `staticFlagProvider` targeting + variants · evaluation context · `FlagsProvider`/`useFlag` |
@@ -63,6 +56,20 @@ Concrete deliverables — each an `@wod-beta/ui/*` subpath export.
 | Utils / hooks | `foundation/utils` · `foundation/hooks` | **shipped** | `cn` · polymorphic types · `useControlled` · observers · `useAutosave` (debounced save + status + unmount-flush) |
 | Domain values | `domain/color` · `domain/emoji` | **shipped** | `Gradient` ops · emoji data |
 | Components | `presentation/{actions,display,feedback,forms,layout,nav,overlays}` | **shipped** (231) | → [`component-catalog.md`](./component-catalog.md) |
+
+### Removed in F5 P2
+
+No consumer in the SDK, the apps or any product, and `targets.md` gave each SKIP, MAYBE, LATER or nothing. Restore a folder with one checkout, then re-add its `package.json#exports` entry.
+
+| Vector | Was | State | Restore |
+|---|---|---|---|
+| Analytics | `analytics` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/analytics engineering/codebase/wod-sdk-beta-fe/tests/unit/analytics` |
+| Speech | `foundation/speech` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/speech engineering/codebase/wod-sdk-beta-fe/tests/unit/foundation/speech` |
+| IndexedDB | `foundation/idb` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/idb engineering/codebase/wod-sdk-beta-fe/tests/unit/foundation/idb` |
+| Workers | `foundation/workers` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/workers` |
+| Crypto | `foundation/crypto` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/crypto engineering/codebase/wod-sdk-beta-fe/tests/unit/foundation/crypto` |
+| Media capture | `foundation/media` | **removed** (F5 P2) | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/media` |
+| Notifications (OS) | `foundation/notifications` | **removed** (F5 P2); `queryPermission`, `PermissionQueryState` and `usePermissionState` moved to `foundation/device` | `git checkout be92b2bc -- engineering/codebase/wod-sdk-beta-fe/src/foundation/notifications` |
 
 ## 2. Cross-cutting vectors (`targets.md` §2)
 
@@ -90,7 +97,7 @@ Concrete deliverables — each an `@wod-beta/ui/*` subpath export.
 | 2.18 | Z-index management | NEXT | tokens replace `z-*` literals (P6) |
 | 2.19 | Portals / overlay system | DONE | Portal · AnchoredPositioner · DismissableLayer |
 | 2.20 | Customization layers | DONE | slot styling · data-attributes · token overrides |
-| 2.21 | Telemetry / observability | LATER | `analytics` module = Wave 3 |
+| 2.21 | Telemetry / observability | LATER | no module: `analytics` was removed in F5 P2 (no consumer, no backend half) |
 | 2.22 | Error handling | LATER | `errors` extraction deferred (promote when touched) |
 | 2.23 | Print | SKIP | — |
 | 2.24 | Test surface | PARTIAL | E2E-first suite live (1813 tests); see [`testing.md`](./testing.md) |
@@ -102,7 +109,7 @@ Product-evidence-ranked — a module N products already hand-roll = proven deman
 
 - **Wave 1 — DONE**: `foundation/http` api-client · `auth` · `query` optimistic-mutation · `feedback` bus.
 - **Wave 2 — DONE** (2026-07-13): `forms-engine` · `foundation/config` typed env · `foundation/storage` v2 (`namespacedBroker` + `createVersionedStore` + `useAutosave` + `foundation/storage/zustand` persist adapter).
-- **Wave 3 — DONE** (2026-07-13): `foundation/shortcuts` · `foundation/format` · `foundation/files` · `foundation/commands` · `foundation/errors` · `foundation/share` · `analytics` · `flags`.
+- **Wave 3 — DONE** (2026-07-13): `foundation/shortcuts` · `foundation/format` · `foundation/files` · `foundation/commands` · `foundation/errors` · `foundation/share` · `analytics` (removed in F5 P2) · `flags`.
 - **Adoption sweep — DONE** (2026-07-13): `CommandPalette` → `useHotkeys` · `FileUpload` → `files` · `http`/`query` → `errors`. Deliberately not adopted: `ChatComposer` (a native-listener adoption would fire before React's synthetic `onKeyDown` and break the `defaultPrevented` opt-out) · `FilePicker` (passes `accept` straight to the native input; no logic to dedupe). Still open: `CommandPalette` → `foundation/commands` registry (the palette keeps its own item registry).
 - **Deferred (trigger-gated)**: `errors` extraction · `AppDevtools` · `uploadQueue` · i18n (→ own P6 track).
 - **Open triage (raised 2026-07-13)** — **global-state abstraction**: a swappable house contract + `zustand` (default) / `redux` adapter as optional peers, forms-engine-style. ⚠️ *Bundling* a state manager is verdicted **SKIP** ([`frontend-modules-ecosystem.md`](./analysis/frontend-modules-ecosystem.md) E#26 — React 19 + RQ cache + `usePersistentState` cover app state; consumer brings zustand). The **swappable-adapter** framing is the un-decided question — owner call before it becomes an iteration.

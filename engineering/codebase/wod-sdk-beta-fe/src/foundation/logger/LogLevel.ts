@@ -1,5 +1,5 @@
 // The severity vocabulary, plus the one comparison the emit path makes. A const object rather than a TS
-// `enum`, matching `BackoffStrategy` / `AnalyticsCallKind`: an `enum` emits a runtime object into every
+// `enum`, matching `BackoffStrategy`: an `enum` emits a runtime object into every
 // consumer's bundle and is not erasable under `verbatimModuleSyntax`, while this shape tree-shakes and its
 // values are plain strings a sink can print or ship as-is.
 //

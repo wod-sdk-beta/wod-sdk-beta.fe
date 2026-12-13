@@ -7,6 +7,25 @@ the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; 
 continues the same `0.0.y` sequence from `0.0.89`. React is parked and has a different public API; importing the Vue
 package is not a symbol-for-symbol package swap.
 
+## Next release — audit fixes: lows and pruning (F5)
+
+Measured against `0.0.111`. No product, no app and no script imported the removed subpaths (checked across the
+workbench, identity's frontend and the SDK's own source before the removal), so nothing needs a re-pin fix. The
+removed code is in git history: restore a folder from a commit before this release, then add its `exports` entry back.
+
+Breaks:
+
+| Was (`0.0.111`) | Now |
+| --- | --- |
+| `@wod-sdk-beta/fe/foundation/speech`: `speak`, `listVoices`, `useSpeechSynthesis`, `useSpeechRecognition`, `createSpeechRecognizer`, `getSpeechSupport` and the rest of the slice | Removed with its subpath: no consumer, and the capability verdict was MAYBE |
+| `@wod-sdk-beta/fe/foundation/idb`: `openDatabase`, `deleteDatabase`, `withTransaction`, `iterate`, `createKeyValueStore`, `probeIndexedDb` and the rest of the slice | Removed with its subpath: no consumer, and the capability verdict was SKIP |
+| `@wod-sdk-beta/fe/foundation/crypto`: `digest`, `sha256Hex`, `hashObject`, `stableStringify`, `randomBytes`, `randomString`, `timingSafeEqual`, the hex, base64 and base64url codecs and the rest of the slice | Removed with its subpath: no consumer, and the capability verdict was SKIP. `foundation/identifiers` is unchanged |
+| `@wod-sdk-beta/fe/foundation/workers`: `runInWorker`, `useWorker`, `createWorkerClient`, `exposeWorkerApi`, `withTransfer` and the rest of the slice | Removed with its subpath: no consumer, and the capability verdict was SKIP |
+| `@wod-sdk-beta/fe/foundation/media`: `requestMediaStream`, `useMediaStream`, `listMediaDevices`, `getCameraPermission`, `switchCamera` and the rest of the slice | Removed with its subpath: no consumer, and the capability verdict was SKIP |
+| `@wod-sdk-beta/fe/foundation/notifications`: `notify`, `canNotify`, `getNotificationPermission`, `requestNotificationPermission`, `useNotificationPermission`, `NotificationFailureCode` | Removed with its subpath: no consumer, and the capability verdict was MAYBE. The in-app `notify` of `@wod-sdk-beta/fe/feedback` is a different function and stays |
+| `@wod-sdk-beta/fe/analytics`: `createAnalytics`, `track`, `identify`, `page`, `analytics`, `consoleAnalyticsProvider`, `memoryAnalyticsProvider` and the rest of the slice | Removed with its subpath: no consumer, no backend half and no verdict |
+| `queryPermission`, `PermissionQueryName`, `PermissionQueryState` and `usePermissionState` were exported from `foundation/notifications` | Exported from `@wod-sdk-beta/fe/foundation/device` with the same signatures. `getClipboardPermission` and `getGeolocationPermission` read them there and are unchanged; `foundation/geolocation` still re-exports the `PermissionQueryState` type |
+
 ## Next release — audit fixes: app layer (F4)
 
 Measured against `0.0.102`. Contracts: [AuthBridge.spec.md](src/auth/AuthBridge.spec.md),

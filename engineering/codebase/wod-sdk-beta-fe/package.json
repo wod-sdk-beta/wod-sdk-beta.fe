@@ -161,11 +161,6 @@
       "import": "./dist/foundation/device/index.js",
       "default": "./dist/foundation/device/index.js"
     },
-    "./foundation/notifications": {
-      "types": "./dist/foundation/notifications/index.d.ts",
-      "import": "./dist/foundation/notifications/index.js",
-      "default": "./dist/foundation/notifications/index.js"
-    },
     "./foundation/uploads": {
       "types": "./dist/foundation/uploads/index.d.ts",
       "import": "./dist/foundation/uploads/index.js",
@@ -180,11 +175,6 @@
       "types": "./dist/foundation/selection/index.d.ts",
       "import": "./dist/foundation/selection/index.js",
       "default": "./dist/foundation/selection/index.js"
-    },
-    "./foundation/media": {
-      "types": "./dist/foundation/media/index.d.ts",
-      "import": "./dist/foundation/media/index.js",
-      "default": "./dist/foundation/media/index.js"
     },
     "./foundation/animation": {
       "types": "./dist/foundation/animation/index.d.ts",
@@ -201,25 +191,10 @@
       "import": "./dist/foundation/observers/index.js",
       "default": "./dist/foundation/observers/index.js"
     },
-    "./foundation/crypto": {
-      "types": "./dist/foundation/crypto/index.d.ts",
-      "import": "./dist/foundation/crypto/index.js",
-      "default": "./dist/foundation/crypto/index.js"
-    },
     "./foundation/channels": {
       "types": "./dist/foundation/channels/index.d.ts",
       "import": "./dist/foundation/channels/index.js",
       "default": "./dist/foundation/channels/index.js"
-    },
-    "./foundation/idb": {
-      "types": "./dist/foundation/idb/index.d.ts",
-      "import": "./dist/foundation/idb/index.js",
-      "default": "./dist/foundation/idb/index.js"
-    },
-    "./foundation/workers": {
-      "types": "./dist/foundation/workers/index.d.ts",
-      "import": "./dist/foundation/workers/index.js",
-      "default": "./dist/foundation/workers/index.js"
     },
     "./foundation/screen": {
       "types": "./dist/foundation/screen/index.d.ts",
@@ -245,11 +220,6 @@
       "types": "./dist/foundation/clipboard/index.d.ts",
       "import": "./dist/foundation/clipboard/index.js",
       "default": "./dist/foundation/clipboard/index.js"
-    },
-    "./foundation/speech": {
-      "types": "./dist/foundation/speech/index.d.ts",
-      "import": "./dist/foundation/speech/index.js",
-      "default": "./dist/foundation/speech/index.js"
     },
     "./foundation/collections": {
       "types": "./dist/foundation/collections/index.d.ts",
@@ -280,11 +250,6 @@
       "types": "./dist/foundation/oauth/index.d.ts",
       "import": "./dist/foundation/oauth/index.js",
       "default": "./dist/foundation/oauth/index.js"
-    },
-    "./analytics": {
-      "types": "./dist/analytics/index.d.ts",
-      "import": "./dist/analytics/index.js",
-      "default": "./dist/analytics/index.js"
     },
     "./flags": {
       "types": "./dist/flags/index.d.ts",

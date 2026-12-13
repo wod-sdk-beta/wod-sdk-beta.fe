@@ -2,10 +2,10 @@
 // retry, rate shaping. Dependency-free beyond two sibling foundation slices (`errors` · `resilience`), with
 // no Vue, no DOM and no HTTP vocabulary, so every helper is node-testable and usable from any layer.
 //
-// WHY THIS SLICE EXISTS: these primitives were being hand-rolled per call site. `foundation/workers`'
-// `WorkerClient` wrote its own per-call deadline because `foundation/resilience` has no timeout, and
-// `foundation/uploads`' `UploadQueue` wrote its own concurrency pool. Both are correct; neither should have
-// had to. `withTimeout` and `pLimit` are those two, extracted and tested once.
+// WHY THIS SLICE EXISTS: these primitives were being hand-rolled per call site. A per-call deadline had no
+// shared home because `foundation/resilience` has no timeout, and `foundation/uploads`' `UploadQueue` wrote
+// its own concurrency pool. Both were correct; neither should have had to. `withTimeout` and `pLimit` are
+// those two, extracted and tested once.
 //
 // SCOPE BOUNDARY WITH `foundation/resilience`: that slice owns the retry POLICY — how many attempts, how the
 // delay grows, what counts as transient (`RetryPolicy` · `computeRetryDelay` · `shouldRetry`). This slice

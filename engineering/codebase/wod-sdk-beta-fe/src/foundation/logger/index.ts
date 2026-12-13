@@ -22,8 +22,9 @@
 // - **Errors serialized once** — through `serializeError` from `foundation/errors`, because an `Error` goes
 //   through `JSON.stringify` as `{}` and every shipping sink would otherwise re-solve that.
 //
-// Scope boundary: this slice records what happened locally; `/analytics` (product events, consent-gated,
-// vendor-bound) and `/feedback` (user-visible notices) are separate seams and neither is a sink here.
+// Scope boundary: this slice records what happened locally; product analytics (events, consent-gated,
+// vendor-bound; the SDK ships none) and `/feedback` (user-visible notices) are separate seams and neither is a
+// sink here.
 // Nothing auto-registers — with no `sinks` a logger is a no-op, so an SDK consumer opts into output
 // explicitly rather than inheriting console noise (GWDNBM).
 

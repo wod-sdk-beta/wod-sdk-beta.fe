@@ -21,7 +21,7 @@ Pull from the top of each group. [`version-track/`](version-track/) records impl
 | Feedback bus | shipped v0.1 | [FeedbackBus.spec.md](../codebase/wod-sdk-beta-fe/src/feedback/FeedbackBus.spec.md) |
 | Toast notifications | shipped v0.1 | [toast-notifications.md](../architecture/analysis/toast-notifications.md) |
 | Incident reporting (Vue) | shipped v0.1 | — |
-| Analytics | shipped v0.1 | — |
+| Analytics | removed in F5 P2 (no consumer) | — |
 | Feature flags | shipped v0.1 | — |
 | Theming | shipped v0.1 | [theming.md](../architecture/theming.md) |
 | Shell presets (Vue) | shipped v0.1 | — |
@@ -35,10 +35,10 @@ Pull from the top of each group. [`version-track/`](version-track/) records impl
 | Resilience | shipped v0.1 | — |
 | Async primitives | shipped v0.1 | — |
 | Storage and autosave | shipped v0.1 | — |
-| IndexedDB | shipped v0.1 | — |
+| IndexedDB | removed in F5 P2 (no consumer) | — |
 | Cross-tab sync | shipped v0.1 | — |
 | Streaming network | shipped v0.1 | — |
-| Workers | shipped v0.1 | — |
+| Workers | removed in F5 P2 (no consumer) | — |
 | Files | shipped v0.1 | — |
 | Upload queue | shipped v0.1 | — |
 | Clipboard | shipped v0.1 | — |
@@ -49,7 +49,7 @@ Pull from the top of each group. [`version-track/`](version-track/) records impl
 | Collections | shipped v0.1 | — |
 | Date and time | shipped v0.1 | — |
 | Identifiers | shipped v0.1 | [guid-type.md](../architecture/analysis/guid-type.md) |
-| Crypto | shipped v0.1 | — |
+| Crypto | removed in F5 P2 (no consumer) | — |
 | Selection, sort and filter | shipped v0.1 | — |
 | Virtualization | shipped v0.1 | — |
 | Observers | shipped v0.1 | — |
@@ -57,9 +57,9 @@ Pull from the top of each group. [`version-track/`](version-track/) records impl
 | Animation and FLIP | shipped v0.1 | — |
 | Device capabilities | shipped v0.1 | — |
 | Screen control | shipped v0.1 | — |
-| OS notifications | shipped v0.1 | — |
-| Media capture | shipped v0.1 | — |
-| Speech | shipped v0.1 | — |
+| OS notifications | removed in F5 P2 (no consumer) | — |
+| Media capture | removed in F5 P2 (no consumer) | — |
+| Speech | removed in F5 P2 (no consumer) | — |
 | Geolocation | shipped v0.1 | — |
 | Icons | shipped v0.1 | — |
 | Headless primitives | shipped v0.1 | — |
@@ -109,7 +109,7 @@ lists what a re-pin changes.
 | Group History entries by their key | feature | Collapse entries sharing a `group.key` under one History row with a count and a disclosure; keep per-entry actions, unread state and Delete. No product mounts the notification center yet. |
 | Persist History through `/storage` | feature | An opt-in adapter that stores safe copy and resource references per account scope, restores through `initialRetained`, and lets the product rebind actions when rendering. Clears on sign-out and account switch. Nearest need: Wheelhouse's durable post-rollout notice. |
 | Sync pause and read state across tabs | feature | Share the pop-up pause and read marks over `foundation/channels` so another tab of the same scope agrees. No product evidence yet. |
-| Bridge urgent notices to OS notifications in hidden tabs | feature | Opt-in, permission-gated through `foundation/notifications`; only priorities at or above a threshold, deduped by notice id. No product evidence yet. |
+| Bridge urgent notices to OS notifications in hidden tabs | feature | Opt-in, permission-gated through `foundation/notifications` (removed in F5 P2; restore first); only priorities at or above a threshold, deduped by notice id. No product evidence yet. |
 | Host the Vue lab on the platform | engineering | Serve the built playground as a platform dev service and verify the Toast Motion Lab route. |
 
 ## Vue

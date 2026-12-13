@@ -58,8 +58,11 @@ origin, a protocol-relative one (`//host/x`), a backslash form (`/\host/x`) and 
 (`baseUrl: 'https://api.example'` with `'.evil.example/x'`) are sent without them, and `getAuthToken` and the
 antiforgery `getToken` are not called for them. The request is not refused: a presigned or other server-supplied absolute
 URL is legitimate. With no absolute `baseUrl` and no page origin (a server, or an opaque `about:blank` page) only a
-relative path is trusted. `defaultHeaders`, a request's own `headers` and the fetch `credentials` option are the caller's
-and go out as given. A 401 from any origin still reaches `onUnauthorized`.
+relative path is trusted. `defaultHeaders` and a request's own `headers` are the caller's and go out as given. The fetch
+`credentials` option goes out as set, except that `'include'` drops to `'same-origin'` off the base origin, so the
+browser sends no cookies there; `'omit'`, `'same-origin'` and an unset option are unchanged. `onUnauthorized` fires only
+for a 401 from the base origin: a request off it carried none of the session's credentials, so its 401 says nothing
+about the session and reaches the caller as an ordinary `http` failure.
 
 ## Retries
 

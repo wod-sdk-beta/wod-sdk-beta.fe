@@ -86,6 +86,20 @@ describe('Retry-After', () => {
     await pending;
   });
 
+  it('a huge Retry-After with no maxDelayMs waits the timer limit, not the instant a longer timer fires', async () => {
+    const timerLimit = 2 ** 31 - 1;
+    const onRetry = vi.fn();
+    const { fetch, client } = setup({ maxRetries: 1, backoff: BackoffStrategy.Constant, baseDelayMs: 100, onRetry });
+    fetch.mockResolvedValueOnce(failed(503, '99999999999')).mockResolvedValueOnce(ok());
+
+    const pending = client.get('/x');
+
+    expect(await callsAfter(fetch, timerLimit - 1)).toBe(1);
+    expect(await callsAfter(fetch, 1)).toBe(2);
+    expect(await pending).toEqual({ ok: true, value: 1 });
+    expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ attempt: 1, status: 503, delayMs: timerLimit }));
+  });
+
   it('a Retry-After of zero or a date in the past retries at once', async () => {
     const { fetch, client } = setup(policy({ baseDelayMs: 5_000, maxRetries: 2 }));
     const past = new Date(Date.now() - 60_000).toUTCString();

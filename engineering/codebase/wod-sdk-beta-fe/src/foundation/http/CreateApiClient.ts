@@ -159,40 +159,37 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
     signal?.addEventListener('abort', finish, { once: true });
   });
 }
-/** The origin credentials may reach: the absolute `baseUrl`'s, else the page's, else `undefined` (none known). */
-function homeOrigin(baseUrl: string): string | undefined {
-  const known = (origin: string | undefined): string | undefined => (origin && origin !== 'null' ? origin : undefined);
-  try {
-    return known(new URL(baseUrl).origin);
-  } catch {
-    return known(typeof location === 'undefined' ? undefined : location.origin);
-  }
-}
 /** Stands in for the home origin when none is known, so only a relative URL resolves back onto it. */
 const RelativeBase = 'http://relative.invalid';
 /**
- * Whether a request URL stays on the home origin, as the URL parser reads it. A relative URL does; an absolute,
- * protocol-relative or backslash-separated one does only when its origin matches, never when no home origin is known.
+ * Whether a request URL stays on the home origin: the absolute `baseUrl`'s, else the page's, else none known. A
+ * relative URL does; an absolute, protocol-relative or backslash-separated one does only when its origin matches, as
+ * the URL parser reads it, and never when no home origin is known.
  */
-function isHomeOrigin(url: string, home: string | undefined): boolean {
-  const base = home ?? RelativeBase;
+function isHomeOrigin(url: string, baseUrl: string): boolean {
+  let home: string | undefined;
   try {
-    return new URL(url, base).origin === new URL(base).origin;
+    home = new URL(baseUrl).origin;
+  } catch {
+    home = typeof location === 'undefined' ? undefined : location.origin;
+  }
+  if (!home || home === 'null') home = RelativeBase;
+  try {
+    return new URL(url, home).origin === home;
   } catch {
     return false;
   }
 }
 /** The longest delay a timer holds; a longer one fires at once. */
 const MaxTimerMs = 2 ** 31 - 1;
-/** Reads a `Retry-After` value (seconds or an HTTP date) as milliseconds from `now`; `undefined` when unreadable. */
-function retryAfterMs(value: string | undefined, now: number): number | undefined {
-  const text = value?.trim();
+/** Reads a `Retry-After` header (seconds or an HTTP date) as milliseconds; `undefined` when absent or unreadable. */
+function retryAfterMs(header: string | undefined): number | undefined {
+  const text = header?.trim();
   if (!text) return undefined;
   if (/^\d+$/.test(text)) return Number(text) * 1000;
-  // `Date.parse` also reads "-5" or "1.5" as a date, so only a weekday-led date with a clock time is one.
-  if (!/^[A-Za-z]{3,9},?\s.*\d{2}:\d{2}:\d{2}/.test(text)) return undefined;
-  const at = Date.parse(/(?:GMT|UTC|Z|[+-]\d{4})$/i.test(text) ? text : `${text} GMT`);
-  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+  // `Date.parse` also reads "-5" or "1.5" as a date, so only a weekday-led value is one.
+  const at = /^[a-z]/i.test(text) ? Date.parse(/GMT$/i.test(text) ? text : `${text} GMT`) : NaN;
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
 }
 /** Returns expected transport/protocol failures; application decoder bugs still throw. */
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
@@ -247,6 +244,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       if (xsrf != null) headers.set(antiforgery.headerName ?? AntiforgeryDefaults.headerName, xsrf);
     }
     if (init.headers) new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    // `include` would send cookies to any origin; off the home origin it drops to `same-origin`, which sends none.
+    const cookies = sameOrigin || credentials !== 'include' ? credentials : 'same-origin';
     let response: Response;
     try {
       response = await awaitRequest(
@@ -255,7 +254,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
             method: init.method ?? 'GET',
             headers,
             signal: init.signal ?? null,
-            ...(credentials !== undefined ? { credentials } : {}),
+            ...(cookies !== undefined ? { credentials: cookies } : {}),
             ...(body !== undefined ? { body } : {}),
           }),
         init.signal,
@@ -384,7 +383,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         body = encoded.value;
       } else if (isJsonBody) body = JSON.stringify(init.body);
       // Credentials go only where the request stays on the home origin; a server-supplied absolute URL is sent bare.
-      const sameOrigin = isHomeOrigin(url, homeOrigin(baseUrl));
+      const sameOrigin = isHomeOrigin(url, baseUrl);
       let retries = 0;
       let previousDelayMs = 0;
       let refreshedAntiforgery = false;
@@ -421,9 +420,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           const attemptNumber = retries + 1;
           // A server's own wait (429, 503) replaces the computed backoff; the policy's cap still bounds it.
           const advised =
-            failure.status === 429 || failure.status === 503
-              ? retryAfterMs(failure.headers['retry-after'], Date.now())
-              : undefined;
+            failure.status === 429 || failure.status === 503 ? retryAfterMs(failure.headers['retry-after']) : undefined;
           const delayMs =
             advised === undefined
               ? computeRetryDelay(retry, attemptNumber, previousDelayMs)
@@ -434,7 +431,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           previousDelayMs = delayMs;
           continue;
         }
-        if (failure.status === 401 && (!origin || origin.isCurrent())) {
+        // Only the home origin was sent the session's credentials, so only it can say the session ended.
+        if (failure.status === 401 && sameOrigin && (!origin || origin.isCurrent())) {
           options.onUnauthorized?.(failure, origin);
           // A 401 that ended its own session resolves cancelled, like every other request of that session.
           const ended = interruption(init.signal);

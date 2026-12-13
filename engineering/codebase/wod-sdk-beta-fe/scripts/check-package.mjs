@@ -317,11 +317,13 @@ try {
   // Each consumer also lists the date and decimal engines its symbol really needs.
   // Button carries the SDK Tooltip (and its positioner) for `unavailableLabel` since F07: ~29.7 kB, still below a
   // duplicate class-merge engine.
+  // createApiClient carries the F5 credential-origin and Retry-After logic: 4_325 gzip bytes before it, 4_629 with it
+  // (the home-origin check, the Retry-After reader, a token read per attempt), so 4_850 keeps about 5% headroom.
   for (const [entry, symbol, maximumGzip, needs = []] of [
     ['presentation/actions', 'Button', 32_000],
     ['presentation/display', 'Text', 18_000],
     ['presentation/display', 'Card', 19_500],
-    ['foundation/http', 'createApiClient', 4_500],
+    ['foundation/http', 'createApiClient', 4_850],
     ['foundation/numbers', 'ExactNumber', 12_500, ['bignumber.js']],
   ]) {
     const file = join(scratch, `budget-${symbol}.mjs`);

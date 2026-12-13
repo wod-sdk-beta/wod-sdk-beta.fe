@@ -18,11 +18,11 @@ From `engineering/codebase/wod-sdk-beta-fe/` (Node 20+, pnpm 9; the pnpm workspa
 
 | Command                        | Runs                                                                                                                                                  |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`               | `vue-tsc` over `tsconfig.typecheck.json`, `check:capabilities`, then `scripts/check-sfc.mjs` (the real `compileScript` over every SFC; `vue-tsc` alone does not prove an SFC builds) |
+| `pnpm typecheck`               | `scripts/sync-tsconfig-paths.mjs --check` (the generated tsconfig `paths` against `package.json#exports`), `vue-tsc` over `tsconfig.typecheck.json`, `check:capabilities`, then `scripts/check-sfc.mjs` (the real `compileScript` over every SFC; `vue-tsc` alone does not prove an SFC builds) |
 | `pnpm lint`                    | ESLint 9 flat config: `typescript-eslint`, `eslint-plugin-vue` (`flat/essential`), `eslint-plugin-boundaries`                                         |
 | `pnpm format` / `format:check` | Prettier over `{src,tests}/**/*.{ts,vue,css}`                                                                                                         |
 | `pnpm test`                    | `vitest run`, every project; also `test:unit`, `test:browser` (Chromium, forced-colors Chromium, Firefox, WebKit), `test:watch`, `test:ui`, `coverage` |
-| `pnpm build`                   | Vite library mode with `vite-plugin-dts`, copies the stylesheets, then `scripts/build-themes-css.mjs` writes `dist/themes.css` and `dist/themes.json`; `pnpm dev` watches it |
+| `pnpm build`                   | Vite library mode with `vite-plugin-dts`, `scripts/copy-styles.mjs` copies the stylesheet exports from their `src/` twins, then `scripts/build-themes-css.mjs` writes `dist/themes.css` and `dist/themes.json`; `pnpm dev` watches it |
 | `pnpm check:package`           | the built package (`scripts/check-package.mjs`); run after `pnpm build`                                                                               |
 | `pnpm gate`                    | CI's Linux checks in Docker, once before a push touching the package: `engineering/development/rules.md` § Pre-push gate                             |
 | `pnpm playground`              | the Vite playground app (`apps/playground`)                                                                                                           |
@@ -44,11 +44,15 @@ Source is `src/` of the package (source-only; tests are under `tests/`, tool con
   `./presentation/<group>`, `./query`, `./router`, `./forms-engine/{house,tanstack}`) plus `./styles.css`,
   `./themes.css`, `./themes.json`. Every JavaScript export needs source at `src/<path>.ts` (`vite.config.ts` throws
   otherwise); kebab subpaths map to camelCase folders (`./forms-engine` is `src/formsEngine`). `src/index.ts` is a
-  convenience barrel: consumers pull a slice by subpath.
+  convenience barrel: consumers pull a slice by subpath. The exports are derived once, by `packageEntries` in
+  `apps/lib-source-alias.mjs`: the build entries, the vite and vitest aliases and the `"paths"` block of
+  `tsconfig.typecheck.json`, `apps/playground/tsconfig.json` and `apps/atlas/tsconfig.json` all follow it. After you add
+  or rename an export run `node scripts/sync-tsconfig-paths.mjs`; `pnpm typecheck` fails on a stale block.
 - Entries, optional peers and the runtime support matrix: the package `README.md`.
 - `apps/playground/` -- Vite sandbox and executable demos; `apps/atlas/` -- the catalog app. Both read the library
   source through `apps/lib-source-alias.mjs`.
-- `scripts/` -- build, package and capability checks, and `ci-gate.sh`.
+- `scripts/` -- build, package and capability checks, the exports-map generators (`sync-tsconfig-paths.mjs`,
+  `copy-styles.mjs`, tested by `package-map.test.mjs`), and `ci-gate.sh`.
 
 Docs under `engineering/`:
 

@@ -395,9 +395,9 @@
     }
   },
   "scripts": {
-    "build": "vite build && cp src/index.css dist/index.css && mkdir -p dist/presentation/forms/pointControl dist/presentation/overlays/modal dist/presentation/feedback/toastHost && cp src/presentation/forms/pointControl/styles.css dist/presentation/forms/pointControl/styles.css && cp src/presentation/overlays/modal/styles.css dist/presentation/overlays/modal/styles.css && cp src/presentation/feedback/toastHost/styles.css dist/presentation/feedback/toastHost/styles.css && node scripts/build-themes-css.mjs",
+    "build": "vite build && node scripts/copy-styles.mjs && node scripts/build-themes-css.mjs",
     "dev": "vite build --watch",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.typecheck.json && pnpm check:capabilities && node scripts/check-sfc.mjs",
+    "typecheck": "node scripts/sync-tsconfig-paths.mjs --check && vue-tsc --noEmit -p tsconfig.typecheck.json && pnpm check:capabilities && node scripts/check-sfc.mjs",
     "lint": "eslint .",
     "format": "prettier --write \"{src,tests}/**/*.{ts,vue,css}\"",
     "format:check": "prettier --check \"{src,tests}/**/*.{ts,vue,css}\"",
@@ -409,7 +409,7 @@
     "coverage": "vitest run --coverage",
     "prepublishOnly": "pnpm typecheck && pnpm build && pnpm check:package",
     "check:package": "node scripts/check-package.mjs",
-    "check:capabilities": "node --test scripts/source-paths.test.mjs && node scripts/check-capabilities.mjs --all",
+    "check:capabilities": "node --test scripts/source-paths.test.mjs scripts/package-map.test.mjs && node scripts/check-capabilities.mjs --all",
     "check:sfc": "node scripts/check-sfc.mjs",
     "gate": "bash scripts/ci-gate.sh",
     "playground": "pnpm --filter playground dev"

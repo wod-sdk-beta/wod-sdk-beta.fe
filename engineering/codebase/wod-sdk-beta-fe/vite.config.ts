@@ -1,29 +1,22 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import dts from 'vite-plugin-dts';
+import { packageEntries } from './apps/lib-source-alias.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 const pkg = JSON.parse(readFileSync(resolve(here, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
-  exports: Record<string, string | { import?: string }>;
 };
 
-// The manifest owns the public entry list; every JavaScript export must have source.
+// The manifest owns the public entry list (`packageEntries` throws when a JavaScript export has no source); each
+// entry is named for its output file, `src/formsEngine/index.ts` -> `formsEngine/index`.
 const entry = Object.fromEntries(
-  Object.values(pkg.exports).flatMap((target) => {
-    if (typeof target === 'string' || !target.import?.endsWith('.js')) return [];
-    const output = target.import.replace(/^\.\/dist\//, '').replace(/\.js$/, '');
-    const source = `src/${output}.ts`;
-    if (!existsSync(resolve(here, source))) {
-      throw new Error(`Public export has no source: ${target.import} -> ${source}`);
-    }
-    return [[output, source]];
-  }),
+  packageEntries(here).map(({ source }) => [source.replace(/^src\//, '').replace(/\.ts$/, ''), source]),
 );
 
 // tsup auto-externalizes `dependencies` + `peerDependencies`; Vite's lib mode does not, so

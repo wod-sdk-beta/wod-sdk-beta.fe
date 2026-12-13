@@ -22,7 +22,7 @@ import {
 import { ApiFailureFactory, createApiClient, type ApiClient } from '@src/foundation/http';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 import { createQueryClient, queryPlugin, useAppMutation, useAppQuery, type AppQueryClient } from '@src/query';
-import { createAppRouter, requireAuth, resolveReturnTo, RouterHistoryMode, signInRedirect } from '@src/router';
+import { createAppRouter, requireAuth, resolveReturnUrl, RouterHistoryMode, signInRedirect } from '@src/router';
 
 /*
  * One app, wired the way the auth convention prescribes, behind a server whose session ends mid-use. The
@@ -35,7 +35,7 @@ interface Profile {
 }
 
 const Parallel = 5;
-const ReturnUrl = '/servers?env=prod';
+const ReturnUrl = '/servers?env=prod#nodes';
 
 const decodeProfile = (value: unknown): Result<Profile, ReturnType<typeof ApiFailureFactory.create>> =>
   typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string'
@@ -83,7 +83,7 @@ async function mountApp(
   const Page = defineComponent({ render: () => null });
   const router = createAppRouter(
     [
-      { path: '/login', component: Page },
+      { path: '/sign-in', component: Page },
       { path: '/servers', component: Page, guard: requireAuth(bridge.isAuthenticated) },
     ],
     { history: RouterHistoryMode.Memory, routePersistence: false, scrollRestoration: false },
@@ -155,8 +155,8 @@ function expectSignedOutOnce(app: Harness, unauthorized: ReadonlyArray<string>):
   expect(app.notices).toEqual([{ ...SessionExpiredNotice, publishedAtMs: expect.any(Number) }]);
   expect(app.notices.some((notice) => notice.tone === NoticeTone.Danger)).toBe(false);
   expect(app.replace).toHaveBeenCalledOnce();
-  expect(app.router.currentRoute.value.path).toBe('/login');
-  expect(app.router.currentRoute.value.query['returnTo']).toBe(ReturnUrl);
+  expect(app.router.currentRoute.value.path).toBe('/sign-in');
+  expect(app.router.currentRoute.value.query['returnUrl']).toBe(ReturnUrl);
   expect(
     app.queries
       .getQueryCache()
@@ -167,7 +167,7 @@ function expectSignedOutOnce(app: Harness, unauthorized: ReadonlyArray<string>):
 
 async function expectReturnAfterSignIn(app: Harness, signIn: () => Promise<unknown>): Promise<void> {
   await signIn();
-  await app.router.replace(resolveReturnTo(app.router.currentRoute.value.query));
+  await app.router.replace(resolveReturnUrl(app.router.currentRoute.value.query));
   await flushPromises();
   expect(app.auth.status).toBe(AuthStatus.Authenticated);
   expect(app.router.currentRoute.value.fullPath).toBe(ReturnUrl);

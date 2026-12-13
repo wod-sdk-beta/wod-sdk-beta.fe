@@ -62,8 +62,14 @@ failure is returned, and the state flips to `anonymous` either way.
 
 ```ts
 bridge.subscribeExpired(feedbackSessionExpiry()); // one neutral notice
-bridge.subscribeExpired(signInRedirect(router)); // /login?returnTo=…, restored by useReturnTo()
+bridge.subscribeExpired(signInRedirect(router)); // /sign-in?returnUrl=…, hash included, restored by useReturnUrl()
 ```
+
+`signInRedirect(router, signInPath = '/sign-in')` reads the router's own location (`fullPath`: path, search and hash)
+instead of the listener's `returnUrl`, so a base path and memory history stay correct, and does nothing while the
+router is on the sign-in page. `requireAuth` builds its redirect the same way (`buildSignInLocation`). Both use the
+router's `returnUrl` parameter, read back by `resolveReturnUrl` and `useReturnUrl` under the same
+`ReturnUrlExtensions.isLocal` rule as the strategies.
 
 ## Verification
 

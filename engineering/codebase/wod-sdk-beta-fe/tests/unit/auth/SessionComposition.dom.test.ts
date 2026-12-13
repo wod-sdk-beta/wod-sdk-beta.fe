@@ -50,7 +50,7 @@ describe('session composition', () => {
         { path: '/edit', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
         { path: '/workspace/:id', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
         { path: '/saved/:id', component: EmptyPage, guard: requireAuth(bridge.isAuthenticated) },
-        { path: '/login', component: EmptyPage },
+        { path: '/sign-in', component: EmptyPage },
       ],
       { history: RouterHistoryMode.Memory, routePersistence: false, scrollRestoration: false },
     );

@@ -7,6 +7,15 @@ import {
   type BffAuthApi,
 } from '@src/auth';
 import type { AppError } from '@src/foundation/results';
+import * as router from '@src/router';
+import {
+  buildSignInLocation,
+  requireAuth,
+  resolveReturnUrl,
+  signInRedirect,
+  useReturnUrl,
+  type ReturnUrlSource,
+} from '@src/router';
 
 /* Compiled by vue-tsc (`pnpm typecheck`): the F4 app-layer API. Each `@ts-expect-error` marks an API the SDK dropped;
    an unused directive means it came back. */
@@ -52,3 +61,22 @@ void host.revalidate({ onSignedOut: SignedOutAction.Expire });
 void host.revalidate({ onSignedOut: 'ignore' });
 
 void [failure, isDenied, bffFailure, bffIsDenied];
+
+// The router speaks `returnUrl` and `signInPath`; the `returnTo` names are gone.
+const source: ReturnUrlSource = new URLSearchParams({ returnUrl: '/a#b' });
+const signInLocation: string = buildSignInLocation('/sign-in', '/a?b=1#c');
+const returnUrl: string = resolveReturnUrl(source, '/');
+const returnUrlRef: ReturnType<typeof useReturnUrl> = useReturnUrl('/');
+const guard = requireAuth(() => true, '/sign-in');
+const redirect: () => void = signInRedirect({} as Parameters<typeof signInRedirect>[0], '/sign-in');
+
+// @ts-expect-error `useReturnTo` is `useReturnUrl`
+void router.useReturnTo;
+
+// @ts-expect-error `buildReturnTo` is `buildSignInLocation`
+void router.buildReturnTo;
+
+// @ts-expect-error `resolveReturnTo` is `resolveReturnUrl`
+void router.resolveReturnTo;
+
+void [signInLocation, returnUrl, returnUrlRef, guard, redirect];

@@ -66,14 +66,14 @@ export type { PathBuilder, PathBuilderArgs, PathParamName, PathParams } from '..
 export { useTypedSearchParams, type TypedSearchParams } from './hooks/UseTypedSearchParams';
 export { useListDetailRoute, type ListDetailRoute } from './hooks/UseListDetailRoute';
 
-// Guards + returnTo
+// Guards + returnUrl
 export {
   requireAuth,
-  buildReturnTo,
-  resolveReturnTo,
-  useReturnTo,
+  buildSignInLocation,
+  resolveReturnUrl,
+  useReturnUrl,
   signInRedirect,
-  type ReturnToSource,
+  type ReturnUrlSource,
 } from './Guards';
 
 // Nav helpers

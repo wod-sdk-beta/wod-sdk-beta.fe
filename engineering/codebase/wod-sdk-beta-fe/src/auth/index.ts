@@ -13,7 +13,8 @@
 // (`createBffStrategy`: session read, CSRF through `createApiClient({ antiforgery })`, sign-in/out through the
 // BFF routes, cross-tab sync and a refresh before `expiresAt`; see `BffStrategy.spec.md`). This
 // subpath carries NO peer dependency (plain Vue + `foundation/http` types) and NO UI — gates,
-// splash screens, and login pages stay app-side.
+// splash screens, and sign-in pages stay app-side. The router's `signInRedirect(router)` listener sends an expiry to
+// `/sign-in?returnUrl=…` (hash included) and `useReturnUrl()` reads it back on the sign-in page.
 //
 // PORT NOTES:
 //   - `useAuth()` returns the same `AuthApi` shape as React, but its six state members (status, user,

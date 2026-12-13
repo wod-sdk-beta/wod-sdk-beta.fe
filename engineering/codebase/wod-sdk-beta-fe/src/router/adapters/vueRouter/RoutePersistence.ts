@@ -1,6 +1,6 @@
 import type { Router } from 'vue-router';
 
-import { isSafeInternalPath } from './Guards';
+import { ReturnUrlExtensions } from '../../../foundation/http';
 
 /** The default localStorage key the last visited route is stored under. */
 const DefaultStorageKey = 'app:lastRoute';
@@ -42,7 +42,7 @@ export function installRoutePersistence(router: Router, options: RoutePersistenc
     // already moved the app off `/`. The saved value is re-validated as a same-origin root-relative
     // path: localStorage is writable by anything on the origin, so a tampered value (e.g.
     // `//evil.com`) must never reach the router.
-    if (saved && to.path === '/' && isNonRootPath(saved) && isSafeInternalPath(saved)) return saved;
+    if (saved && to.path === '/' && isNonRootPath(saved) && ReturnUrlExtensions.isLocal(saved)) return saved;
     return true;
   });
 

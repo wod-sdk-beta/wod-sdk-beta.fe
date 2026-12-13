@@ -83,7 +83,7 @@ describe('auth sequencing', () => {
 
   it('the redirect strategy validates before a custom buildSignInUrl', async () => {
     const navigate = vi.fn();
-    const buildSignInUrl = vi.fn((returnUrl: string) => `/login?next=${encodeURIComponent(returnUrl)}`);
+    const buildSignInUrl = vi.fn((returnUrl: string) => `/sign-in?next=${encodeURIComponent(returnUrl)}`);
     const strategy = createRedirectStrategy({
       client: createApiClient(),
       decodeUser: () => R.fail(ApiFailureFactory.create('validation')),
@@ -98,6 +98,6 @@ describe('auth sequencing', () => {
 
     expect(await strategy.signIn!('/a?b=1#c', {})).toEqual(R.ok(undefined));
     expect(buildSignInUrl).toHaveBeenCalledWith('/a?b=1#c');
-    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fa%3Fb%3D1%23c');
+    expect(navigate).toHaveBeenCalledWith('/sign-in?next=%2Fa%3Fb%3D1%23c');
   });
 });

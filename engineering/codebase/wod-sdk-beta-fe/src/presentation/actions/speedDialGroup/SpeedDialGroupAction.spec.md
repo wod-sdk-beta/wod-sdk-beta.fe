@@ -10,6 +10,7 @@ Internal implementation: compose through the family’s public exports in [index
 
 - Mount within the owner supplying `useSpeedDialContext`; a compound part is not an independent root.
 - The label pill sits on the inline end of its button while the dial fans up, down or toward the start, and on the inline start when it fans toward the end. The DOM keeps "before" and "after"; `data-side` on the item names the physical side the pill lands on, resolved from the reading direction (`useDirection`): `Start` gives `right` in LTR and `left` in RTL.
+- `data-side` follows the direction a `DirectionProvider` supplies, and `ltr` when there is none. A page that sets only `<html dir="rtl">` gets the mirrored layout from CSS (the pill row flips), but `data-side` still reports the provider's direction (`ltr`); wrap the dial in a `DirectionProvider` for `data-side` to follow the page.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

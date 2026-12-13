@@ -74,6 +74,12 @@ describe('Toolbar', () => {
     await press('ArrowDown');
     expect(document.activeElement?.getAttribute('data-tool')).toBe('italic');
   });
+
+  it('exposes Separator and not SeparatorLayout', () => {
+    expect(Toolbar.Separator).toBe(ToolbarSeparator);
+    expect(Object.keys(Toolbar)).toContain('Separator');
+    expect(Object.keys(Toolbar)).not.toContain('SeparatorLayout');
+  });
 });
 
 describe('DisclosureButton', () => {

@@ -1,4 +1,4 @@
-import { ApiFailureFactory, type ApiFailure } from '../foundation/http';
+import { ApiFailureFactory, ReturnUrlExtensions, type ApiFailure } from '../foundation/http';
 import { ResultExtensions, type Result } from '../foundation/results';
 
 /** Defines the signed-in person a BFF session names. */
@@ -108,7 +108,7 @@ export function decodeBffSession(value: unknown): Result<BffSessionSnapshot, Api
 
 /** Whether a page may navigate to `url` to end the provider session: a local path, or an absolute http(s) URL. */
 function isNavigable(url: string): boolean {
-  if (url.startsWith('/')) return !url.startsWith('//') && !url.includes('\\');
+  if (url.startsWith('/')) return ReturnUrlExtensions.isLocal(url);
   try {
     const { protocol: scheme } = new URL(url);
     return scheme === 'https:' || scheme === 'http:';

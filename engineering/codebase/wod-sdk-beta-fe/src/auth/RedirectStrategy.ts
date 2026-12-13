@@ -1,7 +1,7 @@
+import { ReturnUrlExtensions } from '../foundation/http';
 import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../foundation/results';
 import type { AuthStrategy } from './AuthSession';
 import { createCookieStrategy, type CreateCookieStrategyOptions } from './CookieStrategy';
-import { ReturnUrlExtensions } from './ReturnUrlExtensions';
 
 /** Defines the options for {@link createRedirectStrategy}. */
 export interface CreateRedirectStrategyOptions<TUser> extends Omit<
@@ -25,7 +25,7 @@ export interface CreateRedirectStrategyOptions<TUser> extends Omit<
  * Creates the external-redirect OAuth strategy — a cookie session whose `signIn(returnUrl?)`
  * navigates the browser to the backend's sign-in challenge (`{signInPath}?{returnUrlParam}=…`);
  * the OAuth callback is handled server-side, which sets the cookie and redirects back. `returnUrl`
- * defaults to the current `pathname + search`. Covers the wheelhouse shape.
+ * defaults to the current `pathname + search + hash`. Covers the wheelhouse shape.
  *
  * Construction is SSR-safe — every browser global is read inside `signIn`, never at factory time —
  * but `signIn` itself is a browser-only operation, and says so with a real message instead of a
@@ -67,9 +67,7 @@ export function createRedirectStrategy<TUser>(
     // Returns void on purpose: the session state stays as-is while the browser navigates away.
     signIn(returnUrl?: string): Result<void, AppError> {
       const target = returnUrl ?? ReturnUrlExtensions.current();
-      if (!buildSignInUrl && !ReturnUrlExtensions.isLocal(target)) {
-        return ResultExtensions.fail(AppErrorFactory.validation());
-      }
+      if (!ReturnUrlExtensions.isLocal(target)) return ResultExtensions.fail(AppErrorFactory.validation());
       if (!navigate && typeof window === 'undefined') return ResultExtensions.fail(AppErrorFactory.unavailable());
       doNavigate(buildUrl(target));
       return ResultExtensions.ok(undefined);

@@ -10,7 +10,8 @@ package is not a symbol-for-symbol package swap.
 ## Next release — audit fixes: app layer (F4)
 
 Measured against `0.0.102`. Contracts: [AuthBridge.spec.md](src/auth/AuthBridge.spec.md),
-[BffStrategy.spec.md](src/auth/BffStrategy.spec.md).
+[BffStrategy.spec.md](src/auth/BffStrategy.spec.md),
+[ReturnUrlExtensions.spec.md](src/foundation/http/ReturnUrlExtensions.spec.md).
 
 Breaks:
 
@@ -25,6 +26,9 @@ Breaks:
 | A sign-out answered `unauthorized` came back as that failure from the cookie and bearer strategies and from a bespoke one; only the BFF strategy mapped it to ok | `AuthProvider` resolves a sign-out answered `unauthorized` as ok for every strategy; any other failure is still returned, and the state flips to `anonymous` either way. Drop a hand-written 401 special case after `signOut()` |
 | `AuthStrategyHost.revalidate()` took no argument and a signed-out answer always expired a signed-in session | `revalidate(options?: AuthRevalidateOptions)` takes `onSignedOut: SignedOutAction.Expire \| SignedOutAction.Settle` (default `Expire`); `SignedOutAction` and `AuthRevalidateOptions` are exported from `auth` |
 | A BFF tab announced `signed-out` for both a sign-out and an expiry, and a tab that heard it re-read the session and, finding it gone, expired and redirected to sign-in | `BffSyncKind.Expired` is new: a 401 announces `expired`, `signOut` still announces `signed-out`. A peer's sign-out settles the other tabs `anonymous` with no expiry, redirect or notice; a peer's expiry expires them once. A tab on an older bundle ignores `expired` while both versions run |
+| The same-origin return-URL rule was an internal `auth/ReturnUrlExtensions`: its `isLocal` accepted DEL (`0x7f`) and its `current()` dropped the hash, so the BFF's default `signIn()` / `signInUrl()` lost `#section`; the router kept a second copy | `ReturnUrlExtensions` (`isLocal`, `current`) lives in and is exported from `foundation/http`, one rule for the strategies and the auth bridge's expiry. `isLocal` rejects DEL as well as `\`, `//host`, other control characters and absolute URLs; `current()` returns `pathname + search + hash`, so the default return URL keeps the hash. A product that wrote its own local-path check can import `ReturnUrlExtensions.isLocal` |
+| `createRedirectStrategy` checked the return URL only when no `buildSignInUrl` was set: a custom builder received `//evil` or `https://x` | The return URL is validated before a custom `buildSignInUrl` too: a target that is not local fails as `validation`, the builder is not called, and nothing navigates. A builder that built a URL from a non-local target needs the target to be a root-relative path |
+| `decodeBffSignOut` accepted a local `endSessionUrl` with a control character (`/x\u0001`, a tab, a newline) | A local end-session path goes through `ReturnUrlExtensions.isLocal`: one with a control character or DEL is a `protocol` failure and the page does not navigate. An absolute `http(s)` end-session URL is unchanged |
 
 ## Next release — audit fixes: overlays and actions (F3b)
 

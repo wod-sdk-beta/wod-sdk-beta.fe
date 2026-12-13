@@ -1,4 +1,9 @@
-import { createApiClient, type ApiAntiforgeryOptions, type ApiClientOptions } from '../foundation/http';
+import {
+  createApiClient,
+  ReturnUrlExtensions,
+  type ApiAntiforgeryOptions,
+  type ApiClientOptions,
+} from '../foundation/http';
 import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../foundation/results';
 import type { SessionExpiredListener } from './AuthBridge';
 import type { AuthResolveContext, AuthStrategy, AuthStrategyHost } from './AuthSession';
@@ -10,7 +15,6 @@ import {
   type BffSessionLink,
   type BffSyncOptions,
 } from './BffSessionSync';
-import { ReturnUrlExtensions } from './ReturnUrlExtensions';
 
 /** Defines the options for {@link createBffStrategy}. */
 export interface CreateBffStrategyOptions {

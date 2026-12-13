@@ -306,6 +306,16 @@ describe('401 sends the person to sign-in', () => {
     const { bff } = setup({ prefix: '/identity/', baseUrl: 'https://bff.test' });
     expect(bff.signInUrl('/a?b=1')).toBe('https://bff.test/identity/sign-in?returnUrl=%2Fa%3Fb%3D1');
   });
+
+  it('signInUrl with no argument keeps the hash', () => {
+    vi.stubGlobal('window', { location: { pathname: '/a', search: '?b=1', hash: '#c' } });
+    try {
+      const { bff } = setup();
+      expect(bff.signInUrl()).toBe('/api/identity/sign-in?returnUrl=%2Fa%3Fb%3D1%23c');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('sign-in', () => {
@@ -405,6 +415,15 @@ describe('sign-out', () => {
     );
     expect(await bff.signOut!({})).toMatchObject({ ok: false, failure: { code: 'protocol' } });
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('an end-session path with a control character is refused', () => {
+    for (const endSessionUrl of ['/x\u0001', '/x\u007f', '/x\ty', '/x\\y']) {
+      expect(decodeBffSignOut({ endSessionUrl }), JSON.stringify(endSessionUrl)).toMatchObject({
+        ok: false,
+        failure: { code: 'protocol' },
+      });
+    }
   });
 
   it('clears the token on a bridged 401', async () => {

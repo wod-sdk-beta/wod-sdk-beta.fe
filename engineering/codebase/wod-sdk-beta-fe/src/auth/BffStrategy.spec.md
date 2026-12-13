@@ -23,8 +23,11 @@ bridge.subscribeExpired(feedbackSessionExpiry(bus)); // optional neutral notice
 const auth = useBffAuth(); // person · organization · role · permissions · hasPermission(p) · signIn · signOut
 ```
 
-`auth.signIn(returnUrl?)` navigates to `/api/identity/sign-in?returnUrl=…`; a path that is not local (`//host`, `\`, absolute
-URL, control character) fails as `validation`. `redirectToSignIn` falls back to `/` for the same input.
+`auth.signIn(returnUrl?)` navigates to `/api/identity/sign-in?returnUrl=…`; the default is the page's
+`path + search + hash`. A return URL that is not local (`//host`, `\`, absolute URL, control character, DEL) fails as
+`validation`; the rule is `ReturnUrlExtensions.isLocal`, shared with `createRedirectStrategy`
+([ReturnUrlExtensions.spec.md](../foundation/http/ReturnUrlExtensions.spec.md)). `redirectToSignIn` and `signInUrl`
+fall back to `/` for the same input.
 
 ## Session
 
@@ -46,8 +49,9 @@ sign-out cannot cancel its own `POST /sign-out`.
 
 ## Sign-out
 
-`POST /sign-out` with the token, then `navigate(endSessionUrl)`. The URL must be a local path or an absolute `http(s)`
-URL; anything else is a `protocol` failure and no navigation. The provider has already flipped to anonymous. A 401
+`POST /sign-out` with the token, then `navigate(endSessionUrl)`. The URL must be a local path
+(`ReturnUrlExtensions.isLocal`: no `//host`, `\` or control character) or an absolute `http(s)` URL; anything else is a
+`protocol` failure and no navigation. The provider has already flipped to anonymous. A 401
 counts as already signed out, here (no end-session navigation) and in `AuthProvider` for every strategy. A server
 failure is returned and the token is dropped.
 

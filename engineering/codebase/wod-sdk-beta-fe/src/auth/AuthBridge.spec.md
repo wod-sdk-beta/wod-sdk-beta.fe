@@ -26,8 +26,10 @@ strategy ignores its signal. Actual remote side effects cannot be undone by canc
 A signed-in session expires once, on its first current 401 or on `bridge.expire(reason)`. Expiry runs the
 unauthorized listeners (the provider clears strategy credentials and settles), settles a bare bridge anonymous,
 invalidates `scope` — aborting in-flight requests and clearing a scoped query client — then calls each
-`subscribeExpired` listener with `{ returnUrl, error }`. `returnUrl` comes from `getReturnUrl`, else the browser
-location. The 401 that ended the session resolves cancelled. A 401 while signed out is swallowed; a 401 during
+`subscribeExpired` listener with `{ returnUrl, error }`. `returnUrl` comes from `getReturnUrl`, else
+`ReturnUrlExtensions.current()` (the browser's `path + search + hash`, `/` without a browser; see
+[ReturnUrlExtensions.spec.md](../foundation/http/ReturnUrlExtensions.spec.md)). The 401 that ended the session resolves
+cancelled. A 401 while signed out is swallowed; a 401 during
 an unsettled first resolve settles anonymous without an expiry -- through the provider's listener, or, when no owner
 listens, by the bridge itself, so waiting guards resolve `false`. `feedbackQueryErrors` never toasts a 401.
 

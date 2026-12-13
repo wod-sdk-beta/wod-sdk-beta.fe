@@ -80,4 +80,24 @@ describe('auth sequencing', () => {
     expect(await strategy.signIn!('/account?x=1', {})).toEqual(R.ok(undefined));
     expect(navigate).toHaveBeenCalledWith('/api/identity/sign-in?returnUrl=%2Faccount%3Fx%3D1');
   });
+
+  it('the redirect strategy validates before a custom buildSignInUrl', async () => {
+    const navigate = vi.fn();
+    const buildSignInUrl = vi.fn((returnUrl: string) => `/login?next=${encodeURIComponent(returnUrl)}`);
+    const strategy = createRedirectStrategy({
+      client: createApiClient(),
+      decodeUser: () => R.fail(ApiFailureFactory.create('validation')),
+      buildSignInUrl,
+      navigate,
+    });
+
+    expect(await strategy.signIn!('//evil', {})).toMatchObject({ ok: false, failure: { type: 'validation' } });
+    expect(await strategy.signIn!('/a\u007f', {})).toMatchObject({ ok: false, failure: { type: 'validation' } });
+    expect(buildSignInUrl).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    expect(await strategy.signIn!('/a?b=1#c', {})).toEqual(R.ok(undefined));
+    expect(buildSignInUrl).toHaveBeenCalledWith('/a?b=1#c');
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fa%3Fb%3D1%23c');
+  });
 });

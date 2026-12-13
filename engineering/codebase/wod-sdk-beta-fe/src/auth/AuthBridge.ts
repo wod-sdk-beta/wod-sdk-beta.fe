@@ -1,4 +1,5 @@
 import { createRequestScope, type RequestScope, type RequestSnapshot } from '../foundation/http/RequestScope';
+import { ReturnUrlExtensions } from '../foundation/http/ReturnUrlExtensions';
 import { AuthStatus, type AuthSession } from './AuthSession';
 
 export type UnauthorizedListener = (error?: unknown) => void;
@@ -46,16 +47,11 @@ export interface AuthBridgeOptions<TUser> {
    */
   readonly getIdentity: (user: TUser) => string | number;
   readonly scope?: RequestScope;
-  /** Reads the return location at expiry. Omitted reads `window.location`, or `/` without a browser. */
+  /** Reads the return location at expiry. Omitted reads `ReturnUrlExtensions.current()` (path, search, hash). */
   readonly getReturnUrl?: () => string;
 }
 function isSettled(session: AuthSession<unknown>): boolean {
   return session.status === AuthStatus.Authenticated || session.status === AuthStatus.Anonymous;
-}
-function browserLocation(): string {
-  if (typeof window === 'undefined') return '/';
-  const { pathname, search, hash } = window.location;
-  return pathname + search + hash;
 }
 /** Creates an app-owned bridge. No session/cache/credential state is shared between apps or SSR requests. */
 export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUser>): AuthBridge<TUser> {
@@ -122,7 +118,7 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
     expiring = true;
     const failures: unknown[] = [];
     try {
-      const returnUrl = (options.getReturnUrl ?? browserLocation)();
+      const returnUrl = (options.getReturnUrl ?? ReturnUrlExtensions.current)();
       // A provider clears strategy credentials and settles first; a bare bridge settles itself.
       fanOut(unauthorizedListeners, error, failures);
       if (identity !== anonymous) {

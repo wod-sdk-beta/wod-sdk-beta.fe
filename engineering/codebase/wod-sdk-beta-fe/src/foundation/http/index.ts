@@ -14,5 +14,6 @@ export { ApiDecoderExtensions, type ApiSchemaDecoderOptions } from './ApiDecoder
 export * from './FieldErrors';
 export { AntiforgeryDefaults, AntiforgeryExtensions, type ApiAntiforgeryOptions } from './Antiforgery';
 export { decodeWarned } from './WarnedEnvelope';
+export { ReturnUrlExtensions } from './ReturnUrlExtensions';
 
 export { createRequestScope, type RequestScope, type RequestSnapshot } from './RequestScope';

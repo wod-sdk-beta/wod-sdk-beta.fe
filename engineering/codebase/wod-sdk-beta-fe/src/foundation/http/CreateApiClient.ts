@@ -5,6 +5,7 @@ import { AntiforgeryDefaults, AntiforgeryExtensions, type ApiAntiforgeryOptions 
 import { ApiError } from './ApiError';
 import type { ApiJsonCodec } from './ApiJsonCodec';
 import { ApiFailureFactory, type ApiFailure } from './ApiFailure';
+import { isHomeOrigin } from './HomeOrigin';
 import { wodEnvelope, type ResponseEnvelope } from './Envelope';
 import { awaitRequest, combineRequestSignals, type RequestScope, type RequestSnapshot } from './RequestScope';
 
@@ -158,27 +159,6 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
     const timer = setTimeout(finish, ms);
     signal?.addEventListener('abort', finish, { once: true });
   });
-}
-/** Stands in for the home origin when none is known, so only a relative URL resolves back onto it. */
-const RelativeBase = 'http://relative.invalid';
-/**
- * Whether a request URL stays on the home origin: the absolute `baseUrl`'s, else the page's, else none known. A
- * relative URL does; an absolute, protocol-relative or backslash-separated one does only when its origin matches, as
- * the URL parser reads it, and never when no home origin is known.
- */
-function isHomeOrigin(url: string, baseUrl: string): boolean {
-  let home: string | undefined;
-  try {
-    home = new URL(baseUrl).origin;
-  } catch {
-    home = typeof location === 'undefined' ? undefined : location.origin;
-  }
-  if (!home || home === 'null') home = RelativeBase;
-  try {
-    return new URL(url, home).origin === home;
-  } catch {
-    return false;
-  }
 }
 /** The longest delay a timer holds; a longer one fires at once. */
 const MaxTimerMs = 2 ** 31 - 1;

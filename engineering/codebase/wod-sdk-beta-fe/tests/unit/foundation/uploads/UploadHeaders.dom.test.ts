@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { xhrUploadTransport, type UploadTransport } from '@src/foundation/uploads';
+import { BackoffStrategy } from '@src/foundation/resilience';
+import { createUploadQueue, UploadStatus, xhrUploadTransport, type UploadTransport } from '@src/foundation/uploads';
 
-/** Stands in for `XMLHttpRequest`: records the headers each send carries and answers 200 after `send`. */
+/** Stands in for `XMLHttpRequest`: records what each send carries and answers with the next queued status (200). */
 class FakeXhr {
   static readonly sent: FakeXhr[] = [];
+  static readonly statuses: number[] = [];
 
   readonly headers: Record<string, string> = {};
   readonly upload = new EventTarget();
@@ -11,10 +13,12 @@ class FakeXhr {
   status = 200;
   responseText = '{}';
   method = '';
+  url = '';
   private readonly listeners = new Map<string, Array<() => void>>();
 
-  open(method: string): void {
+  open(method: string, url: string): void {
     this.method = method;
+    this.url = url;
   }
 
   setRequestHeader(name: string, value: string): void {
@@ -29,6 +33,7 @@ class FakeXhr {
 
   send(): void {
     FakeXhr.sent.push(this);
+    this.status = FakeXhr.statuses.shift() ?? 200;
     queueMicrotask(() => this.listeners.get('load')?.forEach((listener) => listener()));
   }
 }
@@ -49,6 +54,7 @@ function clearCookie(name: string): void {
 
 beforeEach(() => {
   FakeXhr.sent.length = 0;
+  FakeXhr.statuses.length = 0;
   vi.stubGlobal('XMLHttpRequest', FakeXhr);
 });
 
@@ -173,5 +179,181 @@ describe('upload headers are read per request', () => {
     const pending = send(transport, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('the header merge', () => {
+  // Guards: green on the current code, red only under a mutation of the merge (the P6 check's M17, M18, M21).
+  it('a lower-case authorization entry in headers is replaced by the bearer token', async () => {
+    const transport = xhrUploadTransport({
+      url: '/up',
+      headers: { authorization: 'Basic static' },
+      getAuthToken: () => 'fresh',
+    });
+    await send(transport);
+    expect(sentHeaders()).toEqual([{ Authorization: 'Bearer fresh' }]);
+  });
+
+  it('the antiforgery token wins over a headers entry of the same name', async () => {
+    document.cookie = 'XSRF-TOKEN=fresh; path=/';
+    const transport = xhrUploadTransport({ url: '/up', headers: { 'x-xsrf-token': 'stale' }, antiforgery: {} });
+    await send(transport);
+    expect(sentHeaders()).toEqual([{ 'X-XSRF-TOKEN': 'fresh' }]);
+  });
+
+  it('withCredentials defaults to false and follows the option on the home origin', async () => {
+    await send(xhrUploadTransport({ url: '/up' }));
+    await send(xhrUploadTransport({ url: '/up', withCredentials: true }));
+    await send(xhrUploadTransport({ url: '/up', withCredentials: false }));
+    expect(FakeXhr.sent.map((request) => request.withCredentials)).toEqual([false, true, false]);
+  });
+});
+
+describe('a queue retry re-reads the headers', () => {
+  const retry = { maxRetries: 1, backoff: BackoffStrategy.Constant, baseDelayMs: 0 };
+
+  async function settled(queue: ReturnType<typeof createUploadQueue>, id: string) {
+    await vi.waitFor(() => expect(queue.get(id)?.status).toBe(UploadStatus.Succeeded));
+    return queue.get(id);
+  }
+
+  // Guard: the transport reads per upload() call and the queue calls it once per attempt.
+  it('a queue retry after a 503 reads the bearer token again', async () => {
+    const tokens = ['t1', 't2'];
+    FakeXhr.statuses.push(503, 200);
+    const queue = createUploadQueue({
+      transport: xhrUploadTransport({ url: '/up', getAuthToken: () => tokens.shift() ?? null }),
+      retry,
+    });
+    const [id = ''] = queue.add(file);
+    const item = await settled(queue, id);
+    expect(item?.attempt).toBe(2);
+    expect(sentHeaders().map((headers) => headers['Authorization'])).toEqual(['Bearer t1', 'Bearer t2']);
+  });
+
+  it('an upload whose token read rejects is retried as status 0', async () => {
+    const getAuthToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('no token'))
+      .mockResolvedValueOnce('t2');
+    const onRetry = vi.fn();
+    const queue = createUploadQueue({
+      transport: xhrUploadTransport({ url: '/up', getAuthToken }),
+      retry: { ...retry, onRetry },
+    });
+    const [id = ''] = queue.add(file);
+    const item = await settled(queue, id);
+    expect(item?.attempt).toBe(2);
+    expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ attempt: 1, status: 0 }));
+    expect(sentHeaders()).toEqual([{ Authorization: 'Bearer t2' }]);
+  });
+});
+
+describe('credentials stay on the home origin', () => {
+  const presigned = 'https://bucket.s3.example/k?sig=1';
+
+  beforeEach(() => vi.stubGlobal('location', { origin: 'https://app.example' }));
+
+  function spies() {
+    return { getAuthToken: vi.fn(() => 't'), getToken: vi.fn(() => 'x') };
+  }
+
+  it('an absolute other-origin url gets no Authorization header and never reads the bearer token', async () => {
+    const { getAuthToken } = spies();
+    await send(xhrUploadTransport({ url: presigned, getAuthToken }));
+    expect(FakeXhr.sent[0]?.url).toBe(presigned);
+    expect(sentHeaders()).toEqual([{}]);
+    expect(getAuthToken).not.toHaveBeenCalled();
+  });
+
+  it('an absolute other-origin url gets no antiforgery header and reads neither the cookie nor getToken', async () => {
+    document.cookie = 'XSRF-TOKEN=from-cookie; path=/';
+    const { getToken } = spies();
+    await send(xhrUploadTransport({ url: presigned, antiforgery: {} }));
+    await send(xhrUploadTransport({ url: presigned, antiforgery: { getToken } }));
+    expect(sentHeaders()).toEqual([{}, {}]);
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it('an absolute other-origin url is sent with withCredentials false when the caller asked for true', async () => {
+    await send(xhrUploadTransport({ url: presigned, withCredentials: true }));
+    expect(FakeXhr.sent.map((request) => request.withCredentials)).toEqual([false]);
+  });
+
+  // Guard: green on the current code. The caller's own headers go out as given, like http's `defaultHeaders`.
+  it('an other-origin url keeps the static and function headers of the caller', async () => {
+    await send(xhrUploadTransport({ url: presigned, headers: { 'X-Static': 's' } }));
+    await send(xhrUploadTransport({ url: presigned, headers: async () => ({ 'X-Fn': 'f' }) }));
+    expect(sentHeaders()).toEqual([{ 'X-Static': 's' }, { 'X-Fn': 'f' }]);
+  });
+
+  it.each([
+    ['a protocol-relative url', '//bucket.s3.example/k'],
+    ['the same host on another port', 'https://app.example:8443/up'],
+    ['the same host on another scheme', 'http://app.example/up'],
+  ])('%s is off the home origin: no bearer, no antiforgery header, no cookies', async (_name, url) => {
+    const { getAuthToken, getToken } = spies();
+    await send(xhrUploadTransport({ url, getAuthToken, antiforgery: { getToken }, withCredentials: true }));
+    expect(sentHeaders()).toEqual([{}]);
+    expect(getAuthToken).not.toHaveBeenCalled();
+    expect(getToken).not.toHaveBeenCalled();
+    expect(FakeXhr.sent[0]?.withCredentials).toBe(false);
+  });
+
+  it.each([
+    ['a relative url', '/up'],
+    ['an absolute url on the page origin', 'https://app.example/up'],
+    ['the page origin with its default port written out', 'https://app.example:443/up'],
+  ])('%s is home: bearer, antiforgery header and withCredentials as set', async (_name, url) => {
+    const { getAuthToken, getToken } = spies();
+    await send(xhrUploadTransport({ url, getAuthToken, antiforgery: { getToken }, withCredentials: true }));
+    expect(sentHeaders()).toEqual([{ Authorization: 'Bearer t', 'X-XSRF-TOKEN': 'x' }]);
+    expect(FakeXhr.sent[0]?.withCredentials).toBe(true);
+  });
+
+  it('a baseUrl makes the API origin home from a page on another origin', async () => {
+    const { getAuthToken, getToken } = spies();
+    await send(
+      xhrUploadTransport({
+        url: 'https://api.example/upload',
+        baseUrl: 'https://api.example',
+        getAuthToken,
+        antiforgery: { getToken },
+        withCredentials: true,
+      }),
+    );
+    expect(sentHeaders()).toEqual([{ Authorization: 'Bearer t', 'X-XSRF-TOKEN': 'x' }]);
+    expect(FakeXhr.sent[0]?.withCredentials).toBe(true);
+  });
+
+  it('a baseUrl replaces the page as home: the page origin is then off the home origin', async () => {
+    const { getAuthToken } = spies();
+    await send(
+      xhrUploadTransport({
+        url: 'https://app.example/upload',
+        baseUrl: 'https://api.example',
+        getAuthToken,
+        withCredentials: true,
+      }),
+    );
+    expect(sentHeaders()).toEqual([{}]);
+    expect(getAuthToken).not.toHaveBeenCalled();
+    expect(FakeXhr.sent[0]?.withCredentials).toBe(false);
+  });
+
+  it('a relative baseUrl leaves the page origin as home', async () => {
+    const { getAuthToken } = spies();
+    await send(xhrUploadTransport({ url: 'https://app.example/upload', baseUrl: '/api', getAuthToken }));
+    expect(sentHeaders()).toEqual([{ Authorization: 'Bearer t' }]);
+  });
+
+  it('with an opaque page origin only a relative url is home', async () => {
+    vi.stubGlobal('location', { origin: 'null' });
+    const { getAuthToken } = spies();
+    await send(xhrUploadTransport({ url: 'https://app.example/up', getAuthToken, withCredentials: true }));
+    await send(xhrUploadTransport({ url: '/up', getAuthToken }));
+    expect(sentHeaders()).toEqual([{}, { Authorization: 'Bearer t' }]);
+    expect(FakeXhr.sent[0]?.withCredentials).toBe(false);
+    expect(getAuthToken).toHaveBeenCalledTimes(1);
   });
 });

@@ -20,13 +20,38 @@ current values:
   `UploadHttpError`, and the retry re-reads the cookie.
 - Precedence, last wins: `headers`, the bearer token, the antiforgery token. A `Content-Type` entry is always dropped:
   the browser owns the multipart boundary.
-- The credentials go to `url` as given. The caller names the endpoint, so a presigned cross-origin target leaves
-  `getAuthToken` and `antiforgery` unset.
+- The bearer token, the antiforgery token and `withCredentials` go only to the home origin; see
+  [Credentials and the home origin](#credentials-and-the-home-origin).
 - A header read that rejects rejects the upload (nothing is sent; the queue's retry policy treats it as status `0`).
   The abort listener is attached before the read, so a cancel settles at once with an `AbortError` and nothing is
   sent when the signal fired during the read.
 
-Regression coverage: [header reads](../../../tests/unit/foundation/uploads/UploadHeaders.dom.test.ts),
+## Credentials and the home origin
+
+The bearer token (`getAuthToken`), the antiforgery header and `withCredentials` go only to the home origin, by the
+rule `createApiClient` applies (D9; [Credentials and the base origin](../http/CreateApiClient.spec.md#credentials-and-the-base-origin)),
+which both read from one internal module, `../http/HomeOrigin.ts`. The home origin is the origin of an absolute
+`baseUrl`, else the page's (`location.origin`). `url` is resolved the way the browser parses it: a relative path, a
+same-origin absolute URL and the `baseUrl` origin are home; an absolute URL on another origin (a presigned bucket
+URL), a protocol-relative one (`//host/k`) and the same host on another port or scheme are not. With no absolute
+`baseUrl` and no page origin (a server, or an opaque `about:blank` page) only a relative `url` is home.
+
+For a `url` off the home origin the upload is not refused. It goes out:
+
+- without `Authorization`: `getAuthToken` is not called, so a caller's own `Authorization` entry in `headers` is
+  the only one sent;
+- without the antiforgery header: neither the cookie nor `getToken` is read;
+- with `withCredentials` `false`, even when the option is `true`, so the browser sends no cookies there;
+- with the caller's own `headers`, static or function, as given. They are the caller's, as `defaultHeaders` are in
+  the http client.
+
+A `url` on the home origin behaves as the previous section says. `baseUrl` is the API origin when it differs from the
+page: with `baseUrl: 'https://api.example'` on a page at `https://app.example`, an upload to
+`https://api.example/upload` carries the credentials and one to `https://app.example/upload` does not. The origin is
+read for every attempt, so a retry decides the same way.
+
+Regression coverage: [header reads, merge, queue retry and origin cases](../../../tests/unit/foundation/uploads/UploadHeaders.dom.test.ts),
+[the http rule](../../../tests/unit/foundation/http/CredentialOrigin.test.ts),
 [runtime units](../../../tests/unit/foundation/browser/RuntimeLifetimes.test.ts),
 [runtime hooks](../../../tests/unit/foundation/browser/RuntimeLifetimes.dom.test.ts) and
 [queue concurrency](../../../tests/unit/foundation/browser/Optimization.test.ts).

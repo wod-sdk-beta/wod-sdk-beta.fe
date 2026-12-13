@@ -1,11 +1,11 @@
 // @wod-sdk-beta/fe/query — data layer over TanStack Query v5. A thin, opinionated wrapper: house
 // QueryClient defaults + a configurable retry policy (from `foundation/resilience`), raw→domain
 // query / mutation / batch / paginated / lazy / infinite / suspense composables that coerce failures
-// to the SDK `ApiFailure`, an imperative cache accessor, intent-based prefetch, opt-in localStorage
-// persistence, a dev-only devtools mount, and a `QueryProgressBridge` that drives the router's manual
-// heartbeat while requests are in flight. Mutations are passive by default (`useAppMutation` —
-// server-confirmed reconcile only); `useOptimisticMutation` opts into the canonical cancel → snapshot
-// → patch → rollback-on-error → invalidate-on-settle flow.
+// to the SDK `ApiFailure`, an imperative cache accessor, intent-based prefetch, and a
+// `QueryProgressBridge` that drives the router's manual heartbeat while requests are in flight.
+// Mutations are passive by default (`useAppMutation` — server-confirmed reconcile only);
+// `useOptimisticMutation` opts into the canonical cancel → snapshot → patch → rollback-on-error →
+// invalidate-on-settle flow.
 //
 // API SHAPE, AND WHY. `@tanstack/vue-query` returns a REF per field and takes `MaybeRefOrGetter`
 // options, so every composable here returns refs (`data.value`, or bind it in a template) and takes
@@ -74,5 +74,3 @@ export {
 
 // Integrations
 export { QueryProgressBridge, useQueryProgressBridge } from './QueryProgressBridge';
-export { default as QueryDevtools, type QueryDevtoolsProps } from './queryDevtools/QueryDevtools.vue';
-export { setupQueryPersistence, type SetupQueryPersistenceOptions, type QueryPersistenceHandle } from './Persistence';

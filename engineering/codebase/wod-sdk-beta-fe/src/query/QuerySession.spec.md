@@ -1,7 +1,7 @@
 # Query session lifetime
 
 Source: [CreateQueryClient.ts](adapters/tanstack/CreateQueryClient.ts),
-[QueryLifetime.ts](adapters/tanstack/QueryLifetime.ts), [Persistence.ts](adapters/tanstack/Persistence.ts).
+[QueryLifetime.ts](adapters/tanstack/QueryLifetime.ts).
 
 `createQueryClient({ scope: bridge.scope })` explicitly binds private server state to the app identity.
 Without auth, `client.invalidateSession()` creates an equivalent boundary. `client.dispose()` permanently
@@ -24,13 +24,12 @@ hooks (`useAppQuery`, `useAppInfiniteQuery`, `useAppPaginatedQuery`, `useAppQuer
 `useQueryRevision(client)` in their options, so each rebinds to the cleared cache and asks again as the new session.
 `useAppQueries` forwards `meta` to every entry.
 
-Persistence belongs to the identity at `setupQueryPersistence` time. Invalidation removes that writer's saved
-snapshot, cancels scheduled writes and unsubscribes. Set persistence up again for a new identity with an explicit
-key allowlist; this avoids silently opting another user's data into the prior persistence policy.
-`handle.clear()` removes its own snapshot; an old handle cannot erase a newer writer using the same storage key.
-`unsubscribe()` only stops writes and preserves saved data. JSON-safe allowlisted data only; secrets stay excluded.
+The query cache lives in memory only: the SDK ships no persistence, so no saved snapshot of one identity's data can
+outlive its session. An app that persists a cache owns that writer and clears it on invalidation. The SDK ships no
+devtools mount either; an app mounts the `@tanstack/vue-query-devtools` panel itself, behind its own
+`import.meta.env.DEV`.
 
 [SessionBoundary.dom.test.ts](../../tests/unit/query/SessionBoundary.dom.test.ts) covers passive confirmations,
-optimistic rollback/queues, live observers, persistence and client disposal.
+optimistic rollback/queues, live observers and client disposal.
 [QueryScopeCoverage.dom.test.ts](../../tests/unit/query/QueryScopeCoverage.dom.test.ts) covers the scoped fetch of
 every entry point above, the observers' rebinding and `useAppQueries` `meta`.

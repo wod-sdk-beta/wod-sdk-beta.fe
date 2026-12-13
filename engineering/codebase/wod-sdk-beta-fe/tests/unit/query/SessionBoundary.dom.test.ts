@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import {
   createQueryClient,
-  setupQueryPersistence,
   useAppMutation,
   useOptimisticMutation,
   useAppQuery,
@@ -21,12 +20,10 @@ function deferred<T>() {
 }
 const cleanup: Array<() => void> = [];
 afterEach(() => {
-  vi.useRealTimers();
   cleanup
     .splice(0)
     .reverse()
     .forEach((fn) => fn());
-  localStorage.clear();
 });
 function harness<T>(setup: () => T, client = createQueryClient()) {
   const host = runWithQuery(setup, client);
@@ -95,29 +92,6 @@ describe('query session boundaries', () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(await host.result.mutateAsync(4)).toEqual(R.ok(4));
     expect(client.getQueryData(['count'])).toBe(4);
-  });
-
-  it('removes persisted private data and stops the old writer on identity invalidation', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const client = createQueryClient();
-    cleanup.push(client.dispose);
-    const handle = setupQueryPersistence(client, { includes: () => true })!;
-    cleanup.push(handle.unsubscribe);
-    client.setQueryData(['private'], 'alice');
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(localStorage.getItem('app:query-cache')).toContain('alice');
-    client.invalidateSession();
-    expect(localStorage.getItem('app:query-cache')).toBeNull();
-    client.setQueryData(['private'], 'bob');
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(localStorage.getItem('app:query-cache')).toBeNull();
-    const next = setupQueryPersistence(client, { includes: () => true });
-    cleanup.push(next!.unsubscribe);
-    client.setQueryData(['private'], 'bob-new');
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(localStorage.getItem('app:query-cache')).toContain('bob-new');
-    handle.clear();
-    expect(localStorage.getItem('app:query-cache')).toContain('bob-new');
   });
 
   it('rebinds live observers without showing old paginated placeholder data across identities', async () => {

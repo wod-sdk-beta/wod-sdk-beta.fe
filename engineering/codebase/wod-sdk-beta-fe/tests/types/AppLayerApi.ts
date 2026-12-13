@@ -24,6 +24,18 @@ import {
 /* Compiled by vue-tsc (`pnpm typecheck`): the F4 app-layer API. Each `@ts-expect-error` marks an API the SDK dropped;
    an unused directive means it came back. */
 
+/* The query layer ships no persistence and no devtools mount: re-exporting a removed name must fail to compile. */
+// @ts-expect-error `setupQueryPersistence` is gone: an app that wants a persisted cache owns that writer
+export { setupQueryPersistence } from '@src/query';
+// @ts-expect-error `QueryDevtools` is gone: an app mounts `VueQueryDevtools` itself, behind `import.meta.env.DEV`
+export { QueryDevtools } from '@src/query';
+// @ts-expect-error `SetupQueryPersistenceOptions` went with `setupQueryPersistence`
+export type { SetupQueryPersistenceOptions } from '@src/query';
+// @ts-expect-error `QueryPersistenceHandle` went with `setupQueryPersistence`
+export type { QueryPersistenceHandle } from '@src/query';
+// @ts-expect-error `QueryDevtoolsProps` went with `QueryDevtools`
+export type { QueryDevtoolsProps } from '@src/query';
+
 // The identity is a required primitive key; the owner lease is the only writer.
 const bridge = createAuthBridge<{ id: string }>({ getIdentity: (user) => user.id });
 

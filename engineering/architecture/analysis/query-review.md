@@ -64,8 +64,8 @@ Unit = node project, browser = chromium project (`*.test.tsx` / `*.browser.test.
 | `usePrefetchQuery` / `prefetchProps` | `UsePrefetchQuery.browser.test.ts` | good; gap: `prefetchProps` no-op-when-unmounted path |
 | `QueryProvider` | indirect (`QueryTestUtils.test.tsx` provides via raw provider) | trivial passthrough — accept |
 | `QueryProgressBridge` | `QueryProgressBridge.test.tsx` | good (0↔N transitions, mutations counted, unmount close) — mock-based |
-| `QueryDevtools` | `Devtools.test.tsx` | prod-null branch only (dev branch needs the package — accept) |
-| `setupQueryPersistence` | `Persistence.browser.test.ts` | handle + write-on-change + default key; gap: `maxAgeMs`/`buster` restore behavior, quota path |
+| `QueryDevtools` | -- | removed from the SDK (F4 P7); a product mounts `@tanstack/vue-query-devtools` itself |
+| `setupQueryPersistence` | -- | removed from the SDK (F4 P7); query data is not persisted |
 | testing helpers | `QueryTestUtils.test.tsx` | good |
 
 Post-review: **18 files / 82 tests** under `src/query` (was 16/63), full unit+browser suite 72/750 — all green ×2, `pnpm typecheck` + `pnpm lint` clean.

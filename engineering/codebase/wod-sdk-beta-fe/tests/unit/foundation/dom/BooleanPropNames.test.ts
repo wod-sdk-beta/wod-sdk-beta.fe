@@ -26,7 +26,6 @@ const Forwarded: Readonly<Record<string, ReadonlyArray<string>>> = {
   'presentation/forms/fileUploadPicker/FileUploadPicker.vue': ['multiple'],
   'router/adapters/vueRouter/appLink/AppLink.vue': ['replace', 'viewTransition'],
   'router/adapters/vueRouter/appNavLink/AppNavLink.vue': ['replace', 'viewTransition'],
-  'query/adapters/tanstack/queryDevtools/QueryDevtools.vue': ['initialIsOpen'],
 };
 
 function sources(directory: string): string[] {

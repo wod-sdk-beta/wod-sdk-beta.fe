@@ -1,6 +1,6 @@
 # wod-sdk-beta.fe — Backlog
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-13*
 
 Pull from the top of each group. [`version-track/`](version-track/) records implementation history.
 
@@ -127,6 +127,13 @@ lists what a re-pin changes.
 | Ability to page or virtualize very large diffs | feature | the diff viewer is quadratic in time with eager DOM rendering |
 | Accept `smart-qr` and custom-theme visuals during the ForeverPin migration | product | the SDK's visual acceptance happens in the product |
 | Optimize the playground, sandboxes and theme apps | engineering | after the ForeverPin migration |
+| Merge the cancellation and retry helpers into one kit in `async/` | engineering | FE1-18: `http/CreateApiClient.ts` `wait` resolves on abort into a typed `cancelled` outcome, while `async/Retry.ts` and `uploads/UploadQueue.ts` sleep and reject with `AbortError`. The copies differ on purpose: merging changes one side's outcome type for no gain a consumer sees. Closed for the fe audit (F5 D22) |
+| Give overlays one `OverlayStack` per document and one `useHoverIntent` | engineering | FE1-31 + FE2-13: three independent stacks (`DismissableLayer.vue`, `FocusScopeRegistry.ts`, `UseScrollLock.ts`), with `useEscape` / `useOutsideClick` used by Tooltip, HoverCard, HeatmapCalendarGrid and SpeedDialGroup; hover intent written three ways (`HoverCard.vue:35-38,66-67` own delays, `HeatmapCalendarGrid.vue:520` own `role="tooltip"`, native `title` at `YearView.vue:186,209,222`, `MonthView.vue:429`, `NotificationCenterGroup.vue:295,305`; lines at `32dcffa1`). M, touches every overlay, no product hits it; F3b already shares the overlay root |
+| Build Accordion on Collapsible | engineering | FE2-22: `AccordionGroupContent.vue:10-13` imports nothing from `collapsibleGroup`, so disclosure is written twice plus a third trigger. M, no product consumer |
+| Share parts across the timeline, conversation, time-grid and badge families | engineering | FE2-23: the four display families share no parts. L, no product consumer |
+| Give the layout primitives one gap scale with a `cards` preset | engineering | FE3-17: each layout primitive carries its own gap scale. M and breaking (Masonry), 2 product users |
+| Nudge the `smart-qr` theme tokens to AA and check its dark mode | product | 2026-08 handoff: marked `validated` after a light-mode look, but 11 fg/bg pairs missed auto-AA (light `subtle`/`muted`/`accent`, dark `primary`, the inherited tone families) in the React copy `foundation/themes/validated.ts`; re-check the Vue copy in `foundation/themes/constants/Authored.ts` first, then keep it `validated` |
+| Promote standout `candidate` themes to `validated` | product | after each is eyeballed in an app; lifecycle in `THEMES.md` |
 
 ## Product-reported gaps
 
@@ -211,6 +218,7 @@ lists what a re-pin changes.
 | Ability to show per-leaf errors on union form fields | feature | when a second product wants inline union errors; a `forms.md` userland pattern first |
 | Ability to validate a form field asynchronously with debounce | feature | when a second product needs a debounced uniqueness check |
 | Ability to show advisory form warnings that never block submit | feature | when a product needs advisory validation |
+| Ability to submit a form whose validation failed (`submitInvalid`) | feature | 2026-08 handoff: validate, show the errors and still send, the backend being the source of truth. The React forms engine has it (3 files in `src`); the Vue `AppFormOptions` has `submitOn` and `submitDebounceMs` but no `submitInvalid`. When a product wants the backend to judge |
 | Ability to inspect form state in devtools | feature | on recurring form-debugging pain or a consumer request |
 | Recognize duck-typed field errors by default | engineering | only when `foundation/http/FieldErrors.ts` opens for another reason |
 | Ability to open one in-app devtools panel | feature | when a consumer wants one; query, router, flags, locale and theme in one shell |
@@ -228,15 +236,18 @@ lists what a re-pin changes.
 
 | Item | Type | Notes |
 |---|---|---|
-| Sync the root `THEMES.md` with the Vue `field` token | engineering | The Vue contract has 40 tokens; the React doc says 39 |
+| Sync the root `THEMES.md` with the Vue `field` token | engineering | The Vue contract has 40 tokens; the React doc says 39. Its import lines and engine paths still read `@wod-beta/ui/...`; they should read `@wod-sdk-beta/fe/...` |
+| Rewrite the engineering docs that still name `@wod-beta/ui` | engineering | `architecture/architecture.md` and `architecture/common-standards.md` name it in their headers, and `engineering/engineering.md` lists the 248-component React catalog as the SDK's. Point them at the Vue package, `eslint.config.js` and atlas; the F5 P1 pass fixed only `CLAUDE.md`, `README.md` and `codebase.md` |
+| Make the catalog generator emit the legacy mark, or retire the catalog | engineering | The first line of `component-catalog.md` marks it the legacy React catalog (F5 D7), but `gen-catalog.mjs` writes the whole file, so the next regeneration drops it. Goes with the React package's removal |
 | Delete the stale `enum-alignment` decision record | engineering | first confirm its 16-enum registry lives in the wod-ws `enums.md` convention |
 
 ## React package
 
-React implementation and release are parked; pull from here only when React resumes.
+React implementation and release are parked; pull from here only when React resumes. Four products still depend on the package (F5 D6), so it stays until the first row below is done.
 
 | Item | Type | Notes |
 |---|---|---|
+| Remove the React package once its 4 consumers finish their Vue migrations | engineering | `tbs.frontend-services/apps/studio`, `museums-gallery.frontend-services/apps/web-react`, `transcript-forge.frontend-services/apps/web-react` and `prism.frontend-services/apps/legacy` still depend on `@wod-beta/ui` (F5 D6). Deletes `engineering/codebase/wod-front-beta-sdk/` (1776 tracked files), `.github/workflows/release.yml` and `test.yml`, the `.gitignore` showcase-coverage exception, `component-catalog.md`, `gen-catalog.mjs` and the `## Legacy React package` section of `CLAUDE.md` |
 | Apply the frontend conventions sweep to the React package | engineering | `forwardRef` retirement, spec coverage, `Result` carrier and the Vue sweep's other rows |
 | Extract hardcoded component strings onto the locale provider | feature | ~150–200 strings to `t(key, vars, fallback)` and per-component labels |
 | Tune the soft-variant contrast tail, then fail stories on axe violations | engineering | ~60 combos wait on a design session; a dark-mode axe pass precedes the `'error'` flip |
@@ -248,3 +259,12 @@ React implementation and release are parked; pull from here only when React resu
 | Fix the command palette closing on its opening click | fix | MuseumsGallery guards it in the app |
 | Fix the `element.ref` React 19 warning inside `Modal` | fix | MuseumsGallery |
 | Ability to give `ToggleButtonGroup` items their own values | feature | MuseumsGallery |
+| Finish the React doc-nit sweep | engineering | counts at 2026-07-07: ~185 component functions whose doc does not open `Renders`, ~340 interfaces and extension objects with a missing or `/* */` doc, 17 hooks whose doc does not open `Manages` / `Provides access to`, 5 `/* */` type-alias docs (`PaddingToken`, `ColorOverride`, `ColorProp`, `OverlayPosition`, `ButtonSize`), 96 `React.*` references to turn into named imports. Comments and imports only, so `tsc` and `eslint .` are the gate |
+| Decide the React judgment-call nits | engineering | 37 `export default` (mostly compound-component roots and lazy pages; case by case), 17 `UPPER_SNAKE` constants (migrate gradually), 82 `T \| null` fields (per field), `twoColumn.asideSide` widened to the 4-member `Side` where a `HorizontalSide` would do |
+| Settle `open` against `isOpen` on the React overlays | engineering | Dialog, Drawer, Popover, BottomSheet and CommandPalette keep `open` (a controlled triad); DisclosureButton, SpeedDial, Tour, UndoBar and LoadingOverlay took `isOpen`. Coherent by rule, mixed to read: unify one way |
+| Bring React `MultiSelect` to Select's level | feature | the same ARIA pass, `isClearable` / `isSearchable` / `isLoading` and `useTypeahead` that Select and Listbox got; `useTypeahead` also into `nav/Menu` |
+| Give the React dropdown family a data API, one value typing and one item registry | engineering | `options` / `renderItem` beside JSX children; `Select` is generic `<K, V>` while `Combobox` and `MultiSelect` are `string`-only; Select, Combobox, MultiSelect and Listbox hand-roll near-identical item registries |
+| Write the tone-vocabulary decision record | engineering | `Button.danger` against `FAB.destructive` against `Spinner.brand` |
+| Add a Storybook theme catalog story | feature | a swatch grid with a light/dark toggle over the 183 themes |
+| Fix the showcase `RouteHeader` button inside a button | fix | `CollapsibleTrigger` wraps interactive content: console noise, the same class as the Theme Studio gallery bug fixed earlier |
+| Ability to add a `react-hook-form` forms-engine adapter | feature | on preference only: engine adapters are the one forms item not built proactively. It would pass the same conformance suite as `house` and `tanstack`, but its uncontrolled model fights controlled inputs and v8 was mid-beta (2026-08 handoff) |

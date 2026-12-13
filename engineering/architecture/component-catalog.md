@@ -1,3 +1,5 @@
+> **Legacy catalog:** this file lists the React package `@wod-beta/ui` only, kept for 4 consumers ([`CLAUDE.md`](../../CLAUDE.md#legacy-react-package)). The Vue catalog is `apps/atlas` in `engineering/codebase/wod-sdk-beta-fe/` plus the `*.spec.md` file beside each module.
+
 # Component Catalog
 
 *Last updated: 2026-07-13*

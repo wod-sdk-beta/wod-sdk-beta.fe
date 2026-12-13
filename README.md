@@ -8,7 +8,7 @@ The WoD fe sdk: Vue 3 components, application adapters and browser capabilities,
 | Package | Code dir | State |
 |---|---|---|
 | `@wod-sdk-beta/fe` (Vue) | [`engineering/codebase/wod-sdk-beta-fe/`](engineering/codebase/wod-sdk-beta-fe/) | published to GitHub Packages by `release-fe.yml` |
-| `@wod-beta/ui` (React) | [`engineering/codebase/wod-front-beta-sdk/`](engineering/codebase/wod-front-beta-sdk/) | parked, unpublished |
+| `@wod-beta/ui` (React) | [`engineering/codebase/wod-front-beta-sdk/`](engineering/codebase/wod-front-beta-sdk/) | legacy, parked: kept for 4 products until they migrate, see [`CLAUDE.md`](CLAUDE.md#legacy-react-package) |
 
 ## Install
 

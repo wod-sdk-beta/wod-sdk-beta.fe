@@ -1,8 +1,8 @@
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import type { ApiFailure } from '../../../../foundation/http';
 import type { Result } from '../../../../foundation/results';
 import { toValue, type MaybeRefOrGetter, type Ref } from 'vue';
-import { useQuery, type QueryKey } from '@tanstack/vue-query';
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
 
@@ -60,12 +60,12 @@ export async function useAppSuspenseQuery<TRaw, TData = TRaw>({
   map,
   meta,
 }: AppSuspenseQueryOptions<TRaw, TData>): Promise<AppSuspenseQueryReturn<TData>> {
-  const query = useQuery<TRaw, Error, TData, QueryKey>(() => ({
-    queryKey: toValue(key),
-    queryFn: ({ signal }) => resolveQueryResult(queryFn({ signal })),
-    select: map,
-    meta,
-  }));
+  const client = useQueryClient();
+  const revision = useQueryRevision(client);
+  const query = useQuery<TRaw, Error, TData, QueryKey>(() => {
+    void revision.value; // a session change rebinds the observer to the cleared cache
+    return { queryKey: toValue(key), queryFn: scopedQueryFn(client, queryFn), select: map, meta };
+  });
 
   const result = await query.suspense();
   if (result.error) throw result.error; // `suspense()` settles on failure too — rethrow for the boundary

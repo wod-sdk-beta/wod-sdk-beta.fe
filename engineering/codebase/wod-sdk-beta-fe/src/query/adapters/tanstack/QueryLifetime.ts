@@ -1,12 +1,15 @@
 import { onScopeDispose, shallowRef, type Ref } from 'vue';
 import type { QueryClient } from '@tanstack/vue-query';
-import { ApiError, ApiFailureFactory } from '../../../foundation/http';
+import { ApiError, ApiFailureFactory, type ApiFailure } from '../../../foundation/http';
 import {
   awaitRequest,
+  combineRequestSignals,
   createRequestScope,
   type RequestScope,
   type RequestSnapshot,
 } from '../../../foundation/http/RequestScope';
+import type { Result } from '../../../foundation/results';
+import { resolveQueryResult } from './QueryOutcome';
 
 const scopes = new WeakMap<QueryClient, RequestScope>();
 
@@ -37,6 +40,26 @@ export async function withinQueryScope<T>(origin: RequestSnapshot, run: () => Pr
     assertQueryCurrent(origin);
     throw error;
   }
+}
+
+/**
+ * Wraps a Result fetcher as a TanStack `queryFn` bound to the client's session generation when it runs: a session
+ * change aborts it and resolves it cancelled, so a late answer is never cached. Every hook and prefetch path builds its
+ * `queryFn` here; a fetch that starts after the session ended never reaches its fetcher.
+ */
+export function scopedQueryFn<TContext extends { readonly signal: AbortSignal }, TRaw>(
+  client: QueryClient,
+  fetch: (context: TContext) => Promise<Result<TRaw, ApiFailure>>,
+): (context: TContext) => Promise<TRaw> {
+  return async (context) => {
+    const origin = queryScope(client).capture();
+    const combined = combineRequestSignals(context.signal, origin.signal);
+    try {
+      return await withinQueryScope(origin, () => resolveQueryResult(fetch({ ...context, signal: combined.signal })));
+    } finally {
+      combined.dispose();
+    }
+  };
 }
 
 /** Rebinds live observers to the cleared cache after a session boundary. */

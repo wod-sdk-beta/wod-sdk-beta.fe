@@ -1,6 +1,4 @@
-import { useQueryRevision, queryScope, withinQueryScope } from '../QueryLifetime';
-import { combineRequestSignals } from '../../../../foundation/http/RequestScope';
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import type { Result } from '../../../../foundation/results';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
 import { keepPreviousData as keepPrevious, useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
@@ -87,24 +85,19 @@ export function useAppQuery<TRaw, TData = TRaw>({
   // the one form that re-evaluates every one of them together on each dependency change.
   const client = useQueryClient();
   const revision = useQueryRevision(client);
-  const query = useQuery<TRaw, Error, TData, QueryKey>(() => ({
-    queryKey: (revision.value, toValue(key)),
-    queryFn: async ({ signal }) => {
-      const origin = queryScope(client).capture();
-      const combined = combineRequestSignals(signal, origin.signal);
-      try {
-        return await withinQueryScope(origin, () => resolveQueryResult(queryFn({ signal: combined.signal })));
-      } finally {
-        combined.dispose();
-      }
-    },
-    select: map ?? ((raw: TRaw) => raw as unknown as TData),
-    enabled: toValue(enabled),
-    refetchInterval: toValue(refetchInterval) ?? false,
-    meta,
-    // The shared function, not a fresh arrow: TanStack keeps a held placeholder only while its identity holds.
-    ...(keepPreviousData ? { placeholderData: keepPrevious } : {}),
-  }));
+  const query = useQuery<TRaw, Error, TData, QueryKey>(() => {
+    void revision.value; // a session change rebinds the observer to the cleared cache
+    return {
+      queryKey: toValue(key),
+      queryFn: scopedQueryFn(client, queryFn),
+      select: map ?? ((raw: TRaw) => raw as unknown as TData),
+      enabled: toValue(enabled),
+      refetchInterval: toValue(refetchInterval) ?? false,
+      meta,
+      // The shared function, not a fresh arrow: TanStack keeps a held placeholder only while its identity holds.
+      ...(keepPreviousData ? { placeholderData: keepPrevious } : {}),
+    };
+  });
 
   const isFirstLoad = computed(() => query.isPending.value && query.isFetching.value);
 

@@ -1,5 +1,4 @@
-import { queryScope } from '../QueryLifetime';
-import { resolveQueryResult } from '../QueryOutcome';
+import { queryScope, scopedQueryFn } from '../QueryLifetime';
 import { ResultExtensions, type Result } from '../../../../foundation/results';
 import { onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
@@ -80,7 +79,7 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
       const outcome = await queryOutcome(() =>
         client.fetchQuery<TRaw, Error, TRaw, QueryKey>({
           queryKey: toValue(key),
-          queryFn: ({ signal }) => resolveQueryResult(queryFn({ signal })),
+          queryFn: scopedQueryFn(client, queryFn),
           meta,
         }),
       );

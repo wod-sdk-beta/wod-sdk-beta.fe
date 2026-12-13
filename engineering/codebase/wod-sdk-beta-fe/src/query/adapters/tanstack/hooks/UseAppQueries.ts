@@ -1,10 +1,11 @@
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import type { Result } from '../../../../foundation/results';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
-import { useQueries, type QueryKey, type QueryObserverResult } from '@tanstack/vue-query';
+import { useQueries, useQueryClient, type QueryKey, type QueryObserverResult } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
 
+import type { AppQueryMeta } from '../CreateQueryClient';
 import { toApiFailure } from '../QueryOutcome';
 
 /**
@@ -41,6 +42,9 @@ export interface UseAppQueriesOptions<TRaw, TData = TRaw> {
 
   /** Gates the whole batch — skips fetching every entry while `false`. */
   readonly enabled?: MaybeRefOrGetter<boolean>;
+
+  /** Metadata for the global `onError` seam on every entry — `suppressGlobalError: true` keeps their failures out. */
+  readonly meta?: AppQueryMeta;
 }
 
 /** Represents a parallel batch's aggregated slice — every member reactive. */
@@ -65,19 +69,24 @@ export interface UseAppQueriesReturn<TData> {
 export function useAppQueries<TRaw, TData = TRaw>({
   queries,
   enabled,
+  meta,
 }: UseAppQueriesOptions<TRaw, TData>): UseAppQueriesReturn<TData> {
   // `useQueries` types its result off a tuple of per-entry option types; a homogeneous, run-time
   // sized array cannot be expressed that way, so the result is asserted — the same widening the
   // React original applied to `UseQueryResult<TData, Error>[]`.
+  const client = useQueryClient();
+  const revision = useQueryRevision(client);
   const results = useQueries({
-    queries: computed(() =>
-      toValue(queries).map((entry) => ({
+    queries: computed(() => {
+      void revision.value; // a session change rebinds every observer to the cleared cache
+      return toValue(queries).map((entry) => ({
         queryKey: entry.key,
-        queryFn: ({ signal }: { signal: AbortSignal }) => resolveQueryResult(entry.queryFn({ signal })),
+        queryFn: scopedQueryFn(client, entry.queryFn),
         select: entry.map ?? ((raw: TRaw) => raw as unknown as TData),
         enabled: toValue(enabled),
-      })),
-    ),
+        meta,
+      }));
+    }),
   }) as unknown as Ref<ReadonlyArray<QueryObserverResult<TData, Error>>>;
 
   const mapped = computed<ReadonlyArray<AppQueryState<TData>>>(() =>

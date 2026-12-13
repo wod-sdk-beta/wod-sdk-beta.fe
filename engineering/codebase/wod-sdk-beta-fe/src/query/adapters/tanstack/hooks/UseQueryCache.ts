@@ -1,4 +1,4 @@
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn } from '../QueryLifetime';
 import type { ApiFailure } from '../../../../foundation/http';
 import type { Result } from '../../../../foundation/results';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
@@ -50,6 +50,6 @@ export function useQueryCache(): QueryCacheApi {
       client.removeQueries({ queryKey: key });
     },
     prefetch: ({ key, queryFn }: QueryCachePrefetch): Promise<void> =>
-      client.prefetchQuery({ queryKey: key, queryFn: ({ signal }) => resolveQueryResult(queryFn({ signal })) }),
+      client.prefetchQuery({ queryKey: key, queryFn: scopedQueryFn(client, queryFn) }),
   };
 }

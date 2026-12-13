@@ -1,6 +1,4 @@
-import { useQueryRevision, queryScope, withinQueryScope } from '../QueryLifetime';
-import { combineRequestSignals } from '../../../../foundation/http/RequestScope';
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import type { Result } from '../../../../foundation/results';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryKey } from '@tanstack/vue-query';
@@ -81,32 +79,25 @@ export function useAppInfiniteQuery<TItem, TPage>({
 
   const client = useQueryClient();
   const revision = useQueryRevision(client);
-  const query = useInfiniteQuery<TPage, Error, InfiniteData<TPage, unknown>, QueryKey, unknown>(() => ({
-    queryKey: (revision.value, toValue(key)),
-    queryFn: async ({ pageParam, signal }) => {
-      const origin = queryScope(client).capture();
-      const combined = combineRequestSignals(signal, origin.signal);
-      try {
-        return await withinQueryScope(origin, () =>
-          resolveQueryResult(queryFn({ pageParam, signal: combined.signal })),
-        );
-      } finally {
-        combined.dispose();
-      }
-    },
-    getNextPageParam,
-    initialPageParam,
-    enabled: toValue(enabled),
-    meta,
-    refetchInterval:
-      refetchInterval === undefined
-        ? undefined
-        : (query_) => {
-            if (typeof refetchInterval === 'number') return refetchInterval;
-            const current = (query_.state.data?.pages ?? []).flatMap((page) => [...extract(page)]);
-            return refetchInterval(current);
-          },
-  }));
+  const query = useInfiniteQuery<TPage, Error, InfiniteData<TPage, unknown>, QueryKey, unknown>(() => {
+    void revision.value; // a session change rebinds the observer to the cleared cache
+    return {
+      queryKey: toValue(key),
+      queryFn: scopedQueryFn(client, queryFn),
+      getNextPageParam,
+      initialPageParam,
+      enabled: toValue(enabled),
+      meta,
+      refetchInterval:
+        refetchInterval === undefined
+          ? undefined
+          : (query_) => {
+              if (typeof refetchInterval === 'number') return refetchInterval;
+              const current = (query_.state.data?.pages ?? []).flatMap((page) => [...extract(page)]);
+              return refetchInterval(current);
+            },
+    };
+  });
 
   return {
     items: computed(() => (query.data.value?.pages ?? []).flatMap((page) => [...extract(page)])),

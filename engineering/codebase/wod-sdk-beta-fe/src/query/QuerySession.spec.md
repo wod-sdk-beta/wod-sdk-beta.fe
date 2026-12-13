@@ -15,6 +15,15 @@ cancels their outward Result, blocks `onConfirmed`, skips queued obsolete writes
 new identity's cache. Mutation functions receive `{ signal }`; forwarding it cancels transport too.
 Live query observers rebind to the cleared cache; paginated placeholders cannot retain another identity's page.
 
+Every query fetch path builds its `queryFn` with `scopedQueryFn(client, fetch)`: `useAppQuery`, `useAppInfiniteQuery`,
+`useAppPaginatedQuery`, `useAppQueries`, `useAppSuspenseQuery`, `useAppLazyQuery().fetch`, `usePrefetchQuery`,
+`prefetchProps` and `useQueryCache().prefetch`. The wrapper captures the client's session generation when the fetch runs
+and hands the fetcher a signal that also aborts on a session change. A change resolves the fetch cancelled, so a late
+answer is never cached; a change in the same tick, or a disposed client, means the fetcher is never called. The observer
+hooks (`useAppQuery`, `useAppInfiniteQuery`, `useAppPaginatedQuery`, `useAppQueries`, `useAppSuspenseQuery`) read
+`useQueryRevision(client)` in their options, so each rebinds to the cleared cache and asks again as the new session.
+`useAppQueries` forwards `meta` to every entry.
+
 Persistence belongs to the identity at `setupQueryPersistence` time. Invalidation removes that writer's saved
 snapshot, cancels scheduled writes and unsubscribes. Set persistence up again for a new identity with an explicit
 key allowlist; this avoids silently opting another user's data into the prior persistence policy.
@@ -23,3 +32,5 @@ key allowlist; this avoids silently opting another user's data into the prior pe
 
 [SessionBoundary.dom.test.ts](../../tests/unit/query/SessionBoundary.dom.test.ts) covers passive confirmations,
 optimistic rollback/queues, live observers, persistence and client disposal.
+[QueryScopeCoverage.dom.test.ts](../../tests/unit/query/QueryScopeCoverage.dom.test.ts) covers the scoped fetch of
+every entry point above, the observers' rebinding and `useAppQueries` `meta`.

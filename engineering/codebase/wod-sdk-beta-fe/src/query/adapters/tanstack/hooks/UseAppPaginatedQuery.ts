@@ -1,6 +1,4 @@
-import { useQueryRevision, queryScope, withinQueryScope } from '../QueryLifetime';
-import { combineRequestSignals } from '../../../../foundation/http/RequestScope';
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import type { Result } from '../../../../foundation/results';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
@@ -77,17 +75,7 @@ export function useAppPaginatedQuery<TItem, TPage>({
     const currentPage = toValue(page);
     return {
       queryKey: [...toValue(key), currentPage],
-      queryFn: async ({ signal }) => {
-        const origin = queryScope(client).capture();
-        const combined = combineRequestSignals(signal, origin.signal);
-        try {
-          return await withinQueryScope(origin, () =>
-            resolveQueryResult(queryFn({ page: currentPage, signal: combined.signal })),
-          );
-        } finally {
-          combined.dispose();
-        }
-      },
+      queryFn: scopedQueryFn(client, ({ signal }) => queryFn({ page: currentPage, signal })),
       placeholderData: (previous, previousQuery) =>
         previousQuery &&
         client.getQueryCache().find({ queryKey: previousQuery.queryKey, exact: true }) === previousQuery

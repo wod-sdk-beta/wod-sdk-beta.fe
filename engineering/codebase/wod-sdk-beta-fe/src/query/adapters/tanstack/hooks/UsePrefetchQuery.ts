@@ -1,4 +1,4 @@
-import { resolveQueryResult } from '../QueryOutcome';
+import { scopedQueryFn } from '../QueryLifetime';
 import type { ApiFailure } from '../../../../foundation/http';
 import type { Result } from '../../../../foundation/results';
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/vue-query';
@@ -28,7 +28,7 @@ export interface PrefetchProps {
 
 /** Warms a query's data against a client — a background fetch deduped against the live query. */
 function warm(client: QueryClient, { key, queryFn }: PrefetchTarget): void {
-  void client.prefetchQuery({ queryKey: key, queryFn: ({ signal }) => resolveQueryResult(queryFn({ signal })) });
+  void client.prefetchQuery({ queryKey: key, queryFn: scopedQueryFn(client, queryFn) });
 }
 
 /** Manages intent-based data prefetch — returns a `prefetch(target)` that warms a query on hover/focus. */

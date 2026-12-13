@@ -16,8 +16,9 @@
 // splash screens, and login pages stay app-side.
 //
 // PORT NOTES:
-//   - `useAuth()` returns the same `AuthApi` shape as React, but its four state members are reactive
-//     GETTERS over the provider's session ref. Read them off the object; destructuring snapshots.
+//   - `useAuth()` returns the same `AuthApi` shape as React, but its six state members (status, user,
+//     isAuthenticated, isPending, isDenied, failure) are reactive GETTERS over the provider's session ref.
+//     Read them off the object; destructuring snapshots.
 //   - The me-resolve runs from `onMounted`, so it never fires under SSR — the Vue equivalent of
 //     React's mount effect, and the reason no browser-global guard is needed here.
 //   - `bridge.isAuthenticated` still names the router's `requireAuth(...)`, which lands with

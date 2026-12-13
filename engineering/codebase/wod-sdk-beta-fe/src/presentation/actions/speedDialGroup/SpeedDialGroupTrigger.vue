@@ -82,9 +82,7 @@ watchPostEffect(() => {
   context.triggerEl.value = elementType && node instanceof elementType ? node : null;
 });
 
-const rootClass = computed(() =>
-  cn('static !bottom-auto !left-auto !right-auto !top-auto !translate-x-0', attrs.class as ClassValue),
-);
+const rootClass = computed(() => cn('static !inset-auto !translate-x-0', attrs.class as ClassValue));
 
 /* Chained after the consumer's own click (attribute fallthrough puts theirs first) and skipped
    when they called `preventDefault()` — the original's `onClick?.(e); if (e.defaultPrevented) return`. */

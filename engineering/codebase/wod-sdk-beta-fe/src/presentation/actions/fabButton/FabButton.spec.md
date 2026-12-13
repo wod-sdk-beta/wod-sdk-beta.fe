@@ -19,7 +19,7 @@ Inherited contracts: `extends /* @vue-ignore */ FabButtonAttributes, /* @vue-ign
 |---|---|---|---|---|
 | `variant` | `FabButtonVariant` | no | — | The visual surface style. |
 | `size` | `FabButtonSize` | no | — | The button diameter. |
-| `position` | `OverlayPosition` | no | — | The anchor position on the viewport. |
+| `position` | `FloatingCorner` | no | `FloatingCorner.BottomEnd` | The anchor position on the viewport, named by the writing direction: `bottom-end`, `bottom-start`, `bottom-center`, `top-end`, `top-start`, `top-center` (the shared `FloatingCornerClass` map). The physical `*-right` and `*-left` values are gone. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button`. |
 
 ## Emits
@@ -39,5 +39,6 @@ None declared.
 ## Verification
 
 - Public render fixture: [ActionsExamples.ts](../../../../apps/playground/src/gallery/fixtures/ActionsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Position test: [FloatingPositions.dom.test.ts](../../../../tests/unit/presentation/actions/FloatingPositions.dom.test.ts).
 - Focused test references: [Actions.a11y.dom.test.ts](../../../../tests/unit/presentation/actions/Actions.a11y.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

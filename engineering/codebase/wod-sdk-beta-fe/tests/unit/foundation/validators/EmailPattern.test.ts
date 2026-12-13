@@ -18,6 +18,16 @@ describe('the email rule', () => {
     expect(elapsed).toBeLessThan(50);
   });
 
+  it('rejects a pathological 250-character input under the length cap in under 5 ms', () => {
+    const input = 'a@' + 'a.'.repeat(124) + ' ';
+    expect(input.length).toBeLessThanOrEqual(254);
+    const start = performance.now();
+    const outcome = accepts(input);
+    const elapsed = performance.now() - start;
+    expect(outcome).toBe(false);
+    expect(elapsed).toBeLessThan(5);
+  });
+
   it('accepts a@b.co and a.b@c.d.e', () => {
     expect(accepts('a@b.co')).toBe(true);
     expect(accepts('a.b@c.d.e')).toBe(true);

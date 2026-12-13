@@ -1,8 +1,8 @@
 import { inject, type InjectionKey, type ShallowRef } from 'vue';
-import type { OverlayPosition } from '../../../foundation/styles';
+import type { FloatingCorner } from '../../../foundation/styles';
 
-/** The overlay anchor position of a SpeedDialGroup (shared overlay vocabulary). */
-export type SpeedDialGroupPosition = OverlayPosition;
+/** The viewport anchor of a SpeedDialGroup (the floating-corner vocabulary). */
+export type SpeedDialGroupPosition = FloatingCorner;
 
 /** Defines the axis a SpeedDialGroup's action items fan out along. */
 export const SpeedDialGroupDirection = {
@@ -10,10 +10,10 @@ export const SpeedDialGroupDirection = {
   Up: 'up',
   /** Refers to items stacking downward from the trigger. */
   Down: 'down',
-  /** Refers to items stacking to the left of the trigger. */
-  Left: 'left',
-  /** Refers to items stacking to the right of the trigger. */
-  Right: 'right',
+  /** Refers to items stacking toward the inline start of the trigger (the left in a left-to-right page). */
+  Start: 'start',
+  /** Refers to items stacking toward the inline end of the trigger (the right in a left-to-right page). */
+  End: 'end',
 } as const;
 
 export type SpeedDialGroupDirection = (typeof SpeedDialGroupDirection)[keyof typeof SpeedDialGroupDirection];

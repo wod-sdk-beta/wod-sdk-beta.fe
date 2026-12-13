@@ -1,4 +1,4 @@
-import { tv, OverlayPosition, type VariantProps } from '../../../foundation/styles';
+import { tv, FloatingCorner, FloatingCornerClass, type VariantProps } from '../../../foundation/styles';
 
 /** Defines the FabButton's visual surface style. */
 export const FabButtonVariant = {
@@ -37,19 +37,12 @@ export const fabVariants = tv({
       md: 'h-14 w-14',
       lg: 'h-16 w-16',
     },
-    position: {
-      'bottom-right': 'bottom-6 right-6',
-      'bottom-left': 'bottom-6 left-6',
-      'bottom-center': 'bottom-6 left-1/2 -translate-x-1/2',
-      'top-right': 'top-6 right-6',
-      'top-left': 'top-6 left-6',
-      'top-center': 'top-6 left-1/2 -translate-x-1/2',
-    },
+    position: FloatingCornerClass,
   },
   defaultVariants: {
     variant: 'primary',
     size: 'md',
-    position: 'bottom-right',
+    position: FloatingCorner.BottomEnd,
   },
 });
 
@@ -59,7 +52,7 @@ export type FabButtonVariants = VariantProps<typeof fabVariants>;
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertFabVariant: AssertExact<FabButtonVariant, NonNullable<FabButtonVariants['variant']>> = true;
 const _assertFabSize: AssertExact<FabButtonSize, NonNullable<FabButtonVariants['size']>> = true;
-const _assertFabPosition: AssertExact<OverlayPosition, NonNullable<FabButtonVariants['position']>> = true;
+const _assertFabPosition: AssertExact<FloatingCorner, NonNullable<FabButtonVariants['position']>> = true;
 void _assertFabVariant;
 void _assertFabSize;
 void _assertFabPosition;

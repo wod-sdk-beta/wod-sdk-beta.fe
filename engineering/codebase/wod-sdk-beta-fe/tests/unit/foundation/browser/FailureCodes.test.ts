@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText } from '@src/foundation/clipboard';
 import { getCurrentPosition } from '@src/foundation/geolocation';
+import { enterFullscreen, lockOrientation, requestWakeLock } from '@src/foundation/screen';
 import { share, ShareFailureCode } from '@src/foundation/share';
 
 /*
@@ -36,5 +37,30 @@ describe('capability failures carry a code', () => {
       },
     });
     expect(await getCurrentPosition()).toEqual({ ok: false, failure: { code: 'denied' } });
+  });
+
+  it('fullscreen rejection with a gesture message carries code requires-gesture', async () => {
+    vi.stubGlobal('document', {});
+    const refused = new TypeError('Fullscreen request denied: requires transient activation');
+    const element = { requestFullscreen: vi.fn().mockRejectedValue(refused) } as unknown as Element;
+    expect(await enterFullscreen(element)).toEqual({
+      ok: false,
+      failure: { code: 'requires-gesture', error: refused },
+    });
+  });
+
+  it('orientation lock without fullscreen carries code requires-fullscreen', async () => {
+    const refused = Object.assign(new Error('The page needs to be fullscreen'), { name: 'SecurityError' });
+    vi.stubGlobal('screen', { orientation: { lock: vi.fn().mockRejectedValue(refused) } });
+    expect(await lockOrientation('landscape')).toEqual({
+      ok: false,
+      failure: { code: 'requires-fullscreen', error: refused },
+    });
+  });
+
+  it('wake lock NotAllowedError carries code denied', async () => {
+    const denied = Object.assign(new Error('hidden document'), { name: 'NotAllowedError' });
+    vi.stubGlobal('navigator', { wakeLock: { request: vi.fn().mockRejectedValue(denied) } });
+    expect(await requestWakeLock()).toEqual({ ok: false, failure: { code: 'denied', error: denied } });
   });
 });

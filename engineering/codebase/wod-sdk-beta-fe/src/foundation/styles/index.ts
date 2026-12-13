@@ -14,6 +14,7 @@ export type {
   SurfaceElevation,
   SurfaceAmbient,
 } from './SurfaceStyles';
+export { FloatingCorner, FloatingCornerClass } from './FloatingCornerClass';
 export { Layer, layerStyle, type LayerName } from './constants/Layers';
 export { CoarseHitArea } from './constants/HitAreas';
 export { FocusRing } from './constants/FocusRings';

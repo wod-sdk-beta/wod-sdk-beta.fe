@@ -11,6 +11,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The animated frame; `wrapper.text()` also holds the `sr-only` final value a reader gets. */
+const frameText = (wrapper: VueWrapper): string => wrapper.get('[aria-hidden="true"]').text();
+
 function animationFrames() {
   let id = 0;
   const pending = new Map<number, FrameRequestCallback>();
@@ -49,10 +52,10 @@ describe('display lifecycle', () => {
     await nextTick();
     observers[0]!.callback([{ isIntersecting: true } as IntersectionObserverEntry], observers[0]!.observer);
     await frames.tick();
-    expect(wrapper.text()).toBe('10');
+    expect(frameText(wrapper)).toBe('10');
     await wrapper.setProps({ to: 20 });
     await frames.tick();
-    expect(wrapper.text()).toBe('20');
+    expect(frameText(wrapper)).toBe('20');
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -62,7 +65,7 @@ describe('display lifecycle', () => {
       const wrapper = mount(CountUpText, { props: { to: 10, duration } });
       wrappers.push(wrapper);
       await nextTick();
-      expect(wrapper.text()).toBe('10');
+      expect(frameText(wrapper)).toBe('10');
       expect(frames.pending.size).toBe(0);
     },
   );
@@ -84,7 +87,7 @@ describe('display lifecycle', () => {
     expect(frames.pending.size).toBe(1);
     listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
     await nextTick();
-    expect(wrapper.text()).toBe('10');
+    expect(frameText(wrapper)).toBe('10');
     expect(frames.pending.size).toBe(0);
   });
 
@@ -93,7 +96,7 @@ describe('display lifecycle', () => {
     const wrapper = mount(AnimatedNumberText, { props: { value: 1 } });
     wrappers.push(wrapper);
     await wrapper.setProps({ value: 10, duration: -1 });
-    expect(wrapper.text()).toBe('10');
+    expect(frameText(wrapper)).toBe('10');
     expect(frames.pending.size).toBe(0);
   });
 });

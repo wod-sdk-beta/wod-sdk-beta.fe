@@ -65,8 +65,8 @@ const context = useSpeedDialContext();
 const DirectionLabelSide: Record<SpeedDialGroupDirection, Side> = {
   [SpeedDialGroupDirection.Up]: Side.Right,
   [SpeedDialGroupDirection.Down]: Side.Right,
-  [SpeedDialGroupDirection.Left]: Side.Right,
-  [SpeedDialGroupDirection.Right]: Side.Left,
+  [SpeedDialGroupDirection.Start]: Side.Right,
+  [SpeedDialGroupDirection.End]: Side.Left,
 };
 
 /* Stable render-only wrappers for the node-valued props, so each can render as the fallback of its

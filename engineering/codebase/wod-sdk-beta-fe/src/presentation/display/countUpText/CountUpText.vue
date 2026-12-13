@@ -26,19 +26,20 @@ export interface CountUpTextProps {
 
 /* Module scope, not `<script setup>`: `withDefaults` defaults are hoisted into the
    component options object outside `setup()`, so they cannot reference a setup local. */
-const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 const defaultFormat = (v: number): string => v.toFixed(0);
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, useAttrs, useTemplateRef, watch } from 'vue';
+import { easeOutCubic, useNumberTween } from '../../../foundation/animation';
 import { cn } from '../../../foundation/styles';
 import { useReducedMotion } from '../../../foundation/device';
 
 /**
  * Renders a number that counts up to `to` on mount, or when it first enters the viewport.
  *
- * rAF tween; `prefers-reduced-motion` jumps straight to `to`. `canTriggerOnView` picks the viewport trigger.
+ * rAF tween; `prefers-reduced-motion` jumps straight to `to`. `canTriggerOnView` picks the viewport trigger. Assistive
+ * technology reads the final value once from a `sr-only` span; the animated frame is `aria-hidden`.
  */
 defineOptions({ name: 'CountUpText', inheritAttrs: false });
 
@@ -62,32 +63,17 @@ const el = useTemplateRef<HTMLElement>('el');
    lands first and the flag is already settled when `run` fires. */
 const reducedMotion = useReducedMotion();
 
-const current = ref(props.canTriggerOnView ? props.from : props.to);
+const tween = useNumberTween(props.canTriggerOnView ? props.from : props.to);
+/** The live frame value. */
+const current = tween.value;
 
 /* React held both in `useRef`s — mutable non-render values, so plain `let`s. */
 let started = false;
 let cleanup: (() => void) | undefined;
 
 function animate(): () => void {
-  const from = props.from;
-  const to = props.to;
-  const duration = props.duration;
-  const easing = props.easing;
-  if (!Number.isFinite(duration) || duration <= 0 || from === to) {
-    current.value = to;
-    return () => undefined;
-  }
-  const start = performance.now();
-  let raf = 0;
-
-  const tick = (now: number): void => {
-    const t = Math.min(1, (now - start) / duration);
-    current.value = t < 1 ? from + (to - from) * easing(t) : to;
-    if (t < 1) raf = requestAnimationFrame(tick);
-  };
-
-  raf = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(raf);
+  tween.tweenTo(props.to, { from: props.from, duration: props.duration, easing: props.easing });
+  return tween.cancel;
 }
 
 /** Cancels stale work and observes the current root until its first viewport entry. */
@@ -96,7 +82,7 @@ function run(): void {
   cleanup = undefined;
 
   if (reducedMotion.value) {
-    current.value = props.to;
+    tween.settle(props.to);
     return;
   }
 
@@ -145,6 +131,9 @@ onBeforeUnmount(() => cleanup?.());
 
 const display = computed(() => props.format(current.value));
 
+/** The value the tween ends on, which a reader gets once, whatever frame the eye sees. */
+const finalDisplay = computed(() => props.format(props.to));
+
 const classes = computed(() => cn('tabular-nums', attrs.class as string | undefined));
 
 /** Everything but `class`, which is re-applied through `cn` above. */
@@ -158,6 +147,9 @@ defineExpose({ el });
 
 <template>
   <component :is="props.as" ref="el" v-bind="rest" :class="classes">
-    <slot name="value" :value="current" :display="display">{{ display }}</slot>
+    <span class="sr-only">{{ finalDisplay }}</span>
+    <span aria-hidden="true"
+      ><slot name="value" :value="current" :display="display">{{ display }}</slot></span
+    >
   </component>
 </template>

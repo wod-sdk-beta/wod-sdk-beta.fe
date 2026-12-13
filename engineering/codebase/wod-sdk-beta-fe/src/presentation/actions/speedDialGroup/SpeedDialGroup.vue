@@ -2,7 +2,7 @@
 import type { SpeedDialGroupDirection, SpeedDialGroupPosition } from './SpeedDialGroupContext';
 
 export interface SpeedDialGroupProps {
-  /** The viewport anchor. Default `bottom-right`. */
+  /** The viewport anchor, named by the writing direction. Default `bottom-end`. */
   readonly position?: SpeedDialGroupPosition;
 
   /** The axis the action items fan out along. Defaults to the one implied by `position`. */
@@ -22,7 +22,7 @@ export interface SpeedDialGroupProps {
 <script setup lang="ts">
 import { computed, provide, shallowRef, useAttrs, useSlots, useTemplateRef, watch, type VNode } from 'vue';
 import type { ClassValue } from 'clsx';
-import { cn, OverlayPosition } from '../../../foundation/styles';
+import { cn, FloatingCorner, FloatingCornerClass } from '../../../foundation/styles';
 import { Key } from '../../../foundation/dom';
 import { Presence, renderableChildren } from '../../../foundation/primitives';
 import { useControlled } from '../../../foundation/state';
@@ -39,7 +39,7 @@ defineOptions({ name: 'SpeedDialGroup', inheritAttrs: false });
 
 /* `className` is Vue's `class` fallthrough attr; `children` is the default slot. */
 const props = withDefaults(defineProps<SpeedDialGroupProps>(), {
-  position: OverlayPosition.BottomRight,
+  position: FloatingCorner.BottomEnd,
   direction: undefined,
   gap: 12,
   defaultOpen: false,
@@ -60,28 +60,19 @@ const passthroughAttrs = computed(() =>
 );
 
 const PositionToDirection: Record<SpeedDialGroupPosition, SpeedDialGroupDirection> = {
-  'bottom-right': SpeedDialGroupDirectionValue.Up,
-  'bottom-left': SpeedDialGroupDirectionValue.Up,
-  'bottom-center': SpeedDialGroupDirectionValue.Up,
-  'top-right': SpeedDialGroupDirectionValue.Down,
-  'top-left': SpeedDialGroupDirectionValue.Down,
-  'top-center': SpeedDialGroupDirectionValue.Down,
-};
-
-const PositionOffsets: Record<SpeedDialGroupPosition, string> = {
-  'bottom-right': 'bottom-6 right-6',
-  'bottom-left': 'bottom-6 left-6',
-  'bottom-center': 'bottom-6 left-1/2 -translate-x-1/2',
-  'top-right': 'top-6 right-6',
-  'top-left': 'top-6 left-6',
-  'top-center': 'top-6 left-1/2 -translate-x-1/2',
+  [FloatingCorner.BottomEnd]: SpeedDialGroupDirectionValue.Up,
+  [FloatingCorner.BottomStart]: SpeedDialGroupDirectionValue.Up,
+  [FloatingCorner.BottomCenter]: SpeedDialGroupDirectionValue.Up,
+  [FloatingCorner.TopEnd]: SpeedDialGroupDirectionValue.Down,
+  [FloatingCorner.TopStart]: SpeedDialGroupDirectionValue.Down,
+  [FloatingCorner.TopCenter]: SpeedDialGroupDirectionValue.Down,
 };
 
 const DirectionToStack: Record<SpeedDialGroupDirection, string> = {
   [SpeedDialGroupDirectionValue.Up]: 'flex-col-reverse bottom-full mb-3',
   [SpeedDialGroupDirectionValue.Down]: 'flex-col top-full mt-3',
-  [SpeedDialGroupDirectionValue.Left]: 'flex-row-reverse right-full mr-3',
-  [SpeedDialGroupDirectionValue.Right]: 'flex-row top-1/2 -translate-y-1/2 left-full ml-3',
+  [SpeedDialGroupDirectionValue.Start]: 'flex-row-reverse top-1/2 -translate-y-1/2 end-full me-3',
+  [SpeedDialGroupDirectionValue.End]: 'flex-row top-1/2 -translate-y-1/2 start-full ms-3',
 };
 
 const { value: open, setValue: setOpen } = useControlled<boolean>({
@@ -141,7 +132,7 @@ function splitChildren(keepTrigger: boolean): Array<VNode> {
   );
 }
 
-const rootClass = computed(() => cn('fixed', PositionOffsets[props.position], attrs.class as ClassValue));
+const rootClass = computed(() => cn('fixed', FloatingCornerClass[props.position], attrs.class as ClassValue));
 const stackClass = computed(() => DirectionToStack[resolvedDirection.value]);
 
 function handleKeydown(event: KeyboardEvent): void {

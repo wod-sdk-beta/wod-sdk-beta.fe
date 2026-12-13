@@ -10,13 +10,14 @@ Internal implementation: compose through the family’s public exports in [index
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- `position` is named by the writing direction (`bottom-end`, `bottom-start`, `bottom-center`, `top-end`, `top-start`, `top-center`), through the shared `FloatingCornerClass` map. `direction` is `up`, `down`, `start` or `end`: `start` and `end` fan the items toward the inline start or end of the trigger and centre them on the trigger's cross axis alike; `left` and `right` are gone.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop          | Type                      | Required | Default                       | Meaning                                                                             |
 | ------------- | ------------------------- | -------- | ----------------------------- | ----------------------------------------------------------------------------------- |
-| `position`    | `SpeedDialGroupPosition`  | no       | `OverlayPosition.BottomRight` | The viewport anchor. Default `bottom-right`.                                        |
+| `position`    | `SpeedDialGroupPosition`  | no       | `FloatingCorner.BottomEnd`    | The viewport anchor, named by the writing direction. Default `bottom-end`.          |
 | `direction`   | `SpeedDialGroupDirection` | no       | `undefined`                   | The axis the action items fan out along. Defaults to the one implied by `position`. |
 | `open`        | `boolean`                 | no       | `undefined`                   | The controlled open state.                                                          |
 | `defaultOpen` | `boolean`                 | no       | `false`                       | The uncontrolled initial state.                                                     |
@@ -38,6 +39,7 @@ None declared.
 
 ## Verification
 
+- Position and direction test: [FloatingPositions.dom.test.ts](../../../../tests/unit/presentation/actions/FloatingPositions.dom.test.ts).
 - Public render fixture: [ActionsExamples.ts](../../../../apps/playground/src/gallery/fixtures/ActionsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 

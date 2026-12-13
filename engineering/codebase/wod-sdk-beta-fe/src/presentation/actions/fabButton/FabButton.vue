@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { ButtonHTMLAttributes } from 'vue';
 import { AriaAttribute } from '../../../foundation/dom';
-import { type OverlayPosition } from '../../../foundation/styles';
+import type { FloatingCorner } from '../../../foundation/styles';
 import type { FabButtonVariants, FabButtonVariant, FabButtonSize } from './FabButton.variants';
 
 /** @internal An attribute name this component derives or requires. */
@@ -21,8 +21,8 @@ export interface FabButtonProps extends /* @vue-ignore */ FabButtonBase {
   readonly variant?: FabButtonVariant;
   /** The button diameter. */
   readonly size?: FabButtonSize;
-  /** The anchor position on the viewport. */
-  readonly position?: OverlayPosition;
+  /** The anchor position on the viewport, named by the writing direction. Default `bottom-end`. */
+  readonly position?: FloatingCorner;
   /** The button type. Default `ButtonType.Button`. */
   readonly type?: ButtonType;
 }

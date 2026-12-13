@@ -11,8 +11,9 @@ type OwnedAttribute = (typeof OwnedAttributes)[number];
 /** @internal The `ButtonProps` handler this component replaces with its own emit. */
 type ReplacedButtonProp = keyof Pick<ButtonProps, HandlerProp<typeof DomEvent.Error>>;
 
-/** Defines the forwarded `ButtonProps`, with the owned attributes re-added as required. */
-type CopyButtonAttributes = Omit<ButtonProps, ReplacedButtonProp | OwnedAttribute> & Record<OwnedAttribute, string>;
+/** Defines the forwarded `ButtonProps`; `aria-label` is optional, so an icon-only button is named `Copy`. */
+type CopyButtonAttributes = Omit<ButtonProps, ReplacedButtonProp | OwnedAttribute> &
+  Partial<Record<OwnedAttribute, string>>;
 
 /** Defines props for the clipboard-copy button. */
 export interface CopyButtonProps extends /* @vue-ignore */ CopyButtonAttributes {
@@ -22,10 +23,10 @@ export interface CopyButtonProps extends /* @vue-ignore */ CopyButtonAttributes 
   /** The reset window for the `copied` state in ms. Default 2000. Set 0 to hold `copied` until the next mount. */
   readonly resetAfter?: number;
 
-  /** The accessible name to announce while `copied` is true. Falls back to `aria-label` when omitted. */
+  /** The name and announcement while copied. Falls back to `aria-label` (name) and `Copied` (announcement). */
   readonly copiedAriaLabel?: string;
 
-  /** The accessible name to announce while the last copy has failed. Falls back to `aria-label` when omitted. */
+  /** The name and announcement after a failure. Falls back to `aria-label` (name) and `Copy failed` (announcement). */
   readonly failedAriaLabel?: string;
 
   /** The visual surface style. Default `ghost`. */
@@ -37,6 +38,7 @@ export interface CopyButtonProps extends /* @vue-ignore */ CopyButtonAttributes 
 import { computed, useAttrs, watch } from 'vue';
 import { Check, Copy, X } from 'lucide-vue-next';
 
+import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { useClipboard } from '../../../foundation/clipboard';
 import { AttributeValue } from '../../../foundation/dom';
@@ -44,7 +46,11 @@ import { OptionalExtensions } from '../../../foundation/optionals';
 import Button from '../button/Button.vue';
 import { ButtonVariant } from '../button';
 
-/** Renders a clipboard-copy button — for code blocks, ID / URL fields, and inline copy affordances. */
+/**
+ * Renders a clipboard-copy button — for code blocks, ID / URL fields, and inline copy affordances.
+ *
+ * An icon-only button is named `Copy`; a copy or a failure is announced through a polite `sr-only` status beside it.
+ */
 defineOptions({ name: 'CopyButton', inheritAttrs: false });
 
 const props = withDefaults(defineProps<CopyButtonProps>(), {
@@ -66,6 +72,7 @@ const slots = defineSlots<{
 const OwnedAttributeLookup: ReadonlySet<string> = new Set(OwnedAttributes);
 
 const attrs = useAttrs();
+const locale = useLocale();
 
 const { copied, error, copy } = useClipboard({ resetAfter: () => props.resetAfter });
 
@@ -74,11 +81,25 @@ const passthroughAttrs = computed(() =>
   Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributeLookup.has(key))),
 );
 
+/** The resting name: the caller's `aria-label`, else `Copy` when there is no content to name the button. */
+const restingLabel = computed(
+  () =>
+    (attrs[AriaAttribute.Label] as string | undefined) ??
+    (slots.default ? undefined : locale.t('CopyButton.label', undefined, 'Copy')),
+);
+
 /** The accessible name for the current state — `copiedAriaLabel` while copied, `failedAriaLabel` after a failure. */
 const effectiveAriaLabel = computed(() => {
-  const label = attrs[AriaAttribute.Label] as string | undefined;
+  const label = restingLabel.value;
   if (copied.value) return props.copiedAriaLabel ?? label;
   return error.value ? (props.failedAriaLabel ?? label) : label;
+});
+
+/** The result a reader hears once, from the status beside the button; empty while the button is at rest. */
+const announcement = computed(() => {
+  if (copied.value) return props.copiedAriaLabel ?? locale.t('CopyButton.copied', undefined, 'Copied');
+  if (error.value) return props.failedAriaLabel ?? locale.t('CopyButton.failed', undefined, 'Copy failed');
+  return '';
 });
 
 /** The state icon shown when the consumer supplies no content: Check once copied, X once the copy failed. */
@@ -108,4 +129,5 @@ function handleClick(event: MouseEvent): void {
     <slot v-if="slots.default" :copied="copied" :error="error" />
     <Icon v-else :icon="fallbackIcon" :size="16" />
   </Button>
+  <span role="status" class="sr-only">{{ announcement }}</span>
 </template>

@@ -10,10 +10,8 @@ export interface CarouselProps {
   readonly canLoop?: boolean;
   /** The auto-advance interval in ms. Omit to disable. */
   readonly autoPlay?: number;
-  /** The localized pause action label. */
+  /** The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. */
   readonly pauseLabel?: string;
-  /** The localized resume action label. */
-  readonly resumeLabel?: string;
   /** The explicit slide count — overrides the automatic count (use for virtualised slides). */
   readonly slidesCount?: number;
   /**
@@ -53,7 +51,6 @@ const componentProps = withDefaults(defineProps<CarouselProps>(), {
 });
 const props = useLocaleDefaults(componentProps, 'Carousel', {
   pauseLabel: 'Pause slides',
-  resumeLabel: 'Resume slides',
 });
 
 const emit = defineEmits<{
@@ -163,6 +160,16 @@ provide<CarouselContextValue>(CarouselKey, {
   get autoPlay() {
     return props.autoPlay;
   },
+  get rotating() {
+    return (
+      !!props.autoPlay &&
+      props.autoPlay > 0 &&
+      !reducedMotion.value &&
+      !paused.value &&
+      !pointerPaused.value &&
+      !focusPaused.value
+    );
+  },
   get controls() {
     return props.controls;
   },
@@ -199,7 +206,7 @@ defineExpose({ el });
       class="mb-2 rounded border px-2 py-1 text-sm"
       @click="setPaused(!paused)"
     >
-      {{ paused ? props.resumeLabel : props.pauseLabel }}
+      {{ props.pauseLabel }}
     </button>
     <slot />
   </div>

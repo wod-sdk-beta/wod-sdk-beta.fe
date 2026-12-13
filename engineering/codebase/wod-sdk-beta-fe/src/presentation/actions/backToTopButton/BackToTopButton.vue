@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { ButtonHTMLAttributes, VNodeChild } from 'vue';
-import type { OverlayPosition } from '../../../foundation/styles';
+import type { FloatingCorner } from '../../../foundation/styles';
 
 /* Native button attributes stay in attribute fallthrough rather than becoming runtime props. */
 export interface BackToTopButtonProps extends /* @vue-ignore */ ButtonHTMLAttributes {
@@ -10,8 +10,8 @@ export interface BackToTopButtonProps extends /* @vue-ignore */ ButtonHTMLAttrib
   /** The scrollable element to scope to. Defaults to the window. */
   readonly scrollContainer?: HTMLElement | null;
 
-  /** The anchor position on the viewport. Default `bottom-right`. */
-  readonly position?: OverlayPosition;
+  /** The anchor position on the viewport, named by the writing direction. Default `bottom-end`. */
+  readonly position?: FloatingCorner;
 
   /** The visible label. Omit for icon-only. Prefer the `label` named slot. */
   readonly label?: VNodeChild;
@@ -30,7 +30,7 @@ import { computed, defineComponent, shallowRef, useAttrs, useTemplateRef, watchP
 import { ArrowUp } from 'lucide-vue-next';
 import type { ClassValue } from 'clsx';
 import { AriaAttribute, ButtonType } from '../../../foundation/dom';
-import { cn, OverlayPosition as OverlayPositionValue } from '../../../foundation/styles';
+import { cn, FloatingCorner as FloatingCornerValue, FloatingCornerClass } from '../../../foundation/styles';
 import { Icon } from '../../../foundation/icons';
 import { useReducedMotion } from '../../../foundation/device';
 
@@ -44,7 +44,7 @@ defineOptions({ name: 'BackToTopButton', inheritAttrs: false });
 
 const props = withDefaults(defineProps<BackToTopButtonProps>(), {
   threshold: 400,
-  position: OverlayPositionValue.BottomRight,
+  position: FloatingCornerValue.BottomEnd,
   type: ButtonType.Button,
   scrollContainer: null,
   /* `VNodeChild` includes `boolean`, so Vue's boolean casting turns an absent node-valued prop
@@ -60,15 +60,6 @@ const slots = defineSlots<{
 }>();
 
 const attrs = useAttrs();
-
-const PositionClasses: Record<OverlayPosition, string> = {
-  'bottom-right': 'bottom-6 right-6',
-  'bottom-left': 'bottom-6 left-6',
-  'bottom-center': 'bottom-6 left-1/2 -translate-x-1/2',
-  'top-right': 'top-6 right-6',
-  'top-left': 'top-6 left-6',
-  'top-center': 'top-6 left-1/2 -translate-x-1/2',
-};
 
 /* Stable render-only wrapper for the node-valued `label` prop, so it can render as the fallback of
    its named-slot twin. */
@@ -111,7 +102,7 @@ const rootClass = computed(() =>
   cn(
     'fixed z-banner inline-flex items-center justify-center gap-2 rounded-full bg-card text-card-foreground shadow-lg ring-1 ring-border transition-all hover:shadow-xl active:shadow-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
     hasLabel.value ? 'h-11 px-4 text-sm font-medium' : 'h-11 w-11',
-    PositionClasses[props.position],
+    FloatingCornerClass[props.position],
     attrs.class as ClassValue,
   ),
 );

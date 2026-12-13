@@ -20,19 +20,20 @@ export interface AnimatedNumberTextProps {
 
 /* Module scope, not `<script setup>`: `withDefaults` defaults are hoisted into the
    component options object outside `setup()`, so they cannot reference a setup local. */
-const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 const defaultFormat = (v: number): string => v.toFixed(0);
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, useAttrs, useTemplateRef, watch } from 'vue';
+import { easeOutCubic, useNumberTween } from '../../../foundation/animation';
 import { cn } from '../../../foundation/styles';
 import { useReducedMotion } from '../../../foundation/device';
 
 /**
  * Renders a number that tweens from its previous value to `value` on every change.
  *
- * rAF tween; respects `prefers-reduced-motion`.
+ * rAF tween; respects `prefers-reduced-motion`. Assistive technology reads the final value once from a `sr-only` span;
+ * the animated frame is `aria-hidden`.
  */
 defineOptions({ name: 'AnimatedNumberText', inheritAttrs: false });
 
@@ -52,48 +53,28 @@ const attrs = useAttrs();
 const el = useTemplateRef<HTMLElement>('el');
 const reducedMotion = useReducedMotion();
 
+const tween = useNumberTween(props.value);
 /** The live tween value driving the render. */
-const current = ref(props.value);
-
-/* React held this in a `useRef` — a mutable non-render value, so a plain `let`. */
-let from = props.value;
+const current = tween.value;
 
 /** Retargets from the displayed value and settles immediately when motion is disabled. */
 watch(
   [reducedMotion, () => props.value, () => props.duration, () => props.easing],
-  (_next, _previous, onCleanup) => {
-    if (reducedMotion.value || !Number.isFinite(props.duration) || props.duration <= 0) {
-      current.value = props.value;
-      from = props.value;
+  () => {
+    if (reducedMotion.value) {
+      tween.settle(props.value);
       return;
     }
-    const base = from;
-    const to = props.value;
-    if (base === to) return;
-
-    const duration = props.duration;
-    const easing = props.easing;
-    const start = performance.now();
-    let raf = 0;
-
-    const tick = (now: number): void => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = easing(t);
-      const next = t < 1 ? base + (to - base) * eased : to;
-      current.value = next;
-      // Track the displayed value so an interrupting tween starts from
-      // where the display actually is, not the stale pre-animation base.
-      from = next;
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    onCleanup(() => cancelAnimationFrame(raf));
+    // A new target starts from the value on screen, so an interrupted tween continues from where the display is.
+    tween.tweenTo(props.value, { duration: props.duration, easing: props.easing });
   },
   { immediate: true },
 );
 
 const display = computed(() => props.format(current.value));
+
+/** The value the tween ends on, which a reader gets once, whatever frame the eye sees. */
+const finalDisplay = computed(() => props.format(props.value));
 
 const classes = computed(() => cn('tabular-nums', attrs.class as string | undefined));
 
@@ -108,6 +89,9 @@ defineExpose({ el });
 
 <template>
   <component :is="props.as" ref="el" v-bind="rest" :class="classes">
-    <slot name="value" :value="current" :display="display">{{ display }}</slot>
+    <span class="sr-only">{{ finalDisplay }}</span>
+    <span aria-hidden="true"
+      ><slot name="value" :value="current" :display="display">{{ display }}</slot></span
+    >
   </component>
 </template>

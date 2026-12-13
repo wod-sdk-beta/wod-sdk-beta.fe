@@ -33,6 +33,8 @@ export interface CarouselContextValue {
   setPaused: (paused: boolean) => void;
   /** The auto-play interval in ms, when enabled. */
   readonly autoPlay: number | undefined;
+  /** Whether the slides advance by themselves right now: auto-play on, and not paused by the reader, hover or focus. */
+  readonly rotating: boolean;
   /** When the arrows show — always, or on hover and focus. */
   readonly controls: CarouselControls;
 }

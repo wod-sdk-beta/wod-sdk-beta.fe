@@ -10,6 +10,8 @@ Public import: `import { CountUpText } from '@wod-sdk-beta/fe/presentation/displ
 
 - Viewport entry triggers once; later target changes animate without waiting for another entry.
 
+- Assistive technology reads the final value once: the root holds a `sr-only` span with the formatted target and an `aria-hidden` span with the animated frame (or the `value` slot). A reader never hears the frames; a test that reads the root's text sees the final value twice, so read the `aria-hidden` span for the frame.
+- The frame loop is `useNumberTween` from `foundation/animation`.
 - Non-positive or non-finite durations settle at the target without starting animation frames.
 - Enabling reduced motion cancels the active tween and displays the target.
 
@@ -44,5 +46,6 @@ None declared.
 
 ## Verification
 
+- Tween test: [NumberTween.dom.test.ts](../../../../tests/unit/presentation/display/NumberTween.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

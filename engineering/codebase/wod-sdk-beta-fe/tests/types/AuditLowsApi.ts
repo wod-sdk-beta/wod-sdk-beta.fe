@@ -1,7 +1,9 @@
 import type { ClipboardFailure } from '@src/foundation/clipboard';
 import type { PositionFailure } from '@src/foundation/geolocation';
 import { ShareFailureCode, type ShareFailure } from '@src/foundation/share';
-import type { ScreenFailure } from '@src/foundation/screen';
+import type { OrientationLockFailure, ScreenFailure } from '@src/foundation/screen';
+import type { FloatingCorner } from '@src/foundation/styles';
+import { SpeedDialGroupDirection } from '@src/presentation/actions';
 
 /* Compiled by vue-tsc: the F5 audit-lows API. Each `@ts-expect-error` marks an API the SDK dropped or renamed; an
    unused directive means the old API compiles again. The file grows phase by phase. */
@@ -11,11 +13,14 @@ declare const clipboardFailure: ClipboardFailure;
 declare const positionFailure: PositionFailure;
 declare const shareFailure: ShareFailure;
 declare const screenFailure: ScreenFailure;
+declare const orientationLockFailure: OrientationLockFailure;
 
 const clipboardCode: 'denied' | 'unsupported' | 'failed' = clipboardFailure.code;
 const positionCode: 'denied' | 'unavailable' | 'timeout' | 'unsupported' | 'failed' = positionFailure.code;
 const shareCode: 'cancelled' | 'unsupported' | 'failed' = shareFailure.code;
 const screenCode: 'unsupported' | 'denied' | 'requires-gesture' | 'failed' = screenFailure.code;
+const orientationLockCode: 'unsupported' | 'denied' | 'requires-gesture' | 'failed' | 'requires-fullscreen' =
+  orientationLockFailure.code;
 
 // @ts-expect-error ClipboardFailure is named by `code`; `status` is gone
 const clipboardStatus = clipboardFailure.status;
@@ -29,13 +34,34 @@ const shareStatus = shareFailure.status;
 // @ts-expect-error ScreenFailure is named by `code`; `status` is gone
 const screenStatus = screenFailure.status;
 
+// @ts-expect-error OrientationLockFailure is named by `code`; `status` is gone
+const orientationLockStatus = orientationLockFailure.status;
+
 // A user cancel is `cancelled` in share, as it is in speech and media.
 const cancelled: typeof ShareFailureCode.Cancelled = 'cancelled';
 
 // @ts-expect-error ShareFailureCode.Dismissed was renamed to Cancelled
 const dismissed = ShareFailureCode.Dismissed;
 
+// P10: floating positions are named by the writing direction (FE2-16).
+const corner: FloatingCorner = 'bottom-end';
+
+// @ts-expect-error the physical corner `bottom-right` was renamed `bottom-end`
+const oldCorner: FloatingCorner = 'bottom-right';
+
+// @ts-expect-error SpeedDialGroupDirection.Left was renamed Start
+const oldLeft = SpeedDialGroupDirection.Left;
+
+// @ts-expect-error SpeedDialGroupDirection.Right was renamed End
+const oldRight = SpeedDialGroupDirection.Right;
+
 void [
+  corner,
+  oldCorner,
+  oldLeft,
+  oldRight,
+  orientationLockCode,
+  orientationLockStatus,
   clipboardCode,
   positionCode,
   shareCode,

@@ -316,7 +316,7 @@ const tile = ref('b');
             v-for="(v, i) in ['primary', 'secondary', 'destructive']"
             :key="v"
             :variant="v as never"
-            :position="(['bottom-right', 'bottom-left', 'bottom-center'] as const)[i]"
+            :position="(['bottom-end', 'bottom-start', 'bottom-center'] as const)[i]"
             :aria-label="`FabButton ${v}`"
             class="absolute"
           >
@@ -327,14 +327,14 @@ const tile = ref('b');
 
       <!-- `transform-gpu` is what makes the frame work: `SpeedDialGroup` is `position: fixed`, so
            a plain `relative` ancestor does not contain it and the dial lands in the window's
-           bottom-right corner instead of the card — reading as "renders nothing" here. A
+           bottom-end corner instead of the card — reading as "renders nothing" here. A
            transformed ancestor becomes the containing block for fixed descendants. -->
       <Demo name="SpeedDialGroup" note="click the trigger to fan the actions out">
         <!-- Actions go DIRECTLY inside the root: `SpeedDialGroup` renders its own internal
              `SpeedDialGroupList` around whatever is not a trigger. `SpeedDialGroupList` is not a
              public export. -->
         <div class="relative h-36 transform-gpu rounded-md bg-muted">
-          <SpeedDialGroup position="bottom-right" direction="up" default-open>
+          <SpeedDialGroup position="bottom-end" direction="up" default-open>
             <SpeedDialGroupTrigger />
             <SpeedDialGroupAction aria-label="Edit" tooltip="Edit"><Pencil :size="14" /></SpeedDialGroupAction>
             <SpeedDialGroupAction aria-label="Share" tooltip="Share"><Share2 :size="14" /></SpeedDialGroupAction>

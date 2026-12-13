@@ -25,6 +25,9 @@
 //    watcher (or `onMounted` / `onUpdated`). A rect read from a pre-flush watcher is the OLD box; one read
 //    after paint makes the animation visibly jump. `useFlip` encodes this.
 //
+//  - ONE NUMBER LOOP. `useNumberTween` is the frame loop behind every counting number; a component that animates a
+//    number reads `value` and calls `tweenTo` or, under reduced motion, `settle`.
+//
 // NOT HERE, on purpose:
 //  - `useReducedMotion` — it lives in `foundation/device` and is not re-exported; one export site per composable.
 //  - Scroll, gesture, and media-driven motion — separate foundation seams own those inputs.
@@ -53,6 +56,8 @@ export {
 } from './Flip';
 
 export { useFlip, type UseFlipOptions } from './UseFlip';
+
+export { useNumberTween, easeOutCubic, type NumberTween, type NumberTweenOptions } from './UseNumberTween';
 
 export { AnimatedLayout, type AnimatedLayoutProps } from './animatedLayout';
 

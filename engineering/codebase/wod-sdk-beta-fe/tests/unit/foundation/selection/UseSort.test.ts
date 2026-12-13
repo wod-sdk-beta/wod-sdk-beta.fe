@@ -111,4 +111,29 @@ describe('sorting Temporal values', () => {
       compareValues(Temporal.PlainDateTime.from('2026-06-01T08:00'), Temporal.PlainDateTime.from('2026-06-01T09:00')),
     ).toBeLessThan(0);
   });
+
+  // Guard (MIGRATION): another copy of the polyfill ships its own classes, so the tag matches and `instanceof` would
+  // not. A class with the tag and its own `compare` stands in for it; its text is the same for every value, so only an
+  // ordering by value can put the rows right.
+  it('sorts a Temporal value from another polyfill copy by value', () => {
+    class OtherCopyPlainDate {
+      constructor(readonly day: number) {}
+      get [Symbol.toStringTag](): string {
+        return 'Temporal.PlainDate';
+      }
+      static compare(a: OtherCopyPlainDate, b: OtherCopyPlainDate): number {
+        return a.day - b.day;
+      }
+      toString(): string {
+        return 'same';
+      }
+    }
+    const rows = [
+      { id: 'c', at: new OtherCopyPlainDate(30) },
+      { id: 'a', at: new OtherCopyPlainDate(2) },
+      { id: 'b', at: new OtherCopyPlainDate(15) },
+    ];
+    expect(applySort(rows, [{ field: 'at', direction: 'asc' }]).map((row) => row.id)).toEqual(['a', 'b', 'c']);
+    expect(applySort(rows, [{ field: 'at', direction: 'desc' }]).map((row) => row.id)).toEqual(['c', 'b', 'a']);
+  });
 });

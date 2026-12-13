@@ -24,6 +24,26 @@ describe('the exports map', () => {
     expect(exportKeys.filter((key) => removed.includes(key))).toEqual([]);
   });
 
+  it('the kept capability subpaths outside foundation are still exported', () => {
+    // The design keeps these on purpose (F5 D5: flags, the query and router hooks, the tanstack forms adapter). The
+    // foundation folders are covered by the next case; the component groups under domain/ and presentation/ are not
+    // listed, so adding or renaming one needs no edit here.
+    const kept = [
+      '.',
+      './auth',
+      './feedback',
+      './flags',
+      './forms-engine',
+      './forms-engine/house',
+      './forms-engine/tanstack',
+      './query',
+      './query/testing',
+      './reporting',
+      './router',
+    ];
+    expect(kept.filter((key) => !exportKeys.includes(key))).toEqual([]);
+  });
+
   it('every foundation folder with an index has an export, and every export has its folder', () => {
     const folders = readdirSync(new URL('src/foundation/', root), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(new URL(`src/foundation/${entry.name}/index.ts`, root)))

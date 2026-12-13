@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getClipboardPermission } from '@src/foundation/clipboard';
 import * as device from '@src/foundation/device';
 import { PermissionQueryState, queryPermission, subscribeToPermissionChange } from '@src/foundation/device/Permissions';
+import { getGeolocationPermission } from '@src/foundation/geolocation';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,6 +58,25 @@ describe('the device barrel', () => {
   it('exports the permission reads', () => {
     expect(typeof device.queryPermission).toBe('function');
     expect(typeof device.usePermissionState).toBe('function');
+  });
+});
+
+describe('the permission callers ask the platform for their own names', () => {
+  it.each([
+    ['read', 'clipboard-read'],
+    ['write', 'clipboard-write'],
+  ] as const)('getClipboardPermission(%s) queries %s', async (mode, name) => {
+    const query = vi.fn(async () => ({ state: 'granted' }));
+    stubPermissions(query);
+    expect(await getClipboardPermission(mode)).toBe(PermissionQueryState.Granted);
+    expect(query).toHaveBeenCalledExactlyOnceWith({ name });
+  });
+
+  it('getGeolocationPermission queries geolocation', async () => {
+    const query = vi.fn(async () => ({ state: 'denied' }));
+    stubPermissions(query);
+    expect(await getGeolocationPermission()).toBe(PermissionQueryState.Denied);
+    expect(query).toHaveBeenCalledExactlyOnceWith({ name: 'geolocation' });
   });
 });
 

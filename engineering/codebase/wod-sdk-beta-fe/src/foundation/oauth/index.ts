@@ -16,5 +16,6 @@ export {
   type GoogleButtonOptions,
   type GoogleCredentialResponse,
   type GoogleIdentityApi,
+  type LoadGoogleIdentityOptions,
   type ProvideGoogleIdentityOptions,
 } from './GoogleIdentity';

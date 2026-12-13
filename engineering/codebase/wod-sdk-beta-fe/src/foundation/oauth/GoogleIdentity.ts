@@ -93,15 +93,26 @@ declare global {
    later mount (a flaky network on the first paint) can retry rather than inherit the failure. */
 const scriptPromises = new WeakMap<Document, Promise<GoogleAccountsId>>();
 const documentOwners = new WeakMap<Document, symbol>();
+/* The host's own tags that failed. A script element that errored never fires again, so a retry skips it and
+   loads through a tag of its own; the host's tag stays in the document. */
+const failedHostScripts = new WeakSet<HTMLScriptElement>();
 const GoogleIdentityKey: InjectionKey<GoogleIdentityApi> = Symbol('google-identity');
+
+/** Defines the options {@link loadGoogleIdentity} takes. */
+export interface LoadGoogleIdentityOptions {
+  /** The CSP nonce set on the script the loader creates, for a page whose `script-src` demands one. */
+  readonly nonce?: string;
+}
 
 /**
  * Loads the Google Identity Services client, returning the shared `accounts.id` namespace.
  *
  * Resolves immediately when the script is already present. Rejects (and clears the cache) when the
  * script fails to load, so the next caller retries. Throws under SSR — call it from `onMounted`.
+ * A `<script>` tag the host page added is awaited, and left in the document when it fails: only a tag
+ * this loader created is removed.
  */
-export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
+export function loadGoogleIdentity(options: LoadGoogleIdentityOptions = {}): Promise<GoogleAccountsId> {
   if (typeof document === 'undefined') {
     return Promise.reject(new Error('Google Identity Services needs a document.'));
   }
@@ -113,8 +124,15 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
 
   const ownerDocument = document;
   const scriptPromise = new Promise<GoogleAccountsId>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${GoogleIdentityScriptSrc}"]`);
+    const existing =
+      [...document.querySelectorAll<HTMLScriptElement>(`script[src="${GoogleIdentityScriptSrc}"]`)].find(
+        (candidate) => !failedHostScripts.has(candidate),
+      ) ?? null;
     const script = existing ?? document.createElement('script');
+    const discard = (): void => {
+      if (existing) failedHostScripts.add(existing);
+      else script.remove();
+    };
 
     const cleanup = (): void => {
       clearTimeout(timer);
@@ -123,7 +141,7 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
     };
     const fail = (): void => {
       cleanup();
-      script.remove();
+      discard();
       reject(new Error('Google Identity Services failed to load.'));
     };
     const settle = (): void => {
@@ -131,7 +149,7 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
       const api = globalThis.google?.accounts?.id;
       if (api) resolve(api);
       else {
-        script.remove();
+        discard();
         reject(new Error('Google Identity Services loaded without an accounts.id client.'));
       }
     };
@@ -144,6 +162,7 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
       script.src = GoogleIdentityScriptSrc;
       script.async = true;
       script.defer = true;
+      if (options.nonce) script.nonce = options.nonce;
       document.head.appendChild(script);
     }
   });
@@ -161,6 +180,9 @@ export function loadGoogleIdentity(): Promise<GoogleAccountsId> {
 export interface ProvideGoogleIdentityOptions {
   /** OAuth client id. Empty / undefined keeps the status `unresolved` and loads nothing — app stays guest-only. */
   readonly clientId: MaybeRefOrGetter<string | undefined>;
+
+  /** The CSP nonce for the script the loader creates; see {@link LoadGoogleIdentityOptions.nonce}. */
+  readonly nonce?: string;
 
   /** Receives the ID token on a successful sign-in. */
   readonly onCredential: (credential: string, response: GoogleCredentialResponse) => void;
@@ -244,7 +266,7 @@ export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): Go
     error.value = null;
 
     try {
-      const api = await loadGoogleIdentity();
+      const api = await loadGoogleIdentity(options.nonce ? { nonce: options.nonce } : {});
 
       // The client id may have changed (or the scope torn down) while the script was in flight.
       if (!isCurrent()) return;

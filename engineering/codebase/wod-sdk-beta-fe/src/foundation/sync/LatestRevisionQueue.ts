@@ -1,3 +1,5 @@
+import { combineRequestSignals } from '../http/RequestScope';
+
 export type RevisionQueueStatus = 'saving' | 'synced' | 'offline' | 'conflict';
 
 export interface RevisionedSnapshot {
@@ -48,11 +50,20 @@ export class LatestRevisionQueue<T extends RevisionedSnapshot> {
     try {
       while (this.#desired && !this.#stopped) {
         const next: T = this.#desired;
-        const timeout = AbortSignal.timeout(this.options.timeoutMs ?? 15_000);
-        const result = await this.options.write(
-          { ...next, revision: this.#revision },
-          AbortSignal.any([this.#abort.signal, timeout]),
+        // Built from `combineRequestSignals` and a timer: `AbortSignal.any` and `.timeout` throw on Safari before 17.4.
+        const timeout = new AbortController();
+        const timer = setTimeout(
+          () => timeout.abort(new DOMException('The write timed out.', 'TimeoutError')),
+          this.options.timeoutMs ?? 15_000,
         );
+        const scope = combineRequestSignals(this.#abort.signal, timeout.signal);
+        let result: T;
+        try {
+          result = await this.options.write({ ...next, revision: this.#revision }, scope.signal);
+        } finally {
+          clearTimeout(timer);
+          scope.dispose();
+        }
         if (this.#stopped) return;
         this.#revision = result.revision;
         acknowledged = next;

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LatestRevisionQueue } from '@src/foundation/sync';
 
 describe('LatestRevisionQueue', () => {
@@ -45,5 +45,153 @@ describe('LatestRevisionQueue', () => {
     queue.retry();
     await vi.waitFor(() => expect(statuses.at(-1)).toBe('synced'));
     expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  describe('abort signals', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** Rejects with the signal's reason once it aborts, like a fetch. */
+    function hangUntilAborted(_value: unknown, signal: AbortSignal): Promise<{ revision: number }> {
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    }
+
+    it('sends without AbortSignal.any and AbortSignal.timeout', async () => {
+      const original = { any: AbortSignal.any, timeout: AbortSignal.timeout };
+      const target = AbortSignal as unknown as Record<string, unknown>;
+      target['any'] = undefined;
+      target['timeout'] = undefined;
+      try {
+        const statuses: string[] = [];
+        const write = vi.fn(async (value: { revision: number }) => ({ revision: value.revision + 1 }));
+        const queue = new LatestRevisionQueue({
+          initialRevision: 1,
+          write,
+          onStatus: (status) => statuses.push(status),
+        });
+        queue.push({ revision: 0 });
+        await vi.waitFor(() => expect(statuses.at(-1)).toBe('synced'));
+        expect(statuses).not.toContain('offline');
+        expect(write).toHaveBeenCalledTimes(1);
+      } finally {
+        target['any'] = original.any;
+        target['timeout'] = original.timeout;
+      }
+    });
+
+    it('aborts a send after timeoutMs', async () => {
+      vi.useFakeTimers();
+      const statuses: string[] = [];
+      let failure: Error | undefined;
+      const queue = new LatestRevisionQueue({
+        initialRevision: 1,
+        timeoutMs: 100,
+        write: hangUntilAborted,
+        onStatus: (status, detail) => {
+          statuses.push(status);
+          failure = detail?.error ?? failure;
+        },
+      });
+      queue.push({ revision: 0 });
+      await vi.advanceTimersByTimeAsync(99);
+      expect(statuses).toEqual(['saving']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(statuses.at(-1)).toBe('offline');
+      expect(failure).toBeInstanceOf(DOMException);
+      expect(failure?.name).toBe('TimeoutError');
+    });
+
+    it('waits 15 seconds by default', async () => {
+      vi.useFakeTimers();
+      const statuses: string[] = [];
+      const queue = new LatestRevisionQueue({
+        initialRevision: 1,
+        write: hangUntilAborted,
+        onStatus: (status) => statuses.push(status),
+      });
+      queue.push({ revision: 0 });
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(statuses).toEqual(['saving']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(statuses.at(-1)).toBe('offline');
+    });
+
+    it('leaves no pending timer once a send settles', async () => {
+      vi.useFakeTimers();
+      const statuses: string[] = [];
+      const queue = new LatestRevisionQueue({
+        initialRevision: 1,
+        write: async (value: { revision: number }) => ({ revision: value.revision + 1 }),
+        onStatus: (status) => statuses.push(status),
+      });
+      queue.push({ revision: 0 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(statuses.at(-1)).toBe('synced');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('leaves no pending timer after a failed send', async () => {
+      vi.useFakeTimers();
+      const queue = new LatestRevisionQueue({
+        initialRevision: 1,
+        write: (): Promise<{ revision: number }> => Promise.reject(new Error('down')),
+        onStatus: () => {},
+      });
+      queue.push({ revision: 0 });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('detaches every abort listener it adds once a send settles', async () => {
+      const live = new Map<EventTarget, number>();
+      const add = EventTarget.prototype.addEventListener;
+      const remove = EventTarget.prototype.removeEventListener;
+      EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: never[]) {
+        if (this instanceof AbortSignal && type === 'abort') live.set(this, (live.get(this) ?? 0) + 1);
+        return add.call(this, type, ...(rest as [never]));
+      } as typeof add;
+      EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, ...rest: never[]) {
+        if (this instanceof AbortSignal && type === 'abort') live.set(this, (live.get(this) ?? 0) - 1);
+        return remove.call(this, type, ...(rest as [never]));
+      } as typeof remove;
+      try {
+        const statuses: string[] = [];
+        const queue = new LatestRevisionQueue({
+          initialRevision: 1,
+          write: async (value: { revision: number }) => ({ revision: value.revision + 1 }),
+          onStatus: (status) => statuses.push(status),
+        });
+        for (let index = 0; index < 3; index += 1) {
+          queue.push({ revision: 0 });
+          await vi.waitFor(() => expect(statuses.filter((status) => status === 'synced')).toHaveLength(index + 1));
+        }
+        expect([...live.values()].reduce((sum, count) => sum + count, 0)).toBe(0);
+        expect(live.size).toBeGreaterThan(0);
+      } finally {
+        EventTarget.prototype.addEventListener = add;
+        EventTarget.prototype.removeEventListener = remove;
+      }
+    });
+
+    it('stop aborts the send in flight without reporting a status', async () => {
+      const statuses: string[] = [];
+      let seen: AbortSignal | undefined;
+      const queue = new LatestRevisionQueue({
+        initialRevision: 1,
+        write: (value, signal) => {
+          seen = signal;
+          return hangUntilAborted(value, signal);
+        },
+        onStatus: (status) => statuses.push(status),
+      });
+      queue.push({ revision: 0 });
+      await vi.waitFor(() => expect(seen).toBeDefined());
+      queue.stop();
+      await vi.waitFor(() => expect(seen?.aborted).toBe(true));
+      expect(statuses).toEqual(['saving']);
+    });
   });
 });

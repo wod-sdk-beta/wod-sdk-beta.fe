@@ -20,13 +20,13 @@ function deferred<T>() {
 
 describe('browser operation results', () => {
   it('reports unsupported capabilities without DOM globals', async () => {
-    expect(await copyText('x')).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await readText()).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await share({ text: 'x' })).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await enterFullscreen()).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await requestWakeLock()).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await lockOrientation('portrait')).toEqual({ ok: false, failure: { status: 'unsupported' } });
-    expect(await getCurrentPosition()).toEqual({ ok: false, failure: { status: 'unsupported' } });
+    expect(await copyText('x')).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await readText()).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await share({ text: 'x' })).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await enterFullscreen()).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await requestWakeLock()).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await lockOrientation('portrait')).toEqual({ ok: false, failure: { code: 'unsupported' } });
+    expect(await getCurrentPosition()).toEqual({ ok: false, failure: { code: 'unsupported' } });
   });
 
   it('keeps an empty clipboard read successful and classifies permission refusal', async () => {
@@ -40,19 +40,19 @@ describe('browser operation results', () => {
     expect(await readText()).toEqual({ ok: true, value: '' });
     expect(await copyText('x', { onError: reporter })).toEqual({
       ok: false,
-      failure: { status: 'denied', error: denied },
+      failure: { code: 'denied', error: denied },
     });
     expect(reporter).toHaveBeenCalledOnce();
   });
 
-  it('does not copy when the user dismisses sharing', async () => {
+  it('does not copy when the user cancels sharing', async () => {
     const writeText = vi.fn();
     vi.stubGlobal('navigator', {
       share: vi.fn().mockRejectedValue(Object.assign(new Error('cancelled'), { name: 'AbortError' })),
       canShare: () => true,
       clipboard: { writeText },
     });
-    expect(await shareOrCopy({ text: 'x' })).toEqual({ ok: false, failure: { status: 'dismissed' } });
+    expect(await shareOrCopy({ text: 'x' })).toEqual({ ok: false, failure: { code: 'cancelled' } });
     expect(writeText).not.toHaveBeenCalled();
   });
 

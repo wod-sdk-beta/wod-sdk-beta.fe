@@ -9,7 +9,7 @@ it('returns unsupported failure while preserving the copied/error controls', asy
   const scope = effectScope();
   const controls = scope.run(() => useClipboard({ resetAfter: 0 }))!;
   try {
-    expect(await controls.copy('text')).toEqual({ ok: false, failure: { status: 'unsupported' } });
+    expect(await controls.copy('text')).toEqual({ ok: false, failure: { code: 'unsupported' } });
     expect(controls.copied.value).toBe(false);
     expect(controls.error.value?.message).toBe('Clipboard is unavailable.');
   } finally {

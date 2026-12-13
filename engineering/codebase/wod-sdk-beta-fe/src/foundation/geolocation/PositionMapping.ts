@@ -18,7 +18,7 @@ const TimeoutCode = 3;
 export const UnreadablePositionMessage = 'Geolocation reported a position with no readable coordinates.';
 export type { PositionFailure } from './models/PositionFailure';
 export type { PositionReadResult } from './models/PositionReadResult';
-export type PositionStatus = 'ok' | PositionFailure['status'];
+export type PositionStatus = 'ok' | PositionFailure['code'];
 
 /**
  * Tunes a position request. Mirrors the platform's `PositionOptions`, restated here so the public API of this
@@ -71,13 +71,13 @@ function readErrorCode(raw: unknown): number | null {
 export function toPositionResult(raw: unknown): PositionReadResult {
   switch (readErrorCode(raw)) {
     case PermissionDeniedCode:
-      return { ok: false, failure: { status: 'denied' } };
+      return { ok: false, failure: { code: 'denied' } };
     case PositionUnavailableCode:
-      return { ok: false, failure: { status: 'unavailable' } };
+      return { ok: false, failure: { code: 'unavailable' } };
     case TimeoutCode:
-      return { ok: false, failure: { status: 'timeout' } };
+      return { ok: false, failure: { code: 'timeout' } };
     default:
-      return { ok: false, failure: { status: 'failed', error: toError(raw) } };
+      return { ok: false, failure: { code: 'failed', error: toError(raw) } };
   }
 }
 
@@ -94,7 +94,6 @@ export function toPositionResult(raw: unknown): PositionReadResult {
  */
 export function toPositionSuccess(raw: unknown): PositionReadResult {
   const position = toPosition(raw);
-  if (position === null)
-    return { ok: false, failure: { status: 'failed', error: new Error(UnreadablePositionMessage) } };
+  if (position === null) return { ok: false, failure: { code: 'failed', error: new Error(UnreadablePositionMessage) } };
   return { ok: true, value: position };
 }

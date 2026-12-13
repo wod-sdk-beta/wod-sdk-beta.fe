@@ -81,7 +81,7 @@ export function useClipboard({
     } else {
       copied.value = false;
       error.value =
-        result.failure.status === 'unsupported' ? new Error('Clipboard is unavailable.') : result.failure.error;
+        result.failure.code === 'unsupported' ? new Error('Clipboard is unavailable.') : result.failure.error;
     }
     settleAfter(toValue(resetAfter));
     return result;

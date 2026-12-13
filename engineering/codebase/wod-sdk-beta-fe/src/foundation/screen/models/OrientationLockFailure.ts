@@ -3,4 +3,4 @@ import type { ScreenFailure } from '../ScreenOutcome';
 
 /** Expected reasons the operation could not produce its requested value. */
 export type OrientationLockFailure =
-  ScreenFailure | { readonly status: typeof OrientationLockFailureCode.RequiresFullscreen; readonly error: Error };
+  ScreenFailure | { readonly code: typeof OrientationLockFailureCode.RequiresFullscreen; readonly error: Error };

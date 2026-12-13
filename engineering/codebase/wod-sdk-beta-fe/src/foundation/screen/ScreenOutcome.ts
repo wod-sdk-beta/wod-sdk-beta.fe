@@ -3,5 +3,5 @@ import type { ScreenFailure } from './models/ScreenFailure';
 export type { ScreenFailure } from './models/ScreenFailure';
 export type { ScreenRequestResult } from './models/ScreenRequestResult';
 
-/** The `status` discriminant of a {@link ScreenRequestResult} — for a consumer's own status→copy map. */
-export type ScreenStatus = 'ok' | ScreenFailure['status'];
+/** Every outcome of a {@link ScreenRequestResult}: `ok`, or the failure's `code` — for a consumer's own copy map. */
+export type ScreenStatus = 'ok' | ScreenFailure['code'];

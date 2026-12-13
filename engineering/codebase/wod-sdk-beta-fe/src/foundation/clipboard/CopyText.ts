@@ -8,12 +8,12 @@ import { canCopy, clipboardMethod } from './ClipboardSupport';
 import { withLegacyFallback } from './LegacyCopy';
 
 /** The write outcome when the engine has no Clipboard API to try. */
-const UnsupportedWrite: ClipboardWriteResult = { ok: false, failure: { status: 'unsupported' } };
+const UnsupportedWrite: ClipboardWriteResult = { ok: false, failure: { code: 'unsupported' } };
 
 /** Runs the Clipboard API write, mapping every outcome onto the result union. Never throws. */
 async function writeTextThroughApi(text: string): Promise<ClipboardWriteResult> {
   const writeText = clipboardMethod('writeText');
-  if (writeText === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (writeText === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     await writeText(text);
@@ -41,7 +41,7 @@ export async function copyText(text: string, options?: ClipboardCopyOptions): Pr
   try {
     if (typeof text !== 'string') {
       return reportClipboardOutcome(
-        { ok: false, failure: { status: 'failed', error: new TypeError('copyText expects a string.') } } as const,
+        { ok: false, failure: { code: 'failed', error: new TypeError('copyText expects a string.') } } as const,
         options?.onError,
       );
     }

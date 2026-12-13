@@ -68,7 +68,7 @@ export function useGeolocation(options?: MaybeRefOrGetter<PositionRequestOptions
   });
 
   const request = async (overrides?: PositionRequestOptions): Promise<PositionReadResult> => {
-    if (disposed) return { ok: false, failure: { status: 'unsupported' } };
+    if (disposed) return { ok: false, failure: { code: 'unsupported' } };
     latestRequest += 1;
     const token = latestRequest;
 

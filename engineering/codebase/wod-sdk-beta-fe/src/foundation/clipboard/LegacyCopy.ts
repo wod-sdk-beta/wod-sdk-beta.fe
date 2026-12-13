@@ -90,7 +90,7 @@ function detach(element: HTMLTextAreaElement): void {
  * @deprecated Prefer `copyText`, which uses the Clipboard API and falls back here only on `legacyFallback: true`.
  */
 export function legacyCopyText(text: string, anchor?: Element | null): ClipboardWriteResult {
-  if (!canLegacyCopy()) return { ok: false, failure: { status: 'unsupported' } };
+  if (!canLegacyCopy()) return { ok: false, failure: { code: 'unsupported' } };
 
   let element: HTMLTextAreaElement | undefined;
   let previouslyFocused: Element | null = null;
@@ -98,7 +98,7 @@ export function legacyCopyText(text: string, anchor?: Element | null): Clipboard
 
   try {
     const body: unknown = document.body;
-    if (typeof body !== 'object' || body === null) return { ok: false, failure: { status: 'unsupported' } };
+    if (typeof body !== 'object' || body === null) return { ok: false, failure: { code: 'unsupported' } };
 
     previouslyFocused = document.activeElement;
     previousSelection = saveSelection();
@@ -121,7 +121,7 @@ export function legacyCopyText(text: string, anchor?: Element | null): Clipboard
       ? { ok: true, value: undefined }
       : {
           ok: false,
-          failure: { status: 'failed', error: new Error('document.execCommand("copy") reported failure.') },
+          failure: { code: 'failed', error: new Error('document.execCommand("copy") reported failure.') },
         };
   } catch (error) {
     return { ok: false, failure: toClipboardFailure(error) };
@@ -163,5 +163,5 @@ export function withLegacyFallback(
 
   const legacy = legacyCopyText(text, options.anchor);
   if (legacy.ok) return legacy;
-  return modern.failure.status === 'unsupported' ? legacy : modern;
+  return modern.failure.code === 'unsupported' ? legacy : modern;
 }

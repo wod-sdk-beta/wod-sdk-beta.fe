@@ -43,7 +43,7 @@ export function watchPosition(handler: PositionHandler, options?: PositionReques
 
   const api = geolocationApi();
   if (api === undefined || typeof api.watchPosition !== 'function') {
-    emit({ ok: false, failure: { status: 'unsupported' } });
+    emit({ ok: false, failure: { code: 'unsupported' } });
     return () => {
       disposed = true;
     };
@@ -59,7 +59,7 @@ export function watchPosition(handler: PositionHandler, options?: PositionReques
     // never hands `clearWatch` a value it cannot act on.
     if (typeof id === 'number') watchId = id;
   } catch (error) {
-    emit({ ok: false, failure: { status: 'failed', error: toError(error) } });
+    emit({ ok: false, failure: { code: 'failed', error: toError(error) } });
   }
 
   return () => {

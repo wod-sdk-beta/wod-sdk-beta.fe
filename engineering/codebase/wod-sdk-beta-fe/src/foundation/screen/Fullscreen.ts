@@ -13,10 +13,10 @@ type FullscreenCall = (this: unknown) => Promise<void> | void;
 function classifyFullscreenRejection(cause: unknown): ScreenFailure {
   const error = toError(cause);
 
-  if (GestureRejectionPattern.test(error.message)) return { status: 'requires-gesture', error };
-  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return { status: 'denied', error };
+  if (GestureRejectionPattern.test(error.message)) return { code: 'requires-gesture', error };
+  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return { code: 'denied', error };
 
-  return { status: 'failed', error };
+  return { code: 'failed', error };
 }
 
 /** Picks the standard member off `source`, falling back to its WebKit-prefixed twin. */
@@ -87,13 +87,13 @@ export function isFullscreenSupported(): boolean {
  */
 export async function enterFullscreen(element?: Element): Promise<ScreenRequestResult> {
   const doc = getDocument();
-  if (doc === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (doc === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   const target = element ?? (readMember(doc, 'documentElement') as Element | null | undefined);
-  if (target === null || target === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (target === null || target === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   const request = pickPrefixed(target, 'requestFullscreen', 'webkitRequestFullscreen');
-  if (request === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (request === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     // `await` on Safari's `undefined` return is a no-op, which is exactly the intended "already done" semantic.
@@ -116,10 +116,10 @@ export async function enterFullscreen(element?: Element): Promise<ScreenRequestR
  */
 export async function exitFullscreen(): Promise<ScreenRequestResult> {
   const doc = getDocument();
-  if (doc === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (doc === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   const exit = pickPrefixed(doc, 'exitFullscreen', 'webkitExitFullscreen');
-  if (exit === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (exit === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   if (getFullscreenElement() === null) return { ok: true, value: undefined };
 

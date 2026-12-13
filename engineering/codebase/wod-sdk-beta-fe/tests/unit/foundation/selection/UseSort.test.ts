@@ -1,7 +1,8 @@
 import { ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
 import { useSort } from '@src/foundation/selection/hooks/UseSort';
-import { SortDirection, type SortDescriptor } from '@src/foundation/selection/models/Sort';
+import { applySort, compareValues, SortDirection, type SortDescriptor } from '@src/foundation/selection/models/Sort';
 
 describe('useSort uncontrolled', () => {
   it('starts unsorted and cycles one field through asc, desc and none', () => {
@@ -82,5 +83,32 @@ describe('useSort controlled', () => {
     expect(controls.directionFor('name')).toBe(SortDirection.Desc);
     owned.value = undefined;
     expect(controls.directionFor('name')).toBe(SortDirection.Asc);
+  });
+});
+
+describe('sorting Temporal values', () => {
+  // Guard: green before and after the move to type-only imports; the value is read by its toStringTag.
+  it('sorts polyfill PlainDate and Instant values', () => {
+    const dates = [
+      { id: 'c', at: Temporal.PlainDate.from('2026-03-01') },
+      { id: 'a', at: Temporal.PlainDate.from('2025-12-31') },
+      { id: 'b', at: Temporal.PlainDate.from('2026-01-15') },
+    ];
+    const byDate = applySort(dates, [{ field: 'at', direction: 'asc' }]);
+    expect(byDate.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+    expect(applySort(dates, [{ field: 'at', direction: 'desc' }]).map((row) => row.id)).toEqual(['c', 'b', 'a']);
+
+    const instants = [
+      { id: 'late', at: Temporal.Instant.from('2026-06-01T10:00:00Z') },
+      { id: 'early', at: Temporal.Instant.from('2026-06-01T08:00:00Z') },
+    ];
+    expect(applySort(instants, [{ field: 'at', direction: 'asc' }]).map((row) => row.id)).toEqual(['early', 'late']);
+
+    const zoned = Temporal.ZonedDateTime.from('2026-06-01T12:00[Europe/Paris]');
+    expect(compareValues(zoned, Temporal.ZonedDateTime.from('2026-06-01T12:00[UTC]'))).toBeLessThan(0);
+    expect(compareValues(Temporal.PlainTime.from('09:00'), Temporal.PlainTime.from('08:00'))).toBeGreaterThan(0);
+    expect(
+      compareValues(Temporal.PlainDateTime.from('2026-06-01T08:00'), Temporal.PlainDateTime.from('2026-06-01T09:00')),
+    ).toBeLessThan(0);
   });
 });

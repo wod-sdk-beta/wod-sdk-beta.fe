@@ -7,13 +7,13 @@ import { canShare } from './CanShare';
 import { toNativeSharePayload, type ShareData } from './ShareData';
 export type { ShareFailure } from './models/ShareFailure';
 export type { ShareSendResult } from './models/ShareSendResult';
-export type ShareStatus = 'shared' | ShareFailure['status'];
+export type ShareStatus = 'shared' | ShareFailure['code'];
 
 /** Tunes a share attempt. */
 export interface ShareOptions {
   /**
    * Called with the normalized error on a `failed` result — the seam for a toast or telemetry hook. Never called
-   * for `dismissed` or `unsupported`, neither of which is a failure. A throw from this callback is swallowed.
+   * for `cancelled` or `unsupported`, neither of which is a failure. A throw from this callback is swallowed.
    */
   readonly onError?: (error: Error) => void;
 }
@@ -42,17 +42,17 @@ export function reportShareError(onError: ShareOptions['onError'], error: Error)
  * Never throws, never rejects.
  */
 export async function share(data: ShareData, options?: ShareOptions): Promise<ShareSendResult> {
-  if (!canShare(data)) return { ok: false, failure: { status: 'unsupported' } };
+  if (!canShare(data)) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     await navigator.share(toNativeSharePayload(data));
     return { ok: true, value: undefined };
   } catch (error) {
     // The user's own decision ends the flow quietly — no `onError`, no fallback downstream.
-    if (isAbortError(error)) return { ok: false, failure: { status: 'dismissed' } };
+    if (isAbortError(error)) return { ok: false, failure: { code: 'cancelled' } };
 
     const failure = toError(error);
     reportShareError(options?.onError, failure);
-    return { ok: false, failure: { status: 'failed', error: failure } };
+    return { ok: false, failure: { code: 'failed', error: failure } };
   }
 }

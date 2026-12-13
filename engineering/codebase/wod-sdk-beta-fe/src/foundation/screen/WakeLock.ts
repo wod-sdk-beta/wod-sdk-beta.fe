@@ -80,9 +80,9 @@ export const IdleWakeLockState: WakeLockState = { held: false, status: 'idle', e
 function classifyWakeLockRejection(cause: unknown): ScreenFailure {
   const error = toError(cause);
 
-  if (error.name === 'NotAllowedError') return { status: 'denied', error };
+  if (error.name === 'NotAllowedError') return { code: 'denied', error };
 
-  return { status: 'failed', error };
+  return { code: 'failed', error };
 }
 
 /** Wraps a platform sentinel so `release` cannot throw and `released` stays live. */
@@ -142,11 +142,11 @@ export async function requestWakeLock(
   type: WakeLockKind = WakeLockKind.Screen,
 ): Promise<ScreenRequestResult<WakeLockHandle>> {
   const nav = getNavigator();
-  if (nav === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (nav === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   const wakeLock = readMember(nav, 'wakeLock');
   const request = readMember(wakeLock, 'request') as WakeLockRequest | undefined;
-  if (!isFunction(request) || request === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (!isFunction(request) || request === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     const sentinel = await request.call(wakeLock, type);
@@ -228,8 +228,8 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
       handle = null;
       publish({
         held: false,
-        status: result.failure.status,
-        error: result.failure.status === 'unsupported' ? null : result.failure.error,
+        status: result.failure.code,
+        error: result.failure.code === 'unsupported' ? null : result.failure.error,
       });
     } finally {
       acquiring = false;

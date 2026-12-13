@@ -56,7 +56,7 @@ async function flattenItem(item: ClipboardItem): Promise<ClipboardReadItem[]> {
 export async function readText(options?: ClipboardReadOptions): Promise<ClipboardReadTextResult> {
   try {
     const read = clipboardMethod('readText');
-    if (read === undefined) return { ok: false, failure: { status: 'unsupported' } };
+    if (read === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
     const text = await read();
     return typeof text === 'string'
@@ -65,7 +65,7 @@ export async function readText(options?: ClipboardReadOptions): Promise<Clipboar
           {
             ok: false,
             failure: {
-              status: 'failed',
+              code: 'failed',
               error: new TypeError('navigator.clipboard.readText resolved with a non-string.'),
             },
           } as const,
@@ -91,14 +91,14 @@ export async function readText(options?: ClipboardReadOptions): Promise<Clipboar
 export async function readItems(options?: ClipboardReadOptions): Promise<ClipboardReadItemsResult> {
   try {
     const read = clipboardMethod('read');
-    if (read === undefined) return { ok: false, failure: { status: 'unsupported' } };
+    if (read === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
     const raw: unknown = await read();
     if (!Array.isArray(raw)) {
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { status: 'failed', error: new TypeError('navigator.clipboard.read resolved with a non-array.') },
+          failure: { code: 'failed', error: new TypeError('navigator.clipboard.read resolved with a non-array.') },
         } as const,
         options?.onError,
       );

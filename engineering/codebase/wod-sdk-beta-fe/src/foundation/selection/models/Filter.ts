@@ -24,10 +24,9 @@
 // containing one). Every other operator rejects it — there is no ordering or substring of an absence.
 
 import { ExactNumber } from '../../numbers';
-import { Temporal } from 'temporal-polyfill';
 
 import { isNullish, readField, toText, type FieldAccessors, type LocaleOptions } from './Field';
-import { compareValues } from './Sort';
+import { compareValues, isTemporalValue } from './Sort';
 
 /** Defines the closed set of comparisons a filter may express. */
 export const FilterOperator = {
@@ -91,14 +90,7 @@ export type FilterDescriptor<TField extends string = string> =
 
 /** Reports whether a value is a date-like instance, which compares by value rather than identity. */
 function isDateLike(value: unknown): boolean {
-  return (
-    value instanceof Date ||
-    value instanceof Temporal.PlainDate ||
-    value instanceof Temporal.PlainTime ||
-    value instanceof Temporal.PlainDateTime ||
-    value instanceof Temporal.ZonedDateTime ||
-    value instanceof Temporal.Instant
-  );
+  return value instanceof Date || isTemporalValue(value);
 }
 
 /** Folds a value to its comparable text form, lower-casing unless the filter asked for case sensitivity. */

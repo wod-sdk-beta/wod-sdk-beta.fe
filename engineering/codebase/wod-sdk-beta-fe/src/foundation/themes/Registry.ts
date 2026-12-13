@@ -307,13 +307,8 @@ export function getTheme(id: string): Theme | undefined {
 
 /** Themes proven against a real app surface (`status === "validated"`). */
 export function validatedThemes(): ReadonlyArray<Theme> {
-  return [
-    ...AuthoredThemes.filter((theme) => theme.status === ThemeStatus.Validated),
-    ...CandidateSeeds.flatMap((seed) => {
-      const theme = ResolvedCandidates.get(seed);
-      return theme?.status === ThemeStatus.Validated ? [theme] : [];
-    }),
-  ];
+  // Only the authored themes can be validated: a seed resolves to a theme stamped `candidate` (see `Generate.ts`).
+  return AuthoredThemes.filter((theme) => theme.status === ThemeStatus.Validated);
 }
 
 /** Engine-proven curated presets not yet app-validated (`status === "candidate"`). */

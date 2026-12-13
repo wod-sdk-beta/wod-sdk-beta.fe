@@ -48,8 +48,8 @@ export const IdleGeolocationReading: GeolocationReading = {
  */
 export function applyPositionResult(previous: GeolocationReading, result: PositionReadResult): GeolocationReading {
   return {
-    status: result.ok ? 'ok' : result.failure.status,
+    status: result.ok ? 'ok' : result.failure.code,
     position: result.ok ? result.value : previous.position,
-    error: !result.ok && result.failure.status === 'failed' ? result.failure.error : null,
+    error: !result.ok && result.failure.code === 'failed' ? result.failure.error : null,
   };
 }

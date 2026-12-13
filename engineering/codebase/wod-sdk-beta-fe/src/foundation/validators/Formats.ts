@@ -7,7 +7,8 @@
 // - `email()` IS A PRAGMATIC CHECK, NOT RFC 5322. The real grammar admits quoted local parts, comments,
 //   and bracketed IP literals; the widely-cited "RFC-compliant" regex runs thousands of characters and
 //   still accepts addresses no mail server will deliver to. This checks the shape that catches real
-//   typos — one `@`, no whitespace, a dotted domain — and nothing more. The only true validation of an
+//   typos — one `@`, no whitespace, a dotted domain whose labels are not empty (`a@b..c`, `a@.b` and `a@b.` fail),
+//   an address of at most 254 characters — and nothing more. The only true validation of an
 //   email address is sending mail to it, so anything stricter here buys false rejections, not safety.
 // - `url()` uses the `URL` constructor instead of a regex, because a hand-written URL regex is wrong in
 //   ways that matter. It accepts ANY scheme, `mailto:` and `javascript:` included — restrict with
@@ -26,8 +27,14 @@ import { PhoneNumberExtensions } from '../phone';
 import { invalid } from './ValidationOutcome';
 import { string, StringValidator } from './Primitives';
 
-/** One `@`, no whitespace, and a dotted domain. See the header — pragmatic, not RFC 5322. */
-const EmailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * One `@`, no whitespace, and a dotted domain of non-empty labels. See the header — pragmatic, not RFC 5322. A label
+ * never holds a `.`, so each dot is the only way forward and the match stays linear in the input.
+ */
+const EmailPattern = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+
+/** The longest address the rule reads (RFC 5321's path limit); a longer one never reaches the pattern. */
+const EmailMaxLength = 254;
 
 /** RFC 4122 layout: 8-4-4-4-12 hex, version nibble 1–8, variant nibble 8/9/a/b. */
 const UuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$(?![\s\S])/i;
@@ -37,7 +44,9 @@ const IsoDatePattern = /^\d{4}-\d{2}-\d{2}$(?![\s\S])/;
 
 /** Accepts an email-shaped string. Pragmatic check — see the header for what it deliberately does not do. */
 export function email(message = 'must be a valid email address'): StringValidator {
-  return string().pattern(EmailPattern, message, 'email');
+  return string().refine((value) => value.length <= EmailMaxLength && EmailPattern.test(value), message, 'email', {
+    pattern: EmailPattern.source,
+  });
 }
 
 /** Accepts any string the `URL` constructor parses. Any scheme passes — restrict further if it reaches an `href`. */

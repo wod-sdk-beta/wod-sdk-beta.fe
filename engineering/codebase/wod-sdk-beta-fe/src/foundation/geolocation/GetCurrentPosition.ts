@@ -22,7 +22,7 @@ import {
  */
 export function getCurrentPosition(options?: PositionRequestOptions): Promise<PositionReadResult> {
   const api = geolocationApi();
-  if (api === undefined) return Promise.resolve({ ok: false, failure: { status: 'unsupported' } });
+  if (api === undefined) return Promise.resolve({ ok: false, failure: { code: 'unsupported' } });
 
   return new Promise<PositionReadResult>((resolve) => {
     let settled = false;
@@ -43,7 +43,7 @@ export function getCurrentPosition(options?: PositionRequestOptions): Promise<Po
     } catch (error) {
       // A synchronous throw from the platform call itself — an insecure context on some engines, a stand-in
       // with the wrong arity. The API was present, so this is `failed`, not `unsupported`.
-      settle({ ok: false, failure: { status: 'failed', error: toError(error) } });
+      settle({ ok: false, failure: { code: 'failed', error: toError(error) } });
     }
   });
 }

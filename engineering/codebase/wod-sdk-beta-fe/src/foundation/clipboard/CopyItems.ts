@@ -49,7 +49,7 @@ async function writeItemsThroughApi(items: ClipboardWriteItems): Promise<Clipboa
   const write = clipboardMethod('write');
   const ClipboardItemConstructor = clipboardItemConstructor();
   if (write === undefined || ClipboardItemConstructor === undefined)
-    return { ok: false, failure: { status: 'unsupported' } };
+    return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     await write([new ClipboardItemConstructor(toBlobRecord(items))]);
@@ -82,7 +82,7 @@ export async function copyItems(
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { status: 'failed', error: new TypeError('copyItems expects an object keyed by MIME type.') },
+          failure: { code: 'failed', error: new TypeError('copyItems expects an object keyed by MIME type.') },
         } as const,
         options?.onError,
       );
@@ -92,7 +92,7 @@ export async function copyItems(
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { status: 'failed', error: new Error('copyItems was given no representations to write.') },
+          failure: { code: 'failed', error: new Error('copyItems was given no representations to write.') },
         } as const,
         options?.onError,
       );
@@ -129,7 +129,7 @@ export async function copyBlob(
   try {
     if (typeof blob !== 'object' || blob === null) {
       return reportClipboardOutcome(
-        { ok: false, failure: { status: 'failed', error: new TypeError('copyBlob expects a Blob.') } } as const,
+        { ok: false, failure: { code: 'failed', error: new TypeError('copyBlob expects a Blob.') } } as const,
         options?.onError,
       );
     }

@@ -1,6 +1,6 @@
 /** Closed failure vocabulary for ShareFailure. */
 export const ShareFailureCode = {
-  Dismissed: 'dismissed',
+  Cancelled: 'cancelled',
   Unsupported: 'unsupported',
   Failed: 'failed',
 } as const;

@@ -380,3 +380,17 @@ describe('SurfaceFinish', () => {
     expect(generateTheme(seed).tags).toContain('crisp');
   });
 });
+
+describe('validatedThemes', () => {
+  // Guard: the candidate half of `validatedThemes()` is dead code (every resolved candidate is stamped `candidate`).
+  it('validatedThemes lists only the authored validated themes, before and after candidates resolve', () => {
+    const authored = THEMES.filter((theme) => theme.status === ThemeStatus.Validated).map((theme) => theme.id);
+    const before = validatedThemes().map((theme) => theme.id);
+    expect(before).toEqual(authored);
+    expect(before.length).toBeGreaterThan(0);
+    for (const entry of ThemeCatalog) void getTheme(entry.id);
+    expect(THEMES.length).toBeGreaterThan(before.length);
+    expect(validatedThemes().map((theme) => theme.id)).toEqual(authored);
+    expect(candidateThemes().every((theme) => !before.includes(theme.id))).toBe(true);
+  });
+});

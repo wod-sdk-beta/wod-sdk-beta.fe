@@ -287,6 +287,27 @@ describe('credentials stay on the home origin', () => {
     expect(sentHeaders()).toEqual([{ 'X-Static': 's' }, { 'X-Fn': 'f' }]);
   });
 
+  // Guard: green on the current code; red only under a mutation that reads the cookie before the origin check.
+  it('the antiforgery cookie is not read for an other-origin url', async () => {
+    document.cookie = 'XSRF-TOKEN=from-cookie; path=/';
+    const cookieRead = vi.spyOn(document, 'cookie', 'get');
+    try {
+      await send(xhrUploadTransport({ url: presigned, antiforgery: {} }));
+      expect(cookieRead).not.toHaveBeenCalled();
+      expect(sentHeaders()).toEqual([{}]);
+    } finally {
+      cookieRead.mockRestore();
+    }
+  });
+
+  // Guard: the caller's own Authorization goes out as given; only the SDK's tokens are withheld off the home origin.
+  it('a caller Authorization entry in headers is sent as given to an other-origin url', async () => {
+    const { getAuthToken } = spies();
+    await send(xhrUploadTransport({ url: presigned, headers: { Authorization: 'Basic caller' }, getAuthToken }));
+    expect(sentHeaders()).toEqual([{ Authorization: 'Basic caller' }]);
+    expect(getAuthToken).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['a protocol-relative url', '//bucket.s3.example/k'],
     ['the same host on another port', 'https://app.example:8443/up'],

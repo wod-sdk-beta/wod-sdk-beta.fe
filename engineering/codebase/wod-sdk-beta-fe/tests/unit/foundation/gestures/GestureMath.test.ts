@@ -66,6 +66,13 @@ describe('pointerDistance', () => {
     expect(pointerDistance({ x: 7, y: -2 }, { x: 7, y: -2 })).toBe(0);
   });
 
+  it('pointerDistance returns 0 for a non-finite coordinate', () => {
+    expect(pointerDistance({ x: Number.NaN, y: Number.NaN }, { x: 3, y: 4 })).toBe(0);
+    expect(pointerDistance({ x: 3, y: Number.NaN }, { x: 6, y: 8 })).toBe(0);
+    expect(pointerDistance(origin, { x: Number.POSITIVE_INFINITY, y: 0 })).toBe(0);
+    expect(pointerDistance({ x: 1, y: 1 }, { x: 4, y: Number.NEGATIVE_INFINITY })).toBe(0);
+  });
+
   it('never reports NaN for a non-finite coordinate', () => {
     expect(Number.isFinite(pointerDistance({ x: Number.NaN, y: Number.NaN }, { x: 3, y: 4 }))).toBe(true);
     expect(Number.isFinite(pointerDistance(origin, { x: Number.POSITIVE_INFINITY, y: 0 }))).toBe(true);

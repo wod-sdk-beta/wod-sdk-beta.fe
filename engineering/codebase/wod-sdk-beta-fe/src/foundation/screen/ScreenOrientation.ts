@@ -46,8 +46,8 @@ export type ScreenOrientationLock = (typeof ScreenOrientationLock)[keyof typeof 
 export type { OrientationLockFailure } from './models/OrientationLockFailure';
 export type { OrientationLockResult } from './models/OrientationLockResult';
 
-/** The `status` discriminant of an {@link OrientationLockResult}. */
-export type OrientationLockStatus = 'ok' | OrientationLockFailure['status'];
+/** Every outcome of an {@link OrientationLockResult}: `ok`, or the failure's `code`. */
+export type OrientationLockStatus = 'ok' | OrientationLockFailure['code'];
 
 /** `ScreenOrientation.lock`, as the platform exposes it. */
 type OrientationLockCall = (this: unknown, orientation: string) => Promise<void>;
@@ -77,13 +77,13 @@ function classifyOrientationRejection(cause: unknown): OrientationLockFailure {
 
   // Checked before the name: browsers disagree on the type here (`SecurityError`, `NotSupportedError`, a bare
   // `DOMException`) but all of them say "fullscreen" in the message.
-  if (FullscreenRequirementPattern.test(error.message)) return { status: 'requires-fullscreen', error };
-  if (error.name === 'SecurityError') return { status: 'requires-fullscreen', error };
+  if (FullscreenRequirementPattern.test(error.message)) return { code: 'requires-fullscreen', error };
+  if (error.name === 'SecurityError') return { code: 'requires-fullscreen', error };
   // The device cannot lock at all — desktop Chromium's answer. `unsupported` carries no error by contract.
-  if (error.name === 'NotSupportedError') return { status: 'unsupported' };
-  if (error.name === 'NotAllowedError') return { status: 'denied', error };
+  if (error.name === 'NotSupportedError') return { code: 'unsupported' };
+  if (error.name === 'NotAllowedError') return { code: 'denied', error };
 
-  return { status: 'failed', error };
+  return { code: 'failed', error };
 }
 
 /**
@@ -141,7 +141,7 @@ export async function lockOrientation(orientation: ScreenOrientationLock): Promi
   const screenOrientation = getScreenOrientation();
 
   const lock = readMember(screenOrientation, 'lock') as OrientationLockCall | undefined;
-  if (!isFunction(lock) || lock === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (!isFunction(lock) || lock === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     await lock.call(screenOrientation, orientation);
@@ -166,14 +166,14 @@ export function unlockOrientation(): ScreenRequestResult {
   const screenOrientation = getScreenOrientation();
 
   const unlock = readMember(screenOrientation, 'unlock') as OrientationUnlockCall | undefined;
-  if (!isFunction(unlock) || unlock === undefined) return { ok: false, failure: { status: 'unsupported' } };
+  if (!isFunction(unlock) || unlock === undefined) return { ok: false, failure: { code: 'unsupported' } };
 
   try {
     unlock.call(screenOrientation);
     return { ok: true, value: undefined };
   } catch (error) {
     // `unlock()` has no fullscreen precondition, so the widened leg cannot apply here — a throw is a plain failure.
-    return { ok: false, failure: { status: 'failed', error: toError(error) } };
+    return { ok: false, failure: { code: 'failed', error: toError(error) } };
   }
 }
 

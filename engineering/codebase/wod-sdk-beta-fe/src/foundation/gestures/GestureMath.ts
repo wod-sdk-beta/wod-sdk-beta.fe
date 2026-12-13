@@ -161,7 +161,8 @@ export function swipeDirection(dx: number, dy: number): SwipeDirection | null {
  * @returns The non-negative distance; `0` if either coordinate is non-finite.
  */
 export function pointerDistance(a: GesturePoint, b: GesturePoint): number {
-  return Math.hypot(finiteOrZero(b.x) - finiteOrZero(a.x), finiteOrZero(b.y) - finiteOrZero(a.y));
+  if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return 0;
+  return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 /**

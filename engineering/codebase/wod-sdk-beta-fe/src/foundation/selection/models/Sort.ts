@@ -19,10 +19,33 @@
 // between a DataTable header and a headless `applySort` call.
 
 import { ExactNumber } from '../../numbers';
-import { Temporal } from 'temporal-polyfill';
+import type { Temporal } from 'temporal-polyfill';
 
 import { compareStrings } from '../../i18n/Compare';
 import { isNullish, readField, type FieldAccessors, type LocaleOptions } from './Field';
+
+/** The Temporal types `compareValues` orders by value. */
+export type TemporalValue =
+  Temporal.PlainDate | Temporal.PlainTime | Temporal.PlainDateTime | Temporal.ZonedDateTime | Temporal.Instant;
+
+/** The `Symbol.toStringTag` of each Temporal type in {@link TemporalValue}. */
+const TemporalTags: ReadonlySet<string> = new Set([
+  'Temporal.PlainDate',
+  'Temporal.PlainTime',
+  'Temporal.PlainDateTime',
+  'Temporal.ZonedDateTime',
+  'Temporal.Instant',
+]);
+
+/**
+ * Whether `value` is one of the five Temporal types the model orders, read from `Symbol.toStringTag` so no value of
+ * `temporal-polyfill` is needed. Exported for the filter model; absent from the barrel.
+ */
+export function isTemporalValue(value: unknown): value is TemporalValue {
+  if (typeof value !== 'object' || value === null) return false;
+  const tag = (value as { readonly [Symbol.toStringTag]?: unknown })[Symbol.toStringTag];
+  return typeof tag === 'string' && TemporalTags.has(tag);
+}
 
 /** Defines the ordering applied to a sorted field. */
 export const SortDirection = {
@@ -71,13 +94,11 @@ export function compareValues(a: unknown, b: unknown, options: LocaleOptions = {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'bigint' && typeof b === 'bigint') return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
-  if (a instanceof Temporal.PlainDate && b instanceof Temporal.PlainDate) return Temporal.PlainDate.compare(a, b);
-  if (a instanceof Temporal.PlainTime && b instanceof Temporal.PlainTime) return Temporal.PlainTime.compare(a, b);
-  if (a instanceof Temporal.PlainDateTime && b instanceof Temporal.PlainDateTime)
-    return Temporal.PlainDateTime.compare(a, b);
-  if (a instanceof Temporal.ZonedDateTime && b instanceof Temporal.ZonedDateTime)
-    return Temporal.ZonedDateTime.compare(a, b);
-  if (a instanceof Temporal.Instant && b instanceof Temporal.Instant) return Temporal.Instant.compare(a, b);
+  // Temporal values are told apart by their `Symbol.toStringTag`, not `instanceof`: this slice imports the polyfill
+  // as types only, and a value from a native `Temporal` (or another copy of the polyfill) sorts the same way.
+  if (isTemporalValue(a) && isTemporalValue(b) && a[Symbol.toStringTag] === b[Symbol.toStringTag]) {
+    return (a.constructor as unknown as { compare(x: unknown, y: unknown): number }).compare(a, b);
+  }
   // Native `Date` stays supported: a consumer's row data is arbitrary, and a `Date` in a column must not
   // silently degrade to a string comparison of its locale form.
   if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();

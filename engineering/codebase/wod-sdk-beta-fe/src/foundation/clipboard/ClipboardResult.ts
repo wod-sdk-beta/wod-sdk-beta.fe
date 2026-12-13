@@ -5,8 +5,8 @@ import { toError } from '../errors';
 export type { ClipboardFailure } from './models/ClipboardFailure';
 export type { ClipboardWriteResult } from './models/ClipboardWriteResult';
 
-/** The `status` discriminant of a {@link ClipboardWriteResult} — for a consumer's own switch or status→copy map. */
-export type ClipboardWriteStatus = 'copied' | ClipboardFailure['status'];
+/** Every outcome of a {@link ClipboardWriteResult}: `copied`, or the failure's `code` — for a consumer's own switch. */
+export type ClipboardWriteStatus = 'copied' | ClipboardFailure['code'];
 
 /** One MIME-typed payload read off the system clipboard. */
 export interface ClipboardReadItem {
@@ -19,8 +19,8 @@ export interface ClipboardReadItem {
 export type { ClipboardReadTextResult } from './models/ClipboardReadTextResult';
 export type { ClipboardReadItemsResult } from './models/ClipboardReadItemsResult';
 
-/** The `status` discriminant shared by both read results. */
-export type ClipboardReadStatus = 'read' | ClipboardFailure['status'];
+/** Every outcome of the two read results: `read`, or the failure's `code`. */
+export type ClipboardReadStatus = 'read' | ClipboardFailure['code'];
 
 /** Tunes a clipboard read. */
 export interface ClipboardReadOptions {
@@ -87,7 +87,7 @@ export function isPermissionRefusal(value: unknown): boolean {
  */
 export function toClipboardFailure(error: unknown): ClipboardFailure {
   const failure = toError(error);
-  return isPermissionRefusal(error) ? { status: 'denied', error: failure } : { status: 'failed', error: failure };
+  return isPermissionRefusal(error) ? { code: 'denied', error: failure } : { code: 'failed', error: failure };
 }
 
 /**

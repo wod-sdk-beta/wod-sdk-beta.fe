@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -101,4 +101,18 @@ it('the http error path does not reach numbers', () => {
   const reached = [...reachableFrom(resolve(SourceRoot, 'foundation/http/FieldErrors.ts'))];
   expect(reached.length).toBeGreaterThan(1);
   expect(reached.filter((file) => file.includes(`${sep}foundation${sep}numbers${sep}`))).toEqual([]);
+});
+
+it('selection imports temporal-polyfill only as types', () => {
+  const sources = readdirSync(resolve(SourceRoot, 'foundation/selection'), { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => resolve(SourceRoot, 'foundation/selection', name));
+  expect(sources.length).toBeGreaterThan(1);
+  const valueImports = sources.flatMap((file) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => /from\s+['"]temporal-polyfill['"]/u.test(line) && !/^import\s+type\s/u.test(line))
+      .map((line) => `${file.slice(SourceRoot.length)}: ${line.trim()}`),
+  );
+  expect(valueImports).toEqual([]);
 });

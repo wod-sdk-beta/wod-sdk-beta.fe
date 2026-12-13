@@ -24,6 +24,14 @@ Composable Result-returning validation with independent Standard Schema input an
 - `.min(exact)`, `.max(exact)`, and `.integer()` retain the exact validator chain.
 - Comparisons and message operands never convert through native number.
 
+## Email
+
+- `email(message?)` is a pragmatic shape check, not RFC 5322: one `@`, no whitespace, and a dotted domain whose labels
+  are not empty. `a@b.co` and `a.b@c.d.e` pass; `a@.b`, `a@b.` and `a@b..c` fail.
+- An address over 254 characters fails before the pattern runs, so a long input that cannot match answers at once
+  (a 40k-character input takes well under 50 ms).
+- A failure carries code `email` and params `{ pattern }`; chain `.required()` first for an empty-string message.
+
 ## Phone
 
 - `phone({ countries, isOptional, message })` accepts an E.164 string whose national digits match its country's

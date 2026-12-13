@@ -6,8 +6,8 @@ import { reportShareError, share, type ShareOptions, type ShareFailure } from '.
 import { shareFallbackText, type ShareData } from './ShareData';
 export type { ShareSendOrCopyResult } from './models/ShareSendOrCopyResult';
 
-/** The `status` discriminant of a {@link ShareSendOrCopyResult}. */
-export type ShareOrCopyStatus = 'shared' | 'copied' | ShareFailure['status'];
+/** Every outcome of a {@link ShareSendOrCopyResult}: `shared`, `copied`, or the failure's `code`. */
+export type ShareOrCopyStatus = 'shared' | 'copied' | ShareFailure['code'];
 
 /** Tunes a share-with-fallback attempt. */
 export interface ShareOrCopyOptions extends ShareOptions {
@@ -22,7 +22,7 @@ export interface ShareOrCopyOptions extends ShareOptions {
 async function copyToClipboard(text: string, options?: ShareOptions): Promise<ShareSendOrCopyResult> {
   try {
     if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') {
-      return { ok: false, failure: { status: 'unsupported' } };
+      return { ok: false, failure: { code: 'unsupported' } };
     }
 
     await navigator.clipboard.writeText(text);
@@ -32,7 +32,7 @@ async function copyToClipboard(text: string, options?: ShareOptions): Promise<Sh
     // nothing reached them. Reported rather than quietly downgraded to `unsupported`.
     const failure = toError(error);
     reportShareError(options?.onError, failure);
-    return { ok: false, failure: { status: 'failed', error: failure } };
+    return { ok: false, failure: { code: 'failed', error: failure } };
   }
 }
 
@@ -40,7 +40,7 @@ async function copyToClipboard(text: string, options?: ShareOptions): Promise<Sh
  * Shares `data` natively, falling back to a clipboard copy of its `shareFallbackText` when there is no Web Share
  * API. Resolves to `copied` when the fallback ran.
  *
- * Falls back on `unsupported` only — `shared` / `dismissed` / `failed` pass straight through. Stays
+ * Falls back on `unsupported` only — `shared` / `cancelled` / `failed` pass straight through. Stays
  * `unsupported` when `fallbackToCopy` is `false`, when the payload has no copyable text (files only), or when
  * the clipboard is unavailable too.
  *
@@ -49,7 +49,7 @@ async function copyToClipboard(text: string, options?: ShareOptions): Promise<Sh
 export async function shareOrCopy(data: ShareData, options?: ShareOrCopyOptions): Promise<ShareSendOrCopyResult> {
   const result = await share(data, options);
   if (result.ok) return { ok: true, value: 'shared' };
-  if (result.failure.status !== 'unsupported') return result;
+  if (result.failure.code !== 'unsupported') return result;
   if (options?.fallbackToCopy === false) return result;
 
   const text = shareFallbackText(data);

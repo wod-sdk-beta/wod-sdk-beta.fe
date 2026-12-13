@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -287,4 +287,40 @@ test('copyStyles throws on a missing source', async () => {
   write(root, 'src/index.css', '.a {}\n');
   assert.throws(() => copyStyles(root), /no source: \.\/extra\/styles\.css -> src\/extra\/styles\.css/);
   assert.equal(existsSync(path.join(root, 'dist/index.css')), false, 'nothing is copied when one source is missing');
+});
+
+test('the CLI runs through a symlinked path and --root needs a value', () => {
+  const root = tempRoot();
+  makePackage(root);
+  makeTsconfigs(root);
+  assert.equal(runSync(root).status, 0, 'the sync writes the three files');
+  const file = 'apps/atlas/tsconfig.json';
+  write(
+    root,
+    file,
+    readFileSync(path.join(root, file), 'utf8').replace(/\n\s*"@scope\/pkg\/foo\/bar-baz": \[[^\]]*\],?/, ''),
+  );
+
+  const links = tempRoot();
+  const link = path.join(links, 'sync.mjs');
+  symlinkSync(syncScript, link);
+  const checked = spawnSync(process.execPath, [link, '--check', '--root', root], { encoding: 'utf8' });
+  assert.equal(
+    checked.status,
+    1,
+    `--check through a symlink still reports the drift: ${checked.stdout}${checked.stderr}`,
+  );
+  assert.match(checked.stderr, /apps\/atlas\/tsconfig\.json/);
+
+  const bare = spawnSync(process.execPath, [syncScript, '--check', '--root'], { encoding: 'utf8', cwd: root });
+  assert.equal(bare.status, 1, `--root without a value is a usage error: ${bare.stdout}${bare.stderr}`);
+  assert.match(bare.stderr, /--root needs a directory/);
+});
+
+test('the typecheck script runs the --check step before the compiler', () => {
+  const typecheck = manifest.scripts.typecheck;
+  const check = typecheck.indexOf('sync-tsconfig-paths.mjs --check');
+  const compiler = typecheck.search(/\b(vue-tsc|tsc)\b/);
+  assert.ok(check >= 0, `typecheck runs sync-tsconfig-paths.mjs --check: ${typecheck}`);
+  assert.ok(compiler > check, `the --check step comes before vue-tsc/tsc: ${typecheck}`);
 });

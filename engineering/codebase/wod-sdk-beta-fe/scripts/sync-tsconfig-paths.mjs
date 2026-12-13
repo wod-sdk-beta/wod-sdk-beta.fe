@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { packageEntries } from '../apps/lib-source-alias.mjs';
 
 // The tsconfig `paths` that resolve `@wod-sdk-beta/fe/*` to source are generated from `package.json#exports`, one exact
@@ -126,11 +126,24 @@ export function syncTsconfigPaths(libRoot, { check = false } = {}) {
   return drifted;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+/** True when this module is the script node was started with, also through a symlinked path. */
+function isMainModule(moduleUrl) {
+  if (!process.argv[1]) return false;
+  return realpathSync(fileURLToPath(moduleUrl)) === realpathSync(process.argv[1]);
+}
+
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2);
   const check = args.includes('--check');
   const rootAt = args.indexOf('--root');
-  const libRoot = rootAt < 0 ? fileURLToPath(new URL('..', import.meta.url)) : path.resolve(args[rootAt + 1] ?? '');
+  const rootValue = args[rootAt + 1];
+  if (rootAt >= 0 && (rootValue === undefined || rootValue.startsWith('--'))) {
+    console.error(
+      'sync-tsconfig-paths: --root needs a directory. Usage: sync-tsconfig-paths.mjs [--check] [--root <dir>]',
+    );
+    process.exit(1);
+  }
+  const libRoot = rootAt < 0 ? fileURLToPath(new URL('..', import.meta.url)) : path.resolve(rootValue);
   try {
     const drifted = syncTsconfigPaths(libRoot, { check });
     if (check && drifted.length > 0) {

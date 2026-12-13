@@ -1,6 +1,6 @@
 import { effectScope } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { copyText, readText, useClipboardCopy } from '@src/foundation/clipboard';
+import { copyText, readText } from '@src/foundation/clipboard';
 import { share, shareOrCopy, useShare } from '@src/foundation/share';
 import { enterFullscreen, requestWakeLock, lockOrientation } from '@src/foundation/screen';
 import { getCurrentPosition, watchPosition } from '@src/foundation/geolocation';
@@ -61,22 +61,6 @@ describe('browser operation results', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     expect(await shareOrCopy({ text: 'x' })).toEqual({ ok: true, value: 'copied' });
     expect(writeText).toHaveBeenCalledWith('x');
-  });
-
-  it('preserves reset while a clipboard operation is pending', async () => {
-    const pending = deferred<void>();
-    vi.stubGlobal('navigator', { clipboard: { writeText: () => pending.promise } });
-    const scope = effectScope();
-    const clipboard = scope.run(() => useClipboardCopy())!;
-    try {
-      const copy = clipboard.copy('x');
-      clipboard.reset();
-      pending.resolve();
-      expect(await copy).toEqual({ ok: true, value: undefined });
-      expect(clipboard.status.value).toBe('idle');
-    } finally {
-      scope.stop();
-    }
   });
 
   it('keeps sharing pending until overlapping operations settle', async () => {

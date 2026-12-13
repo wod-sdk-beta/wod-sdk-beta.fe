@@ -135,6 +135,22 @@ lists what a re-pin changes.
 | Nudge the `smart-qr` theme tokens to AA and check its dark mode | product | 2026-08 handoff: marked `validated` after a light-mode look, but 11 fg/bg pairs missed auto-AA (light `subtle`/`muted`/`accent`, dark `primary`, the inherited tone families) in the React copy `foundation/themes/validated.ts`; re-check the Vue copy in `foundation/themes/constants/Authored.ts` first, then keep it `validated` |
 | Promote standout `candidate` themes to `validated` | product | after each is eyeballed in an app; lifecycle in `THEMES.md` |
 
+### Removed in F5 P3
+
+Single exports with no consumer (checked across the workbench, identity's frontend and the SDK's own source). Restore on a product's request; each path is relative to `engineering/codebase/wod-sdk-beta-fe/`, then add the barrel export back.
+
+| Item | Type | Notes |
+|---|---|---|
+| `useFocusTrap` | removed | removed in F5 P3; `FocusScope` is the trap; restore with `git checkout 84cf3a7c -- src/foundation/dom/hooks/UseFocusTrap.ts` |
+| `useClipboardCopy` | removed | removed in F5 P3; duplicated `useClipboard`; restore with `git checkout 84cf3a7c -- src/foundation/clipboard/hooks/UseClipboardCopy.ts` |
+| `usePasteHandler` and `getPasteItems` | removed | removed in F5 P3; restore with `git checkout 84cf3a7c -- src/foundation/clipboard/hooks/UsePasteHandler.ts src/foundation/clipboard/PasteItems.ts` |
+| `createVersionedStore` | removed | removed in F5 P3; restore with `git checkout 84cf3a7c -- src/foundation/storage/VersionedStore.ts` |
+| `foundation/storage/zustand` (`brokerPersistStorage`) | removed | removed in F5 P3; the package never depended on zustand; restore with `git checkout 84cf3a7c -- src/foundation/storage/adapters/zustand`, then the `package.json` export |
+| `useDisclosure` | removed | removed in F5 P3; restore with `git checkout 84cf3a7c -- src/foundation/state/hooks/UseDisclosure.ts` |
+| `useBroadcastState` | removed | removed in F5 P3; `useSyncChannel` stays; restore with `git checkout 84cf3a7c -- src/foundation/channels/hooks/UseBroadcastState.ts` |
+| `useInView` and `useVisibility` | removed | removed in F5 P3; `useIntersectionObserver` stays the primitive; restore with `git checkout 84cf3a7c -- src/foundation/observers/hooks/UseInView.ts src/foundation/observers/hooks/UseVisibility.ts src/foundation/observers/VisibilitySteps.ts` |
+| `useSwipe` and `usePinch` | removed | removed in F5 P3 (gestures LATER); `useDrag`, `useLongPress` and `GestureMath` stay; restore with `git checkout 84cf3a7c -- src/foundation/gestures/hooks/UseSwipe.ts src/foundation/gestures/hooks/UsePinch.ts` |
+
 ## Product-reported gaps
 
 | Item | Type | Notes |
@@ -142,7 +158,7 @@ lists what a re-pin changes.
 | Fix the TanStack form adapter skipping blur and change validation | fix | Identity 2026-11-01: the facade mounts no TanStack field instances and `validateField` was a no-op, so only submit and `validate()` filled errors. Done for blur and change (F2c P4); open: its `validateOnMount` still leaves `isValid` true. The house adapter does both; the display gating landed in both |
 | Fix `useAppQuery` refetching a shared key with another view's argument | fix | Wheelhouse 2026-11-01: a getter-reading `queryFn` runs with the options of the observer that set them last, so a refetch read `targets//state` (404) once the deploy dialog's argument went null. Wheelhouse's `useEndpointQuery` (`bootstrap/query.ts`) binds the fetcher per key; move that into `useAppQuery` and drop the helper. `useServiceLogs`, `useProductBranches`, `useProductCommits`, `useDeploymentOutcome` and `useDeploySettings` share the shape |
 | Split bignumber.js off the `foundation/http` error path | engineering | Wheelhouse 2026-10-30: 89 kB stays in the console's first load because http error parsing reaches `ExactNumber` through the validator messages; a source change, since `0.0.36` already emits one file per module |
-| Fix `useDrag` and `usePinch` capturing on press | fix | ListingShelf: taps on controls inside never click |
+| Fix `useDrag` capturing on press | fix | ListingShelf: taps on controls inside never click. `usePinch` shared the fault and was removed in F5 P3 |
 | Fix `@vue-ignore` props breaking `strictTemplates` | fix | ListingShelf, Haven (strict-template-friendly components) |
 | Fix `SelectPicker` dropping `class` | fix | ListingShelf; `0.0.13` added `isFullWidth` and `width` |
 | Fix `SliderInput` lacking `step` and emitting strings | fix | PbnStudio |

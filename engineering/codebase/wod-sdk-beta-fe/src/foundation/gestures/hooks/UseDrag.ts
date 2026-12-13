@@ -1,6 +1,4 @@
-// `useDrag` — the single-pointer engine the rest of this slice is built on. `useSwipe` is a thin reading of this
-// composable's end payload rather than a second recognizer, so the two can never disagree about where a pointer
-// went.
+// `useDrag` — the single-pointer engine the rest of this slice is built on.
 //
 // WHY POINTER EVENTS AND NOTHING ELSE: a mouse/touch pair means writing the gesture twice, then discovering the
 // two disagree — touch fires a compatibility mouse sequence after every tap, `touchmove` has no capture model,
@@ -234,7 +232,7 @@ export function useDrag(
       const opts = toValue(options);
       if (opts?.disabled === true) return;
       if (!acceptsPointerType(event.pointerType, opts?.pointerTypes)) return;
-      if (state !== null) return; // Single-pointer gesture — a second finger belongs to `usePinch`, not here.
+      if (state !== null) return; // Single-pointer gesture — a second finger is not this gesture's.
 
       state = {
         pointerId: event.pointerId,

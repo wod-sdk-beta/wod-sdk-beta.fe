@@ -96,11 +96,6 @@
       "import": "./dist/foundation/storage/index.js",
       "default": "./dist/foundation/storage/index.js"
     },
-    "./foundation/storage/zustand": {
-      "types": "./dist/foundation/storage/adapters/zustand/index.d.ts",
-      "import": "./dist/foundation/storage/adapters/zustand/index.js",
-      "default": "./dist/foundation/storage/adapters/zustand/index.js"
-    },
     "./foundation/resilience": {
       "types": "./dist/foundation/resilience/index.d.ts",
       "import": "./dist/foundation/resilience/index.js",

@@ -14,7 +14,6 @@ export { UrlExtensions } from './UrlExtensions';
 
 export * from './hooks/UseEventListener';
 export * from './hooks/UseOutsideClick';
-export * from './hooks/UseFocusTrap';
 export * from './hooks/UseScrollLock';
 export * from './hooks/UseScrollActivity';
 export * from './hooks/UseHideOnScroll';

@@ -1,7 +1,7 @@
 // sync — foundation seam. The general cross-tab messaging vector: `createSyncChannel` (a typed channel over
 // `BroadcastChannel`, with a `storage`-event fallback and an SSR no-op), `createLeaderElection` (exactly one tab
 // does the work, with a lease that survives a crash), `memorySyncHub` (the in-process test double), and the
-// three Vue bindings `useSyncChannel` / `useLeaderElection` / `useBroadcastState`. No components, no HTTP — a
+// two Vue bindings `useSyncChannel` / `useLeaderElection`. No components, no HTTP — a
 // "you have unsaved changes in another tab" banner is a consumer of these rules, not their owner.
 //
 // SCOPE BOUNDARY vs `usePersistentState` (`foundation/storage`) — READ THIS BEFORE ADDING EITHER.
@@ -64,10 +64,3 @@ export {
 export { useSyncChannel } from './hooks/UseSyncChannel';
 
 export { useLeaderElection, type LeaderElectionState } from './hooks/UseLeaderElection';
-
-export {
-  useBroadcastState,
-  type BroadcastStateControls,
-  type BroadcastStateOptions,
-  type SetBroadcastState,
-} from './hooks/UseBroadcastState';

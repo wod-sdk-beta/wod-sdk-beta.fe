@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  createVersionedStore,
   localStorageStorageBroker,
   memoryStorageBroker,
   namespacedBroker,
@@ -8,9 +7,9 @@ import {
 } from '@src/foundation/storage';
 
 /*
- * Smoke depth, `unit` project (node — no `localStorage`). Three contracts:
- * a broker round-trips JSON and answers `null` rather than throwing on a miss; the namespaced
- * wrapper actually prefixes; and the versioned store migrates a stale envelope up on read.
+ * Smoke depth, `unit` project (node — no `localStorage`). Two contracts:
+ * a broker round-trips JSON and answers `null` rather than throwing on a miss; and the namespaced
+ * wrapper actually prefixes.
  *
  * The node environment is load-bearing for the `localStorageStorageBroker` case: with no
  * ambient `Storage`, a broker that forgot its SSR guard would throw on the first read, which is
@@ -157,51 +156,5 @@ describe('namespacedBroker', () => {
     expect(inner.read('token')).toBeNull();
     expect(alpha.remove('token')).toBe(true);
     expect(alpha.read('token')).toBeNull();
-  });
-});
-
-describe('createVersionedStore', () => {
-  it('returns `initial` when nothing is stored', () => {
-    const store = createVersionedStore({
-      key: 'prefs',
-      version: 1,
-      initial: { theme: 'light' },
-      broker: memoryStorageBroker(),
-    });
-
-    expect(store.read()).toEqual({ theme: 'light' });
-  });
-
-  it('round-trips a written value under the current version', () => {
-    const store = createVersionedStore({
-      key: 'prefs',
-      version: 1,
-      initial: { theme: 'light' },
-      broker: memoryStorageBroker(),
-    });
-
-    store.write({ theme: 'dark' });
-    expect(store.read()).toEqual({ theme: 'dark' });
-
-    store.clear();
-    expect(store.read()).toEqual({ theme: 'light' });
-  });
-
-  it('migrates a stale envelope up on read', () => {
-    const broker = memoryStorageBroker();
-    const v1 = createVersionedStore({ key: 'prefs', version: 1, initial: { theme: 'light' }, broker });
-    v1.write({ theme: 'dark' });
-
-    const v2 = createVersionedStore<{ theme: string; density: string }>({
-      key: 'prefs',
-      version: 2,
-      initial: { theme: 'light', density: 'cozy' },
-      broker,
-      migrations: {
-        1: (value) => ({ ...(value as { theme: string }), density: 'compact' }),
-      },
-    });
-
-    expect(v2.read()).toEqual({ theme: 'dark', density: 'compact' });
   });
 });

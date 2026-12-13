@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, nextTick, ref } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
-import { useBroadcastState, type BroadcastStateControls } from '@src/foundation/channels';
 import {
   localStorageStorageBroker,
   memoryStorageBroker,
@@ -145,35 +144,6 @@ describe('usePersistentState over a subscribing broker', () => {
     });
 
     expect(state.value.value).toBe(1);
-    wrapper.unmount();
-  });
-});
-
-describe('useBroadcastState decode', () => {
-  it('adopts a decoded peer value and ignores one decode rejects', async () => {
-    const broker = memoryStorageBroker();
-    let state!: BroadcastStateControls<string>;
-    const wrapper = setup(() => {
-      state = useBroadcastState<string>('mode', 'idle', {
-        transport: 'storage',
-        broker,
-        decode: (value) => (typeof value === 'string' ? value : undefined),
-      });
-    });
-    await nextTick();
-
-    /** Delivers a peer's announcement the way the `storage` transport receives one. */
-    function announceFromPeer(seq: number, value: unknown): void {
-      const envelope = { sender: 'peer', seq, timestamp: seq, message: { kind: 'announce', value } };
-      window.dispatchEvent(
-        new StorageEvent('storage', { key: 'wod.sync.broadcast-state.mode', newValue: JSON.stringify(envelope) }),
-      );
-    }
-
-    announceFromPeer(0, 'playing');
-    expect(state.value.value).toBe('playing');
-    announceFromPeer(1, 42);
-    expect(state.value.value).toBe('playing');
     wrapper.unmount();
   });
 });

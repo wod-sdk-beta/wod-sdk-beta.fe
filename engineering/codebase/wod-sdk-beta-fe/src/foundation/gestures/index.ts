@@ -1,6 +1,6 @@
-// gestures — foundation seam. Headless pointer-gesture recognizers: `useDrag` (single-pointer, with capture),
-// `useSwipe` (directional flick), `useLongPress` (hold), `usePinch` (two-pointer scale + rotate), plus the pure
-// math (`GestureMath`) every one of them is a thin wrapper over.
+// gestures — foundation seam. Headless pointer-gesture recognizers: `useDrag` (single-pointer, with capture) and
+// `useLongPress` (hold), plus the pure math (`GestureMath`, swipe direction and pinch arithmetic included) every
+// recognizer is a thin wrapper over.
 //
 // HOUSE RULES, which consumers should follow too:
 //
@@ -13,9 +13,6 @@
 //    threshold gate live in `GestureMath` with no DOM and no Vue, because that is where gesture bugs actually
 //    are — a diagonal resolving to the wrong axis, a velocity dividing by a zero interval, a rotation reporting
 //    350° instead of -10°. The composables own listeners and lifecycle; they own no formulas.
-//
-//  - ONE POINTER CORE. `useSwipe` runs `useDrag` and reads its end payload; it is not a second recognizer. Two
-//    implementations would eventually disagree about where the same finger went.
 //
 //  - NOTHING THROWS, AND NOTHING LEAKS. A degenerate input returns the identity answer (zero velocity, scale 1,
 //    no direction) rather than an exception or a `NaN` that poisons a transform. On scope disposal every listener is
@@ -60,14 +57,8 @@ export {
   clampLongPressDelay,
 } from './GestureMath';
 
-// Single-pointer drag — the engine `useSwipe` is built on
+// Single-pointer drag
 export { useDrag, type DragPayload, type DragHandlers, type DragOptions } from './hooks/UseDrag';
-
-// Directional flick — distance AND velocity, over the drag core
-export { useSwipe, type SwipePayload, type SwipeHandlers, type SwipeOptions } from './hooks/UseSwipe';
 
 // Hold — delay bounded by the shared `PressExtensions.longPressDelay`
 export { useLongPress, type LongPressPayload, type LongPressOptions } from './hooks/UseLongPress';
-
-// Two-pointer scale + rotate
-export { usePinch, type PinchPayload, type PinchHandlers, type PinchOptions } from './hooks/UsePinch';

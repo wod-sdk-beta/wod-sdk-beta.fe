@@ -17,22 +17,17 @@
 //    options change, so the subscription is rebuilt when it should be and never otherwise.
 //
 //  - NOTHING THROWS AND NOTHING LEAKS. A missing API (server-side render, pre-2019 browser) yields a no-op
-//    disposer, and `useInView` then fails OPEN — `inView: true` — because reveal-on-scroll content stranded
-//    invisible is worse than content shown early. That fallback is applied from an effect, never from initial
-//    state, so the server and the first client render agree. Every composable disconnects on scope disposal.
+//    disposer. Every composable disconnects on scope disposal.
 //
-//  - ONE OBSERVER FOR MANY TARGETS. `useIntersectionObserver` shares a single observer across a list;
-//    `useInView` per row is the classic long-list performance mistake and the multi-element form exists to make
+//  - ONE OBSERVER FOR MANY TARGETS. `useIntersectionObserver` shares a single observer across a list; an
+//    observer per row is the classic long-list performance mistake and the multi-element form exists to make
 //    the right thing the easy thing.
 //
 // WHAT A CONSUMER STILL OWNS:
 //  - The root's scrollability. An `IntersectionObserver` `root` must be an ancestor of its targets and is
 //    normally the scroll container; pointing it at a sibling reports nothing, silently.
-//  - Update cost. `useVisibility` fires once per crossed step by design — that is the feature — but a
-//    `steps: 100` ladder on fifty elements is five thousand potential updates per scroll. Sample as coarsely
-//    as the UI actually reads.
 //  - Motion. Nothing here animates, so nothing here consults `useReducedMotion`. A consumer that TWEENS a
-//    reveal or scrubs on `ratio` owns that call at its own layer (`foundation/device`).
+//    reveal or scrubs on an intersection ratio owns that call at its own layer (`foundation/device`).
 //
 // NOT HERE, on purpose:
 //  - `PerformanceObserver` / `ReportingObserver`. They observe the DOCUMENT's behaviour, not an element's, and
@@ -50,15 +45,6 @@ export {
 
 // Mutation core — Vue-free, with the empty-init `TypeError` designed out
 export { observeMutation, supportsMutationObserver, type MutationOptions } from './ObserveMutation';
-
-// Pure arithmetic — the threshold ladder `useVisibility` samples with, independently testable
-export { visibilityThresholds } from './VisibilitySteps';
-
-// Is it on screen — the lazy-load / reveal-on-scroll primitive, with permanent `once`
-export { useInView, type UseInViewOptions, type InViewState } from './hooks/UseInView';
-
-// How much of it is on screen — `useInView` over a generated threshold ladder
-export { useVisibility, type UseVisibilityOptions, type VisibilityState } from './hooks/UseVisibility';
 
 // Many targets, ONE observer — the long-list form
 export { useIntersectionObserver, type UseIntersectionObserverOptions } from './hooks/UseIntersectionObserver';

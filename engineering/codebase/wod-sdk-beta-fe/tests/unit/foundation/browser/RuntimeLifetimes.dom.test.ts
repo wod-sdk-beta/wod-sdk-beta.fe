@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSyncChannel, useBroadcastState, type BroadcastStateControls } from '@src/foundation/channels';
-import { useDrag, useLongPress, usePinch } from '@src/foundation/gestures';
+import { createSyncChannel } from '@src/foundation/channels';
+import { useDrag, useLongPress } from '@src/foundation/gestures';
 import {
   observeIntersection,
   observeMutation,
@@ -54,29 +54,6 @@ describe('browser hooks lifetime boundaries', () => {
     channel.close();
   });
 
-  it('resets broadcast state before joining a new identity channel', async () => {
-    const key = shallowRef('person-a');
-    let state!: BroadcastStateControls<string>;
-    const broker = memoryStorageBroker();
-    const write = vi.spyOn(broker, 'write');
-    setup(() => {
-      state = useBroadcastState(key, 'empty', { transport: 'storage', broker });
-    });
-    expect(write).toHaveBeenCalledWith(
-      'wod.sync.broadcast-state.person-a',
-      expect.objectContaining({ message: { kind: 'request' } }),
-    );
-    state.setValue('private-a');
-    key.value = 'person-b';
-    expect(state.value.value).toBe('empty');
-    state.setValue('private-b');
-    expect(write).toHaveBeenLastCalledWith(
-      'wod.sync.broadcast-state.person-b',
-      expect.objectContaining({ message: { kind: 'announce', value: 'private-b' } }),
-    );
-    await nextTick();
-  });
-
   it('does not invoke commands or dismissals during IME composition', async () => {
     const escape = vi.fn(),
       hotkey = vi.fn(),
@@ -126,12 +103,10 @@ describe('browser hooks lifetime boundaries', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const element = document.createElement('div');
     const start = vi.fn(),
-      press = vi.fn(),
-      pinch = vi.fn();
+      press = vi.fn();
     setup(() => {
       useLongPress(element, press, { delayMs: 20 });
       useDrag(element, { onDragStart: start });
-      usePinch(element, { onPinchStart: pinch });
     });
     await nextTick();
     pointer(element, 'pointerdown', 2, 1);
@@ -139,7 +114,6 @@ describe('browser hooks lifetime boundaries', () => {
     await vi.advanceTimersByTimeAsync(30);
     expect(press).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
-    expect(pinch).not.toHaveBeenCalled();
   });
 
   it('drops queued intersection and mutation callbacks after disposal', () => {

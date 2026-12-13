@@ -9,8 +9,8 @@
 //
 // ABSENT API ⇒ A NO-OP DISPOSER, NEVER A THROW. On the server there is no `IntersectionObserver` at all, and in a
 // pre-2019 browser there is none either. Both are the same shape of problem — the element can never be reported
-// as intersecting — so both take the same branch. Callers decide what "unknown visibility" means for them; see
-// `fallbackInView` in `UseInView`, which fails OPEN so reveal-on-scroll content is never stranded invisible.
+// as intersecting — so both take the same branch. Callers decide what "unknown visibility" means for them;
+// reveal-on-scroll content should fail OPEN, so it is never stranded invisible.
 //
 // THRESHOLDS ARE COPIED ON THE WAY IN. `IntersectionObserverInit.threshold` is a mutable `number[]` in lib.dom,
 // but this slice accepts `readonly number[]` so a consumer can pass a frozen module constant. The copy is what

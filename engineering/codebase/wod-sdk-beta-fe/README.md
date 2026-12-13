@@ -275,7 +275,6 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./foundation/http`            | import only                                                                        | Fetch, Headers, Request/Response, AbortController; caller supplies origin/auth            |
 | `./foundation/results`         | import only                                                                        | No browser API                                                                            |
 | `./foundation/storage`         | import only                                                                        | Memory storage or selected Storage API; persistence is caller-owned                       |
-| `./foundation/storage/zustand` | import only                                                                        | Caller-supplied compatible store; selected persistence backend                            |
 | `./foundation/resilience`      | import only                                                                        | Timers/AbortSignal when retry/timeout operations run                                      |
 | `./foundation/identifiers`     | import only                                                                        | Crypto/random source for generated identifiers                                            |
 | `./foundation/i18n`            | locale render/hydration probe only; other exports import only                      | Intl; explicit request locale for deterministic first render                              |

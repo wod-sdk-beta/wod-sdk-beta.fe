@@ -1,7 +1,7 @@
 // `useIntersectionObserver` — the MULTI-element form: many targets, ONE observer, one callback.
 //
 // AN OBSERVER PER LIST ITEM IS THE CLASSIC PERFORMANCE MISTAKE THIS COMPOSABLE EXISTS TO PREVENT. Reaching for
-// `useInView` inside a row component feels natural and scales badly: a 500-row table builds 500 observers, and
+// a per-row observer inside a row component feels natural and scales badly: a 500-row table builds 500 observers, and
 // the browser then walks 500 separate observation sets on every scroll-driven intersection pass instead of one.
 // The API is explicitly built for the many-target case — `observe()` takes an element, and a single observer
 // delivers ALL of their entries in one batched callback. That batching is the win, and it only exists if the
@@ -16,7 +16,7 @@
 //
 // NO `once` HERE, ON PURPOSE. It is per-TARGET state, and this composable shares one observer across all of
 // them: honouring it would mean either disconnecting everybody on the first target's hit, or tracking a
-// per-element settled set — which is `useInView` per item, i.e. the thing this composable exists to avoid. A
+// per-element settled set — which is one observer per item, i.e. the thing this composable exists to avoid. A
 // consumer wanting once-per-row semantics keeps that bookkeeping in its own state, where the row identity
 // already lives.
 //

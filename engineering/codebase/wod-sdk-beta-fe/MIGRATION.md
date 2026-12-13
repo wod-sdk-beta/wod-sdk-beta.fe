@@ -9,9 +9,10 @@ package is not a symbol-for-symbol package swap.
 
 ## Next release — audit fixes: lows and pruning (F5)
 
-Measured against `0.0.111`. No product, no app and no script imported the removed subpaths (checked across the
-workbench, identity's frontend and the SDK's own source before the removal), so nothing needs a re-pin fix. The
-removed code is in git history: restore a folder from a commit before this release, then add its `exports` entry back.
+Measured against `0.0.111`. No product, no app and no script imported the removed subpaths or the removed single
+exports (checked across the workbench, identity's frontend and the SDK's own source before the removal), so nothing
+needs a re-pin fix. The removed code is in git history: restore a folder or file from a commit before this release,
+then add its barrel line or `exports` entry back.
 
 Breaks:
 
@@ -25,6 +26,17 @@ Breaks:
 | `@wod-sdk-beta/fe/foundation/notifications`: `notify`, `canNotify`, `getNotificationPermission`, `requestNotificationPermission`, `useNotificationPermission`, `NotificationFailureCode` | Removed with its subpath: no consumer, and the capability verdict was MAYBE. The in-app `notify` of `@wod-sdk-beta/fe/feedback` is a different function and stays |
 | `@wod-sdk-beta/fe/analytics`: `createAnalytics`, `track`, `identify`, `page`, `analytics`, `consoleAnalyticsProvider`, `memoryAnalyticsProvider` and the rest of the slice | Removed with its subpath: no consumer, no backend half and no verdict |
 | `queryPermission`, `PermissionQueryName`, `PermissionQueryState` and `usePermissionState` were exported from `foundation/notifications` | Exported from `@wod-sdk-beta/fe/foundation/device` with the same signatures. `getClipboardPermission` and `getGeolocationPermission` read them there and are unchanged; `foundation/geolocation` still re-exports the `PermissionQueryState` type |
+| `useFocusTrap` from `@wod-sdk-beta/fe/foundation/dom` | Removed: no consumer. Trap focus with `FocusScope` from `foundation/primitives` |
+| `useClipboardCopy`, `UseClipboardCopyOptions`, `ClipboardCopyControls` and `ClipboardCopyState` from `@wod-sdk-beta/fe/foundation/clipboard` | Removed: no consumer, and it duplicated `useClipboard`. Use `useClipboard`, or `copyText` for a one-off copy |
+| `usePasteHandler`, `UsePasteHandlerOptions`, `getPasteItems` and `PasteItems` from `@wod-sdk-beta/fe/foundation/clipboard` | Removed: no consumer. Listen for the `paste` event with `useEventListener` and read `event.clipboardData` |
+| `useDisclosure` from `@wod-sdk-beta/fe/foundation/state` | Removed: no consumer. A `ref<boolean>` does the same; `useControlled` stays |
+| `useBroadcastState`, `BroadcastStateControls`, `BroadcastStateOptions` and `SetBroadcastState` from `@wod-sdk-beta/fe/foundation/channels` | Removed: no consumer. `useSyncChannel`, `createSyncChannel` and `usePersistentState` stay; `usePersistentState` already follows other tabs |
+| `useInView`, `UseInViewOptions` and `InViewState` from `@wod-sdk-beta/fe/foundation/observers` | Removed: no consumer. Use `useIntersectionObserver`, or `observeIntersection` outside a component |
+| `useVisibility`, `UseVisibilityOptions`, `VisibilityState` and `visibilityThresholds` from `@wod-sdk-beta/fe/foundation/observers` | Removed: no consumer. Use `useIntersectionObserver` with your own `threshold` list |
+| `useSwipe`, `SwipePayload`, `SwipeHandlers` and `SwipeOptions` from `@wod-sdk-beta/fe/foundation/gestures` | Removed: no consumer, and the gestures verdict is LATER. Read the end payload of `useDrag`, and use `swipeDirection` from the same barrel |
+| `usePinch`, `PinchPayload`, `PinchHandlers` and `PinchOptions` from `@wod-sdk-beta/fe/foundation/gestures` | Removed: no consumer. `pinchScale`, `pinchRotation` and `pointerDistance` from the same barrel stay |
+| `createVersionedStore`, `VersionedStore`, `VersionedStoreOptions`, `Migration` and `MigrationMap` from `@wod-sdk-beta/fe/foundation/storage` | Removed: no consumer. `namespacedBroker`, `usePersistentState` and `createPersistentRef` stay |
+| `@wod-sdk-beta/fe/foundation/storage/zustand`: `brokerPersistStorage`, `PersistStorage` and `StorageValue` | Removed with its subpath: no consumer, and the package never depended on zustand. Wrap a `StorageBroker` in your own `persist({ storage })` object |
 
 ## Next release — audit fixes: app layer (F4)
 

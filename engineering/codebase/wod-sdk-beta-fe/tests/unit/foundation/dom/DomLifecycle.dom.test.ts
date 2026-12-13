@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, reactive, useTemplateRef } from 'vue';
-import { useFocusTrap } from '@src/foundation/dom/hooks/UseFocusTrap';
+import { defineComponent, nextTick, reactive } from 'vue';
 import { useEventListener } from '@src/foundation/dom/hooks/UseEventListener';
 import { useOutsideClick } from '@src/foundation/dom/hooks/UseOutsideClick';
 import { useScrollLock } from '@src/foundation/dom/hooks/UseScrollLock';
@@ -12,34 +11,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.style.paddingRight = '';
   document.body.style.overflow = '';
-});
-
-it('focuses and wraps past disabled, negative-tabindex and inert descendants', async () => {
-  vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
-  const wrapper = mount(
-    defineComponent({
-      setup() {
-        const root = useTemplateRef<HTMLElement>('root');
-        useFocusTrap(root);
-        return () =>
-          h('div', { ref: 'root' }, [
-            h('button', { disabled: true, tabindex: 0 }, 'disabled'),
-            h('button', { tabindex: -2 }, 'negative'),
-            h('div', { inert: true }, [h('button', 'inert')]),
-            h('button', { id: 'first-enabled' }, 'first'),
-            h('button', { id: 'last-enabled' }, 'last'),
-          ]);
-      },
-    }),
-    { attachTo: document.body },
-  );
-  wrappers.push(wrapper);
-  await nextTick();
-  expect(document.activeElement?.id).toBe('first-enabled');
-  const last = wrapper.get<HTMLButtonElement>('#last-enabled');
-  last.element.focus();
-  await last.trigger('keydown', { key: 'Tab' });
-  expect(document.activeElement?.id).toBe('first-enabled');
 });
 
 it('adds scrollbar compensation to existing padding and restores nested locks', async () => {

@@ -20,8 +20,7 @@ Public import: `import { createPersistentRef } from '@wod-sdk-beta/fe/foundation
   to `initial`; session storage and other keys are ignored. Adoption never writes back. A broker without `subscribe`
   (`sessionStorageStorageBroker`, `memoryStorageBroker`) syncs nothing: each tab holds its own value.
 - `usePersistentState(key, initial, { broker?, decode? })` follows the same rules per component: it hydrates on mount,
-  reads a value `decode` rejects as `initial`, and follows a key swap by re-subscribing. `useBroadcastState` takes the
-  same `decode` and ignores a peer value it rejects. All three share `decodeStored`.
+  reads a value `decode` rejects as `initial`, and follows a key swap by re-subscribing. Both share `decodeStored`.
 - Created inside an effect scope, its `storage` listener detaches when the scope stops; at module scope it lives with
   the page.
 - The broker's JSON contract applies: a raw string an app stored before the move is not JSON and reads as `initial`.
@@ -41,5 +40,4 @@ write-through, shared readers and the SSR fallback over a memory broker;
 [PersistentRef.dom.test.ts](../../../tests/unit/foundation/storage/PersistentRef.dom.test.ts) covers `localStorage`
 and tab sync;
 [BrokerSubscribe.dom.test.ts](../../../tests/unit/foundation/storage/BrokerSubscribe.dom.test.ts) covers
-`StorageBroker.subscribe`, its namespaced forwarding, `usePersistentState` sync and `decode`, and `useBroadcastState`
-`decode`.
+`StorageBroker.subscribe`, its namespaced forwarding, and `usePersistentState` sync and `decode`.

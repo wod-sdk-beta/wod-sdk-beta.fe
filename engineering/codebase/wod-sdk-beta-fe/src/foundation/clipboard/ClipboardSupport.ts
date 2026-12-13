@@ -105,7 +105,7 @@ export function canCopyItems(): boolean {
  *
  * Returns `false` when the method is absent, including under SSR. Even where present,
  * reading remains subject to browser permission and user-activation requirements. If all you need is the payload the
- * user just pasted, do not read at all — handle the `paste` event with `getPasteItems`, which needs no
+ * user just pasted, do not read at all — handle the `paste` event and read `event.clipboardData`, which needs no
  * permission and no prompt.
  */
 export function canReadClipboard(): boolean {

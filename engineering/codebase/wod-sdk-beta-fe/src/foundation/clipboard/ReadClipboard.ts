@@ -46,7 +46,7 @@ async function flattenItem(item: ClipboardItem): Promise<ClipboardReadItem[]> {
  * Requires a user gesture and, in Chromium, an explicit permission prompt the user can dismiss — a dismissal is
  * `denied`. Resolves to `unsupported` when the runtime lacks the method, including under SSR.
  *
- * Prefer `getPasteItems` on a `paste` event wherever the flow is "the user pastes something": that path needs no
+ * Prefer `event.clipboardData` on a `paste` event wherever the flow is "the user pastes something": that path needs no
  * permission and works everywhere.
  *
  * Never throws, never rejects.

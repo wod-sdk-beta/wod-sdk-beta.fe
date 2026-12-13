@@ -2,9 +2,8 @@ import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBreakpoint, type BreakpointScale } from '@src/foundation/device';
-import { useLongPress, useSwipe } from '@src/foundation/gestures';
+import { useLongPress } from '@src/foundation/gestures';
 import { useTypeahead } from '@src/foundation/selection';
-import { usePasteHandler } from '@src/foundation/clipboard';
 import { usePolling } from '@src/foundation/net';
 import { useUploadQueue } from '@src/foundation/uploads';
 
@@ -98,27 +97,6 @@ describe('browser hook scale and ownership', () => {
     expect(signals[0]?.aborted).toBe(true);
     expect(upload).toHaveBeenCalledTimes(1);
   });
-  it('keeps an unresolved explicit paste target detached from the window', async () => {
-    const handler = vi.fn();
-    const target = shallowRef<HTMLElement | null>(null);
-    const wrapper = mount(
-      defineComponent({
-        setup() {
-          usePasteHandler(handler, { target });
-          return () => h('span');
-        },
-      }),
-    );
-    await nextTick();
-    window.dispatchEvent(new Event('paste'));
-    expect(handler).not.toHaveBeenCalled();
-    target.value = document.createElement('div');
-    await nextTick();
-    target.value.dispatchEvent(new Event('paste'));
-    expect(handler).toHaveBeenCalledOnce();
-    wrapper.unmount();
-  });
-
   it('does not cancel a held pointer when another pointer lifts', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const held = vi.fn();
@@ -136,24 +114,6 @@ describe('browser hook scale and ownership', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2 }));
     await vi.advanceTimersByTimeAsync(500);
     expect(held).toHaveBeenCalledOnce();
-    wrapper.unmount();
-  });
-
-  it('does not recognize a swipe when the browser cancels its pointer', async () => {
-    const swipe = vi.fn();
-    const target = document.createElement('div');
-    const wrapper = mount(
-      defineComponent({
-        setup() {
-          useSwipe(target, { onSwipe: swipe }, { threshold: 1, velocityThreshold: 0 });
-          return () => h('span');
-        },
-      }),
-    );
-    await nextTick();
-    target.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, clientX: 0 }));
-    window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, clientX: 100 }));
-    expect(swipe).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 

@@ -5,6 +5,8 @@ import type { OrientationLockFailure, ScreenFailure } from '@src/foundation/scre
 import type { FloatingCorner } from '@src/foundation/styles';
 import { BackToTopButton, FabButton, SpeedDialGroup, SpeedDialGroupDirection } from '@src/presentation/actions';
 import type { TextInputProps } from '@src/presentation/forms/textInput';
+// @ts-expect-error P12: SeparatorLayout is gone; `<DividerLayout is-decorative>` replaces it
+import { SeparatorLayout } from '@src/presentation/layout';
 
 /* Compiled by vue-tsc: the F5 audit-lows API. Each `@ts-expect-error` marks an API the SDK dropped or renamed; an
    unused directive means the old API compiles again. The file grows phase by phase. */
@@ -66,7 +68,7 @@ type FloatingPropsContract = {
 const floatingProps: FloatingPropsContract = {
   backToTop: { position: 'bottom-end' },
   fab: { position: 'top-center', 'aria-label': 'Add' },
-  speedDial: { position: 'bottom-start' },
+  speedDial: { position: 'bottom-start', direction: 'start' },
 };
 
 // @ts-expect-error BackToTopButton `position: 'bottom-right'` was renamed `bottom-end`
@@ -78,15 +80,26 @@ const oldFab: FloatingPropsContract['fab'] = { position: 'bottom-left', 'aria-la
 // @ts-expect-error SpeedDialGroup `position: 'top-right'` was renamed `top-end`
 const oldSpeedDial: FloatingPropsContract['speedDial'] = { position: 'top-right' };
 
+// @ts-expect-error SpeedDialGroup `direction: 'left'` was renamed `start`
+const oldDirection: FloatingPropsContract['speedDial'] = { direction: 'left' };
+
 // P11: a TextInput holds text; numbers go to NumberInput (FE3-07).
 const textValue: TextInputProps = { modelValue: 'text' };
 
 // @ts-expect-error TextInput's modelValue is a string; a number belongs to NumberInput
 const numberValue: TextInputProps = { modelValue: 3 };
 
+// @ts-expect-error TextInput's defaultValue is a string too
+const numberDefault: TextInputProps = { defaultValue: 3 };
+
+// P12: the removed component has no export to lean on.
+const gone: unknown = SeparatorLayout;
+
 void [
   textValue,
   numberValue,
+  numberDefault,
+  gone,
   corner,
   oldCorner,
   oldLeft,
@@ -95,6 +108,7 @@ void [
   oldBackToTop,
   oldFab,
   oldSpeedDial,
+  oldDirection,
   orientationLockCode,
   orientationLockStatus,
   clipboardCode,

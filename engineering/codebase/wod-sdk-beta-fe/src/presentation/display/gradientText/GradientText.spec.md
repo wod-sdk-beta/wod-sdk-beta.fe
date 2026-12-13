@@ -9,6 +9,7 @@ Public import: `import { GradientText } from '@wod-sdk-beta/fe/presentation/disp
 ## Contract
 
 - Animated gradients have a persistent pause/resume button; reduced motion disables animation and hides that button.
+- The pause button has one name (`pauseLabel`) in both states; `aria-pressed` carries whether the animation is paused.
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -22,8 +23,7 @@ Public import: `import { GradientText } from '@wod-sdk-beta/fe/presentation/disp
 | `to` | `string` | no | `'var(--color-accent, var(--color-primary))'` | The last color stop. Default `var(--color-accent, var(--color-primary))`. |
 | `direction` | `GradientTextDirection` | no | `'r'` | The sweep direction. Default `r`. |
 | `isAnimated` | `boolean` | no | `undefined` | The gradient-pan animation, skipped under `prefers-reduced-motion`. |
-| `pauseLabel` | `string` | no | `'Pause animation'` | Localized pause label. |
-| `resumeLabel` | `string` | no | `'Resume animation'` | Localized resume label. |
+| `pauseLabel` | `string` | no | `'Pause animation'` | The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. |
 | `as` | `ElementTag` | no | `'span'` | The rendered tag. Default `span`. |
 
 ## Emits

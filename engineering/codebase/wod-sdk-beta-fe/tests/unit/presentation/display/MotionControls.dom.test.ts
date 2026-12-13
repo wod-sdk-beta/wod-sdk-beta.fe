@@ -34,17 +34,29 @@ describe('persistent motion controls', () => {
     expect(wrapper.get('[aria-hidden="true"]').text()).not.toBe(before);
   });
 
-  it('does not resume a user-paused carousel on pointer leave', async () => {
+  it('pauses a carousel while hovered and keeps a reader pause after the pointer leaves', async () => {
     const wrapper = mount(Carousel, { props: { slidesCount: 3, autoPlay: 20, canLoop: true } });
     mounted.push(wrapper);
     await nextTick();
+    // The root has a leading comment, so the wrapper's element is the mount host: use the carousel root for events.
+    const root = wrapper.get('[class~="group/carousel"]');
+    const slides = (): number => wrapper.emitted('update:index')?.length ?? 0;
     await advance(35);
-    expect(wrapper.emitted('update:index')?.length).toBeGreaterThan(0);
-    await wrapper.get('button').trigger('click');
-    await wrapper.trigger('mouseenter');
-    await wrapper.trigger('mouseleave');
-    const count = wrapper.emitted('update:index')?.length;
+    expect(slides()).toBeGreaterThan(0);
+
+    await root.trigger('mouseenter');
+    const hovered = slides();
     await advance(100);
-    expect(wrapper.emitted('update:index')).toHaveLength(count!);
+    expect(slides()).toBe(hovered);
+    await root.trigger('mouseleave');
+    await advance(60);
+    expect(slides()).toBeGreaterThan(hovered);
+
+    await wrapper.get('button').trigger('click');
+    await root.trigger('mouseenter');
+    await root.trigger('mouseleave');
+    const count = slides();
+    await advance(100);
+    expect(slides()).toBe(count);
   });
 });

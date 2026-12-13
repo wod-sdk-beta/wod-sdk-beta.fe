@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SeparatorLayout } from '@wod-sdk-beta/fe/presentation/layout';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import * as display from '@wod-sdk-beta/fe/presentation/display';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
@@ -183,7 +182,6 @@ const covered = [
   'CollapsibleGroup',
   'CollapsibleGroupTrigger',
   'CollapsibleGroupContent',
-  'SeparatorLayout',
   'EmptyState',
   'Sparkline',
   'Timeline',
@@ -692,13 +690,6 @@ const mediaIndex = ref(0);
           <CollapsibleGroupTrigger>Toggle content</CollapsibleGroupTrigger>
           <CollapsibleGroupContent><p class="p-2 text-sm">CollapsibleGroup body.</p></CollapsibleGroupContent>
         </CollapsibleGroup>
-      </Demo>
-
-      <Demo name="SeparatorLayout">
-        <div class="space-y-2">
-          <SeparatorLayout />
-          <div class="flex h-6 items-center gap-2 text-xs">a <SeparatorLayout orientation="vertical" /> b</div>
-        </div>
       </Demo>
 
       <Demo name="EmptyState" note="size axis">

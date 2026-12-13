@@ -9,6 +9,7 @@ Internal implementation: compose through the family’s public exports in [index
 ## Contract
 
 - Mount within the owner supplying `useSpeedDialContext`; a compound part is not an independent root.
+- The label pill sits on the inline end of its button while the dial fans up, down or toward the start, and on the inline start when it fans toward the end. The DOM keeps "before" and "after"; `data-side` on the item names the physical side the pill lands on, resolved from the reading direction (`useDirection`): `Start` gives `right` in LTR and `left` in RTL.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

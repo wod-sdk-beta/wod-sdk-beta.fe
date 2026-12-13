@@ -54,6 +54,6 @@ export const listboxContextKey: InjectionKey<ListboxPickerContextValue> = Symbol
 /** Reads the surrounding listbox context; throws when used outside a `<ListboxPicker>`. */
 export function useListboxContext(): ListboxPickerContextValue {
   const ctx = inject(listboxContextKey, null);
-  if (!ctx) throw new Error('ListboxPicker.Item / Group / SeparatorLayout must be used inside <ListboxPicker>');
+  if (!ctx) throw new Error('ListboxPicker.Item / Group / Separator must be used inside <ListboxPicker>');
   return ctx;
 }

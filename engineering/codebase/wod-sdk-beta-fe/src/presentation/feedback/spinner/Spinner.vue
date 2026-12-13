@@ -7,8 +7,14 @@ export interface SpinnerProps {
   readonly size?: Size;
   /** The color tone. */
   readonly tone?: SpinnerTone;
-  /** The accessible label. Default `"Loading"`. */
+  /** The accessible label. Default `"Loading"`. Ignored when `isDecorative`. */
   readonly label?: string;
+
+  /**
+   * The decoration mode: no `role` and no hidden label, for a spinner inside a region that already says it is loading
+   * (`LoadingState`, `LoadingOverlay`, `InlineSpinner`).
+   */
+  readonly isDecorative?: boolean;
 }
 </script>
 
@@ -26,10 +32,11 @@ import { spinnerVariants } from './Spinner.variants';
  *
  * `role="status"` is bound before `v-bind="rest"` so a caller-supplied `role`
  * still wins — the React original's `role = 'status'` destructured default.
+ * A decorative spinner renders neither the role nor the hidden label: its surrounding region speaks.
  */
 defineOptions({ name: 'Spinner', inheritAttrs: false });
 
-const componentProps = withDefaults(defineProps<SpinnerProps>(), {});
+const componentProps = withDefaults(defineProps<SpinnerProps>(), { isDecorative: false });
 const props = useLocaleDefaults(componentProps, 'Spinner', { label: 'Loading' });
 
 const attrs = useAttrs();
@@ -50,7 +57,10 @@ defineExpose({ el });
 </script>
 
 <template>
-  <span ref="el" role="status" v-bind="rest">
+  <span v-if="props.isDecorative" ref="el" aria-hidden="true" v-bind="rest">
+    <span :class="classes" />
+  </span>
+  <span v-else ref="el" role="status" v-bind="rest">
     <span :class="classes" />
     <span class="sr-only">{{ props.label }}</span>
   </span>

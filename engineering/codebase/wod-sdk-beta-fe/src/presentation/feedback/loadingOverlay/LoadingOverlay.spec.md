@@ -8,6 +8,7 @@ Public import: `import { LoadingOverlay } from '@wod-sdk-beta/fe/presentation/fe
 
 ## Contract
 
+- The scrim is the one `role="status"` region; its spinner is decorative and the caption is the announcement, so "Loading" is said once. A blanked caption leaves one hidden `Loading` (`LoadingOverlay.loading`).
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

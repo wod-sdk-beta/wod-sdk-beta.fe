@@ -8,6 +8,7 @@ Public import: `import { Spinner } from '@wod-sdk-beta/fe/presentation/feedback'
 
 ## Contract
 
+- The spinner is one `role="status"` with a hidden label. `isDecorative` renders neither the role nor the label (the wrapper is `aria-hidden`), for a spinner inside a region that already announces itself: [LoadingState](../loadingState/LoadingState.vue), [LoadingOverlay](../loadingOverlay/LoadingOverlay.vue) and [InlineSpinner](../inlineSpinner/InlineSpinner.vue) use it. Tested in [LoadingRegions.dom.test.ts](../../../../tests/unit/presentation/feedback/LoadingRegions.dom.test.ts).
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -17,7 +18,8 @@ Public import: `import { Spinner } from '@wod-sdk-beta/fe/presentation/feedback'
 |---|---|---|---|---|
 | `size` | `Size` | no | — | The diameter step. |
 | `tone` | `SpinnerTone` | no | — | The color tone. |
-| `label` | `string` | no | `'Loading'` | The accessible label. Default `"Loading"`. |
+| `label` | `string` | no | `'Loading'` | The accessible label. Default `"Loading"`. Ignored when `isDecorative`. |
+| `isDecorative` | `boolean` | no | `false` | The decoration mode: no `role` and no hidden label, for a spinner inside a region that already says it is loading. |
 
 ## Emits
 

@@ -32,8 +32,10 @@ import { AppShellScroll, useAppShellContext } from './AppShell.vue';
 /**
  * Renders the side navigation rail — the `sidebar` grid area above
  * `sidebarBreakpoint`, a left-edge `Drawer` below it. The collapsed branch takes
- * only `class` (onto the `nav`), exactly as React's did; the rest of the attrs
- * belong to the `aside` that branch does not render.
+ * only `class` (onto its `div`), exactly as React's did; the rest of the attrs
+ * belong to the `aside` that branch does not render. The inner box is a `div`, not a
+ * `nav`: the navigation landmark is the `SidebarMenu` the slot holds, so a rail never
+ * nests a second one.
  */
 defineOptions({ name: 'AppShellSidebar', inheritAttrs: false });
 
@@ -80,11 +82,11 @@ defineExpose({ el });
 <template>
   <Drawer v-if="isCollapsed" :open="isSidebarOpen" side="left" @update:open="context.setSidebarOpen">
     <DrawerContent class="w-72 max-w-[80%]" :variant="drawerVariant">
-      <nav :class="navClasses"><slot /></nav>
+      <div :class="navClasses"><slot /></div>
     </DrawerContent>
   </Drawer>
 
   <aside v-else ref="el" v-bind="rest" :class="asideClasses">
-    <nav class="flex h-full w-full flex-col p-3"><slot /></nav>
+    <div class="flex h-full w-full flex-col p-3"><slot /></div>
   </aside>
 </template>

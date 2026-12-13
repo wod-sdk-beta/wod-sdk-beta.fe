@@ -17,11 +17,8 @@ export interface TypewriterTextProps {
   /** The cycle-forever flag. Defaults to `true` when more than one phrase was given. */
   readonly canLoop?: boolean;
 
-  /** The localized pause action label. */
+  /** The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. */
   readonly pauseLabel?: string;
-
-  /** The localized resume action label. */
-  readonly resumeLabel?: string;
 
   /** The blinking caret. Default `true`. */
   readonly hasCursor?: boolean;
@@ -61,7 +58,6 @@ const componentProps = withDefaults(defineProps<TypewriterTextProps>(), {
 });
 const props = useLocaleDefaults(componentProps, 'TypewriterText', {
   pauseLabel: 'Pause animation',
-  resumeLabel: 'Resume animation',
 });
 
 const attrs = useAttrs();
@@ -193,7 +189,7 @@ defineExpose({ el });
       class="ml-2 rounded border px-2 py-1 text-sm"
       @click="paused = !paused"
     >
-      {{ paused ? props.resumeLabel : props.pauseLabel }}
+      {{ props.pauseLabel }}
     </button>
   </component>
 </template>

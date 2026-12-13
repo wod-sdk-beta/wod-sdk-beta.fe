@@ -8,7 +8,7 @@ Public import: `import { AppShellContent } from '@wod-sdk-beta/fe/presentation/l
 
 ## Contract
 
-- `gutter` pads the content (`none` · `sm` 1rem · `md` 1.5rem · `lg` equal on all four sides, widening
+- `gutter` pads the content (`none` · `sm` 1rem · `md` 1.5rem · `lg` the default, equal on all four sides and widening
   with the viewport: 12px, 24px from `sm`, 32px from `xl`).
 - `maxWidth` wraps the content in a centered container capped at a `ContainerLayoutSize` step or a CSS length; without
   it the content spans the region and no container renders.
@@ -19,7 +19,7 @@ Public import: `import { AppShellContent } from '@wod-sdk-beta/fe/presentation/l
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `gutter` | `AppShellContentGutter` | no | `md` | The padding around the content. |
+| `gutter` | `AppShellContentGutter` | no | `lg` | The padding around the content. |
 | `maxWidth` | `ContainerLayoutSize \| SizeValue` | no | — | Caps and centers the content; number = px. |
 
 ## Emits

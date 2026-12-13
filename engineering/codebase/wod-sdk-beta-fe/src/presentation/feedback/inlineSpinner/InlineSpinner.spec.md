@@ -8,6 +8,7 @@ Public import: `import { InlineSpinner } from '@wod-sdk-beta/fe/presentation/fee
 
 ## Contract
 
+- The root is the one `role="status"` region (a caller `role` wins); its spinner is decorative and the slot text is the announcement, so "Loading" is said once.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

@@ -12,6 +12,7 @@ Public import: `import { TypewriterText } from '@wod-sdk-beta/fe/presentation/di
 - Accessible text contains the stable complete phrase list; per-character visual changes and the cursor are hidden from assistive technology.
 - A nonlooping sequence retains its completed final phrase.
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
+- The pause button has one name (`pauseLabel`) in both states; `aria-pressed` carries whether the animation is paused.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -23,8 +24,7 @@ Public import: `import { TypewriterText } from '@wod-sdk-beta/fe/presentation/di
 | `deleteSpeed` | `number` | no | `40` | The ms between deleted characters. Default `40`. |
 | `pauseBetween` | `number` | no | `1500` | The ms held on a completed phrase before deleting. Default `1500`. |
 | `canLoop` | `boolean` | no | `undefined` | The cycle-forever flag. Defaults to `true` when more than one phrase was given. |
-| `pauseLabel` | `string` | no | `'Pause animation'` | The localized pause action label. |
-| `resumeLabel` | `string` | no | `'Resume animation'` | The localized resume action label. |
+| `pauseLabel` | `string` | no | `'Pause animation'` | The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. |
 | `hasCursor` | `boolean` | no | `true` | The blinking caret. Default `true`. |
 | `cursorChar` | `string` | no | `'│'` | The caret glyph. Default `│`. |
 | `as` | `ElementTag` | no | `'span'` | The rendered tag. Default `span`. |

@@ -9,6 +9,7 @@ Public import: `import { DividerLayout } from '@wod-sdk-beta/fe/presentation/lay
 ## Contract
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- A divider is a `role="separator"`. `isDecorative` renders `role="none"` with no `aria-orientation` for a rule that only adds rhythm (it replaces the removed decorative-by-default separator component).
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

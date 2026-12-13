@@ -11,11 +11,11 @@ import ToolbarSeparator from './ToolbarSeparator.vue';
 const Toolbar: typeof ToolbarRoot & {
   Button: typeof ToolbarButton;
   LinkItem: typeof ToolbarLink;
-  SeparatorLayout: typeof ToolbarSeparator;
+  Separator: typeof ToolbarSeparator;
 } = Object.assign(ToolbarRoot, {
   Button: ToolbarButton,
   LinkItem: ToolbarLink,
-  SeparatorLayout: ToolbarSeparator,
+  Separator: ToolbarSeparator,
 });
 
 export { Toolbar, ToolbarButton, ToolbarLink, ToolbarSeparator };

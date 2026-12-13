@@ -14,7 +14,7 @@ export interface LoadingStateProps {
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
+import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
 import { cn, Size as SizeToken } from '../../../foundation/styles';
 import Spinner from '../spinner/Spinner.vue';
@@ -23,8 +23,9 @@ import Spinner from '../spinner/Spinner.vue';
  * Renders a centered spinner, title, and description filling a whole section or page.
  * Use `InlineSpinner` for in-row loading.
  *
- * `role="status"` is the live-region contract; bound before `v-bind="rest"`
- * so a caller-supplied `role` still wins.
+ * `role="status"` is the one live region; bound before `v-bind="rest"` so a
+ * caller-supplied `role` still wins. The spinner is decorative and the title is
+ * the announcement; a blanked title leaves one hidden `Loading`.
  */
 defineOptions({ name: 'LoadingState', inheritAttrs: false });
 
@@ -32,6 +33,7 @@ const componentProps = withDefaults(defineProps<LoadingStateProps>(), {
   size: SizeToken.Lg,
 });
 const props = useLocaleDefaults(componentProps, 'LoadingState', { title: 'Loading…' });
+const locale = useLocale();
 
 defineSlots<{
   /** The heading line under the spinner. Falls back to the `title` prop. */
@@ -62,10 +64,11 @@ defineExpose({ el });
 
 <template>
   <div ref="el" role="status" v-bind="rest" :class="classes">
-    <Spinner :size="props.size" tone="brand" />
+    <Spinner :size="props.size" tone="brand" is-decorative />
     <div v-if="hasTitle" class="text-sm font-medium text-foreground">
       <slot name="title">{{ props.title }}</slot>
     </div>
+    <span v-else class="sr-only">{{ locale.t('LoadingState.loading', undefined, 'Loading') }}</span>
     <div v-if="hasDescription" class="text-sm text-muted-foreground">
       <slot name="description">{{ props.description }}</slot>
     </div>

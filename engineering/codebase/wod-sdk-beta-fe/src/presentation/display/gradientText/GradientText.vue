@@ -38,10 +38,9 @@ export interface GradientTextProps {
 
   /** The gradient-pan animation, skipped under `prefers-reduced-motion`. */
   readonly isAnimated?: boolean;
-  /** The localized pause action label. */
+
+  /** The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. */
   readonly pauseLabel?: string;
-  /** The localized resume action label. */
-  readonly resumeLabel?: string;
 
   /** The rendered tag. Default `span`. */
   readonly as?: ElementTag;
@@ -85,7 +84,6 @@ const componentProps = withDefaults(defineProps<GradientTextProps>(), {
 });
 const props = useLocaleDefaults(componentProps, 'GradientText', {
   pauseLabel: 'Pause animation',
-  resumeLabel: 'Resume animation',
 });
 
 const paused = ref(false);
@@ -134,6 +132,6 @@ defineExpose({ el });
     class="ml-2 rounded border px-2 py-1 text-sm motion-reduce:hidden"
     @click="paused = !paused"
   >
-    {{ paused ? props.resumeLabel : props.pauseLabel }}
+    {{ props.pauseLabel }}
   </button>
 </template>

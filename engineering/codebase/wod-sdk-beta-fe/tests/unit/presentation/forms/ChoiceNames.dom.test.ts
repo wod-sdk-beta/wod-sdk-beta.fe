@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
+import axe from 'axe-core';
 import { CheckboxField } from '@src/presentation/forms/checkboxField';
 import { ChoiceCard } from '@src/presentation/forms/choiceCard';
 import { RadioField } from '@src/presentation/forms/radioField';
@@ -42,7 +43,22 @@ function textOf(ids: string | null): string[] {
     .map((id) => document.getElementById(id)?.textContent?.trim() ?? `<missing ${id}>`);
 }
 
+/** The accessible name axe computes for an element: the real name algorithm, not a hand read of the ids. */
+function computedName(element: Element): string {
+  const tools = axe as unknown as {
+    utils: { getFlattenedTree: (root: Element) => unknown; getNodeFromTree: (node: Element) => unknown };
+    commons: { text: { accessibleTextVirtual: (node: unknown) => string } };
+  };
+  tools.utils.getFlattenedTree(document.documentElement);
+  return tools.commons.text.accessibleTextVirtual(tools.utils.getNodeFromTree(element));
+}
+
 describe.each(Cases)('%s names and descriptions', (_name, component) => {
+  it('the computed accessible name is the label alone', () => {
+    const input = render(component).get('input').element;
+    expect(computedName(input)).toBe('Email me');
+  });
+
   it('the description is described, not named', () => {
     const input = render(component).get('input').element;
     const named = textOf(input.getAttribute('aria-labelledby'));

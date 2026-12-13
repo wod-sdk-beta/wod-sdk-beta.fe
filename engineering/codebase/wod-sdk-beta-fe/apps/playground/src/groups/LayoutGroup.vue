@@ -278,9 +278,10 @@ const FLEX_CASES = [
 
       <!-- `DividerLayoutProps` is a UNION: either `orientation` (plain rule) or `label`
            (labelled rule) — `<DividerLayout />` with neither does not typecheck. -->
-      <Demo name="DividerLayout" note="plain (orientation) vs labelled (label) branch">
+      <Demo name="DividerLayout" note="plain (orientation) vs labelled (label) branch; is-decorative drops the role">
         <div class="space-y-2">
           <DividerLayout orientation="horizontal" />
+          <DividerLayout orientation="horizontal" is-decorative />
           <DividerLayout label="or" />
           <div class="flex h-8 items-center gap-2">
             <span class="text-xs">a</span>

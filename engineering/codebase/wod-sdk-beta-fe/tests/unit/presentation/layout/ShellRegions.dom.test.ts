@@ -88,9 +88,9 @@ describe('app shell sidebar', () => {
 });
 
 describe('app shell content', () => {
-  it('pads 1.5rem and renders no container by default', async () => {
+  it('pads with the lg gutter and renders no container by default', async () => {
     await shell({}, {});
-    expect(content().className).toContain('p-6');
+    expect([...content().classList]).toEqual(expect.arrayContaining(['p-3', 'sm:p-6', 'xl:p-8']));
     expect(content().querySelector('[data-content-container]')).toBeNull();
   });
 

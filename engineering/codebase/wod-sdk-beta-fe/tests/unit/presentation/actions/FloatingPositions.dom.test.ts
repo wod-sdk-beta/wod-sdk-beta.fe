@@ -75,9 +75,9 @@ describe('floating action positions', () => {
       'top-center': ['top-6', 'left-1/2', '-translate-x-1/2'],
       'bottom-center': ['bottom-6', 'left-1/2', '-translate-x-1/2'],
     };
-    /* Every class an edge or offset could come from; centred corners keep `left-1/2`, which centres alike in both
-       directions, and the physical `left-6` / `right-6` never appear. */
-    const edges = ['top-6', 'bottom-6', 'start-6', 'end-6', 'left-6', 'right-6', 'left-1/2'];
+    /* Every class an edge or offset could come from; centred corners keep `left-1/2 -translate-x-1/2`, which centre
+       alike in both directions, and the physical `left-6` / `right-6` never appear. */
+    const edges = ['top-6', 'bottom-6', 'start-6', 'end-6', 'left-6', 'right-6', 'left-1/2', '-translate-x-1/2'];
     const mounts: Record<string, (position: FloatingCorner) => Promise<string[]>> = {
       BackToTopButton: async (position) => {
         wrapper = mount({ render: () => h(BackToTopButton, { threshold: 0, position }) });

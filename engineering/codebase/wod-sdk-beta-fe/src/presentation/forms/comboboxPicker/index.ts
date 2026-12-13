@@ -1,5 +1,5 @@
 export { default as ComboboxPicker, type ComboboxPickerProps } from './ComboboxPicker.vue';
-/* React attached these as `ComboboxPicker.Input` / `.Content` / `.Item` / `.Group` / `.SeparatorLayout` /
+/* React attached these as `ComboboxPicker.Input` / `.Content` / `.Item` / `.Group` / `.Separator` /
    `.Empty` via `Object.assign`. An SFC's generated default export cannot carry statics
    cleanly, so they ship as siblings. */
 export { default as ComboboxPickerInput, type ComboboxPickerInputProps } from './ComboboxPickerInput.vue';

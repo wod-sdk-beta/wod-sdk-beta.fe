@@ -4,7 +4,6 @@ import {
   FieldsetLayout,
   InputAddonLayout,
   InputGroup,
-  SeparatorLayout,
   SwipeActionsLayout,
   TiltLayout,
   AppShell,
@@ -153,8 +152,6 @@ export const layoutExamples: readonly SmokeCase[] = [
   smokeCase('InputAddonLayout', InputAddonLayout, {}, { slot: true }),
 
   smokeCase('InputGroup', InputGroup, {}, { slot: true }),
-
-  smokeCase('SeparatorLayout', SeparatorLayout, {}),
 
   smokeCase('SwipeActionsLayout', SwipeActionsLayout, {}, { slot: true }),
 

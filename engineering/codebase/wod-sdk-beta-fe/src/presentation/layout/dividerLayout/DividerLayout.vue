@@ -10,6 +10,9 @@ export interface PlainDividerProps {
   readonly orientation: Orientation;
 
   readonly label?: never;
+
+  /** The decorative mode — `role="none"`, unannounced. Default `false`: the rule is a `separator`. */
+  readonly isDecorative?: boolean;
 }
 
 /** A labelled rule — the classic "or" separator; always horizontal, so `orientation` does not apply. */
@@ -22,12 +25,16 @@ export interface LabelledDividerProps {
   readonly label: string | number;
 
   readonly orientation?: never;
+
+  /** The decorative mode — `role="none"`, unannounced. Default `false`: the rule is a `separator`. */
+  readonly isDecorative?: boolean;
 }
 
 /**
  * A thin rule that separates content, using the semantic `border` token. Either a plain rule — pass the
  * required `orientation` (`<DividerLayout :orientation="Orientation.Vertical" />`) — or a labelled horizontal rule —
- * pass `label` (`<DividerLayout label="or" />`), which sits on the surface background.
+ * pass `label` (`<DividerLayout label="or" />`), which sits on the surface background. `isDecorative` drops the
+ * `separator` role (`role="none"`) for a rule that only adds visual rhythm.
  */
 export type DividerLayoutProps = PlainDividerProps | LabelledDividerProps;
 </script>
@@ -49,6 +56,7 @@ const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const isLabelled = computed(() => props.label != null);
+const role = computed(() => (props.isDecorative ? 'none' : 'separator'));
 
 const labelledClasses = computed(() => cn('flex w-full items-center gap-3', attrs.class as string | undefined));
 
@@ -66,7 +74,14 @@ defineExpose({ el });
 </script>
 
 <template>
-  <div v-if="isLabelled" ref="el" role="separator" aria-orientation="horizontal" v-bind="rest" :class="labelledClasses">
+  <div
+    v-if="isLabelled"
+    ref="el"
+    :role="role"
+    :aria-orientation="props.isDecorative ? undefined : 'horizontal'"
+    v-bind="rest"
+    :class="labelledClasses"
+  >
     <span class="h-px flex-1 bg-border" />
     <span class="text-sm text-muted-foreground"
       ><slot name="label">{{ props.label }}</slot></span
@@ -74,5 +89,12 @@ defineExpose({ el });
     <span class="h-px flex-1 bg-border" />
   </div>
 
-  <div v-else ref="el" role="separator" :aria-orientation="props.orientation" v-bind="rest" :class="plainClasses" />
+  <div
+    v-else
+    ref="el"
+    :role="role"
+    :aria-orientation="props.isDecorative ? undefined : props.orientation"
+    v-bind="rest"
+    :class="plainClasses"
+  />
 </template>

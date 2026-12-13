@@ -14,6 +14,7 @@ Public import: `import { AppShellSidebar } from '@wod-sdk-beta/fe/presentation/l
   `--glass-fill`, else the card at 75%), `--blur` and `--blur-saturate` — opaque where blur is unsupported or
   reduced transparency is requested, with its end border in `--glass-edge`; `transparent` paints none. Below the
   breakpoint, a `glass` sidebar's drawer takes the `glass-menu` surface.
+- The rail is an `aside` (below the breakpoint, a drawer) holding a plain `div`: the navigation landmark is the `SidebarMenu` the slot carries, so the shell has one `nav`, not two nested.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

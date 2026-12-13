@@ -99,3 +99,64 @@ describe('PinInput isReadOnly and isRequired', () => {
     expect(cells(inherited).every((cell) => cell.readOnly)).toBe(true);
   });
 });
+
+/** Fires a `paste` carrying `text` on a cell; answers whether the component took the event over. */
+function paste(cell: HTMLInputElement, text: string): boolean {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
+  cell.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+const values = (wrapper: VueWrapper): string[] => cells(wrapper).map((cell) => cell.value);
+
+describe('a pasted code', () => {
+  it('a pasted code longer than the cell count fills every cell and drops the rest', async () => {
+    const wrapper = mountPin();
+    expect(paste(cells(wrapper)[0]!, '1234567890')).toBe(true);
+    await wrapper.vm.$nextTick();
+    expect(values(wrapper)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['123456']);
+    expect(wrapper.emitted('complete')?.at(-1)).toEqual(['123456']);
+  });
+
+  it('a pasted or autofilled code with spaces and dashes fills every cell', async () => {
+    const pasted = mountPin();
+    expect(paste(cells(pasted)[0]!, '12 34-56')).toBe(true);
+    await pasted.vm.$nextTick();
+    expect(values(pasted)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(pasted.emitted('complete')?.at(-1)).toEqual(['123456']);
+
+    const filled = mountPin();
+    await insert(cells(filled)[0]!, '12 34-56');
+    await filled.vm.$nextTick();
+    expect(values(filled)).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(filled.emitted('complete')?.at(-1)).toEqual(['123456']);
+  });
+
+  it('a code with no allowed character leaves the cells unchanged and the paste is not prevented', async () => {
+    const wrapper = mountPin({ modelValue: '12' });
+    expect(values(wrapper)).toEqual(['1', '2', '', '', '', '']);
+    expect(paste(cells(wrapper)[0]!, 'abc-def')).toBe(false);
+    await insert(cells(wrapper)[2]!, 'abcdef');
+    await wrapper.vm.$nextTick();
+    expect(values(wrapper)).toEqual(['1', '2', '', '', '', '']);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    expect(wrapper.emitted('complete')).toBeUndefined();
+  });
+});
+
+describe('a code inserted into a cell that takes no input', () => {
+  it.each([
+    ['disabled', { isDisabled: true }],
+    ['read-only', { isReadOnly: true }],
+  ])('a code inserted into a %s cell is put back', async (_name, flag) => {
+    const wrapper = mountPin({ modelValue: '12', ...flag });
+    const first = cells(wrapper)[0]!;
+    await insert(first, '123456');
+    await wrapper.vm.$nextTick();
+    expect(first.value).toBe('1');
+    expect(values(wrapper)).toEqual(['1', '2', '', '', '', '']);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+});

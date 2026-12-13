@@ -8,9 +8,9 @@ export const AppShellContentGutter = {
   None: 'none',
   /** Refers to a 1rem gutter. */
   Sm: 'sm',
-  /** Refers to the default 1.5rem gutter. */
+  /** Refers to a 1.5rem gutter. */
   Md: 'md',
-  /** Refers to a gutter equal on all four sides that widens with the viewport: 12px, 24px from sm, 32px from xl. */
+  /** Refers to the default gutter, equal on all four sides: 12px, 24px from sm, 32px from xl. */
   Lg: 'lg',
 } as const;
 
@@ -34,7 +34,7 @@ const MaxWidthClass: Record<ContainerLayoutSize, string> = {
 
 /** Represents the prop surface of `AppShellContent`. */
 export interface AppShellContentProps {
-  /** The padding around the content. Default `md`. */
+  /** The padding around the content. Default `lg`. */
   readonly gutter?: AppShellContentGutter;
 
   /**
@@ -55,7 +55,7 @@ defineOptions({ name: 'AppShellContent', inheritAttrs: false });
 /** The scrolling content — React's `children`. */
 defineSlots<{ default?(): unknown }>();
 
-const props = withDefaults(defineProps<AppShellContentProps>(), { gutter: 'md', maxWidth: undefined });
+const props = withDefaults(defineProps<AppShellContentProps>(), { gutter: 'lg', maxWidth: undefined });
 
 const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');

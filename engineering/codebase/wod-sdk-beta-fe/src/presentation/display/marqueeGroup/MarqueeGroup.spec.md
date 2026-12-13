@@ -11,6 +11,7 @@ Public import: `import { MarqueeGroup } from '@wod-sdk-beta/fe/presentation/disp
 - The built-in button pauses animation persistently until resumed; leaving hover does not clear the user choice.
 - The second rendered copy is aria-hidden and inert; it cannot duplicate keyboard targets.
 - Reduced motion removes scrolling and hides the pause action.
+- The pause button has one name (`pauseLabel`) in both states; `aria-pressed` carries whether the animation is paused.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -20,8 +21,7 @@ Public import: `import { MarqueeGroup } from '@wod-sdk-beta/fe/presentation/disp
 | `direction` | `MarqueeGroupDirection` | no | `'left'` | The scroll direction. Default `left`. |
 | `speed` | `number` | no | `30` | The seconds for one full traversal of the inner content. |
 | `canPauseOnHover` | `boolean` | no | `true` | The pause-while-hovered behaviour. Default `true`. |
-| `pauseLabel` | `string` | no | `'Pause animation'` | The localized pause action label. |
-| `resumeLabel` | `string` | no | `'Resume animation'` | The localized resume action label. |
+| `pauseLabel` | `string` | no | `'Pause animation'` | The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. |
 | `gap` | `number` | no | `48` | The px gap between repeated items. Default `48`. |
 
 ## Emits

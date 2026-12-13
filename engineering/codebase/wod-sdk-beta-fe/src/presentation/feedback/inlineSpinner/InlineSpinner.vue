@@ -19,7 +19,8 @@ const locale = useLocale();
  * Renders a spinner beside a label on one line, for buttons, list rows, and mid-flow waits.
  *
  * React's `children` (default `"Loading…"`) becomes the default slot with the
- * same fallback content.
+ * same fallback content. The span is the one `role="status"` region (a caller `role`
+ * wins) and its text is the announcement; the spinner inside is decorative.
  */
 defineOptions({ name: 'InlineSpinner', inheritAttrs: false });
 
@@ -47,8 +48,8 @@ defineExpose({ el });
 </script>
 
 <template>
-  <span ref="el" v-bind="rest" :class="classes">
-    <Spinner :size="props.size" :tone="props.tone" />
+  <span ref="el" role="status" v-bind="rest" :class="classes">
+    <Spinner :size="props.size" :tone="props.tone" is-decorative />
     <slot>{{ locale.t('InlineSpinner.loading', undefined, 'Loading…') }}</slot>
   </span>
 </template>

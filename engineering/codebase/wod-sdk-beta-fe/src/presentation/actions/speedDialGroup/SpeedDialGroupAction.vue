@@ -26,6 +26,7 @@ export interface SpeedDialGroupActionProps extends /* @vue-ignore */ SpeedDialGr
 import { computed, defineComponent, useAttrs, useSlots, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
 import { ButtonType } from '../../../foundation/dom';
+import { Direction, useDirection } from '../../../foundation/primitives';
 import { cn, Side } from '../../../foundation/styles';
 import { SpeedDialGroupDirection, useSpeedDialContext } from './SpeedDialGroupContext';
 
@@ -62,19 +63,33 @@ const attrs = useAttrs();
 const slots = useSlots();
 const context = useSpeedDialContext();
 
-const DirectionLabelSide: Record<SpeedDialGroupDirection, Side> = {
-  [SpeedDialGroupDirection.Up]: Side.Right,
-  [SpeedDialGroupDirection.Down]: Side.Right,
-  [SpeedDialGroupDirection.Start]: Side.Right,
-  [SpeedDialGroupDirection.End]: Side.Left,
+/* The pill sits on an inline side of its button: the end side while the dial fans up, down or toward the start, the
+   start side when it fans toward the end. The flex row mirrors that placement in RTL by itself, so the DOM keeps
+   "before" and "after" and only the published `data-side` is resolved to a physical side. */
+const LabelEdge = { Start: 'start', End: 'end' } as const;
+type LabelEdge = (typeof LabelEdge)[keyof typeof LabelEdge];
+
+const DirectionLabelEdge: Record<SpeedDialGroupDirection, LabelEdge> = {
+  [SpeedDialGroupDirection.Up]: LabelEdge.End,
+  [SpeedDialGroupDirection.Down]: LabelEdge.End,
+  [SpeedDialGroupDirection.Start]: LabelEdge.End,
+  [SpeedDialGroupDirection.End]: LabelEdge.Start,
 };
+
+const direction = useDirection();
 
 /* Stable render-only wrappers for the node-valued props, so each can render as the fallback of its
    named-slot twin. */
 const IconProp = defineComponent({ render: () => props.icon });
 const TooltipProp = defineComponent({ render: () => props.tooltip });
 
-const labelSide = computed(() => DirectionLabelSide[context.direction]);
+const labelEdge = computed(() => DirectionLabelEdge[context.direction]);
+
+/** The physical side the pill lands on: the inline start is the left in LTR and the right in RTL. */
+const labelSide = computed<Side>(() => {
+  const isStart = labelEdge.value === LabelEdge.Start;
+  return isStart === (direction.value === Direction.Ltr) ? Side.Left : Side.Right;
+});
 const hasTooltip = computed(() => props.tooltip !== undefined || slots.tooltip !== undefined);
 
 const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
@@ -129,7 +144,7 @@ defineExpose({ el: root });
     "
   >
     <span
-      v-if="hasTooltip && labelSide === Side.Left"
+      v-if="hasTooltip && labelEdge === LabelEdge.Start"
       class="rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow"
     >
       <slot name="tooltip"><TooltipProp v-if="tooltip !== undefined" /></slot>
@@ -152,7 +167,7 @@ defineExpose({ el: root });
       </slot>
     </button>
     <span
-      v-if="hasTooltip && labelSide === Side.Right"
+      v-if="hasTooltip && labelEdge === LabelEdge.End"
       class="rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow"
     >
       <slot name="tooltip"><TooltipProp v-if="tooltip !== undefined" /></slot>

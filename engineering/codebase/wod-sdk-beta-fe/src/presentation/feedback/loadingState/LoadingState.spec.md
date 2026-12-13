@@ -8,6 +8,7 @@ Public import: `import { LoadingState } from '@wod-sdk-beta/fe/presentation/feed
 
 ## Contract
 
+- The root is the one `role="status"` region (a caller `role` wins); its spinner is decorative and the title is the announcement, so "Loading" is said once. A blanked title leaves one hidden `Loading` (`LoadingState.loading`).
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

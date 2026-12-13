@@ -45,6 +45,9 @@ const locale = useLocale();
  * clones whatever single element it is given, so the two branches collapse into
  * one `<div>` whose position/elevation classes switch on `isInline` — same DOM,
  * one component fewer.
+ *
+ * The `role="status"` scrim is the one live region: its spinner is decorative and the
+ * caption is the announcement; a blanked caption leaves one hidden `Loading`.
  */
 defineOptions({ name: 'LoadingOverlay', inheritAttrs: false });
 
@@ -66,7 +69,7 @@ const el = useTemplateRef<HTMLDivElement>('el');
 
 const hasLabel = computed(() => Boolean(props.label) || Boolean(slots.label));
 
-/** Falls back to `"Loading"` when the caller blanks the caption. */
+/** The hidden text of a region whose caption the caller blanked: `"Loading"`. */
 const spinnerLabel = computed(() => props.label || locale.t('LoadingOverlay.loading', undefined, 'Loading'));
 
 /*
@@ -106,18 +109,20 @@ defineExpose({ el });
          Enter cannot trigger — the controls under it. Focus returns where it was when the scrim lifts. -->
     <FocusScope v-if="!props.isInline" as-child is-trapped can-loop>
       <div ref="el" role="status" tabindex="-1" v-bind="rest" :class="classes">
-        <Spinner :size="props.spinnerSize" :tone="props.spinnerTone" :label="spinnerLabel" />
+        <Spinner :size="props.spinnerSize" :tone="props.spinnerTone" is-decorative />
         <div v-if="hasLabel" class="text-sm text-foreground">
           <slot name="label">{{ props.label }}</slot>
         </div>
+        <span v-else class="sr-only">{{ spinnerLabel }}</span>
         <slot />
       </div>
     </FocusScope>
     <div v-else ref="el" role="status" v-bind="rest" :class="classes">
-      <Spinner :size="props.spinnerSize" :tone="props.spinnerTone" :label="spinnerLabel" />
+      <Spinner :size="props.spinnerSize" :tone="props.spinnerTone" is-decorative />
       <div v-if="hasLabel" class="text-sm text-foreground">
         <slot name="label">{{ props.label }}</slot>
       </div>
+      <span v-else class="sr-only">{{ spinnerLabel }}</span>
       <slot />
     </div>
   </Presence>

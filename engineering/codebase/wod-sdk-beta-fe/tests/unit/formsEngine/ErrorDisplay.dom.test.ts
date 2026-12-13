@@ -132,6 +132,16 @@ for (const [name, engine] of [
       expect(view.form.state.isValid).toBe(false);
       for (const field of fields) expect(view.shown(field)).toBe('');
     });
+
+    it('validateOnMount flips no field touched or dirty', async () => {
+      const view = mountForm(engine, { validateOnMount: true, validateOn: 'blur' });
+      await settle();
+      expect(view.form.state.isValid).toBe(false);
+      for (const field of fields) {
+        expect(view.api[field].isTouched).toBe(false);
+        expect(view.api[field].isDirty).toBe(false);
+      }
+    });
   });
 }
 

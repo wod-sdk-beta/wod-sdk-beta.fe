@@ -2,11 +2,11 @@
 //
 // THE LIFETIME RULE THIS ENFORCES: a channel holds a real `BroadcastChannel` (or a window listener), so a
 // component that opens one and forgets it leaks a handle that keeps receiving after the tree is gone. Binding
-// the channel to `onMounted` / `onScopeDispose` makes the disposal automatic.
+// the channel to `onClientReady` / `onScopeDispose` makes the disposal automatic.
 //
-// OPENED FROM `onMounted`, NEVER FROM AN IMMEDIATE WATCHER. `createSyncChannel` reaches for `BroadcastChannel`
+// OPENED FROM `onClientReady`, NEVER FROM AN IMMEDIATE WATCHER. `createSyncChannel` reaches for `BroadcastChannel`
 // and, on the fallback path, `window`; an immediate watcher also runs during a server render, where neither
-// exists. The channel is a client-only object, so `onMounted` is exactly the right seam.
+// exists. The channel is a client-only object, so `onClientReady` is exactly the right seam.
 //
 // `onMessage` IS CALLED THROUGH THE CLOSURE, not captured into the subscription. A component's `setup` runs
 // once, so the original's callback-in-a-ref indirection is unnecessary here — but the indirection is preserved
@@ -17,8 +17,9 @@
 // configuration, not state; a consumer that genuinely needs to swap transports at runtime should remount with a
 // `key`. This mirrors how `usePersistentState` pins its broker.
 
-import { onMounted, onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue';
+import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { createSyncChannel } from '../CreateSyncChannel';
 import type { SyncChannel, SyncChannelOptions, SyncListener } from '../SyncChannel';
 
@@ -62,7 +63,7 @@ export function useSyncChannel<TMessage>(
     });
   }
 
-  onMounted(open);
+  onClientReady(open);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `BroadcastChannel` is absent.
   watch(() => toValue(name), open);
   onScopeDispose(teardown);

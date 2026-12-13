@@ -5,5 +5,7 @@
 - Poller state-observer errors cannot stop scheduling; work itself remains sequential.
 - Native transport and wrapper reconnect ownership remain distinct; an active browser reconnect is not duplicated.
 - Explicit close or stop cancels pending scheduling and releases native listeners.
+- `usePolling`, `useSocket` and `useEventStream` start through `onClientReady`: on mount inside a component, at once
+  inside an `effectScope` or a Pinia setup store, never on the server. Disposing the scope releases them.
 
 Regression coverage: [runtime units](../../../tests/unit/foundation/browser/RuntimeLifetimes.test.ts).

@@ -1,5 +1,4 @@
 import {
-  onMounted,
   onScopeDispose,
   shallowRef,
   toValue,
@@ -10,6 +9,7 @@ import {
   type ShallowRef,
 } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { PollerState, createPoller, type PollFn, type Poller, type PollerOptions } from '../CreatePoller';
 
 /** The live view a scope gets over its poll loop. */
@@ -67,7 +67,7 @@ export function usePolling(fn: MaybeRef<PollFn>, options: MaybeRefOrGetter<Polle
     state.value = next.state;
   }
 
-  onMounted(build);
+  onClientReady(build);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `document` and `window` are absent.
   watch(
     () => toValue(options).intervalMs,

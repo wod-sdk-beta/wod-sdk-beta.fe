@@ -1,5 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { subscribeToPermissionChange, type PermissionQueryName, type PermissionQueryState } from '../Permissions';
 
 /**
@@ -35,7 +36,7 @@ export function usePermissionState(
     });
   }
 
-  onMounted(start);
+  onClientReady(start);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` is absent.
   watch(() => toValue(name), start);
   onScopeDispose(stop);

@@ -1,4 +1,6 @@
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+
+import { onClientReady } from '../../dom';
 
 /** Subscribes to one media query and reports its initial browser value. */
 export function subscribeMediaQuery(query: string, onChange: (matches: boolean) => void): () => void {
@@ -47,7 +49,7 @@ export function useMediaQuery(
       matches.value = value;
     });
   }
-  onMounted(() => {
+  onClientReady(() => {
     mounted = true;
     subscribe();
   });

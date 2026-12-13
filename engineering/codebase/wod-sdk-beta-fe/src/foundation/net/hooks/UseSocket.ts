@@ -3,10 +3,10 @@
 // THE LIFETIME RULE THIS ENFORCES: a `WebSocket` abandoned by its component stays connected, keeps its
 // heartbeat interval running, and keeps reconnecting on backoff — forever, since nothing else holds a
 // reference with which to close it. In an SPA that is one leaked socket per visit to the page, and the server
-// sees the connection count climb with no matching users. Binding the client to `onMounted` /
+// sees the connection count climb with no matching users. Binding the client to `onClientReady` /
 // `onScopeDispose` makes the teardown automatic.
 //
-// OPENED FROM `onMounted`, NEVER FROM AN IMMEDIATE WATCHER. `createSocketClient` resolves `WebSocket` inside
+// OPENED FROM `onClientReady`, NEVER FROM AN IMMEDIATE WATCHER. `createSocketClient` resolves `WebSocket` inside
 // the call, and an immediate watcher also runs during a server render, where that global does not exist.
 //
 // THE RETURNED `send` IS ALWAYS SAFE TO CALL. It reads the current client from the closure, so it never goes
@@ -17,8 +17,9 @@
 // HANDLERS ARE READ THROUGH `toValue` AT CALL TIME, options are read once, and a `null` URL means "not yet" —
 // same three rules as `useEventStream`, for the same reasons.
 
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { ConnectionState } from '../ConnectionState';
 import { createSocketClient, type SocketClient, type SocketClientOptions } from '../CreateSocketClient';
 
@@ -99,7 +100,7 @@ export function useSocket<TIn = unknown, TOut = unknown>(
     readyState.value = next.readyState;
   }
 
-  onMounted(open);
+  onClientReady(open);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `WebSocket` is absent.
   watch(() => toValue(url), open);
   onScopeDispose(teardown);

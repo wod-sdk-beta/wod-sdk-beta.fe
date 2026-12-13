@@ -2,10 +2,8 @@
 
 import {
   computed,
-  getCurrentInstance,
   getCurrentScope,
   nextTick,
-  onMounted,
   onScopeDispose,
   shallowRef,
   toValue,
@@ -16,7 +14,7 @@ import {
   type Ref,
 } from 'vue';
 import { useOnlineStatus, useReducedMotion } from '../device';
-import { resolveElement } from '../dom';
+import { onClientReady, resolveElement } from '../dom';
 import type { ApiFailure } from '../http';
 import {
   LoadMoreState,
@@ -610,19 +608,18 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
     void loadFirst();
   }
 
-  if (typeof document !== 'undefined') {
+  // The focus refresh listens only where a scope can release it: with none, a listener would outlive its list.
+  if (typeof document !== 'undefined' && getCurrentScope()) {
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && (options.refreshesOnFocus ?? true)) void refreshHead();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    if (getCurrentScope())
-      onScopeDispose(() => {
-        document.removeEventListener('visibilitychange', onVisibility);
-        abortAll();
-      });
-    if (getCurrentInstance()) onMounted(start);
-    else start();
+    onScopeDispose(() => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      abortAll();
+    });
   }
+  onClientReady(start);
 
   return {
     items,

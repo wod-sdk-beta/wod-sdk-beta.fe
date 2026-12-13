@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { InjectionKey } from 'vue';
+import type { StorageBroker } from '../../storage';
 
 interface ColorModeOwner {
   readonly parent: ColorModeOwner | null;
@@ -42,8 +43,15 @@ export interface ColorModeProviderProps {
   /** The mode used when nothing is persisted. `'system'` follows the OS preference. Default `'system'`. */
   readonly defaultMode?: ColorMode | 'system';
 
-  /** The `localStorage` key for persistence; pass `null` to disable. Default `'wod-color-mode'`. */
+  /** The storage key for persistence; pass `null` to disable. Default `'wod-color-mode'`. */
   readonly storageKey?: string | null;
+
+  /**
+   * The broker the mode is stored through, and the source of other tabs' changes when it has `subscribe`. Default:
+   * the browser's `localStorage` holding the bare mode string, so `colorModeScript` and earlier choices keep working.
+   * A broker you pass stores the mode as a JSON string, like any `StorageBroker`.
+   */
+  readonly broker?: StorageBroker;
 }
 </script>
 
@@ -52,6 +60,7 @@ import { inject, onMounted, onScopeDispose, provide, shallowRef, watch } from 'v
 import { useMediaQuery } from '../../device';
 import { ColorMode, ColorModeKey, ColorModeSystemValue, type ColorModeContextValue } from './ColorModeContext';
 import { ColorModeStorageKey } from './ColorModeScript';
+import { colorModeStorageBroker } from './ColorModeStorage';
 
 /**
  * Renders no element of its own — the slot passes straight through — while owning the app's light/dark mode:
@@ -78,14 +87,25 @@ const owner: ColorModeOwner = { parent: inject(ColorModeOwnerKey, null), mode: (
 provide(ColorModeOwnerKey, owner);
 const followsSystem = shallowRef(false);
 const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+let unsubscribe: (() => void) | undefined;
 
-onMounted(() => {
-  let stored: string | null = null;
-  try {
-    stored = props.storageKey ? window.localStorage.getItem(props.storageKey) : null;
-  } catch {
-    // Storage denial must not disable the in-memory theme control.
-  }
+function storageBroker(): StorageBroker {
+  return props.broker ?? colorModeStorageBroker;
+}
+
+/** The stored choice, or null when none is kept or storage is blocked: the in-memory control still works. */
+function readStored(): string | null {
+  if (!props.storageKey) return null;
+  const stored = storageBroker().read<unknown>(props.storageKey);
+  return typeof stored === 'string' ? stored : null;
+}
+
+function writeStored(value: string): void {
+  if (props.storageKey) storageBroker().write(props.storageKey, value);
+}
+
+/** Adopts a stored choice, as mount does and as another tab's write does; never writes back. */
+function adopt(stored: string | null): void {
   // A stored `system` choice follows the OS even when the default names a fixed mode.
   followsSystem.value =
     stored === ColorModeSystemValue ||
@@ -97,7 +117,14 @@ onMounted(() => {
         ? prefersDark.value
           ? ColorMode.Dark
           : ColorMode.Light
-        : mode.value;
+        : props.defaultMode === 'system'
+          ? ColorMode.Light
+          : props.defaultMode;
+}
+
+onMounted(() => {
+  adopt(readStored());
+  if (props.storageKey) unsubscribe = storageBroker().subscribe?.(props.storageKey, () => adopt(readStored()));
   root = document.documentElement;
   const state: RootColorModes = RootOwners.get(root) ?? {
     owners: [],
@@ -113,6 +140,8 @@ onMounted(() => {
 });
 
 onScopeDispose(() => {
+  unsubscribe?.();
+  unsubscribe = undefined;
   if (!root) return;
   const state = RootOwners.get(root);
   const index = state?.owners.indexOf(owner) ?? -1;
@@ -132,23 +161,15 @@ watch(mode, () => {
 function setMode(next: ColorMode): void {
   followsSystem.value = false;
   mode.value = next;
-  if (!props.storageKey || typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(props.storageKey, next);
-  } catch {
-    // Storage may be disabled or full; the chosen mode remains active.
-  }
+  // A blocked or full store is a failed write the broker swallows; the chosen mode remains active.
+  writeStored(next);
 }
 
 function followSystem(): void {
   followsSystem.value = true;
   mode.value = prefersDark.value ? ColorMode.Dark : ColorMode.Light;
-  if (!props.storageKey || typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(props.storageKey, ColorModeSystemValue);
-  } catch {
-    // Storage may be disabled or full; following the OS stays active for this session.
-  }
+  // A failed write leaves following the OS active for this session.
+  writeStored(ColorModeSystemValue);
 }
 
 // A getter, so consumers read `ctx.mode` as a plain value exactly like the

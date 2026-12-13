@@ -3,11 +3,11 @@
 // THE LIFETIME RULE THIS ENFORCES: an `EventSource` is a live HTTP connection that outlives the component
 // that opened it. Nothing about unmounting a tree closes it, so a route change away from a page holding an
 // un-closed stream leaves the connection open, the handlers subscribed, and the reconnect timer armed — and
-// navigating back opens a SECOND one. Binding the stream to `onMounted` / `onScopeDispose` makes the teardown
+// navigating back opens a SECOND one. Binding the stream to `onClientReady` / `onScopeDispose` makes the teardown
 // automatic.
 //
-// OPENED FROM `onMounted`, NEVER FROM AN IMMEDIATE WATCHER. `createEventStream` resolves `EventSource` inside
-// the call, and an immediate watcher also runs during a server render. `onMounted` is client-only by
+// OPENED FROM `onClientReady`, NEVER FROM AN IMMEDIATE WATCHER. `createEventStream` resolves `EventSource` inside
+// the call, and an immediate watcher also runs during a server render. `onClientReady` is client-only by
 // construction, so the SSR pass reports `closed` / `supported: true` and the stream opens at hydration.
 //
 // HANDLERS ARE READ THROUGH `toValue` AT CALL TIME, the Vue counterpart of the original's handlers-in-a-ref.
@@ -23,8 +23,9 @@
 // A `null` URL MEANS "NOT YET", not "broken" — the shape every real app needs while it waits for a token or a
 // route param. No stream is opened, and the state reads `closed`.
 
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { ConnectionState } from '../ConnectionState';
 import {
   createEventStream,
@@ -101,7 +102,7 @@ export function useEventStream<TEvents extends EventStreamPayloads = EventStream
     readyState.value = next.readyState;
   }
 
-  onMounted(open);
+  onClientReady(open);
   // Non-immediate on purpose: an immediate watcher runs on the server, where `EventSource` is absent.
   watch(() => toValue(url), open);
   onScopeDispose(teardown);

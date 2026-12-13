@@ -2,6 +2,7 @@
 
 export { composeEventHandlers } from './ComposeEventHandlers';
 export { dataAttr } from './DataAttr';
+export { onClientReady } from './OnClientReady';
 export type { ElementType, PolymorphicProps, PolymorphicPropsWithoutRef, PolymorphicRef } from './Polymorphic';
 export { PressExtensions, type PressEvent } from './PressExtensions';
 export { HtmlElement, ButtonType } from './enums/HtmlValues';

@@ -8,14 +8,15 @@
 // `isLeader` STARTS FALSE, ALWAYS. There is no election on the server, and no synchronous answer on the client
 // either — a fresh participant is a candidate until its claim window closes. So the first paint is always a
 // follower, and leadership arrives later. That makes the composable SSR-safe by construction (server and client
-// agree on the first paint), and it is why the election is joined in `onMounted` rather than at setup:
+// agree on the first paint), and it is why the election is joined in `onClientReady` rather than at setup:
 // `createLeaderElection` opens a channel, which reaches for `BroadcastChannel` and `window`.
 //
 // Leader-only work therefore belongs in a `watch` on `isLeader`, never in a render branch that assumes the
 // answer is settled.
 
-import { onMounted, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
+import { onClientReady } from '../../dom';
 import type { Guid } from '../../identifiers';
 
 import { createLeaderElection, type LeaderElection, type LeaderElectionOptions } from '../LeaderElection';
@@ -86,7 +87,7 @@ export function useLeaderElection(
     });
   }
 
-  onMounted(join);
+  onClientReady(join);
   // Non-immediate on purpose: an immediate watcher runs on the server, where the channel's globals are absent.
   watch(() => toValue(name), join);
   onScopeDispose(teardown);

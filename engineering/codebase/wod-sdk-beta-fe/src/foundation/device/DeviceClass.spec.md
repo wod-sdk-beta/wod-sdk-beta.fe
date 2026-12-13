@@ -65,6 +65,10 @@ server and in the first client render, then the browser's answer from mount on. 
 rule; its `initialValue` option sets the server answer when `false` is the wrong guess. The attribute is absent until mount, so write attribute
 selectors as overrides of an unattributed base layout.
 
+The device hooks (`useMediaQuery`, `useBreakpoint`, `useOnlineStatus`, `usePermissionState`, `useDeviceClass`) read the
+browser through `onClientReady`: on mount inside a component, at once inside an `effectScope` or a Pinia setup store, so
+a store that owns a media query reports it. They never run on the server.
+
 ## Class-keyed CSS
 
 `src/index.css`, the stylesheet an app imports, ships three Tailwind variants over that attribute:

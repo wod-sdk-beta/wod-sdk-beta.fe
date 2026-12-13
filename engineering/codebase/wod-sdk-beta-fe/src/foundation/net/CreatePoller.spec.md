@@ -51,7 +51,8 @@ gap. `maxRetries` of the policy is not used: a poller does not give up on failur
 finishes and the next gap uses it; a paused or stopped poller stays so. A negative or non-finite `ms` is ignored.
 `usePolling(fn, options)` calls it when `options.intervalMs` changes instead of rebuilding the poller, so a manual
 `pause()` or `stop()` survives the change. `fn` is read fresh on each tick, so a ref whose target changes needs no
-rebuild; every other option is read once when the loop is built on mount.
+rebuild; every other option is read once when the loop is built: on mount inside a component, at once in an
+`effectScope` or a Pinia setup store (`onClientReady`), never on the server.
 
 ## Verification
 

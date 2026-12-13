@@ -16,9 +16,9 @@
 // would evaluate during a server render, and the lazy getter is the same shape `useEventListener` uses for its
 // own default.
 
-import { onMounted, shallowRef, type ShallowRef } from 'vue';
+import { shallowRef, type ShallowRef } from 'vue';
 
-import { useEventListener } from '../../dom';
+import { onClientReady, useEventListener } from '../../dom';
 
 /** Resolved lazily so importing this module in an SSR pass never touches `window`. */
 const globalTarget = (): Window | null => (typeof window === 'undefined' ? null : window);
@@ -53,7 +53,7 @@ export function useOnlineStatus(): Readonly<ShallowRef<boolean>> {
 
   // Re-read once on mount. Two gaps the events alone can never close: the seed was unconditional, and the link
   // can flip between setup and the listeners attaching.
-  onMounted(() => {
+  onClientReady(() => {
     online.value = readOnlineStatus();
   });
 

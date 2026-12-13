@@ -18,7 +18,10 @@ The controls are `LoadMoreButton` and `NewItemsButton` from `@wod-sdk-beta/fe/pr
   scroll) → `end`; a failed first page is `unavailable`. `next: null` on any page ends the collection; an empty first
   page ends it with `region.isEmpty`.
 - First load: `firstPageSize` stand-ins (default `pageSizes.minimum`) until the page lands. The first read runs after
-  mount on the client only; a server render holds `firstLoad`, reads no DOM and sends no request.
+  mount on the client only (at once when called outside a component); a server render holds `firstLoad`, reads no DOM
+  and sends no request.
+- The `visibilitychange` head refresh listens only where a scope can release it: called with no current scope (a
+  plain module, a bare call), the list loads but never refreshes on focus, and no listener outlives it.
 - `showMore()` reads `pageSizes.minimum`, appends, turns `automatic` and focuses the first new item (its
   `focusTarget`, else its first focusable descendant, else the item with `tabindex="-1"`, `preventScroll`).
 - Once `Show more` was pressed in the view, a query change stays `automatic` until the view unmounts; a view where it
@@ -92,6 +95,8 @@ an empty page, at `total` or at a short page without `total`; `shift` moves by t
 - [UseLoadMore.dom.test.ts](../../../tests/unit/foundation/virtualization/UseLoadMore.dom.test.ts) (happy-dom): the
   states, gate, focus, de-duplication, failure episodes, cancellation, query change mid-flight, head refresh, offset
   shift, snapshot, unmount, offline hold, `visibilitychange` and the list's tail stand-ins.
+- [OnClientReady.dom.test.ts](../../../tests/unit/foundation/dom/OnClientReady.dom.test.ts): no `visibilitychange`
+  listener without a scope; one, released with the scope, inside one.
 - [UseLoadMore.ssr.test.ts](../../../tests/unit/foundation/virtualization/UseLoadMore.ssr.test.ts): `firstLoad`, no
   DOM read, no request.
 - [UseLoadMore.browser.test.ts](../../../tests/unit/foundation/virtualization/UseLoadMore.browser.test.ts) (chromium,

@@ -164,7 +164,7 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Fix `SliderInput` lacking `step` and emitting strings | fix | PbnStudio |
 | Verify `Button` types `onClick` and fires `@press` | fix | Arcade, Hijinx on `0.0.7`; `onClick` typing landed in `0.0.8` |
 | Replace `lucide-vue-next` | engineering | Haven; the package depends on it too |
-| Ability to follow the system colour scheme | feature | ListingShelf, Hijinx (theme-mode helper) |
+| Ability to follow the system colour scheme | done | ListingShelf, Hijinx (theme-mode helper): `ColorModeProvider` follows the OS with `defaultMode="system"` and `followSystem()`, and a stored `system` survives reloads; closed in F5 P7, which also moved its storage onto the broker and made it follow other tabs |
 | Ability to set page titles and map routes to typed props | feature | ListingShelf |
 | Ability to update the query cache by key prefix | feature | ListingShelf |
 | Ability to show a word-level diff | feature | ListingShelf |

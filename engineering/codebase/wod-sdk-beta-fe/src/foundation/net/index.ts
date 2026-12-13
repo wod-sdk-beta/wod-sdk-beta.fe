@@ -27,7 +27,7 @@
 //
 // SSR-SAFE BY CONSTRUCTION. No `EventSource`, `WebSocket`, `document`, or `window` is touched at module
 // scope; each is resolved inside the call that needs it. The three bindings go further and open nothing until
-// `onMounted`, so an immediate watcher can never reach a platform global during a server render. Where the
+// `onClientReady`, so an immediate watcher can never reach a platform global during a server render. Where the
 // API is absent the answer is defined and inert — `supported: false`, state `closed`, disposers that no-op —
 // never a throw an SSR render cannot catch.
 

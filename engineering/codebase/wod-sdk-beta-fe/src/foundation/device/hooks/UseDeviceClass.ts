@@ -20,7 +20,6 @@
 import {
   computed,
   inject,
-  onMounted,
   onScopeDispose,
   provide,
   shallowRef,
@@ -31,6 +30,7 @@ import {
   type MaybeRefOrGetter,
 } from 'vue';
 
+import { onClientReady } from '../../dom';
 import { useBreakpointUp } from './UseBreakpointRange';
 import { useMediaQuery } from './UseMediaQuery';
 import { usePointerType } from './UsePointer';
@@ -85,7 +85,7 @@ function createDeviceClass(options: DeviceClassOptions): DeviceClassState {
 
   // The server has no media features, and the first client render must match it: hold the wide base until mounted.
   const mounted = shallowRef(false);
-  onMounted(() => {
+  onClientReady(() => {
     mounted.value = true;
   });
 
@@ -159,7 +159,7 @@ export function provideDeviceTargets(
   provide(DeviceClassKey, state);
 
   let release: (() => void) | undefined;
-  onMounted(() => {
+  onClientReady(() => {
     const root = document.documentElement;
     const previous = root.getAttribute(DeviceClassAttribute);
     const stop = watch(state.effective, (value) => root.setAttribute(DeviceClassAttribute, value), { immediate: true });

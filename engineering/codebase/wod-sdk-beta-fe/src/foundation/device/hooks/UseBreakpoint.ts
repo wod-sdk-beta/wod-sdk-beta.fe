@@ -1,13 +1,6 @@
-import {
-  computed,
-  onMounted,
-  onScopeDispose,
-  shallowRef,
-  toValue,
-  watch,
-  type ComputedRef,
-  type MaybeRefOrGetter,
-} from 'vue';
+import { computed, onScopeDispose, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
+
+import { onClientReady } from '../../dom';
 import { subscribeMediaQuery } from './UseMediaQuery';
 import { resolveBreakpoint, toBreakpointQueries, type BreakpointScale } from '../Breakpoints';
 
@@ -36,7 +29,7 @@ export function useBreakpoint<TScale extends BreakpointScale>(
       for (const unsubscribe of disposers) unsubscribe();
     };
   }
-  onMounted(() => {
+  onClientReady(() => {
     mounted = true;
     subscribe();
   });

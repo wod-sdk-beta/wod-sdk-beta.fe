@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { deepEqual, omitKeys } from '@src/foundation/collections';
 import { createCommandRegistry } from '@src/foundation/commands';
@@ -71,4 +74,31 @@ it('pretty prints exact JSON without altering numeric tokens or reserved keys', 
     value: '{\n  "__proto__": 9007199254740993.125,\n  "nested": [\n    true\n  ]\n}',
   });
   if (result.ok) expect(LosslessJson.parse(result.value).ok).toBe(true);
+});
+
+const SourceRoot = fileURLToPath(new URL('../../../src/', import.meta.url));
+const RelativeImport = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]*)['"]/gu;
+
+/** Every source file reachable from `entry` through relative imports, type-only ones included. */
+function reachableFrom(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const queue = [entry];
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(RelativeImport)) {
+      const base = resolve(dirname(file), specifier!);
+      const target = [`${base}.ts`, resolve(base, 'index.ts'), base].find(
+        (path) => path.endsWith('.ts') && existsSync(path),
+      );
+      if (target) queue.push(target);
+    }
+  }
+  return seen;
+}
+
+it('the http error path does not reach numbers', () => {
+  const reached = [...reachableFrom(resolve(SourceRoot, 'foundation/http/FieldErrors.ts'))];
+  expect(reached.length).toBeGreaterThan(1);
+  expect(reached.filter((file) => file.includes(`${sep}foundation${sep}numbers${sep}`))).toEqual([]);
 });

@@ -102,7 +102,7 @@ describe('request lifetime and response metadata', () => {
     expect(unauthorized).not.toHaveBeenCalled();
   });
 
-  it('retries malformed diagnostic bodies and resolves credentials once for every attempt', async () => {
+  it('retries malformed diagnostic bodies and resolves credentials before every attempt', async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response('<html>upstream unavailable</html>', { status: 503 }))
@@ -115,11 +115,11 @@ describe('request lifetime and response metadata', () => {
       retry: { ...DefaultRetryPolicy, baseDelayMs: 0, maxRetries: 1 },
     });
     expect(await client.get('/retry')).toEqual(R.ok('ok'));
-    expect(token).toHaveBeenCalledOnce();
+    expect(token).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch.mock.calls.map((call) => new Headers(call[1].headers).get('authorization'))).toEqual([
       'Bearer alice',
-      'Bearer alice',
+      'Bearer bob',
     ]);
   });
 

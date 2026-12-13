@@ -43,6 +43,7 @@ Composable Result-returning validation with independent Standard Schema input an
 
 ## Messages
 
+- `RuleCodes.ts` holds the vocabulary (`ValidationCodes`, `ValidationCode`, `FieldIssue`) and the FluentValidation alias tables (`FluentValidationCodes`, `FluentValidationParameters`) and imports nothing; `Messages.ts` re-exports them and `foundation/http` reads them from `RuleCodes.ts`, so a problem-body read never loads `foundation/numbers`.
 - Code aliases, parameter aliases, catalogues and labels use own-key lookups.
 - Unknown codes remain strings and fall back to their source message.
 - ExactNumber diagnostic operands retain their original numeric token in messages.

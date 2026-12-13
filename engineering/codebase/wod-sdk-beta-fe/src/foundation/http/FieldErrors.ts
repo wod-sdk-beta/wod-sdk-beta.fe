@@ -1,4 +1,4 @@
-import { FluentValidationCodes, FluentValidationParameters, type FieldIssue } from '../validators/Messages';
+import { FluentValidationCodes, FluentValidationParameters, type FieldIssue } from '../validators/RuleCodes';
 
 import { ApiError } from './ApiError';
 import type { ApiFailure } from './ApiFailure';
@@ -7,7 +7,9 @@ import type { ApiFailure } from './ApiFailure';
  * Reads the per-field validation failures out of a thrown error's problem body.
  *
  * TWO READERS, ONE PARSE. `fieldIssues` is the wide one — it keeps each failure's rule code and
- * operands, which is what a message catalogue keys on (`foundation/validators/Messages.ts`).
+ * operands, which is what a message catalogue keys on (`foundation/validators/Messages.ts`). The code tables
+ * come from `foundation/validators/RuleCodes.ts`, which imports nothing, so reading a problem body never
+ * loads `foundation/numbers`.
  * `fieldErrors` is the narrow one, kept for the `Record<string, string[]>` shape the forms engine has
  * always exposed; it delegates and drops everything but the message.
  *

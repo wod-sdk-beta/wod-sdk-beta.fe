@@ -49,6 +49,27 @@ succeed: a `transport` or `timeout` failure, or an `http` failure whose status i
 final. Use it instead of a hand-written predicate. The client's own `retry` policy repeats only `GET`, `HEAD` and
 `OPTIONS`, and only `http` and `transport` failures.
 
+## Credentials and the base origin
+
+The bearer token (`getAuthToken`) and the antiforgery header go only to the base origin: the origin of an absolute
+`baseUrl`, else the page's (`location.origin`). The final request URL is resolved the way the browser parses it, so a
+relative path, a same-origin absolute URL and the client's own `baseUrl` keep both headers; an absolute URL on another
+origin, a protocol-relative one (`//host/x`), a backslash form (`/\host/x`) and a path that turns the base host into another
+(`baseUrl: 'https://api.example'` with `'.evil.example/x'`) are sent without them, and `getAuthToken` and the
+antiforgery `getToken` are not called for them. The request is not refused: a presigned or other server-supplied absolute
+URL is legitimate. With no absolute `baseUrl` and no page origin (a server, or an opaque `about:blank` page) only a
+relative path is trusted. `defaultHeaders`, a request's own `headers` and the fetch `credentials` option are the caller's
+and go out as given. A 401 from any origin still reaches `onUnauthorized`.
+
+## Retries
+
+`retry` repeats `GET`, `HEAD` and `OPTIONS` after an `http` or `transport` failure whose status the policy lists.
+Before each wait the client reads `Retry-After` from the failure's `headers` on a 429 or 503: whole seconds, or an HTTP
+date (a past date or `0` retries at once). That wait replaces the computed backoff and is capped by `maxDelayMs`
+(uncapped when the policy sets none, and never above the timer limit); an unreadable value, or any other status, keeps
+the computed backoff. `Retry-After` is read inside the loop and is not a field of `ApiFailure`. `getAuthToken` runs before
+every attempt, a retry and the one antiforgery-refresh repeat included, so each attempt sends the current token.
+
 ## Response modes
 
 | `response` | Result | Empty body |
@@ -85,4 +106,8 @@ if (!result.ok && ApiFailureExtensions.isTransient(result.failure)) scheduleRetr
 [RequestBodies.test.ts](../../../tests/unit/foundation/http/RequestBodies.test.ts) covers the body table, `json: null`
 and the query forms; [ApiFailureMapping.test.ts](../../../tests/unit/foundation/http/ApiFailureMapping.test.ts) covers
 the failure mapping, `isTransient`, `optionalJson` and `optionalEnvelope`;
-[RequestLifetime.test.ts](../../../tests/unit/foundation/http/RequestLifetime.test.ts) covers cancellation and scopes.
+[RequestLifetime.test.ts](../../../tests/unit/foundation/http/RequestLifetime.test.ts) covers cancellation and scopes;
+[CredentialOrigin.test.ts](../../../tests/unit/foundation/http/CredentialOrigin.test.ts) covers the base origin and the
+credential headers; [RetryAfter.test.ts](../../../tests/unit/foundation/http/RetryAfter.test.ts) covers `Retry-After`
+and the per-attempt token. `tests/unit/foundation/FoundationBoundaries.test.ts` checks that `FieldErrors.ts` reaches no
+file under `foundation/numbers`.

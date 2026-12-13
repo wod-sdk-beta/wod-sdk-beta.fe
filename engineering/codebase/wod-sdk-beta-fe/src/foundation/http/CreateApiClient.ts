@@ -44,7 +44,9 @@ export interface ApiOptionalJsonRequestInit<T> extends ApiRequestInit {
   readonly decode: ApiDecoder<T>;
 }
 export interface ApiClientOptions {
+  /** Prefixed to every path. Its origin, else the page's, is the only one the bearer and antiforgery headers reach. */
   readonly baseUrl?: string;
+  /** Read before each attempt, retries included, and only for a request on the base origin. */
   readonly getAuthToken?: () => string | null | Promise<string | null>;
   readonly credentials?: RequestCredentials;
   /** Receives a current-session 401; when it invalidates `scope`, this request resolves cancelled. */
@@ -57,7 +59,7 @@ export interface ApiClientOptions {
   readonly fetch?: typeof globalThis.fetch;
   /** Overrides request/response JSON conversion, including non-success diagnostics. Native JSON is the default. */
   readonly json?: ApiJsonCodec;
-  /** Echoes the readable antiforgery cookie on unsafe requests, refreshing a stale token once when a path is given. */
+  /** Echoes the antiforgery cookie on unsafe base-origin requests; a path refreshes a stale token once. */
   readonly antiforgery?: ApiAntiforgeryOptions;
 }
 /** Typed payloads require a decoder; an empty response must be requested explicitly. */
@@ -157,6 +159,41 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
     signal?.addEventListener('abort', finish, { once: true });
   });
 }
+/** The origin credentials may reach: the absolute `baseUrl`'s, else the page's, else `undefined` (none known). */
+function homeOrigin(baseUrl: string): string | undefined {
+  const known = (origin: string | undefined): string | undefined => (origin && origin !== 'null' ? origin : undefined);
+  try {
+    return known(new URL(baseUrl).origin);
+  } catch {
+    return known(typeof location === 'undefined' ? undefined : location.origin);
+  }
+}
+/** Stands in for the home origin when none is known, so only a relative URL resolves back onto it. */
+const RelativeBase = 'http://relative.invalid';
+/**
+ * Whether a request URL stays on the home origin, as the URL parser reads it. A relative URL does; an absolute,
+ * protocol-relative or backslash-separated one does only when its origin matches, never when no home origin is known.
+ */
+function isHomeOrigin(url: string, home: string | undefined): boolean {
+  const base = home ?? RelativeBase;
+  try {
+    return new URL(url, base).origin === new URL(base).origin;
+  } catch {
+    return false;
+  }
+}
+/** The longest delay a timer holds; a longer one fires at once. */
+const MaxTimerMs = 2 ** 31 - 1;
+/** Reads a `Retry-After` value (seconds or an HTTP date) as milliseconds from `now`; `undefined` when unreadable. */
+function retryAfterMs(value: string | undefined, now: number): number | undefined {
+  const text = value?.trim();
+  if (!text) return undefined;
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  // `Date.parse` also reads "-5" or "1.5" as a date, so only a weekday-led date with a clock time is one.
+  if (!/^[A-Za-z]{3,9},?\s.*\d{2}:\d{2}:\d{2}/.test(text)) return undefined;
+  const at = Date.parse(/(?:GMT|UTC|Z|[+-]\d{4})$/i.test(text) ? text : `${text} GMT`);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
 /** Returns expected transport/protocol failures; application decoder bugs still throw. */
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const {
@@ -193,6 +230,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     hasJsonBody: boolean,
     json: ApiJsonCodec | undefined,
     token: string | null,
+    sameOrigin: boolean,
   ): Promise<Result<ApiResponseValue<unknown>, ApiFailure>> => {
     const cancelled = interruption(init.signal);
     if (cancelled) return ResultExtensions.fail(cancelled);
@@ -202,7 +240,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     if (hasJsonBody) headers.set('Content-Type', 'application/json');
     if (defaultHeaders) new Headers(defaultHeaders).forEach((value, key) => headers.set(key, value));
     if (token != null) headers.set('Authorization', `Bearer ${token}`);
-    if (antiforgery && AntiforgeryExtensions.isUnsafe(init.method)) {
+    if (sameOrigin && antiforgery && AntiforgeryExtensions.isUnsafe(init.method)) {
       const xsrf = antiforgery.getToken
         ? antiforgery.getToken()
         : AntiforgeryExtensions.readToken(antiforgery.cookieName ?? AntiforgeryDefaults.cookieName);
@@ -314,8 +352,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     hasJsonBody: boolean,
     json: ApiJsonCodec | undefined,
     token: string | null,
+    sameOrigin: boolean,
   ): Promise<Result<ApiResponseValue<unknown>, ApiFailure>> => {
-    const result = await attemptOnce(url, init, body, hasJsonBody, json, token);
+    const result = await attemptOnce(url, init, body, hasJsonBody, json, token, sameOrigin);
     if (result.ok) return result;
     const request = { method: (init.method ?? 'GET').toUpperCase(), url: url.split(/[?#]/u)[0] ?? url };
     return ResultExtensions.fail({ ...result.failure, request });
@@ -344,19 +383,22 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         if (!encoded.ok) return ResultExtensions.fail(ApiFailureFactory.create('validation'));
         body = encoded.value;
       } else if (isJsonBody) body = JSON.stringify(init.body);
-      let token: string | null;
-      try {
-        token = getAuthToken ? await awaitRequest(getAuthToken, init.signal) : null;
-      } catch (error) {
-        const aborted = interruption(init.signal, error);
-        if (aborted) return ResultExtensions.fail(aborted);
-        throw error;
-      }
+      // Credentials go only where the request stays on the home origin; a server-supplied absolute URL is sent bare.
+      const sameOrigin = isHomeOrigin(url, homeOrigin(baseUrl));
       let retries = 0;
       let previousDelayMs = 0;
       let refreshedAntiforgery = false;
       for (;;) {
-        const result = await attempt(url, init, body, isJsonBody, json, token);
+        // Read per attempt: a retry after a long backoff must not send a token that expired meanwhile.
+        let token: string | null = null;
+        try {
+          if (sameOrigin && getAuthToken) token = await awaitRequest(getAuthToken, init.signal);
+        } catch (error) {
+          const aborted = interruption(init.signal, error);
+          if (aborted) return ResultExtensions.fail(aborted);
+          throw error;
+        }
+        const result = await attempt(url, init, body, isJsonBody, json, token, sameOrigin);
         const aborted = interruption(init.signal);
         if (aborted) return ResultExtensions.fail(aborted);
         if (result.ok) return result;
@@ -377,7 +419,15 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         const idempotent = ['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase());
         if (retry !== false && retryable && idempotent && shouldRetry(retry, retries, failure.status)) {
           const attemptNumber = retries + 1;
-          const delayMs = computeRetryDelay(retry, attemptNumber, previousDelayMs);
+          // A server's own wait (429, 503) replaces the computed backoff; the policy's cap still bounds it.
+          const advised =
+            failure.status === 429 || failure.status === 503
+              ? retryAfterMs(failure.headers['retry-after'], Date.now())
+              : undefined;
+          const delayMs =
+            advised === undefined
+              ? computeRetryDelay(retry, attemptNumber, previousDelayMs)
+              : Math.min(advised, retry.maxDelayMs ?? Infinity, MaxTimerMs);
           retry.onRetry?.({ attempt: attemptNumber, error: new ApiError(failure), status: failure.status, delayMs });
           await wait(delayMs, init.signal);
           retries = attemptNumber;

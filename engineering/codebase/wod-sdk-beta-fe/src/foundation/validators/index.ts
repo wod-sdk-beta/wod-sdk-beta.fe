@@ -75,17 +75,20 @@ export { ValidationError, assertValid } from './ValidationError';
 
 // Shared rule-code vocabulary + the message catalogue that renders it. The one voice a rule speaks in,
 // whichever side reported it — see the header of `Messages.ts` for why this is a vocabulary and not a
-// shared rule set.
+// shared rule set. The vocabulary sits in `RuleCodes.ts`, which imports nothing, so the http error path can use it
+// without reaching `foundation/numbers`.
 export {
   type FieldIssue,
   type ValidationCode,
+  ValidationCodes,
+  FluentValidationCodes,
+  FluentValidationParameters,
+} from './RuleCodes';
+export {
   type ValidationMessageContext,
   type ValidationMessageEntry,
   type ValidationMessageCatalogue,
   type ResolveValidationMessage,
-  ValidationCodes,
-  FluentValidationCodes,
-  FluentValidationParameters,
   defaultValidationMessages,
   createMessageResolver,
 } from './Messages';

@@ -50,7 +50,7 @@ const entryPoints: ReadonlyArray<readonly [string, EntryPoint]> = [
   [
     'useAppSuspenseQuery',
     (client, key, queryFn) => {
-      void host(client, () => useAppSuspenseQuery({ key, queryFn })).catch(() => undefined);
+      void host(client, () => useAppSuspenseQuery({ endpoint: { key, queryFn } })).catch(() => undefined);
     },
   ],
   [
@@ -76,7 +76,7 @@ const entryPoints: ReadonlyArray<readonly [string, EntryPoint]> = [
   [
     'useAppLazyQuery().fetch',
     (client, key, queryFn) => {
-      void host(client, () => useAppLazyQuery({ key, queryFn }))
+      void host(client, () => useAppLazyQuery({ endpoint: { key, queryFn } }))
         .fetch()
         .catch(() => undefined);
     },
@@ -139,7 +139,7 @@ describe('every query entry point is bound to the session lifetime', () => {
     cleanup.push(() => client.dispose());
     let answer = 'alice';
     const queryFn: Fetcher = async () => R.ok(answer);
-    const { data } = await host(client, () => useAppSuspenseQuery({ key: ['private'], queryFn }));
+    const { data } = await host(client, () => useAppSuspenseQuery({ endpoint: { key: ['private'], queryFn } }));
     expect(data.value).toBe('alice');
 
     answer = 'bob';

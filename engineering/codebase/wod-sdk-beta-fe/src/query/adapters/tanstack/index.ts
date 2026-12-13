@@ -8,7 +8,8 @@
 // invalidate-on-settle flow.
 //
 // API SHAPE, AND WHY. `@tanstack/vue-query` returns a REF per field and takes `MaybeRefOrGetter`
-// options, so every composable here returns refs (`data.value`, or bind it in a template) and takes
+// options, so every composable here returns refs (`data.value`, or bind it in a template). The single reads
+// take an `endpoint` (an `Endpoint`, or a ref or getter that builds one; `null` reads nothing), the list reads
 // `key` / `enabled` / `page` as ref-or-getter. It also installs as an app PLUGIN — `queryPlugin` is
 // the idiomatic mount, `<QueryProvider>` is the component form, built on the library's own injection
 // key. There is no `useSuspenseQuery` in the Vue package (Vue suspends on an async `setup()`, not on
@@ -32,7 +33,7 @@ export {
 export { queryPlugin } from './QueryPlugin';
 export { default as QueryProvider, type QueryProviderProps } from './QueryProvider.vue';
 export { toApiFailure } from './QueryOutcome';
-export { defineEndpoint, type Endpoint, type EndpointFn } from './Endpoints';
+export { defineEndpoint, type Endpoint, type EndpointFn, type EndpointSource } from './Endpoints';
 
 // Core composables
 export { useAppQuery, type UseAppQueryOptions, type UseAppQueryReturn } from './hooks/UseAppQuery';

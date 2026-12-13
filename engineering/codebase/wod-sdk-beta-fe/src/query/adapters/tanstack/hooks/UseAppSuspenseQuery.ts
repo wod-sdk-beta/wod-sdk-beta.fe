@@ -1,21 +1,20 @@
 import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
-import type { ApiFailure } from '../../../../foundation/http';
-import type { Result } from '../../../../foundation/results';
 import { toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { Endpoint } from '../Endpoints';
 
 /**
- * Defines a suspenseful query — a key, a fetcher, and an optional raw→view mapper. `TRaw` first so
- * it infers from `queryFn` (a spread def); `TData` defaults to it when `map` is absent.
+ * Defines a suspenseful query — an endpoint, and an optional raw→view mapper. `TRaw` first so it infers from the
+ * endpoint; `TData` defaults to it when `map` is absent.
  */
 export interface AppSuspenseQueryOptions<TRaw, TData = TRaw> {
-  /** The query key that identifies and caches this query. */
-  readonly key: MaybeRefOrGetter<QueryKey>;
-
-  /** Fetches the raw data; receives the abort signal the library manages. */
-  readonly queryFn: (context: { signal: AbortSignal }) => Promise<Result<TRaw, ApiFailure>>;
+  /**
+   * The read — an `Endpoint`, or a ref or getter that builds one; a getter re-reads on every dependency change. A
+   * suspended read always has an endpoint: awaiting a read that never starts would never settle.
+   */
+  readonly endpoint: MaybeRefOrGetter<Endpoint<TRaw>>;
 
   /** Maps the raw fetched shape to the view shape; identity when omitted. */
   readonly map?: (raw: TRaw) => TData;
@@ -42,7 +41,7 @@ export interface AppSuspenseQueryReturn<TData> {
  *
  * ```vue
  * <script setup lang="ts">
- * const { data } = await useAppSuspenseQuery({ key: ['user'], queryFn });
+ * const { data } = await useAppSuspenseQuery({ endpoint: userEndpoint });
  * </script>
  * ```
  *
@@ -55,8 +54,7 @@ export interface AppSuspenseQueryReturn<TData> {
  * failure — a rejected query rejects this promise and bubbles past the hook.
  */
 export async function useAppSuspenseQuery<TRaw, TData = TRaw>({
-  key,
-  queryFn,
+  endpoint,
   map,
   meta,
 }: AppSuspenseQueryOptions<TRaw, TData>): Promise<AppSuspenseQueryReturn<TData>> {
@@ -64,7 +62,8 @@ export async function useAppSuspenseQuery<TRaw, TData = TRaw>({
   const revision = useQueryRevision(client);
   const query = useQuery<TRaw, Error, TData, QueryKey>(() => {
     void revision.value; // a session change rebinds the observer to the cleared cache
-    return { queryKey: toValue(key), queryFn: scopedQueryFn(client, queryFn), select: map, meta };
+    const read = toValue(endpoint);
+    return { queryKey: read.key, queryFn: scopedQueryFn(client, read.queryFn), select: map, meta };
   });
 
   const result = await query.suspense();

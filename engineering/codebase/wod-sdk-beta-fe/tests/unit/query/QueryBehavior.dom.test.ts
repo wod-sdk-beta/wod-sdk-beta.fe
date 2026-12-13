@@ -2,7 +2,14 @@ import { ref, nextTick } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runWithQuery, createTestQueryClient } from '@src/query/adapters/tanstack/QueryTestUtils';
-import { useAppQuery, useAppPaginatedQuery, useAppLazyQuery, useOptimisticMutation, prefetchProps } from '@src/query';
+import {
+  defineEndpoint,
+  useAppQuery,
+  useAppPaginatedQuery,
+  useAppLazyQuery,
+  useOptimisticMutation,
+  prefetchProps,
+} from '@src/query';
 import { ApiFailureFactory } from '@src/foundation/http';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 import type { ApiFailure } from '@src/foundation/http';
@@ -98,8 +105,9 @@ it('keeps optimistic queues and explicit prefetch helpers isolated between clien
 it('reacts to query keys and page changes without freezing payload refs', async () => {
   const key = ref(1);
   const page = ref(0);
+  const keyed = (value: number) => defineEndpoint({ key: ['key', value], queryFn: async () => R.ok(value) });
   const { result } = harness(() => ({
-    query: useAppQuery({ key: () => ['key', key.value], queryFn: async () => R.ok(key.value) }),
+    query: useAppQuery({ endpoint: () => keyed(key.value) }),
     paged: useAppPaginatedQuery({ key: ['pages'], page, queryFn: async ({ page }) => R.ok([page]) }),
   }));
   await flushPromises();
@@ -114,7 +122,7 @@ it('reacts to query keys and page changes without freezing payload refs', async 
 });
 it('reset or disposal prevents a late lazy query from rewriting local state', async () => {
   const pending = deferred<Result<number, ApiFailure>>();
-  const host = harness(() => useAppLazyQuery({ key: ['late'], queryFn: () => pending.promise }));
+  const host = harness(() => useAppLazyQuery({ endpoint: { key: ['late'], queryFn: () => pending.promise } }));
   const requested = host.result.fetch();
   host.result.reset();
   pending.resolve(R.ok(1));

@@ -6,7 +6,15 @@ import {
   type AuthStrategyHost,
   type BffAuthApi,
 } from '@src/auth';
-import type { AppError } from '@src/foundation/results';
+import { ResultExtensions as R, type AppError } from '@src/foundation/results';
+import {
+  defineEndpoint,
+  useAppLazyQuery,
+  useAppQuery,
+  useAppSuspenseQuery,
+  type Endpoint,
+  type EndpointSource,
+} from '@src/query';
 import * as router from '@src/router';
 import {
   buildSignInLocation,
@@ -116,3 +124,36 @@ const persisted = createAppRouter([], { routePersistence: { storageKey: 'app:rou
 clearPersistedRoute('app:route');
 
 void [gated, signal, persisted];
+
+// Single reads take an endpoint: a getter builds it from plain values, `null` reads nothing; `key`, `queryFn` and
+// `enabled` are gone.
+const item = (id: number) => defineEndpoint({ key: ['item', id], queryFn: async () => R.ok({ id }) });
+const itemId = 1 as number | null;
+
+const fixed = useAppQuery({ endpoint: item(1) });
+const reactive = useAppQuery({ endpoint: () => item(2), map: (raw) => raw.id });
+const idle = useAppQuery({ endpoint: () => (itemId ? item(itemId) : null) });
+const endpointSource: EndpointSource<{ id: number }> = () => (itemId ? item(itemId) : undefined);
+const sourced = useAppQuery({ endpoint: endpointSource });
+const fixedId: number | undefined = fixed.data.value?.id;
+const mappedId: number | undefined = reactive.data.value;
+const suspended = useAppSuspenseQuery({ endpoint: () => item(3) });
+const lazy = useAppLazyQuery({ endpoint: () => item(4) });
+const known: Endpoint<{ id: number }> = item(5);
+
+// @ts-expect-error `key` and `queryFn` are one `endpoint` now
+useAppQuery({ key: ['a'], queryFn: async () => R.ok(1) });
+
+// @ts-expect-error `enabled` is gone: a getter that returns `null` reads nothing
+useAppQuery({ endpoint: item(1), enabled: false });
+
+// @ts-expect-error a suspended read always has an endpoint: `null` would never settle
+useAppSuspenseQuery({ endpoint: null });
+
+// @ts-expect-error `key` and `queryFn` are one `endpoint` on the suspense hook too
+useAppSuspenseQuery({ key: ['a'], queryFn: async () => R.ok(1) });
+
+// @ts-expect-error and on the lazy hook
+useAppLazyQuery({ key: ['a'], queryFn: async () => R.ok(1) });
+
+void [sourced, fixedId, mappedId, suspended, lazy, known, idle];

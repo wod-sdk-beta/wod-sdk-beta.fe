@@ -102,8 +102,10 @@ async function mountApp(
       auth = useAuth<Profile, string>();
       for (let index = 0; index < Parallel; index += 1) {
         useAppQuery({
-          key: ['servers', index],
-          queryFn: ({ signal }) => http.get(`/api/servers/${index}`, { signal, decode: decodeProfile }),
+          endpoint: {
+            key: ['servers', index],
+            queryFn: ({ signal }) => http.get(`/api/servers/${index}`, { signal, decode: decodeProfile }),
+          },
         });
       }
       const mutation = useAppMutation({

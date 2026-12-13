@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runWithQuery, createTestQueryClient } from '@src/query/adapters/tanstack/QueryTestUtils';
-import { useAppQuery } from '@src/query';
+import { defineEndpoint, useAppQuery } from '@src/query';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 import type { ApiFailure } from '@src/foundation/http';
 
@@ -21,15 +21,19 @@ function harness(keepPreviousData: boolean) {
   const client = createTestQueryClient();
   const filter = ref('a');
   const pending = new Map<string, ReturnType<typeof deferred<Result<string[], ApiFailure>>>>();
+  const items = (value: string) =>
+    defineEndpoint({
+      key: ['items', value],
+      queryFn: () => {
+        const gate = deferred<Result<string[], ApiFailure>>();
+        pending.set(value, gate);
+        return gate.promise;
+      },
+    });
   const host = runWithQuery(
     () =>
       useAppQuery({
-        key: () => ['items', filter.value],
-        queryFn: () => {
-          const gate = deferred<Result<string[], ApiFailure>>();
-          pending.set(filter.value, gate);
-          return gate.promise;
-        },
+        endpoint: () => items(filter.value),
         map: (raw: string[]) => raw.map((item) => item.toUpperCase()),
         keepPreviousData,
       }),

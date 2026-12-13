@@ -1,29 +1,28 @@
-import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
-import type { Result } from '../../../../foundation/results';
+import { idleQueryOptions, scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
 import { keepPreviousData as keepPrevious, useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { EndpointSource } from '../Endpoints';
 import { toApiFailure } from '../QueryOutcome';
 
 /**
- * Defines options for `useAppQuery` — `TRaw` first so it infers from `queryFn` (a spread def) and
- * `TData` defaults to it when `map` is absent.
+ * Defines options for `useAppQuery` — `TRaw` first so it infers from the endpoint and `TData` defaults to it when
+ * `map` is absent.
  */
 export interface UseAppQueryOptions<TRaw, TData = TRaw> {
-  /** The cache key (from `queryKeys`). A ref or getter re-keys the query reactively. */
-  readonly key: MaybeRefOrGetter<QueryKey>;
-
-  /** Fetches the raw payload; receives the `AbortSignal` so the request cancels on unmount. */
-  readonly queryFn: (ctx: { signal: AbortSignal }) => Promise<Result<TRaw, ApiFailure>>;
+  /**
+   * The read — an `Endpoint`, or a ref or getter that builds one; a getter re-reads on every dependency change, and
+   * `null` or `undefined` reads nothing: `data` stays `undefined` and `loading` false. Build it with a factory over
+   * plain values and call that in the getter, `endpoint: () => itemEndpoint(id.value)`: the key and its fetcher are
+   * kept together, so a shared key never refetches with another argument.
+   */
+  readonly endpoint: EndpointSource<TRaw>;
 
   /** Maps the raw payload to the domain shape — identity when omitted. */
   readonly map?: (raw: TRaw) => TData;
-
-  /** Gates the query — skips fetching while `false`. A ref or getter toggles it reactively. */
-  readonly enabled?: MaybeRefOrGetter<boolean>;
 
   /**
    * Polls every this many milliseconds while set, pausing in a background tab; `false` or `undefined` stops it. A
@@ -73,25 +72,25 @@ export interface UseAppQueryReturn<TData> {
  * unwrapped them would freeze at the first render. Read `data.value` (or bind `data` in a template).
  */
 export function useAppQuery<TRaw, TData = TRaw>({
-  key,
-  queryFn,
+  endpoint,
   map,
-  enabled,
   refetchInterval,
   meta,
   keepPreviousData = false,
 }: UseAppQueryOptions<TRaw, TData>): UseAppQueryReturn<TData> {
-  // A getter for the WHOLE options object: `key` and `enabled` are `MaybeRefOrGetter`, and this is
-  // the one form that re-evaluates every one of them together on each dependency change.
+  // A getter for the WHOLE options object: `endpoint` and `refetchInterval` are `MaybeRefOrGetter`, and this is
+  // the one form that re-evaluates both together on each dependency change. The endpoint is evaluated once per
+  // change, so its key and fetcher always belong to the same arguments.
   const client = useQueryClient();
   const revision = useQueryRevision(client);
   const query = useQuery<TRaw, Error, TData, QueryKey>(() => {
     void revision.value; // a session change rebinds the observer to the cleared cache
+    const read = toValue(endpoint);
+    if (!read) return idleQueryOptions();
     return {
-      queryKey: toValue(key),
-      queryFn: scopedQueryFn(client, queryFn),
+      queryKey: read.key,
+      queryFn: scopedQueryFn(client, read.queryFn),
       select: map ?? ((raw: TRaw) => raw as unknown as TData),
-      enabled: toValue(enabled),
       refetchInterval: toValue(refetchInterval) ?? false,
       meta,
       // The shared function, not a fresh arrow: TanStack keeps a held placeholder only while its identity holds.

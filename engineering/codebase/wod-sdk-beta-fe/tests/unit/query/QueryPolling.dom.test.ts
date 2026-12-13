@@ -17,7 +17,8 @@ it('polls while the interval getter returns a number and stops once it returns f
   const isRunning = ref(true);
   const queryFn = vi.fn(async () => R.ok(isRunning.value));
   const host = runWithQuery(
-    () => useAppQuery({ key: ['job'], queryFn, refetchInterval: () => (isRunning.value ? 1_000 : false) }),
+    () =>
+      useAppQuery({ endpoint: { key: ['job'], queryFn }, refetchInterval: () => (isRunning.value ? 1_000 : false) }),
     client,
   );
   cleanups.push(() => {

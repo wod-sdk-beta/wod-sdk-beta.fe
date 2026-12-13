@@ -1,5 +1,5 @@
 import { onScopeDispose, shallowRef, type Ref } from 'vue';
-import type { QueryClient } from '@tanstack/vue-query';
+import { skipToken, type QueryClient } from '@tanstack/vue-query';
 import { ApiError, ApiFailureFactory, type ApiFailure } from '../../../foundation/http';
 import {
   awaitRequest,
@@ -12,6 +12,14 @@ import type { Result } from '../../../foundation/results';
 import { resolveQueryResult } from './QueryOutcome';
 
 const scopes = new WeakMap<QueryClient, RequestScope>();
+
+/** The one key a read with no endpoint sits on: it holds no data and never fetches (`skipToken`). */
+export const IdleQueryKey = ['@wod-sdk-beta/fe/query', 'idle'] as const;
+
+/** The options of a read with no endpoint — `as const` keeps `skipToken` a `unique symbol`, which TanStack matches. */
+export function idleQueryOptions() {
+  return { queryKey: IdleQueryKey, queryFn: skipToken } as const;
+}
 
 /** The query client's private lifetime; independent clients and SSR requests never share state. */
 export function queryScope(client: QueryClient): RequestScope {

@@ -6,18 +6,16 @@ import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 import type { ApiFailure } from '../../../../foundation/http';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { Endpoint } from '../Endpoints';
 import { toApiFailure, queryOutcome } from '../QueryOutcome';
 
 /**
- * Defines options for `useAppLazyQuery` — `TRaw` first so it infers from `queryFn` (a spread def)
- * and `TData` defaults to it when `map` is absent.
+ * Defines options for `useAppLazyQuery` — `TRaw` first so it infers from the endpoint and `TData` defaults to it when
+ * `map` is absent.
  */
 export interface UseAppLazyQueryOptions<TRaw, TData = TRaw> {
-  /** The cache key (from `queryKeys`) — read at each `fetch()`, so a ref or getter re-keys the next call. */
-  readonly key: MaybeRefOrGetter<QueryKey>;
-
-  /** Fetches the raw payload; receives the `AbortSignal`. */
-  readonly queryFn: (ctx: { signal: AbortSignal }) => Promise<Result<TRaw, ApiFailure>>;
+  /** The read — an `Endpoint`, or a ref or getter that builds one; read at each `fetch()`, so a getter re-reads. */
+  readonly endpoint: MaybeRefOrGetter<Endpoint<TRaw>>;
 
   /** Maps the raw payload to the domain shape — identity when omitted. */
   readonly map?: (raw: TRaw) => TData;
@@ -46,7 +44,7 @@ export interface UseAppLazyQueryReturn<TData> {
 
 /**
  * Manages an imperative query — does not fetch on mount; `fetch()` runs the request on demand,
- * caching by key via the client (which dedupes concurrent calls and serves a still-fresh cache entry
+ * caching by the endpoint's key via the client (which dedupes concurrent calls and serves a still-fresh cache entry
  * without refetching — the client's `staleTime` window applies). Drives local `data`/`loading`/`error`
  * state with latest-call-wins semantics: a slower earlier `fetch()` (or one orphaned by `reset`) never
  * overwrites newer state, though every call's promise still settles with its own outcome. `fetch()`
@@ -54,8 +52,7 @@ export interface UseAppLazyQueryReturn<TData> {
  * For fetch-on-submit / export-on-click flows. `reset` returns it to the idle state.
  */
 export function useAppLazyQuery<TRaw, TData = TRaw>({
-  key,
-  queryFn,
+  endpoint,
   map,
   meta,
 }: UseAppLazyQueryOptions<TRaw, TData>): UseAppLazyQueryReturn<TData> {
@@ -73,13 +70,14 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
 
   const fetch = async (): Promise<Result<TData, ApiFailure>> => {
     const current = ++sequence;
+    const read = toValue(endpoint); // one evaluation: the key and the fetcher belong to the same arguments
     loading.value = true;
     error.value = null;
     try {
       const outcome = await queryOutcome(() =>
         client.fetchQuery<TRaw, Error, TRaw, QueryKey>({
-          queryKey: toValue(key),
-          queryFn: scopedQueryFn(client, queryFn),
+          queryKey: read.key,
+          queryFn: scopedQueryFn(client, read.queryFn),
           meta,
         }),
       );

@@ -100,7 +100,7 @@ describe('query session boundaries', () => {
     const next = deferred<Result<string[], ApiFailure>>();
     const host = harness(
       () => ({
-        query: useAppQuery({ key: ['me'], queryFn: async () => R.ok(current) }),
+        query: useAppQuery({ endpoint: { key: ['me'], queryFn: async () => R.ok(current) } }),
         page: useAppPaginatedQuery({
           key: ['pages'],
           page: 1,

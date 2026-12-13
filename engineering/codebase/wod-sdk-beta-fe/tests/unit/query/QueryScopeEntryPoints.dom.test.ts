@@ -54,7 +54,7 @@ const wrappedHooks: ReadonlyArray<readonly [string, Mount]> = [
   [
     'useAppQuery',
     (queryFn) => {
-      useAppQuery({ key: ['private'], queryFn });
+      useAppQuery({ endpoint: { key: ['private'], queryFn } });
     },
   ],
   [
@@ -83,13 +83,13 @@ const subscribingHooks: ReadonlyArray<readonly [string, Mount]> = [
   [
     'useAppSuspenseQuery',
     (queryFn) => {
-      void useAppSuspenseQuery({ key: ['private'], queryFn }).catch(() => undefined);
+      void useAppSuspenseQuery({ endpoint: { key: ['private'], queryFn } }).catch(() => undefined);
     },
   ],
   [
     'useAppLazyQuery',
     (queryFn) => {
-      useAppLazyQuery({ key: ['private'], queryFn });
+      useAppLazyQuery({ endpoint: { key: ['private'], queryFn } });
     },
   ],
 ];

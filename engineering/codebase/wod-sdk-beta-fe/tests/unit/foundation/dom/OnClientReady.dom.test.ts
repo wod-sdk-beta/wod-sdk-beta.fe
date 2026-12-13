@@ -5,6 +5,7 @@ import { memorySyncHub, useLeaderElection, useSyncChannel } from '@src/foundatio
 import {
   provideDeviceTargets,
   useBreakpoint,
+  useDeviceClass,
   useMediaQuery,
   useOnlineStatus,
   usePermissionState,
@@ -95,6 +96,16 @@ describe('onClientReady', () => {
     expect(add).toHaveBeenCalledTimes(2);
     scope.stop();
     expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('useDeviceClass inside an effectScope reports the detected class at once', () => {
+    // Every query answers false: below `md`, so the device reads as a phone as soon as the hook starts.
+    stubMatchMedia(false);
+    const scope = effectScope();
+    const state = scope.run(() => useDeviceClass({ scale: { md: 768, lg: 1024 } }))!;
+    expect(state.detected.value).toBe('phone');
+    expect(state.effective.value).toBe('phone');
+    scope.stop();
   });
 
   it('useOnlineStatus inside an effectScope re-reads the link on start', () => {

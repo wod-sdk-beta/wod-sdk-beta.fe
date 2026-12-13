@@ -128,24 +128,12 @@ describe.each(families)('$name root and trigger', (family) => {
     expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
   });
 
-  it('stays open on Escape when canDismissOnEscape is false, and honours the deprecated alias', async () => {
-    for (const flag of ['canDismissOnEscape', 'dismissOnEscape']) {
-      const { onOpen } = mountFamily(family, { defaultOpen: true, [flag]: false });
-      await nextTick();
-      escape();
-      await nextTick();
-      expect(onOpen).not.toHaveBeenCalled();
-      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-      document.body.innerHTML = '';
-    }
-  });
-
-  it('lets the canonical flag win over the deprecated alias', async () => {
-    const { onOpen } = mountFamily(family, { defaultOpen: true, canDismissOnEscape: true, dismissOnEscape: false });
+  it('stays open on Escape when canDismissOnEscape is false', async () => {
+    const { onOpen } = mountFamily(family, { defaultOpen: true, canDismissOnEscape: false });
     await nextTick();
     escape();
     await nextTick();
-    expect(onOpen).toHaveBeenCalledWith(false);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('stays closed when the caller prevents the click', async () => {

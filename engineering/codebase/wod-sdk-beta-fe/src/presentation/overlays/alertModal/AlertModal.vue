@@ -6,7 +6,7 @@ import type { ModalProps } from '../modal';
  * dialog fixes: `role` is always `alertdialog` and outside-click dismissal is
  * always off, so a destructive confirmation cannot be dismissed by accident.
  */
-export type AlertModalProps = Omit<ModalProps, 'role' | 'canDismissOnOutsideClick' | 'dismissOnOutsideClick'>;
+export type AlertModalProps = Omit<ModalProps, 'role' | 'canDismissOnOutsideClick'>;
 </script>
 
 <script setup lang="ts">
@@ -23,7 +23,6 @@ const props = withDefaults(defineProps<AlertModalProps>(), {
   open: undefined,
   defaultOpen: false,
   canDismissOnEscape: undefined,
-  dismissOnEscape: undefined,
 });
 
 const emit = defineEmits<{
@@ -40,7 +39,7 @@ function handleOpenChange(open: boolean): void {
   <Modal
     :open="props.open"
     :default-open="props.defaultOpen"
-    :can-dismiss-on-escape="props.canDismissOnEscape ?? props.dismissOnEscape"
+    :can-dismiss-on-escape="props.canDismissOnEscape"
     role="alertdialog"
     :can-dismiss-on-outside-click="false"
     @update:open="handleOpenChange"

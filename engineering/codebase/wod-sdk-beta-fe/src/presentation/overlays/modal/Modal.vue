@@ -42,13 +42,9 @@ export interface ModalProps {
 
   /** The outside-click dismissal toggle. Default `true`. */
   readonly canDismissOnOutsideClick?: boolean;
-  /** @deprecated Use `canDismissOnOutsideClick`; this alias is removed next release. */
-  readonly dismissOnOutsideClick?: boolean;
 
   /** The Escape dismissal toggle. Default `true`. */
   readonly canDismissOnEscape?: boolean;
-  /** @deprecated Use `canDismissOnEscape`; this alias is removed next release. */
-  readonly dismissOnEscape?: boolean;
 
   /** The ARIA dialog role. Internal — `AlertModal` overrides this. */
   readonly role?: ModalRole;
@@ -79,9 +75,7 @@ const props = withDefaults(defineProps<ModalProps>(), {
   open: undefined,
   defaultOpen: false,
   canDismissOnOutsideClick: undefined,
-  dismissOnOutsideClick: undefined,
   canDismissOnEscape: undefined,
-  dismissOnEscape: undefined,
   role: 'dialog',
 });
 

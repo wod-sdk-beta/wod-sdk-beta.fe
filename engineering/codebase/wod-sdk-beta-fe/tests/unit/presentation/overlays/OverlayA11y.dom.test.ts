@@ -57,14 +57,6 @@ describe('AlertModal escape flag', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
-  it('keeps the deprecated dismissOnEscape alias working', async () => {
-    const { onOpen } = mountAlert({ dismissOnEscape: false });
-    await nextTick();
-    escape();
-    await nextTick();
-    expect(onOpen).not.toHaveBeenCalled();
-  });
-
   it('closes on Escape by default', async () => {
     const { onOpen } = mountAlert({});
     await nextTick();

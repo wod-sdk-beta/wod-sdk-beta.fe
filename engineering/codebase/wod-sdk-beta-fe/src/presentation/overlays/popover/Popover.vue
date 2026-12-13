@@ -43,13 +43,9 @@ export interface PopoverProps {
 
   /** The outside-click dismissal toggle. Default `true`. */
   readonly canDismissOnOutsideClick?: boolean;
-  /** @deprecated Use `canDismissOnOutsideClick`; this alias is removed next release. */
-  readonly dismissOnOutsideClick?: boolean;
 
   /** The Escape dismissal toggle. Default `true`. */
   readonly canDismissOnEscape?: boolean;
-  /** @deprecated Use `canDismissOnEscape`; this alias is removed next release. */
-  readonly dismissOnEscape?: boolean;
 }
 </script>
 
@@ -74,9 +70,7 @@ const props = withDefaults(defineProps<PopoverProps>(), {
   offset: 8,
   isModal: false,
   canDismissOnOutsideClick: undefined,
-  dismissOnOutsideClick: undefined,
   canDismissOnEscape: undefined,
-  dismissOnEscape: undefined,
 });
 
 const emit = defineEmits<{

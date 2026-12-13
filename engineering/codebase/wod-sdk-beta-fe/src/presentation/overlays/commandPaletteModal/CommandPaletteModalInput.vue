@@ -15,7 +15,7 @@ const DefaultPlaceholder = 'Type a command…';
 
 <script setup lang="ts">
 import { useLocale } from '../../../foundation/i18n';
-import { DomOrderExtensions } from '../../../foundation/dom';
+import { AriaAttribute, DomOrderExtensions } from '../../../foundation/dom';
 import { computed, shallowRef, useAttrs, watch } from 'vue';
 import { Search } from 'lucide-vue-next';
 import { cn } from '../../../foundation/styles';
@@ -132,6 +132,13 @@ const placeholder = computed(
     locale.t('CommandPaletteModalInput.placeholder', undefined, DefaultPlaceholder),
 );
 
+/** The caller's `aria-label`, else the localized "Search commands": the field has no visible label. */
+const ariaLabel = computed(
+  () =>
+    (attrs[AriaAttribute.Label] as string | undefined) ??
+    locale.t('CommandPaletteModalInput.label', undefined, 'Search commands'),
+);
+
 const classes = computed(() =>
   cn(
     'flex h-12 w-full bg-transparent text-sm text-foreground placeholder:text-subtle-foreground outline-hidden disabled:cursor-not-allowed disabled:opacity-50',
@@ -165,6 +172,7 @@ defineExpose({ el });
       :aria-controls="context.listboxId"
       :aria-activedescendant="activeId ?? undefined"
       aria-autocomplete="list"
+      :aria-label="ariaLabel"
       :placeholder="placeholder"
       :value="inputValue"
       :class="classes"

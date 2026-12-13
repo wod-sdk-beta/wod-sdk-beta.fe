@@ -2,18 +2,14 @@ import { computed, shallowRef, type ComputedRef, type Ref, type ShallowRef } fro
 import { useId } from '../../foundation/identifiers';
 import { useControlled } from '../../foundation/state';
 
-/** The props every overlay root shares; the dismiss pairs are the canonical flag and its deprecated alias. */
+/** The props every overlay root shares. */
 export interface OverlayRootProps {
   /** The open state, controlled. */
   readonly open?: boolean;
   /** The initial open state when uncontrolled. */
   readonly defaultOpen?: boolean;
   readonly canDismissOnOutsideClick?: boolean;
-  /** @deprecated Use `canDismissOnOutsideClick`. */
-  readonly dismissOnOutsideClick?: boolean;
   readonly canDismissOnEscape?: boolean;
-  /** @deprecated Use `canDismissOnEscape`. */
-  readonly dismissOnEscape?: boolean;
 }
 
 /** What a trigger needs of its root: the open state and the element that anchors the panel and takes focus back. */
@@ -46,7 +42,7 @@ type OverlayRootEmit = (event: 'update:open', open: boolean) => void;
 
 /**
  * Owns the open state, the trigger element and the dismiss flags of an overlay root, and the dialog ids when `idPrefix`
- * is given. The canonical `canDismissOn*` wins over the deprecated `dismissOn*` alias; both default to `true`.
+ * is given. `canDismissOnOutsideClick` and `canDismissOnEscape` both default to `true`.
  *
  * Must be called during `setup()`. Keep `open: undefined` as the prop default so an absent prop cannot read as `false`.
  */
@@ -77,8 +73,8 @@ export function useOverlayRoot(
     open: controlled.value,
     setOpen: controlled.setValue,
     triggerEl: shallowRef<HTMLElement | null>(null),
-    dismissOnOutsideClick: computed(() => props.canDismissOnOutsideClick ?? props.dismissOnOutsideClick ?? true),
-    dismissOnEscape: computed(() => props.canDismissOnEscape ?? props.dismissOnEscape ?? true),
+    dismissOnOutsideClick: computed(() => props.canDismissOnOutsideClick ?? true),
+    dismissOnEscape: computed(() => props.canDismissOnEscape ?? true),
   };
   if (options.idPrefix === undefined) return root;
   return {

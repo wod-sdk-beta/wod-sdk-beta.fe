@@ -170,8 +170,8 @@ async function confirm(): Promise<void> {
     :open="isOpen"
     :placement="props.placement"
     :offset="props.offset"
-    :dismiss-on-escape="!isPending"
-    :dismiss-on-outside-click="!isPending"
+    :can-dismiss-on-escape="!isPending"
+    :can-dismiss-on-outside-click="!isPending"
     @update:open="requestOpen"
   >
     <PopoverTrigger as-child :aria-disabled="props.isDisabled || undefined">

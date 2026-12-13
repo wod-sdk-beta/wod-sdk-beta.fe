@@ -44,6 +44,7 @@ import {
   createCommentVNode,
   onBeforeUnmount,
   shallowRef,
+  useAttrs,
   useSlots,
   watch,
   type VNode,
@@ -53,6 +54,7 @@ import { AriaAttribute, resolveElement } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
 import { useEscape } from '../../../foundation/shortcuts';
 import { useId } from '../../../foundation/identifiers';
+import { cn } from '../../../foundation/styles';
 import { AnchoredPositioner, Portal, renderableChildren } from '../../../foundation/primitives';
 
 /**
@@ -64,7 +66,8 @@ import { AnchoredPositioner, Portal, renderableChildren } from '../../../foundat
  * open. With `fadeDuration` the body fades in and out instead of appearing and vanishing at once.
  *
  * `inheritAttrs: false` because the component renders a fragment (trigger + portal) — there is no single root for
- * attrs to land on, exactly as in React.
+ * attrs to land on. `class`, `id` and `data-*` go to the body, the one element a caller can style or find; a caller
+ * `id` is the id `aria-describedby` points at.
  */
 defineOptions({ name: 'Tooltip', inheritAttrs: false });
 
@@ -92,6 +95,7 @@ const emit = defineEmits<{
 }>();
 
 const slots = useSlots();
+const attrs = useAttrs();
 
 /* `useControlled` returns a handle, not React's tuple, and takes `controlled` as a getter so the
    controlled branch tracks the prop. */
@@ -104,7 +108,17 @@ const { value: open, setValue: setOpen } = useControlled<boolean>({
 });
 
 const anchor = shallowRef<HTMLElement | null>(null);
-const tooltipId = useId('tooltip');
+const generatedId = useId('tooltip');
+const tooltipId = computed(() => (typeof attrs.id === 'string' && attrs.id !== '' ? attrs.id : generatedId));
+const bodyAttrs = computed(() =>
+  Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-'))),
+);
+const bodyClass = computed(() =>
+  cn(
+    'rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md',
+    attrs.class as string | undefined,
+  ),
+);
 const eligibleDocument = computed(() =>
   !props.isDisabled && (props.content || slots.content) ? (anchor.value?.ownerDocument ?? null) : null,
 );
@@ -323,7 +337,7 @@ function renderTrigger(): VNode {
     child,
     {
       ref: setAnchor,
-      [AriaAttribute.DescribedBy]: visible.value ? [own, tooltipId].filter(Boolean).join(' ') : own,
+      [AriaAttribute.DescribedBy]: visible.value ? [own, tooltipId.value].filter(Boolean).join(' ') : own,
       onPointerenter: () => updateTrigger('pointer', true),
       onPointerleave: () => updateTrigger('pointer', false),
       onFocus: () => updateTrigger('focus', true),
@@ -340,10 +354,11 @@ function renderTrigger(): VNode {
     <!-- Put the layer on the positioned root because its transform creates a stacking context. -->
     <AnchoredPositioner :anchor="anchor" :placement="props.placement" :offset="6" class="z-tooltip">
       <div
+        v-bind="bodyAttrs"
         :id="tooltipId"
         role="tooltip"
         :style="bodyStyle"
-        class="rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md"
+        :class="bodyClass"
         @pointerenter="updateTrigger('content', true)"
         @pointerleave="updateTrigger('content', false)"
         @vue:mounted="startFadeIn"

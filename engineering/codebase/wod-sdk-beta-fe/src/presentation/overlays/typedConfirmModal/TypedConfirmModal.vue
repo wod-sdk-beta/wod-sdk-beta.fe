@@ -225,7 +225,7 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-  <AlertModal :open="isOpen" :dismiss-on-escape="!isPending" @update:open="requestOpen">
+  <AlertModal :open="isOpen" :can-dismiss-on-escape="!isPending" @update:open="requestOpen">
     <AlertModalContent v-bind="attrs" :aria-busy="isPending || undefined">
       <form class="flex min-h-0 flex-1 flex-col" novalidate @submit.prevent="confirm">
         <OverlayHeader>

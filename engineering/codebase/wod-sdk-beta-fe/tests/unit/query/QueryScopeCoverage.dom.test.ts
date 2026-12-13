@@ -44,7 +44,7 @@ const entryPoints: ReadonlyArray<readonly [string, EntryPoint]> = [
   [
     'useAppQueries',
     (client, key, queryFn) => {
-      host(client, () => useAppQueries({ queries: [{ key, queryFn }] }));
+      host(client, () => useAppQueries({ endpoints: [{ key, queryFn }] }));
     },
   ],
   [
@@ -154,7 +154,7 @@ describe('every query entry point is bound to the session lifetime', () => {
     cleanup.push(() => client.dispose());
     let answer = 'alice';
     const queryFn: Fetcher = async () => R.ok(answer);
-    const { data } = host(client, () => useAppQueries({ queries: [{ key: ['private'], queryFn }] }));
+    const { data } = host(client, () => useAppQueries({ endpoints: [{ key: ['private'], queryFn }] }));
     await flushPromises();
     expect(data.value).toEqual(['alice']);
 
@@ -171,7 +171,7 @@ describe('every query entry point is bound to the session lifetime', () => {
     cleanup.push(() => client.dispose());
     const failing: Fetcher = async () => R.fail(ApiFailureFactory.create('protocol'));
     const { errors } = host(client, () =>
-      useAppQueries({ queries: [{ key: ['quiet'], queryFn: failing }], meta: { suppressGlobalError: true } }),
+      useAppQueries({ endpoints: [{ key: ['quiet'], queryFn: failing }], meta: { suppressGlobalError: true } }),
     );
     await flushPromises();
 
@@ -184,7 +184,7 @@ describe('every query entry point is bound to the session lifetime', () => {
     const client = createQueryClient({ onError });
     cleanup.push(() => client.dispose());
     const failing: Fetcher = async () => R.fail(ApiFailureFactory.create('protocol'));
-    const { errors } = host(client, () => useAppQueries({ queries: [{ key: ['loud'], queryFn: failing }] }));
+    const { errors } = host(client, () => useAppQueries({ endpoints: [{ key: ['loud'], queryFn: failing }] }));
     await flushPromises();
 
     expect(errors.value).toHaveLength(1);

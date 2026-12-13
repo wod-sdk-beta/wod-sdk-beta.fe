@@ -106,9 +106,10 @@ it('reacts to query keys and page changes without freezing payload refs', async 
   const key = ref(1);
   const page = ref(0);
   const keyed = (value: number) => defineEndpoint({ key: ['key', value], queryFn: async () => R.ok(value) });
+  const paged = (index: number) => defineEndpoint({ key: ['pages', index], queryFn: async () => R.ok([index]) });
   const { result } = harness(() => ({
     query: useAppQuery({ endpoint: () => keyed(key.value) }),
-    paged: useAppPaginatedQuery({ key: ['pages'], page, queryFn: async ({ page }) => R.ok([page]) }),
+    paged: useAppPaginatedQuery({ endpoint: () => paged(page.value) }),
   }));
   await flushPromises();
   expect(result.query.data.value).toBe(1);

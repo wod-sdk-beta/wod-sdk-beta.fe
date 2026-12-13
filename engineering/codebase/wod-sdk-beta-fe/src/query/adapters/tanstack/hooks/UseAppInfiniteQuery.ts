@@ -1,35 +1,28 @@
-import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
-import type { Result } from '../../../../foundation/results';
-import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
+import { idleQueryOptions, scopedQueryFn, useQueryRevision } from '../QueryLifetime';
+import { computed, toValue, type ComputedRef, type Ref } from 'vue';
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryKey } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { InfiniteEndpoint, InfiniteEndpointSource } from '../Endpoints';
 import { toApiFailure } from '../QueryOutcome';
 
 /** Defines options for `useAppInfiniteQuery`. */
-export interface UseAppInfiniteQueryOptions<TItem, TPage> {
-  /** The cache key (from `queryKeys`). */
-  readonly key: MaybeRefOrGetter<QueryKey>;
-
-  /** Fetches one page for `pageParam`; receives the `AbortSignal`. */
-  readonly queryFn: (ctx: { pageParam: unknown; signal: AbortSignal }) => Promise<Result<TPage, ApiFailure>>;
-
-  /** Derives the next page's param from the last page — return `undefined`/`null` to stop. */
-  readonly getNextPageParam: (lastPage: TPage, allPages: ReadonlyArray<TPage>) => unknown;
-
-  /** The param for the first page. */
-  readonly initialPageParam: unknown;
+export interface UseAppInfiniteQueryOptions<TItem, TPage, TParam = unknown> {
+  /**
+   * The read — an infinite endpoint (`defineInfiniteEndpoint({ key, initialPageParam, queryFn, getNextPageParam })`),
+   * or a ref or getter that builds one; a getter re-reads on every dependency change, and `null` or `undefined` reads
+   * nothing: `items` stays empty and `loading` false. The endpoint carries the server's paging rule. Build it with a
+   * factory over plain values and call that in the getter, `endpoint: () => feedEndpoint(filter.value)`.
+   */
+  readonly endpoint: InfiniteEndpointSource<TPage, TParam>;
 
   /** Extracts items from a page — the page itself is the item array when omitted. */
   readonly mapPage?: (page: TPage) => ReadonlyArray<TItem>;
 
   /** Poll interval in ms, or a fn of the current items → ms / `false` (poll-while-running). */
   readonly refetchInterval?: number | ((items: ReadonlyArray<TItem>) => number | false);
-
-  /** Gates the query — skips fetching while `false`. */
-  readonly enabled?: MaybeRefOrGetter<boolean>;
 
   /**
    * Metadata for the global `onError` seam — `suppressGlobalError: true` keeps this query's failures
@@ -63,30 +56,33 @@ export interface UseAppInfiniteQueryReturn<TItem> {
 }
 
 /** Manages a paginated resource — wraps `useInfiniteQuery`, flattens pages to items, supports poll-while-running. */
-export function useAppInfiniteQuery<TItem, TPage>({
-  key,
-  queryFn,
-  getNextPageParam,
-  initialPageParam,
+export function useAppInfiniteQuery<TItem, TPage, TParam = unknown>({
+  endpoint,
   mapPage,
   refetchInterval,
-  enabled,
   meta,
-}: UseAppInfiniteQueryOptions<TItem, TPage>): UseAppInfiniteQueryReturn<TItem> {
+}: UseAppInfiniteQueryOptions<TItem, TPage, TParam>): UseAppInfiniteQueryReturn<TItem> {
   // A plain closure is enough — Vue recomputes only when a tracked dependency changes.
   const extract = (page: TPage): ReadonlyArray<TItem> =>
     mapPage ? mapPage(page) : (page as unknown as ReadonlyArray<TItem>);
 
   const client = useQueryClient();
   const revision = useQueryRevision(client);
+  // The page param is opaque here: vue-query wraps it in `MaybeRefDeep`, which a generic `TParam` does not satisfy, and
+  // nothing in this hook reads it. The endpoint keeps its own `TParam` typing for the fetcher and the paging rule.
   const query = useInfiniteQuery<TPage, Error, InfiniteData<TPage, unknown>, QueryKey, unknown>(() => {
     void revision.value; // a session change rebinds the observer to the cleared cache
+    const read = toValue(endpoint) as InfiniteEndpoint<TPage, unknown> | null | undefined;
+    if (!read) {
+      // Nothing to read: the idle key holds no pages, and no page param is ever asked for.
+      return { ...idleQueryOptions(), initialPageParam: undefined, getNextPageParam: () => undefined };
+    }
     return {
-      queryKey: toValue(key),
-      queryFn: scopedQueryFn(client, queryFn),
-      getNextPageParam,
-      initialPageParam,
-      enabled: toValue(enabled),
+      queryKey: read.key,
+      queryFn: scopedQueryFn(client, read.queryFn),
+      initialPageParam: read.initialPageParam,
+      // TanStack ends a list on `undefined`; the endpoint may say `null` too.
+      getNextPageParam: (lastPage, allPages) => read.getNextPageParam(lastPage, allPages) ?? undefined,
       meta,
       refetchInterval:
         refetchInterval === undefined

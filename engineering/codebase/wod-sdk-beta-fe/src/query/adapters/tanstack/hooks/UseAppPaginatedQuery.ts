@@ -1,32 +1,24 @@
-import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
-import type { Result } from '../../../../foundation/results';
-import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
+import { idleQueryOptions, scopedQueryFn, useQueryRevision } from '../QueryLifetime';
+import { computed, toValue, type ComputedRef, type Ref } from 'vue';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { EndpointSource } from '../Endpoints';
 import { toApiFailure } from '../QueryOutcome';
 
 /** Defines options for `useAppPaginatedQuery`. */
 export interface UseAppPaginatedQueryOptions<TItem, TPage> {
-  /** The base cache key (from `queryKeys`) — the active `page` is appended to form the per-page key. */
-  readonly key: MaybeRefOrGetter<QueryKey>;
-
-  /** Fetches one page; receives the controlled `page` and the `AbortSignal`. */
-  readonly queryFn: (ctx: { page: number; signal: AbortSignal }) => Promise<Result<TPage, ApiFailure>>;
-
   /**
-   * The controlled page index — the caller owns it; changing it loads that page. A ref or getter
-   * drives it reactively.
+   * The active page's read — an `Endpoint`, or a ref or getter that builds one; `null` or `undefined` reads nothing.
+   * The page number is one of the endpoint factory's arguments, and part of its key: `endpoint: () =>
+   * pageEndpoint(filter.value, page.value)`. Changing the page moves the read to that page's endpoint.
    */
-  readonly page: MaybeRefOrGetter<number>;
+  readonly endpoint: EndpointSource<TPage>;
 
   /** Extracts items from a page — the page itself is the item array when omitted. */
   readonly mapPage?: (page: TPage) => ReadonlyArray<TItem>;
-
-  /** Gates the query — skips fetching while `false`. */
-  readonly enabled?: MaybeRefOrGetter<boolean>;
 
   /** Metadata for the global `onError` seam — `suppressGlobalError: true` keeps this query's failures out. */
   readonly meta?: AppQueryMeta;
@@ -61,27 +53,24 @@ export interface UseAppPaginatedQueryReturn<TItem, TPage> {
  * steady between pages.
  */
 export function useAppPaginatedQuery<TItem, TPage>({
-  key,
-  queryFn,
-  page,
+  endpoint,
   mapPage,
-  enabled,
   meta,
 }: UseAppPaginatedQueryOptions<TItem, TPage>): UseAppPaginatedQueryReturn<TItem, TPage> {
   const client = useQueryClient();
   const revision = useQueryRevision(client);
   const query = useQuery<TPage, Error, TPage, QueryKey>(() => {
     void revision.value;
-    const currentPage = toValue(page);
+    const read = toValue(endpoint);
+    if (!read) return idleQueryOptions();
     return {
-      queryKey: [...toValue(key), currentPage],
-      queryFn: scopedQueryFn(client, ({ signal }) => queryFn({ page: currentPage, signal })),
+      queryKey: read.key,
+      queryFn: scopedQueryFn(client, read.queryFn),
       placeholderData: (previous, previousQuery) =>
         previousQuery &&
         client.getQueryCache().find({ queryKey: previousQuery.queryKey, exact: true }) === previousQuery
           ? previous
           : undefined,
-      enabled: toValue(enabled),
       meta,
     };
   });

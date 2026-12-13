@@ -7,10 +7,11 @@ import type { IHasItems, TokenPage } from '../foundation/http';
 /** Extends the `foundation/http` page contracts for the paging hooks (`getNextPageParam` / `mapPage`). */
 export const PageExtensions = {
   /**
-   * A ready `getNextPageParam` for `useAppInfiniteQuery` over `TokenPage` pages — reads `nextPageToken`,
+   * A ready `getNextPageParam` for a `defineInfiniteEndpoint` over `TokenPage` pages — reads `nextPageToken`,
    * returning `undefined` on the last page (an absent token stops paging).
    *
-   * `useAppInfiniteQuery<TItem, TokenPage<TItem>>({ getNextPageParam: PageExtensions.byPageToken<TItem>() })`
+   * `defineInfiniteEndpoint({ key, initialPageParam: undefined, queryFn,
+   *   getNextPageParam: PageExtensions.byPageToken<TItem>() })`
    */
   byPageToken<TItem, TToken = string>(): (lastPage: TokenPage<TItem, TToken>) => TToken | undefined {
     return (lastPage) => lastPage.nextPageToken;

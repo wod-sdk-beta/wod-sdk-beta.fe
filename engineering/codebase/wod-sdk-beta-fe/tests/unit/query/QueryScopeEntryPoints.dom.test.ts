@@ -60,13 +60,15 @@ const wrappedHooks: ReadonlyArray<readonly [string, Mount]> = [
   [
     'useAppInfiniteQuery',
     (queryFn) => {
-      useAppInfiniteQuery({ key: ['private'], queryFn, getNextPageParam: () => undefined, initialPageParam: 0 });
+      useAppInfiniteQuery({
+        endpoint: { key: ['private'], queryFn, getNextPageParam: () => undefined, initialPageParam: 0 },
+      });
     },
   ],
   [
     'useAppPaginatedQuery',
     (queryFn) => {
-      useAppPaginatedQuery({ key: ['private'], queryFn, page: 1 });
+      useAppPaginatedQuery({ endpoint: { key: ['private'], queryFn } });
     },
   ],
 ];
@@ -77,7 +79,7 @@ const subscribingHooks: ReadonlyArray<readonly [string, Mount]> = [
   [
     'useAppQueries',
     (queryFn) => {
-      useAppQueries({ queries: [{ key: ['private'], queryFn }] });
+      useAppQueries({ endpoints: [{ key: ['private'], queryFn }] });
     },
   ],
   [

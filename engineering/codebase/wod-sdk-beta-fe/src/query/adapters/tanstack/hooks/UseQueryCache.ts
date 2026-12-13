@@ -1,16 +1,7 @@
 import { scopedQueryFn } from '../QueryLifetime';
-import type { ApiFailure } from '../../../../foundation/http';
-import type { Result } from '../../../../foundation/results';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
-/** Defines a prefetch target for the query cache — a key paired with its fetcher. */
-export interface QueryCachePrefetch {
-  /** The query key to warm — the same key the live query reads. */
-  readonly key: QueryKey;
-
-  /** Fetches the data to cache; receives the `AbortSignal`. */
-  readonly queryFn: (ctx: { signal: AbortSignal }) => Promise<Result<unknown, ApiFailure>>;
-}
+import type { Endpoint } from '../Endpoints';
 
 /** Defines the imperative cache accessor returned by `useQueryCache`. */
 export interface QueryCacheApi {
@@ -26,8 +17,8 @@ export interface QueryCacheApi {
   /** Removes the queries under `key` from the cache. */
   readonly remove: (key: QueryKey) => void;
 
-  /** Warms `key` in the background — deduped against a live query. */
-  readonly prefetch: (target: QueryCachePrefetch) => Promise<void>;
+  /** Warms the endpoint's key in the background — deduped against a live query. */
+  readonly prefetch: (endpoint: Endpoint<unknown>) => Promise<void>;
 }
 
 /**
@@ -49,7 +40,7 @@ export function useQueryCache(): QueryCacheApi {
     remove: (key: QueryKey): void => {
       client.removeQueries({ queryKey: key });
     },
-    prefetch: ({ key, queryFn }: QueryCachePrefetch): Promise<void> =>
+    prefetch: ({ key, queryFn }: Endpoint<unknown>): Promise<void> =>
       client.prefetchQuery({ queryKey: key, queryFn: scopedQueryFn(client, queryFn) }),
   };
 }

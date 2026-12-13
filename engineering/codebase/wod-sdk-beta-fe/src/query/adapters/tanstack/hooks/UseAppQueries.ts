@@ -1,27 +1,12 @@
 import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
-import type { Result } from '../../../../foundation/results';
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
-import { useQueries, useQueryClient, type QueryKey, type QueryObserverResult } from '@tanstack/vue-query';
+import { useQueries, useQueryClient, type QueryObserverResult } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
+import type { Endpoint } from '../Endpoints';
 import { toApiFailure } from '../QueryOutcome';
-
-/**
- * Defines one entry in a parallel `useAppQueries` batch — `TRaw` first so it infers from `queryFn`
- * (a spread def) and `TData` defaults to it when `map` is absent.
- */
-export interface AppQueriesEntry<TRaw, TData = TRaw> {
-  /** The cache key (from `queryKeys`). */
-  readonly key: QueryKey;
-
-  /** Fetches this entry's raw payload; receives the `AbortSignal` so the request cancels on unmount. */
-  readonly queryFn: (ctx: { signal: AbortSignal }) => Promise<Result<TRaw, ApiFailure>>;
-
-  /** Maps the raw payload to the domain shape — identity when omitted. */
-  readonly map?: (raw: TRaw) => TData;
-}
 
 /** Represents one entry's slice of a `useAppQueries` batch. */
 export interface AppQueryState<TData> {
@@ -35,13 +20,16 @@ export interface AppQueryState<TData> {
   readonly error: ApiFailure | null;
 }
 
-/** Defines options for `useAppQueries`. */
+/** Defines options for `useAppQueries` — `TRaw` first so it infers from the endpoints, `TData` defaults to it. */
 export interface UseAppQueriesOptions<TRaw, TData = TRaw> {
-  /** The queries to run in parallel — the count may vary. A ref or getter re-builds the batch reactively. */
-  readonly queries: MaybeRefOrGetter<ReadonlyArray<AppQueriesEntry<TRaw, TData>>>;
+  /**
+   * One read per entry, run in parallel — the count may vary; an empty list reads nothing. A ref or getter re-builds
+   * the batch reactively: `endpoints: () => ids.value.map(itemEndpoint)`.
+   */
+  readonly endpoints: MaybeRefOrGetter<ReadonlyArray<Endpoint<TRaw>>>;
 
-  /** Gates the whole batch — skips fetching every entry while `false`. */
-  readonly enabled?: MaybeRefOrGetter<boolean>;
+  /** Maps each entry's raw payload to the domain shape — identity when omitted. */
+  readonly map?: (raw: TRaw) => TData;
 
   /** Metadata for the global `onError` seam on every entry — `suppressGlobalError: true` keeps their failures out. */
   readonly meta?: AppQueryMeta;
@@ -67,8 +55,8 @@ export interface UseAppQueriesReturn<TData> {
  * aggregates loading/errors.
  */
 export function useAppQueries<TRaw, TData = TRaw>({
-  queries,
-  enabled,
+  endpoints,
+  map,
   meta,
 }: UseAppQueriesOptions<TRaw, TData>): UseAppQueriesReturn<TData> {
   // `useQueries` types its result off a tuple of per-entry option types; a homogeneous, run-time
@@ -79,11 +67,10 @@ export function useAppQueries<TRaw, TData = TRaw>({
   const results = useQueries({
     queries: computed(() => {
       void revision.value; // a session change rebinds every observer to the cleared cache
-      return toValue(queries).map((entry) => ({
-        queryKey: entry.key,
-        queryFn: scopedQueryFn(client, entry.queryFn),
-        select: entry.map ?? ((raw: TRaw) => raw as unknown as TData),
-        enabled: toValue(enabled),
+      return toValue(endpoints).map((endpoint) => ({
+        queryKey: endpoint.key,
+        queryFn: scopedQueryFn(client, endpoint.queryFn),
+        select: map ?? ((raw: TRaw) => raw as unknown as TData),
         meta,
       }));
     }),

@@ -112,6 +112,24 @@ describe('endpoint-first single reads', () => {
     expect(result.data.value).toEqual({ id: 3 });
   });
 
+  it('evaluates the endpoint getter once: key and fetcher come from the same evaluation', async () => {
+    const calls: number[] = [];
+    const item = itemFactory(calls);
+    const client = createTestQueryClient();
+    // An impure getter: every call returns another endpoint, so a hook that evaluates it twice splits key from fetcher.
+    let evaluations = 0;
+    const endpoint = () => item(++evaluations);
+    const { result } = harness(() => useAppQuery({ endpoint }), client);
+    await flushPromises();
+
+    const cached = client.getQueryCache().getAll();
+    expect(cached).toHaveLength(1);
+    const [, id] = cached[0]!.queryKey;
+    expect(calls).toEqual([id]);
+    expect(client.getQueryData(['item', id])).toEqual({ id });
+    expect(result.data.value).toEqual({ id });
+  });
+
   it('a ref of an endpoint re-reads when it changes', async () => {
     const calls: number[] = [];
     const item = itemFactory(calls);

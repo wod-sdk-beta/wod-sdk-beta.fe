@@ -9,11 +9,20 @@ import {
 import { ResultExtensions as R, type AppError } from '@src/foundation/results';
 import {
   defineEndpoint,
+  defineInfiniteEndpoint,
+  prefetchProps,
+  useAppInfiniteQuery,
   useAppLazyQuery,
+  useAppPaginatedQuery,
+  useAppQueries,
   useAppQuery,
   useAppSuspenseQuery,
+  usePrefetchQuery,
+  useQueryCache,
   type Endpoint,
   type EndpointSource,
+  type InfiniteEndpoint,
+  type InfiniteEndpointSource,
 } from '@src/query';
 import * as router from '@src/router';
 import {
@@ -139,6 +148,8 @@ const fixedId: number | undefined = fixed.data.value?.id;
 const mappedId: number | undefined = reactive.data.value;
 const suspended = useAppSuspenseQuery({ endpoint: () => item(3) });
 const lazy = useAppLazyQuery({ endpoint: () => item(4) });
+const suspendedId: Promise<number> = suspended.then((read) => read.data.value.id);
+const lazyId: number | undefined = lazy.data.value?.id;
 const known: Endpoint<{ id: number }> = item(5);
 
 // @ts-expect-error `key` and `queryFn` are one `endpoint` now
@@ -156,4 +167,84 @@ useAppSuspenseQuery({ key: ['a'], queryFn: async () => R.ok(1) });
 // @ts-expect-error and on the lazy hook
 useAppLazyQuery({ key: ['a'], queryFn: async () => R.ok(1) });
 
-void [sourced, fixedId, mappedId, suspended, lazy, known, idle];
+void [sourced, fixedId, mappedId, suspended, lazy, suspendedId, lazyId, known, idle];
+
+// List reads take an endpoint too: an infinite endpoint carries the server's paging rule, a paginated one takes the
+// page in its factory's arguments, a batch takes `endpoints`; `key`, `queryFn`, `getNextPageParam`,
+// `initialPageParam`, `page`, `queries` and `enabled` are gone.
+interface FeedPage {
+  readonly items: ReadonlyArray<string>;
+  readonly next: number | null;
+}
+const feed = (q: string) =>
+  defineInfiniteEndpoint({
+    key: ['feed', q],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => R.ok<FeedPage>({ items: [`${q}${pageParam}`], next: pageParam + 1 }),
+    getNextPageParam: (last) => last.next,
+  });
+const knownFeed: InfiniteEndpoint<FeedPage, number> = feed('a');
+const feedSource: InfiniteEndpointSource<FeedPage, number> = () => (itemId ? feed('b') : null);
+const infinite = useAppInfiniteQuery({ endpoint: feed('c'), mapPage: (page) => page.items });
+const infiniteIdle = useAppInfiniteQuery({ endpoint: feedSource });
+const infiniteItems: ReadonlyArray<string> = infinite.items.value;
+
+const pageOf = (filter: string, page: number) =>
+  defineEndpoint({ key: ['rows', filter, page], queryFn: async () => R.ok([`${filter}${page}`]) });
+const paged = useAppPaginatedQuery({ endpoint: () => pageOf('x', 1), mapPage: (rows) => rows });
+const pagedIdle = useAppPaginatedQuery({ endpoint: () => (itemId ? pageOf('x', itemId) : null) });
+const pagedRows: ReadonlyArray<string> = paged.items.value;
+
+const batch = useAppQueries({ endpoints: () => [item(1), item(2)], map: (raw) => raw.id });
+const batchIds: ReadonlyArray<number | undefined> = batch.data.value;
+
+// Every prefetch path takes an `Endpoint`, whatever its payload.
+declare const queryClient: Parameters<typeof prefetchProps>[1];
+usePrefetchQuery()(item(1));
+prefetchProps(item(1), queryClient).onFocus();
+void useQueryCache().prefetch(item(1));
+
+useAppInfiniteQuery({
+  // @ts-expect-error `key`, `queryFn`, `getNextPageParam` and `initialPageParam` are one `endpoint` now
+  key: ['a'],
+  queryFn: async () => R.ok([1]),
+  getNextPageParam: () => undefined,
+  initialPageParam: 0,
+});
+
+// TS reports only the first excess property, so each removed option gets a call of its own.
+useAppInfiniteQuery({
+  endpoint: feed('c'),
+  // @ts-expect-error `queryFn` is the infinite endpoint's now
+  queryFn: async () => R.ok([1]),
+});
+
+useAppInfiniteQuery({
+  endpoint: feed('c'),
+  // @ts-expect-error `getNextPageParam` is the infinite endpoint's now
+  getNextPageParam: () => undefined,
+});
+
+useAppInfiniteQuery({
+  endpoint: feed('c'),
+  // @ts-expect-error `initialPageParam` is the infinite endpoint's now
+  initialPageParam: 0,
+});
+
+// @ts-expect-error the page is one of the endpoint factory's arguments: `page` is gone
+useAppPaginatedQuery({ endpoint: pageOf('x', 1), page: 1 });
+
+// @ts-expect-error `queries` is `endpoints`: entries are endpoints, with one `map` for all
+useAppQueries({ queries: [{ key: ['a'], queryFn: async () => R.ok(1) }] });
+
+// @ts-expect-error a batch has no `enabled`: an empty `endpoints` list reads nothing
+useAppQueries({ endpoints: [item(1)], enabled: false });
+
+// @ts-expect-error `AppQueriesEntry` went with the `queries` option
+export type { AppQueriesEntry } from '@src/query';
+// @ts-expect-error `PrefetchTarget` is an `Endpoint` now
+export type { PrefetchTarget } from '@src/query';
+// @ts-expect-error `QueryCachePrefetch` is an `Endpoint` now
+export type { QueryCachePrefetch } from '@src/query';
+
+void [knownFeed, infiniteIdle, infiniteItems, pagedIdle, pagedRows, batchIds];

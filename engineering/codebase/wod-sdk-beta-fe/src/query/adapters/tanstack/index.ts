@@ -8,9 +8,10 @@
 // invalidate-on-settle flow.
 //
 // API SHAPE, AND WHY. `@tanstack/vue-query` returns a REF per field and takes `MaybeRefOrGetter`
-// options, so every composable here returns refs (`data.value`, or bind it in a template). The single reads
-// take an `endpoint` (an `Endpoint`, or a ref or getter that builds one; `null` reads nothing), the list reads
-// `key` / `enabled` / `page` as ref-or-getter. It also installs as an app PLUGIN — `queryPlugin` is
+// options, so every composable here returns refs (`data.value`, or bind it in a template). Every read takes an
+// `endpoint` (an `Endpoint`, or a ref or getter that builds one; `null` reads nothing; an `InfiniteEndpoint` for
+// `useAppInfiniteQuery`, a list of them as `endpoints` for `useAppQueries`), and the prefetch paths take an `Endpoint`.
+// It also installs as an app PLUGIN — `queryPlugin` is
 // the idiomatic mount, `<QueryProvider>` is the component form, built on the library's own injection
 // key. There is no `useSuspenseQuery` in the Vue package (Vue suspends on an async `setup()`, not on
 // a thrown promise), so `useAppSuspenseQuery` is an ASYNC composable you `await`.
@@ -33,7 +34,15 @@ export {
 export { queryPlugin } from './QueryPlugin';
 export { default as QueryProvider, type QueryProviderProps } from './QueryProvider.vue';
 export { toApiFailure } from './QueryOutcome';
-export { defineEndpoint, type Endpoint, type EndpointFn, type EndpointSource } from './Endpoints';
+export {
+  defineEndpoint,
+  defineInfiniteEndpoint,
+  type Endpoint,
+  type EndpointFn,
+  type EndpointSource,
+  type InfiniteEndpoint,
+  type InfiniteEndpointSource,
+} from './Endpoints';
 
 // Core composables
 export { useAppQuery, type UseAppQueryOptions, type UseAppQueryReturn } from './hooks/UseAppQuery';
@@ -52,7 +61,6 @@ export {
   useAppQueries,
   type UseAppQueriesOptions,
   type UseAppQueriesReturn,
-  type AppQueriesEntry,
   type AppQueryState,
 } from './hooks/UseAppQueries';
 export {
@@ -63,10 +71,10 @@ export {
 export { PageExtensions } from '../../PageExtensions';
 export { useRefresh, type UseRefreshOptions, type UseRefreshReturn } from '../../UseRefresh';
 export { useAppLazyQuery, type UseAppLazyQueryOptions, type UseAppLazyQueryReturn } from './hooks/UseAppLazyQuery';
-export { useQueryCache, type QueryCacheApi, type QueryCachePrefetch } from './hooks/UseQueryCache';
+export { useQueryCache, type QueryCacheApi } from './hooks/UseQueryCache';
 
 // Prefetch + suspense
-export { usePrefetchQuery, prefetchProps, type PrefetchTarget, type PrefetchProps } from './hooks/UsePrefetchQuery';
+export { usePrefetchQuery, prefetchProps, type PrefetchProps } from './hooks/UsePrefetchQuery';
 export {
   useAppSuspenseQuery,
   type AppSuspenseQueryOptions,

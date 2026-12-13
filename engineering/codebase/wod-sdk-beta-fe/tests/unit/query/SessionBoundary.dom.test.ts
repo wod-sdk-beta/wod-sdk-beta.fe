@@ -102,9 +102,10 @@ describe('query session boundaries', () => {
       () => ({
         query: useAppQuery({ endpoint: { key: ['me'], queryFn: async () => R.ok(current) } }),
         page: useAppPaginatedQuery({
-          key: ['pages'],
-          page: 1,
-          queryFn: () => (current === 'alice' ? Promise.resolve(R.ok(['alice'])) : next.promise),
+          endpoint: {
+            key: ['pages', 1],
+            queryFn: () => (current === 'alice' ? Promise.resolve(R.ok(['alice'])) : next.promise),
+          },
         }),
       }),
       client,

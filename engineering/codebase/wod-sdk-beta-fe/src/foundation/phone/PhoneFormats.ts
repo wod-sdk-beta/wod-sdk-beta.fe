@@ -1,20 +1,14 @@
-/** Describes how one country's national number displays and how many digits it holds. */
+/** Defines how a country's national number reads and how long it is. */
 export interface PhoneFormat {
-  /**
-   * The display mask: each `X` takes one national digit, and any other character is a separator shown only once a
-   * digit follows it (`XX XXX XX XX` shows `99 663`, never a trailing space after it).
-   */
+  /** `X` takes a digit; a separator shows only once a digit follows it. */
   readonly mask: string;
-  /** The national significant number's digit count: the dial code and any trunk prefix excluded. */
+  /** The national digits, without the dial code and any trunk prefix. */
   readonly length: number;
 }
 
-/*
- * Only fixed-length numbering plans are listed, and only where the length and the common grouping are certain. A
- * country absent here (Germany, the UK, Italy, …) has national numbers of several lengths: it displays plain
- * three-digit groups and validates against the E.164 bound alone.
- */
-/** Maps an ISO 3166-1 alpha-2 code to its national-number format. */
+// Only fixed-length plans whose grouping is certain; any other country reads as groups of three.
+
+/** The national formats by ISO 3166-1 alpha-2 code. */
 export const PhoneFormats: Readonly<Record<string, PhoneFormat>> = Object.freeze({
   US: { mask: '(XXX) XXX-XXXX', length: 10 },
   CA: { mask: '(XXX) XXX-XXXX', length: 10 },

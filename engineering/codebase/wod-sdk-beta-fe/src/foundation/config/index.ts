@@ -1,9 +1,4 @@
-// config — foundation seam. A typed, fail-fast reader for application configuration: `defineConfig(schema)`
-// validates each declared key against a `ConfigField` spec (`str`/`num`/`bool`/`oneOf`/`url`/`port`/`json`/
-// `list`), reading through an ordered source list — runtime `window.__APP_CONFIG__` layered ahead of the app's
-// build-time `import.meta.env`, passed in as `env` — and throws one aggregated `ConfigError` at startup when
-// anything is missing or invalid. No Vue, no peer deps; consumed by any app that wants its env parsed once into
-// a frozen typed object.
+// Typed, fail-fast reading of application configuration.
 
 export {
   type ConfigField,
@@ -40,5 +35,7 @@ export {
   ConfigError,
   defineConfig,
 } from './DefineConfig';
+
+export { ConfigIssueReason } from './ConfigIssueReason';
 
 export { Environment, IsDevelopment, IsProduction } from './Environment';

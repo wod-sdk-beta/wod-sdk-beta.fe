@@ -1,12 +1,13 @@
 import { useLocale } from './providers/LocaleContext';
 
+/** Defines props whose authored texts are always present. */
 export type LocaleDefaultProps<TProps extends object, TFallbacks> = Readonly<
   Omit<TProps, keyof TFallbacks> & {
     [K in keyof TFallbacks]-?: K extends keyof TProps ? Exclude<TProps[K], undefined> : never;
   }
 >;
 
-/** A readonly live prop view; only omitted authored text resolves through the nearest locale provider. */
+/** Returns a live, readonly view of the props where an omitted text reads the locale's message. */
 export function useLocaleDefaults<
   TProps extends object,
   const TFallbacks extends Partial<Record<keyof TProps, string>>,

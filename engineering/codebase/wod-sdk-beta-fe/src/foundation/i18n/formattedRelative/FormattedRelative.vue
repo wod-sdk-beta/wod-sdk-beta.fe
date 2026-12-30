@@ -1,9 +1,11 @@
 <script lang="ts">
-/** Props for `FormattedRelative`. */
+/** Defines the props of `FormattedRelative`. */
 export interface FormattedRelativeProps {
-  /** Signed magnitude — negative = past (`-3` → "3 days ago"), positive = future. */
+  /** The distance: negative is the past, positive the future. */
   readonly value: number;
+  /** The unit of the distance. */
   readonly unit: Intl.RelativeTimeFormatUnit;
+  /** The `Intl` options. */
   readonly options?: Intl.RelativeTimeFormatOptions;
 }
 </script>
@@ -11,15 +13,16 @@ export interface FormattedRelativeProps {
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { useLocaleFormatters } from '../LocaleFormatters';
+import { useLocale } from '../providers/LocaleContext';
+import { formatRelativeTime } from '../RelativeTimeFormatter';
 
-/** Renders a locale-formatted relative time (e.g. "3 days ago") via `Intl.RelativeTimeFormat`. */
+/** Renders a relative time in the active locale, such as "3 days ago". */
 defineOptions({ name: 'FormattedRelative' });
 
 const props = defineProps<FormattedRelativeProps>();
 
-const formatters = useLocaleFormatters();
-const text = computed(() => formatters.value.relativeTime(props.value, props.unit, props.options));
+const { locale } = useLocale();
+const text = computed(() => formatRelativeTime(props.value, props.unit, locale.value, props.options));
 </script>
 
 <template>{{ text }}</template>

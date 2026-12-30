@@ -1,19 +1,4 @@
-// The command-based flavor — a history of REVERSIBLE ACTIONS. Each entry pairs the work that applies a change
-// with the work that reverses it, so the stack stores intent (`do` / `undo`) rather than data.
-//
-// Choose this flavor when the state being edited is large, shared, or lives outside Vue — a canvas document,
-// a graph, a server-backed list. Reversing a cell edit costs one closure regardless of how big the document is,
-// and the change can reach anywhere (a ref, a DOM node, a store) because nothing here inspects state at all.
-// The price is that correctness is the caller's: an `undo` that does not exactly reverse its `do` silently
-// desynchronises the app from its history, and nothing in this file can detect that. `SnapshotHistory` makes
-// the opposite trade — see the barrel header for the side-by-side.
-//
-// Non-obvious decisions:
-// - `push` does NOT run `do`. The overwhelmingly common shape is "the change already happened, record how to
-//   take it back", so `do` exists purely to replay on redo. `execute` is the other half for callers that want
-//   the history to drive the change instead.
-// - Merged actions replay forward in push order and unwind in REVERSE order. Any other pairing fails as soon as
-//   two coalesced edits touch the same field: undoing the first before the second restores a stale value.
+// A history of reversible actions; the caller guarantees each `undo` reverses its `do`.
 
 import { createHistoryCore, type HistoryOptions, type HistoryStore } from './HistoryCore';
 
@@ -22,19 +7,13 @@ export interface UndoableAction {
   /** Human label for menus and history panels (`'Delete row'`). Surfaces as `undoLabel` / `redoLabel`. */
   readonly label?: string;
 
-  /**
-   * Applies the change. Called by `redo()` and by `execute()` — never by `push()`, which assumes the change
-   * has already been made.
-   */
+  /** Applies the change; called by `redo` and `execute`, never by `push`. */
   readonly do: () => void;
 
   /** Reverses the change. Must undo exactly what `do` applies, or the app and its history drift apart. */
   readonly undo: () => void;
 
-  /**
-   * Merges this action into the previous one when they share the key and land inside the coalescing window —
-   * the mechanism that makes a typed word one undo step instead of eight.
-   */
+  /** Merges into the previous action when the key matches inside the coalescing window. */
   readonly coalesceKey?: string;
 }
 
@@ -61,28 +40,14 @@ function applyActions(payload: ActionPayload, forward: boolean): void {
 
 /** A history of reversible actions — {@link createUndoHistory}'s product. */
 export interface UndoHistory extends HistoryStore {
-  /**
-   * Records an already-applied action. Truncates the redo branch, evicts past `limit`, and merges into the
-   * previous entry when `coalesceKey` matches inside the window.
-   */
+  /** Records an action already applied, truncating the redo branch. */
   readonly push: (action: UndoableAction) => void;
 
-  /**
-   * Runs the action's `do`, then records it — for callers that route every mutation through the history.
-   * A throwing `do` propagates and records nothing, so a failed action never enters the stack.
-   */
+  /** Runs `do`, then records it; a throwing `do` records nothing. */
   readonly execute: (action: UndoableAction) => void;
 }
 
-/**
- * Creates a command-based history.
- *
- * ```ts
- * const history = createUndoHistory({ limit: 100 });
- * rows.splice(index, 1);
- * history.push({ label: 'Delete row', do: () => rows.splice(index, 1), undo: () => rows.splice(index, 0, row) });
- * ```
- */
+/** Creates a command-based history. */
 export function createUndoHistory(options?: HistoryOptions): UndoHistory {
   const core = createHistoryCore<ActionPayload>({
     applyForward: (payload) => applyActions(payload, true),
@@ -100,8 +65,7 @@ export function createUndoHistory(options?: HistoryOptions): UndoHistory {
     });
   }
 
-  // Delegated member by member rather than spread: `canUndo` and friends are live getters on the core, and a
-  // spread would call each one once and freeze that answer into the facade.
+  // Delegated member by member, since a spread would freeze the live getters.
   return {
     push,
 

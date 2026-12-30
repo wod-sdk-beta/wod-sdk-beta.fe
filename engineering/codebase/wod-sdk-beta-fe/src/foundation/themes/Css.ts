@@ -1,13 +1,4 @@
-/* ---------------------------------------------------------------------------
- * CSS emitter — turn a Theme into scoped class blocks.
- *
- * An app applies a theme by adding `theme-{id}` to a root element. The emitted
- * CSS overrides the lib's semantic `--color-*` vars (and optional `--radius-*`)
- * under that class, so every Tailwind utility (`bg-primary`, `text-foreground`,
- * …) re-resolves to the theme's values. Dark mode reuses the lib's variant:
- * `.dark.theme-{id}` (i.e. `.dark` + the theme class on the same element, or an
- * ancestor `.dark`).
- * ------------------------------------------------------------------------- */
+/* Emits a theme as scoped `.theme-{id}` and `.dark.theme-{id}` blocks over the semantic properties. */
 
 import type { Theme, ThemeGlassTokens, ThemeStatus } from './Theme';
 import { SemanticTokens, type TokenSet } from './Tokens';
@@ -58,10 +49,7 @@ const GlassProperties: ReadonlyArray<readonly [keyof ThemeGlassTokens, string]> 
 /** The tokens that are shadows; each ends in the highlight line. */
 const GlassShadowTokens: ReadonlySet<keyof ThemeGlassTokens> = new Set(['shadow', 'bottomShadow', 'menuShadow']);
 
-/**
- * Render one mode's glass strength as declaration lines (empty string when unset). With a highlight, every shadow
- * ends in its 1px inset line along the top edge, so a surface that takes a shadow takes the highlight too.
- */
+/** Renders one mode's glass strength, ending each shadow with the highlight line when set. */
 function glassDeclarations(tokens: ThemeGlassTokens | undefined, indent = '  '): string {
   if (!tokens) return '';
   const lines: Array<string> = [];
@@ -77,10 +65,7 @@ function glassDeclarations(tokens: ThemeGlassTokens | undefined, indent = '  '):
   return lines.join('');
 }
 
-/**
- * Emit the CSS for a single theme: a light `.theme-{id}` block + a
- * `.dark.theme-{id}` block. Returns a string (no trailing newline).
- */
+/** Emits one theme's light and dark blocks, without a trailing newline. */
 export function themeToCss(theme: Theme): string {
   const radius = radiusDeclarations(theme);
   const id = theme.id.replace(/[^a-zA-Z0-9_-]/gu, (character) => `\\${character.codePointAt(0)!.toString(16)} `);
@@ -105,13 +90,13 @@ export function emitAllThemesCss(themes: ReadonlyArray<Theme>): string {
 
 /** Machine-readable manifest entry for one theme (no token payload — index only). */
 export interface ThemeManifestEntry {
-  id: string;
-  name: string;
-  description: string;
-  tags: ReadonlyArray<string>;
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly tags: ReadonlyArray<string>;
   /** Lifecycle status — `validated` (real-app proven) or `candidate` (engine-proven). */
-  status: ThemeStatus;
-  contrastAA: boolean;
+  readonly status: ThemeStatus;
+  readonly contrastAA: boolean;
 }
 
 /** Build the `themes.json` manifest payload from the registry. */

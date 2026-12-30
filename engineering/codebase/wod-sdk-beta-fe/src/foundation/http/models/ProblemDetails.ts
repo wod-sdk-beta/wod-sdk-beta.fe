@@ -1,9 +1,9 @@
-/** Defines an RFC 7807 problem-details error body, with an index signature for extension members. */
+/** Defines an RFC 7807 problem-details body; the index signature holds extension members. */
 export interface ProblemDetails {
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  instance?: string;
-  [key: string]: unknown;
+  readonly type?: string;
+  readonly title?: string;
+  readonly status?: number;
+  readonly detail?: string;
+  readonly instance?: string;
+  readonly [key: string]: unknown;
 }

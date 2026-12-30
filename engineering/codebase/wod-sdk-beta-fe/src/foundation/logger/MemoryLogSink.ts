@@ -1,25 +1,18 @@
-// The test double — a sink that ships nowhere and remembers everything.
-//
-// `records` surfaces through a getter typed `readonly`, so a test reads the live capture without being able
-// to push into it, and the array identity stays stable across a `reset`.
-// Records are stored by reference, not copied: they are already frozen in shape and fully `readonly`, and a
-// copy would defeat the assertion that every sink in a fan-out received the SAME object.
-
 import type { LogRecord } from './LogRecord';
 import type { LogSink } from './LogSink';
 
-/** Defines the in-memory sink returned by {@link memoryLogSink} — a sink plus the capture it records. */
+/** Defines a sink that keeps what it is given. */
 export interface MemoryLogSink extends LogSink {
-  /** Every record written, in emit order. */
+  /** Every record in order, the same array after `reset`. */
   readonly records: ReadonlyArray<LogRecord>;
 
-  /** Clears the capture — for a `beforeEach` reset of a shared instance. */
+  /** Empties the capture. */
   reset(): void;
 }
 
-/** Creates an in-memory sink capturing every record — the test double for asserting what an app logs. */
+/** Creates an in-memory sink, the test double of what an app logs; records are not copied. */
 export function memoryLogSink(): MemoryLogSink {
-  const records: LogRecord[] = [];
+  const records: Array<LogRecord> = [];
 
   return {
     name: 'memory',

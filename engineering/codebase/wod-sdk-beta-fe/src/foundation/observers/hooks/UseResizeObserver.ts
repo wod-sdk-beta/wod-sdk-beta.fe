@@ -1,22 +1,17 @@
-import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
+import { computed, toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
-/**
- * Run `callback` whenever the referenced element's size changes. The effect is
- * post-flush, so the element is in the DOM (and laid out) before the observer
- * attaches. Disconnects automatically when the element changes, `enabled`
- * flips, or the scope is disposed.
- *
- * Takes the element as a ref or getter rather than handing one back, so the
- * caller keeps ownership of its `useTemplateRef`.
- */
+/** Runs `callback` on each size change of the element, after layout, until disabled or disposed. */
 export function useResizeObserver<T extends HTMLElement = HTMLElement>(
   target: MaybeRefOrGetter<T | null | undefined>,
   callback: (entry: ResizeObserverEntry) => void,
-  enabled: MaybeRefOrGetter<boolean> = true,
+  isEnabled: MaybeRefOrGetter<boolean> = true,
 ): void {
+  // By value, since observing again reports the size again, though nothing was resized.
+  const observed = computed(() => (toValue(isEnabled) ? toValue(target) : null));
+
   watchPostEffect((onCleanup) => {
-    const element = toValue(target);
-    if (!toValue(enabled) || !element || typeof ResizeObserver === 'undefined') return;
+    const element = observed.value;
+    if (!element || typeof ResizeObserver === 'undefined') return;
     let disposed = false;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];

@@ -1,41 +1,55 @@
 import { AppErrorFactory, type AppError } from '../results';
+import { HttpStatus } from './HttpStatus';
 
+/** Defines why a request failed. */
 export const ApiFailureCode = {
+  /** Refers to an answer with a non-success status. */
   Http: 'http',
+  /** Refers to a request or a body that never arrived. */
   Transport: 'transport',
+  /** Refers to a request the caller or its session cancelled. */
   Cancelled: 'cancelled',
+  /** Refers to a passed deadline. */
   Timeout: 'timeout',
+  /** Refers to an answer that does not match the contract. */
   Protocol: 'protocol',
+  /** Refers to a request body that could not be encoded. */
   Validation: 'validation',
 } as const;
+
 export type ApiFailureCode = (typeof ApiFailureCode)[keyof typeof ApiFailureCode];
 
-/** Identifies the request behind a failure — what a report or a log line names it by. */
+/** Defines the request behind a failure, which a report or a log line names it by. */
 export interface ApiFailureRequest {
-  /** The upper-case HTTP method. */
+  /** The upper case HTTP method. */
   readonly method: string;
-  /** The requested URL without its query or fragment — the endpoint, never its parameters or credentials. */
+  /** The requested URL without its query or fragment, so no parameter or credential. */
   readonly url: string;
 }
 
-/** A display-safe failure with transport diagnostics kept separately. */
+/** Defines a display-safe failure with its transport diagnostics kept apart. */
 export interface ApiFailure extends AppError {
+  /** Why the request failed. */
   readonly code: ApiFailureCode;
+  /** The HTTP status; 0 without an answer. */
   readonly status: number;
+  /** The response headers; empty without an answer. */
   readonly headers: Readonly<Record<string, string>>;
-  /** Unvalidated response diagnostics; numeric values follow the configured JSON codec. */
+  /** The unchecked response body; its numbers follow the JSON codec. */
   readonly problem: Readonly<Record<string, unknown>> | null;
   /** The request that failed; absent when the client never reached the transport. */
   readonly request?: ApiFailureRequest;
 }
-/** Whether a problem body carries field errors — a non-empty `errors` list or map. */
+
+/** Checks whether a problem body carries field errors: a non-empty `errors` list or map. */
 function hasFieldErrors(problem: Readonly<Record<string, unknown>> | null): boolean {
   const errors = problem?.['errors'];
-  if (Array.isArray(errors)) return errors.length > 0;
-  return errors !== null && typeof errors === 'object' && Object.keys(errors).length > 0;
+  return typeof errors === 'object' && errors !== null && Object.keys(errors).length > 0;
 }
 
+/** Builds API failures with their display-safe messages. */
 export const ApiFailureFactory = {
+  /** Creates a failure of `code`, reading its message from the status and the problem body. */
   create(
     code: ApiFailureCode,
     response?: Pick<Response, 'status' | 'headers'>,
@@ -43,25 +57,28 @@ export const ApiFailureFactory = {
   ): ApiFailure {
     const status = response?.status ?? 0;
     const error =
-      code === 'cancelled'
+      code === ApiFailureCode.Cancelled
         ? AppErrorFactory.cancelled()
-        : code === 'timeout'
+        : code === ApiFailureCode.Timeout
           ? AppErrorFactory.timeout()
-          : code === 'validation'
+          : code === ApiFailureCode.Validation
             ? AppErrorFactory.validation()
-            : status === 401
+            : status === HttpStatus.Unauthorized
               ? AppErrorFactory.unauthorized()
-              : status === 403
+              : status === HttpStatus.Forbidden
                 ? AppErrorFactory.forbidden()
-                : status === 404
+                : status === HttpStatus.NotFound
                   ? AppErrorFactory.notFound()
-                  : status === 409
+                  : status === HttpStatus.Conflict
                     ? AppErrorFactory.conflict()
-                    : (status === 400 || status === 422) && hasFieldErrors(problem)
+                    : (status === HttpStatus.BadRequest || status === HttpStatus.UnprocessableEntity) &&
+                        hasFieldErrors(problem)
                       ? AppErrorFactory.validation()
-                      : code === 'transport' || status === 429 || status >= 500
+                      : code === ApiFailureCode.Transport ||
+                          status === HttpStatus.TooManyRequests ||
+                          status >= HttpStatus.InternalServerError
                         ? AppErrorFactory.unavailable()
                         : AppErrorFactory.unexpected();
-    return { ...error, code, status, headers: Object.fromEntries(response?.headers.entries() ?? []), problem };
+    return { ...error, code, status, headers: Object.fromEntries(response?.headers ?? []), problem };
   },
 } as const;

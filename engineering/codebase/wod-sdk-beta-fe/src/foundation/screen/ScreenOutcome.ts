@@ -1,7 +1,13 @@
-import type { ScreenFailure } from './models/ScreenFailure';
+import { ScreenFailureCode } from './enums/ScreenFailureCode';
 
 export type { ScreenFailure } from './models/ScreenFailure';
 export type { ScreenRequestResult } from './models/ScreenRequestResult';
 
-/** Every outcome of a {@link ScreenRequestResult}: `ok`, or the failure's `code` — for a consumer's own copy map. */
-export type ScreenStatus = 'ok' | ScreenFailure['code'];
+/** Defines the outcome of a screen request as one word, for a consumer's own copy map. */
+export const ScreenStatus = {
+  /** Refers to a request the platform accepted. */
+  Ok: 'ok',
+  ...ScreenFailureCode,
+} as const;
+
+export type ScreenStatus = (typeof ScreenStatus)[keyof typeof ScreenStatus];

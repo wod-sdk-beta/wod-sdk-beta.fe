@@ -15,74 +15,73 @@ import {
 
 import { onClientReady } from '../dom';
 
-/* The Google Identity Services client. Loaded once per document and cached at module scope — the
-   script installs a single `window.google.accounts.id` namespace, so a second <script> is wasted
-   bytes and a second onload race. */
+/** The GIS client script, loaded once per document. */
 const GoogleIdentityScriptSrc = 'https://accounts.google.com/gsi/client';
+
+/** The longest wait for the script (ms). */
+const LoadTimeoutMs = 15_000;
 
 /** Defines the load state of the Google Identity Services client. */
 export const GoogleIdentityStatus = {
-  /** No client id configured — nothing was loaded, and the caller renders nothing. */
+  /** Refers to no client id: nothing is loaded and the caller renders nothing. */
   Unresolved: 'unresolved',
 
-  /** The GIS script is in flight. */
+  /** Refers to the script being in flight. */
   Loading: 'loading',
 
-  /** The GIS client is initialized and can render a button or raise a prompt. */
+  /** Refers to an initialized client, able to render a button or raise a prompt. */
   Ready: 'ready',
 
-  /** The script failed to load, or `initialize` threw. */
+  /** Refers to a failed load or `initialize`. */
   Failed: 'failed',
 } as const;
 
-/** Defines the load state of the Google Identity Services client. */
 export type GoogleIdentityStatus = (typeof GoogleIdentityStatus)[keyof typeof GoogleIdentityStatus];
 
 /** Defines the credential GIS hands back after a successful sign-in. */
 export interface GoogleCredentialResponse {
-  /** The signed JWT ID token to send to the backend for verification. Absent on a dismissed prompt. */
+  /** The ID token for the backend to verify; absent on a dismissed prompt. */
   readonly credential?: string;
 
-  /** How the credential was selected (`btn`, `auto`, …) — GIS's own vocabulary, passed through unmapped. */
+  /** How the credential was picked, in GIS's own words such as `btn`. */
   readonly select_by?: string;
 }
 
-/*
- * The GIS button is rendered by Google into a host element, and its options are Google's wire
- * contract — snake_case keys, fixed string values. They are declared verbatim rather than mapped to
- * house casing: a renamed key is silently ignored by GIS, which fails as a default-looking button
- * rather than an error.
- */
+// Google's wire contract, kept verbatim: GIS silently ignores a renamed key.
 
-/** Defines the appearance options GIS accepts when rendering its own sign-in button. */
+/** Defines how GIS draws its sign-in button. */
 export interface GoogleButtonOptions {
-  /** The button surface — `outline` · `filled_blue` · `filled_black`. Default `outline`. */
+  /** The button surface, `outline` by default. */
   readonly theme?: 'outline' | 'filled_blue' | 'filled_black';
 
-  /** The button height band — `large` · `medium` · `small`. Default `large`. */
+  /** The button height, `large` by default. */
   readonly size?: 'large' | 'medium' | 'small';
 
-  /** The label wording — `signin_with` · `signup_with` · `continue_with` · `signin`. */
+  /** The label wording. */
   readonly text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
 
-  /** The button outline — `rectangular` · `pill` · `circle` · `square`. */
+  /** The button shape. */
   readonly shape?: 'rectangular' | 'pill' | 'circle' | 'square';
 
   /** The rendered width in px. GIS caps this at 400. */
   readonly width?: number;
 
-  /** The logo placement — `left` · `center`. */
+  /** The logo placement. */
   readonly logo_alignment?: 'left' | 'center';
 
-  /** The BCP-47 locale for the button copy. Defaults to the browser's. */
+  /** The BCP 47 locale of the button text, the browser's by default. */
   readonly locale?: string;
 }
 
-/** Defines the subset of `window.google.accounts.id` this module drives. */
+/** Defines the part of `window.google.accounts.id` this module calls. */
 interface GoogleAccountsId {
+  /** Configures the client. */
   initialize(config: Record<string, unknown>): void;
+  /** Draws the button into an element. */
   renderButton(target: HTMLElement, options: GoogleButtonOptions): void;
+  /** Raises the One Tap prompt. */
   prompt(): void;
+  /** Drops the automatic sign-in grant. */
   disableAutoSelect(): void;
 }
 
@@ -90,28 +89,28 @@ declare global {
   var google: { accounts?: { id?: GoogleAccountsId } } | undefined;
 }
 
-/* One in-flight promise per document. Never rejected-and-cached: a failed load is dropped so a
-   later mount (a flaky network on the first paint) can retry rather than inherit the failure. */
+/** One load per document; a failed one is dropped so a later mount can retry. */
 const scriptPromises = new WeakMap<Document, Promise<GoogleAccountsId>>();
+
+/** The provider that configured GIS in each document. */
 const documentOwners = new WeakMap<Document, symbol>();
-/* The host's own tags that failed. A script element that errored never fires again, so a retry skips it and
-   loads through a tag of its own; the host's tag stays in the document. */
+
+/** The host's own tags that failed: an errored script never fires again, so a retry skips it. */
 const failedHostScripts = new WeakSet<HTMLScriptElement>();
+
+/** The injection key of the owner. */
 const GoogleIdentityKey: InjectionKey<GoogleIdentityApi> = Symbol('google-identity');
 
-/** Defines the options {@link loadGoogleIdentity} takes. */
+/** Defines the options of {@link loadGoogleIdentity}. */
 export interface LoadGoogleIdentityOptions {
-  /** The CSP nonce set on the script the loader creates, for a page whose `script-src` demands one. */
+  /** The CSP nonce of the script the loader creates. */
   readonly nonce?: string;
 }
 
 /**
- * Loads the Google Identity Services client, returning the shared `accounts.id` namespace.
+ * Loads the GIS client once and returns its `accounts.id`; a failure is not cached, so a retry loads again.
  *
- * Resolves immediately when the script is already present. Rejects (and clears the cache) when the
- * script fails to load, so the next caller retries. Throws under SSR — call it from `onClientReady`.
- * A `<script>` tag the host page added is awaited, and left in the document when it fails: only a tag
- * this loader created is removed.
+ * @remarks Rejects without a document; a host's own `<script>` is awaited and never removed.
  */
 export function loadGoogleIdentity(options: LoadGoogleIdentityOptions = {}): Promise<GoogleAccountsId> {
   if (typeof document === 'undefined') {
@@ -155,7 +154,7 @@ export function loadGoogleIdentity(options: LoadGoogleIdentityOptions = {}): Pro
       }
     };
 
-    const timer = setTimeout(fail, 15_000);
+    const timer = setTimeout(fail, LoadTimeoutMs);
     script.addEventListener('load', settle, { once: true });
     script.addEventListener('error', fail, { once: true });
 
@@ -169,7 +168,7 @@ export function loadGoogleIdentity(options: LoadGoogleIdentityOptions = {}): Pro
   });
 
   scriptPromises.set(ownerDocument, scriptPromise);
-  // A rejected load must not poison later mounts.
+  // A rejected load must not stay cached.
   void scriptPromise.catch(() => {
     if (scriptPromises.get(ownerDocument) === scriptPromise) scriptPromises.delete(ownerDocument);
   });
@@ -177,55 +176,50 @@ export function loadGoogleIdentity(options: LoadGoogleIdentityOptions = {}): Pro
   return scriptPromise;
 }
 
-/** Defines the options {@link provideGoogleIdentity} takes. */
+/** Defines the options of {@link provideGoogleIdentity}. */
 export interface ProvideGoogleIdentityOptions {
-  /** OAuth client id. Empty / undefined keeps the status `unresolved` and loads nothing — app stays guest-only. */
+  /** The OAuth client id; without one the status stays `unresolved` and nothing loads. */
   readonly clientId: MaybeRefOrGetter<string | undefined>;
 
-  /** The CSP nonce for the script the loader creates; see {@link LoadGoogleIdentityOptions.nonce}. */
+  /** The CSP nonce of the script the loader creates. */
   readonly nonce?: string;
 
   /** Receives the ID token on a successful sign-in. */
   readonly onCredential: (credential: string, response: GoogleCredentialResponse) => void;
 
-  /** Receives a load / initialize failure. The status is `failed` by the time this fires. */
+  /** Receives a load or `initialize` failure, after the status is `failed`. */
   readonly onError?: (error: Error) => void;
 
-  /** Whether GIS may sign a returning user in without a click. Default `false`. */
+  /** Lets GIS sign a returning user in without a click; off by default. */
   readonly autoSelect?: MaybeRefOrGetter<boolean | undefined>;
 
-  /** Whether a click outside the One Tap prompt dismisses it. Default `true`. */
+  /** Dismisses the One Tap prompt on an outside click; on by default. */
   readonly cancelOnTapOutside?: MaybeRefOrGetter<boolean | undefined>;
 }
 
-/** Defines the handle {@link useGoogleIdentity} returns. */
+/** Defines the handle of {@link useGoogleIdentity}. */
 export interface GoogleIdentityApi {
   /** The current load state. */
   readonly status: Readonly<Ref<GoogleIdentityStatus>>;
 
-  /** The load / initialize failure, or `null`. */
+  /** The load or `initialize` failure, or `null`. */
   readonly error: Readonly<Ref<Error | null>>;
 
-  /** Renders the Google-owned sign-in button into the host element. No-op until the status is `ready`. */
+  /** Draws Google's button into an element; nothing before `ready`. */
   readonly renderButton: (target: HTMLElement, options?: GoogleButtonOptions) => void;
 
-  /** Raises the One Tap prompt. No-op until the status is `ready`. */
+  /** Raises the One Tap prompt; nothing before `ready`. */
   readonly prompt: () => void;
 
-  /** Clears the auto-select grant — call on sign-out so the next visit asks again. */
+  /** Clears the automatic sign-in grant; call it on sign-out. */
   readonly disableAutoSelect: () => void;
 }
 
 /**
- * Provides one app-level Google Identity Services owner — script load, `initialize`, and the
- * credential callback.
+ * Provides the one Google Identity owner of the app: it loads GIS, initializes it and hands over the ID token.
  *
- * Headless by design: this module renders nothing, and never talks to the backend. The ID token is
- * handed to `onCredential`, and posting it (to `/api/auth/google` or wherever the product's identity
- * endpoint lives) stays app-side, the same boundary the rest of `auth` keeps.
- *
- * The client id is a `MaybeRefOrGetter` — pass a getter (`() => props.clientId`) to keep it reactive;
- * a change re-initializes against the new id.
+ * @param options The client id as a ref or getter, re-initialized when it changes, and the callbacks.
+ * @remarks Renders nothing and calls no backend; verifying the token is the app's.
  */
 export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): GoogleIdentityApi {
   const status = ref<GoogleIdentityStatus>(GoogleIdentityStatus.Unresolved);
@@ -269,7 +263,7 @@ export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): Go
     try {
       const api = await loadGoogleIdentity(options.nonce ? { nonce: options.nonce } : {});
 
-      // The client id may have changed (or the scope torn down) while the script was in flight.
+      // The client id may have changed, or the scope ended, while the script loaded.
       if (!isCurrent()) return;
 
       api.initialize({
@@ -288,11 +282,11 @@ export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): Go
     }
   }
 
-  // Client-only: `initialize` reaches for `document`, so it must not run during SSR. Inside a component it waits for
-  // mount; in a bare `effectScope` it starts at once.
+  // Client only: `initialize` needs `document`. A component waits for mount, an `effectScope` does not.
   onClientReady(() => {
     watch(
-      () => [toValue(options.clientId), toValue(options.autoSelect), toValue(options.cancelOnTapOutside)] as const,
+      // One source each: a getter that re-runs with the same value must not initialize again.
+      [() => toValue(options.clientId), () => toValue(options.autoSelect), () => toValue(options.cancelOnTapOutside)],
       ([clientId]) => void initialize(clientId),
       { immediate: true, flush: 'sync' },
     );
@@ -316,7 +310,7 @@ export function provideGoogleIdentity(options: ProvideGoogleIdentityOptions): Go
   return handle;
 }
 
-/** Reads the app-level identity owner; buttons never initialize or replace Google configuration. */
+/** Returns the owner an ancestor provided; it throws without one. */
 export function useGoogleIdentity(): GoogleIdentityApi {
   const owner = inject(GoogleIdentityKey, null);
   if (!owner) throw new Error('useGoogleIdentity requires provideGoogleIdentity in an ancestor.');

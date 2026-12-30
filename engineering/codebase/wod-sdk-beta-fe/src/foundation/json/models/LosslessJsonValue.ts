@@ -1,4 +1,4 @@
 import type { ExactNumber } from '../../numbers';
-/** Parsed numeric values always use the SDK type, including small integers. */
+/** Defines a parsed JSON value; every number is an `ExactNumber`, small integers too. */
 export type LosslessJsonValue =
-  null | boolean | string | ExactNumber | LosslessJsonValue[] | { [key: string]: LosslessJsonValue };
+  null | boolean | string | ExactNumber | Array<LosslessJsonValue> | { [key: string]: LosslessJsonValue };

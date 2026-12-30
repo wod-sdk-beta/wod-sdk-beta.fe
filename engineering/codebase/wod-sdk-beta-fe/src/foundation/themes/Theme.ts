@@ -1,72 +1,40 @@
-/* ---------------------------------------------------------------------------
- * Theme + Seed shapes.
- *
- * A `Theme` is a fully-resolved, validated pair of light/dark token sets plus
- * metadata. A `ThemeSeed` is the small, human-authorable recipe the OKLCH
- * generator expands into a `Theme` (see `generateTheme`).
- * ------------------------------------------------------------------------- */
+/* A theme is a validated pair of token sets with metadata; a seed is the recipe it comes from. */
 
+import type { Radius } from '../styles/enums/Radius';
 import type { TokenSet } from './Tokens';
 
-/** Defines the border-radius scale knob a theme carries (maps to the lib's `--radius-*`). */
-export const ThemeRadius = {
-  /** Refers to a small global radius. */
-  Sm: 'sm',
-  /** Refers to a medium global radius. */
-  Md: 'md',
-  /** Refers to a large global radius. */
-  Lg: 'lg',
-} as const;
+/** Defines the border-radius knob a theme carries, mapped onto the library's `--radius-*`. */
+export type ThemeRadius = Extract<Radius, typeof Radius.Sm | typeof Radius.Md | typeof Radius.Lg>;
 
-export type ThemeRadius = (typeof ThemeRadius)[keyof typeof ThemeRadius];
-
-/**
- * Defines a theme's lifecycle status.
- *
- * - `validated` — hand-authored from real, visually-verified app tokens; the
- *   colors are locked (never auto-nudged), proven in a shipping product.
- * - `candidate` — generated/curated and AA-proven by the engine, but not yet
- *   validated against a real app surface.
- */
+/** Defines a theme's lifecycle status. */
 export const ThemeStatus = {
-  /** Refers to a theme proven against a real app surface. */
+  /** Refers to hand-authored colors proven in a shipping product, never auto-nudged. */
   Validated: 'validated',
-  /** Refers to an AA-proven theme not yet app-validated. */
+  /** Refers to an AA-proven generated or curated theme not yet seen in an app. */
   Candidate: 'candidate',
 } as const;
 
-/** A theme's lifecycle status value (`"validated"` | `"candidate"`). */
 export type ThemeStatus = (typeof ThemeStatus)[keyof typeof ThemeStatus];
 
 /** Contrast / "is this theme proven" metadata, produced by the validator. */
 export interface ThemeMeta {
   /** True iff every foreground↔surface pair clears its WCAG AA threshold in BOTH modes. */
-  contrastAA: boolean;
+  readonly contrastAA: boolean;
 
-  /**
-   * Human-readable pair failures (empty when `contrastAA` is true).
-   * Each entry: `"<mode>: <fg> on <bg> = <ratio> (need <threshold>)"`.
-   */
-  failures?: ReadonlyArray<string>;
+  /** The failing pairs, each as `<mode>: <fg> on <bg> = <ratio> (need <threshold>)`; empty when AA. */
+  readonly failures?: ReadonlyArray<string>;
 }
 
-/**
- * The coloured light behind a glass theme's translucent surfaces, per mode, as CSS background layers.
- * Emitted as `--theme-ambient`; an app paints it with the `surface-ambient` class.
- */
+/** The coloured light behind a glass theme, per mode, emitted as `--theme-ambient` for `surface-ambient`. */
 export interface ThemeAmbient {
   /** Light-mode backdrop layers. */
-  light: string;
+  readonly light: string;
 
   /** Dark-mode backdrop layers. */
-  dark: string;
+  readonly dark: string;
 }
 
-/**
- * One mode's glass strength: CSS values for the `--glass-*` custom properties the glass surfaces read, and the
- * `--blur` and `--blur-saturate` that `surface-blur` reads (see `index.css`). Every member is optional; an unset one
- * keeps the SDK's own glass.
- */
+/** One mode's glass values for the `--glass-*` and blur properties; an unset one keeps the SDK's glass. */
 export interface ThemeGlassTokens {
   /** The chrome fill — top bar, bottom bar, cards (`--glass-fill`), e.g. `rgb(255 255 255 / 0.84)`. */
   readonly fill?: string;
@@ -92,10 +60,7 @@ export interface ThemeGlassTokens {
   /** The chrome's outer shadow, cast down from a top bar (`--glass-shadow`). */
   readonly shadow?: string;
 
-  /**
-   * The bottom bar's outer shadow, cast up over the page (`--glass-bottom-shadow`) — a negative y offset, the
-   * mirror of `shadow`.
-   */
+  /** The bottom bar's shadow, cast upward with a negative offset. */
   readonly bottomShadow?: string;
 
   /** The menus' outer shadow (`--glass-menu-shadow`). */
@@ -114,37 +79,37 @@ export interface ThemeGlass {
 /** A named, validated theme — the unit the registry stores and the emitter renders. */
 export interface Theme {
   /** Stable kebab-case id; drives the `.theme-{id}` class. */
-  id: string;
+  readonly id: string;
 
   /** Display name. */
-  name: string;
+  readonly name: string;
 
   /** One-line description. */
-  description: string;
+  readonly description: string;
 
   /** Free-form tags for filtering/search (e.g. `["dark","cool","brand"]`). */
-  tags: ReadonlyArray<string>;
+  readonly tags: ReadonlyArray<string>;
 
   /** Light-mode token values. */
-  light: TokenSet;
+  readonly light: TokenSet;
 
   /** Dark-mode token values. */
-  dark: TokenSet;
+  readonly dark: TokenSet;
 
   /** Border-radius scale knob (maps to the lib's `--radius-*`). Optional. */
-  radius?: ThemeRadius;
+  readonly radius?: ThemeRadius;
 
   /** Page backdrop for glass themes (maps to `--theme-ambient`). Optional. */
-  ambient?: ThemeAmbient;
+  readonly ambient?: ThemeAmbient;
 
   /** Glass strength for the translucent surfaces (maps to the `--glass-*` properties). Optional. */
-  glass?: ThemeGlass;
+  readonly glass?: ThemeGlass;
 
   /** Lifecycle status — `validated` (real-app proven, locked) or `candidate` (engine-proven). */
-  status: ThemeStatus;
+  readonly status: ThemeStatus;
 
   /** Validation result — `meta.contrastAA === true` ⇒ the theme is "proven". */
-  meta: ThemeMeta;
+  readonly meta: ThemeMeta;
 }
 
 /** Defines the neutral surface temperature — biases the grey ramp warm/cool/neutral. */
@@ -173,10 +138,7 @@ export const AccentMode = {
 
 export type AccentMode = (typeof AccentMode)[keyof typeof AccentMode];
 
-/**
- * Defines the surface finish a generated theme takes — `soft` = gentle low-contrast surfaces, `crisp` = punchier
- * separation. Not a named surface style: those are `SurfaceStyle` in `foundation/styles`.
- */
+/** Defines a generated theme's surface finish, which is not a `SurfaceStyle`. */
 export const SurfaceFinish = {
   /** Refers to gentle, low-contrast surfaces. */
   Soft: 'soft',
@@ -186,35 +148,32 @@ export const SurfaceFinish = {
 
 export type SurfaceFinish = (typeof SurfaceFinish)[keyof typeof SurfaceFinish];
 
-/**
- * The recipe a theme is generated from. Pure inputs → deterministic `Theme`
- * (no randomness; identical seeds always yield identical themes).
- */
+/** The recipe a theme is generated from; the same seed gives the same theme. */
 export interface ThemeSeed {
   /** Stable kebab-case id for the produced theme. */
-  id: string;
+  readonly id: string;
 
   /** Display name. */
-  name: string;
+  readonly name: string;
 
   /** One-line description (optional — a sensible default is derived from the seed). */
-  description?: string;
+  readonly description?: string;
 
   /** Tags to attach (generator also auto-tags temp/mode/scheme). */
-  tags?: ReadonlyArray<string>;
+  readonly tags?: ReadonlyArray<string>;
 
   /** Primary brand hue in degrees, 0–360. */
-  primaryHue: number;
+  readonly primaryHue: number;
 
   /** Neutral ramp temperature. Default `neutral`. */
-  neutralTemp?: NeutralTemp;
+  readonly neutralTemp?: NeutralTemp;
 
   /** Accent derivation. Default `complementary`. */
-  accentMode?: AccentMode;
+  readonly accentMode?: AccentMode;
 
   /** Surface finish. Default `crisp`. */
-  surface?: SurfaceFinish;
+  readonly surface?: SurfaceFinish;
 
   /** Radius knob to carry through. Optional. */
-  radius?: ThemeRadius;
+  readonly radius?: ThemeRadius;
 }

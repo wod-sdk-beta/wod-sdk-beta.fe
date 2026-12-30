@@ -12,9 +12,9 @@ It starts work; it does not release it. A hook that starts something registers `
 `getCurrentScope()` when it can be called with no scope).
 
 Every browser hook starts through it: `useMediaQuery`, `useBreakpoint`, `useOnlineStatus`, `usePermissionState`,
-`useDeviceClass`, `usePolling`, `useSocket`, `useEventStream`, `useSyncChannel`, `useLeaderElection`, `useLoadMore`, the
-visit-invitation clock, `usePersistentState`, `useHistoryVersion`, `useUploadQueueVersion`, `useCommandRegistryVersion`
-(so every composable built on the three version hooks), `useWatchPosition`, `useFullscreen`, `useWakeLock`,
+`useDeviceClass`, `usePolling`, `useSocket`, `useEventStream`, `useSyncChannel`, `useLeaderElection`, `useLoadMore`,
+`useFlip`, the visit-invitation clock, `usePersistentState`, `useHistoryVersion`, `useUploadQueueVersion`,
+`useCommandRegistryVersion` (so every composable built on the three version hooks), `useWatchPosition`, `useFullscreen`, `useWakeLock`,
 `useOrientation` and `provideGoogleIdentity`. `provideGoogleIdentity` and `provideDeviceTargets` call `provide`, which
 warns outside a component; the client work still starts.
 
@@ -22,7 +22,6 @@ These stay on `onMounted`, because each reads or observes an element the compone
 
 | Module | Why |
 | --- | --- |
-| `animation/UseFlip.ts` | `snapshotAndPlay` measures the `target` template ref, which is `null` until the component mounts |
 | `animation/animatedLayout/AnimatedLayout.ts` | a component: measures its own `container` ref after the patch, paired with `onUpdated` |
 | `primitives/swapTransition/SwapTransition.ts` | a component: sizes and observes its `content` ref with a `ResizeObserver` |
 | `primitives/presence/Presence.ts` | a component: opens the enter once the child's node is mounted |

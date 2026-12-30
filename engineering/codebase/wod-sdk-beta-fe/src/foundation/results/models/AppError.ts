@@ -1,6 +1,6 @@
 import type { AppErrorType } from '../AppErrorType';
 
-/** Represents a transport-independent, display-safe failure. */
+/** Defines a transport-independent, display-safe failure. */
 export interface AppError {
   /** The failure category. */
   readonly type: AppErrorType;

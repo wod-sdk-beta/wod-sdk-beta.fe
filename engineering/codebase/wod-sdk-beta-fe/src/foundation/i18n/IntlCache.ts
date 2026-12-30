@@ -1,8 +1,10 @@
-/** Bounds retained formatter instances without restricting supported locales or options. */
+/** The most formatter instances kept. */
 const CacheCapacity = 256;
+
+/** The cached `Intl` instances, the least recently used first. */
 const instances = new Map<string, unknown>();
 
-/** Reuses recently used Intl instances and evicts only cache entries. */
+/** Returns the cached instance of `key`, creating it and evicting the oldest past the capacity. */
 export function memoIntl<T>(key: string, create: () => T): T {
   if (instances.has(key)) {
     const instance = instances.get(key) as T;
@@ -19,7 +21,7 @@ export function memoIntl<T>(key: string, create: () => T): T {
   return instance;
 }
 
-/** Equivalent option objects share a cache entry regardless of insertion order. */
+/** Builds a cache key that ignores the order of the option members. */
 export function intlOptionsKey(options: object | undefined): string {
   return options
     ? JSON.stringify(Object.fromEntries(Object.entries(options).sort(([left], [right]) => left.localeCompare(right))))

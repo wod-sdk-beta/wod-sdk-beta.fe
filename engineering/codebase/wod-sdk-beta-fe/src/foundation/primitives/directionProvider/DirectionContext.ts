@@ -10,12 +10,7 @@ export const Direction = {
 
 export type Direction = (typeof Direction)[keyof typeof Direction];
 
-/**
- * React's `createContext(Direction.Ltr)` becomes an `InjectionKey` plus a
- * default at the injection site. The provided value is a `ComputedRef` rather
- * than a bare string so a `dir` change re-evaluates every consumer — Vue's
- * `provide` is not reactive on its own.
- */
+/** A `ComputedRef`, so a `dir` change reaches every consumer. */
 export const DirectionKey: InjectionKey<ComputedRef<Direction>> = Symbol('wod.direction');
 
 /** The provider half — used by `DirectionProvider`, and by any component that owns a direction. */
@@ -25,10 +20,7 @@ export function provideDirection(dir: MaybeRefOrGetter<Direction>): ComputedRef<
   return direction;
 }
 
-/**
- * Read the surrounding reading direction. Falls back to `ltr` outside any
- * provider, matching the React context's default value.
- */
+/** Reads the surrounding reading direction, `ltr` without a provider. */
 export function useDirection(): ComputedRef<Direction> {
   return inject(DirectionKey, () => computed<Direction>(() => Direction.Ltr), true);
 }

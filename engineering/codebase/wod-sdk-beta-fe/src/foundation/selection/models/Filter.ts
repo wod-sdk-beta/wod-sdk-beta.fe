@@ -1,27 +1,4 @@
-// Filter — predicate composition over a small, CLOSED operator set. Seven operators, no `or`, no nesting,
-// no expression tree: this is deliberately not a query language. A filter bar, a column filter menu, and a
-// faceted sidebar all reduce to "field, operator, value, AND-ed together", and every product that has
-// needed more has needed a *server* query, not a richer client model. Growing this into a DSL would put a
-// second, weaker query engine in the client and invite it to drift from the backend's.
-//
-// Operator semantics, all of which are choices rather than derivations:
-//   - `equals`      — no cross-type coercion; `'2'` does not equal `2`. Strings compare case-folded.
-//   - `contains`    — substring of the value's text form.
-//   - `startsWith`  — prefix of the value's text form.
-//   - `gt` / `lt`   — strict, via the sort model's `compareValues` (numbers, dates, Temporal, text).
-//   - `between`     — INCLUSIVE on both bounds; reversed bounds are normalised rather than matching nothing.
-//   - `in`          — membership, entry-wise `equals`.
-//
-// Text operators are CASE-INSENSITIVE by default (`isCaseSensitive: true` opts out) because a filter box is
-// a human typing, not a key lookup.
-//
-// Case folding here uses `toLocaleLowerCase`, not the collator that `Sort` uses. That split is intentional:
-// `contains`/`startsWith` need substring semantics, which a collator cannot express, and having `equals`
-// silently follow collator rules would make `'2'` match `'02'` under numeric collation. Ordering is a
-// collator's job; matching is not.
-//
-// An absent field value (`null` / `undefined` / `NaN`) matches ONLY a nullish `equals` (or an `in` list
-// containing one). Every other operator rejects it — there is no ordering or substring of an absence.
+// A closed set of filter operators, AND-ed together; it is deliberately not a query language.
 
 import { ExactNumber } from '../../numbers';
 
@@ -59,7 +36,7 @@ interface FilterBase<TField extends string> {
 /** Represents a filter whose operator takes a single comparison value. */
 export interface ValueFilter<TField extends string = string> extends FilterBase<TField> {
   /** The comparison applied to the field. */
-  readonly op: 'equals' | 'contains' | 'startsWith' | 'gt' | 'lt';
+  readonly op: Exclude<FilterOperator, typeof FilterOperator.Between | typeof FilterOperator.In>;
   /** The value compared against the field. */
   readonly value: unknown;
 }
@@ -67,7 +44,7 @@ export interface ValueFilter<TField extends string = string> extends FilterBase<
 /** Represents an inclusive range filter. Bounds may be given in either order. */
 export interface BetweenFilter<TField extends string = string> extends FilterBase<TField> {
   /** The comparison applied to the field. */
-  readonly op: 'between';
+  readonly op: typeof FilterOperator.Between;
   /** The inclusive `[low, high]` bounds — normalised when reversed. */
   readonly value: readonly [unknown, unknown];
 }
@@ -75,16 +52,12 @@ export interface BetweenFilter<TField extends string = string> extends FilterBas
 /** Represents a membership filter over a fixed candidate list. */
 export interface InFilter<TField extends string = string> extends FilterBase<TField> {
   /** The comparison applied to the field. */
-  readonly op: 'in';
+  readonly op: typeof FilterOperator.In;
   /** The candidate values; the field matches when it equals any of them. */
   readonly value: ReadonlyArray<unknown>;
 }
 
-/**
- * Represents one filter clause. A discriminated union rather than `{ field, op, value: unknown }` so the
- * value shape each operator requires — a 2-tuple for `between`, an array for `in` — is checked at the call
- * site instead of failing at match time.
- */
+/** One filter clause, typed so each operator takes its own value shape. */
 export type FilterDescriptor<TField extends string = string> =
   ValueFilter<TField> | BetweenFilter<TField> | InFilter<TField>;
 
@@ -105,16 +78,13 @@ function valuesEqual(a: unknown, b: unknown, isCaseSensitive: boolean, locale: s
   if (typeof a === 'string' && typeof b === 'string') {
     return foldText(a, isCaseSensitive, locale) === foldText(b, isCaseSensitive, locale);
   }
-  if (Object.is(a, b)) return true;
+  if (a === b) return true;
   if (ExactNumber.isExactNumber(a) && ExactNumber.isExactNumber(b)) return compareValues(a, b, { locale }) === 0;
   if (isDateLike(a) && isDateLike(b)) return compareValues(a, b, { locale }) === 0;
   return false;
 }
 
-/**
- * Reports whether one item satisfies one filter clause. Exported for the surfaces that test a single row —
- * an optimistic insert deciding whether the new row belongs in the current view, for instance.
- */
+/** Reports whether one item satisfies one clause, as for an optimistic insert. */
 export function matchesFilter<T, TField extends string = string>(
   item: T,
   filter: FilterDescriptor<TField>,
@@ -155,8 +125,7 @@ export function matchesFilter<T, TField extends string = string>(
     case FilterOperator.Between: {
       const [first, second] = filter.value;
       if (isNullish(fieldValue) || isNullish(first) || isNullish(second)) return false;
-      // Normalise reversed bounds: a two-ended range input can be filled in either order, and silently
-      // matching nothing reads as a broken filter rather than a swapped one.
+      // Reversed bounds are swapped rather than matching nothing.
       const isReversed = compareValues(first, second, { locale }) > 0;
       const low = isReversed ? second : first;
       const high = isReversed ? first : second;
@@ -167,10 +136,7 @@ export function matchesFilter<T, TField extends string = string>(
   return false;
 }
 
-/**
- * Builds the AND-ed predicate a filter list describes — exported so a virtualised or streaming surface can
- * test rows as they arrive instead of materialising a filtered array.
- */
+/** Builds the AND-ed predicate of a filter list, for rows tested as they arrive. */
 export function filterPredicate<T, TField extends string = string>(
   filters: ReadonlyArray<FilterDescriptor<TField>>,
   accessors?: FieldAccessors<T, TField>,
@@ -179,12 +145,7 @@ export function filterPredicate<T, TField extends string = string>(
   return (item) => filters.every((filter) => matchesFilter(item, filter, accessors, options));
 }
 
-/**
- * Keeps the items matching every filter. Clauses combine with AND — two clauses on the same field narrow
- * each other (the `between` of a `gt` and an `lt`), they do not union.
- *
- * Returns the input array itself when there is nothing to filter, so an unfiltered render costs no copy.
- */
+/** Keeps the items matching every filter, returning the input itself when there are none. */
 export function applyFilters<T, TField extends string = string>(
   items: ReadonlyArray<T>,
   filters: ReadonlyArray<FilterDescriptor<TField>>,

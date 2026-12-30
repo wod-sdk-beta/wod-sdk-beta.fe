@@ -1,36 +1,8 @@
-/* ---------------------------------------------------------------------------
- * Candidate theme pool — a large, diverse, AA-proven catalog.
- *
- * Same contract as `ThemeSeeds` in `Registry.ts`: every entry is a `ThemeSeed`
- * expanded through `generateTheme`, so the whole pool is contrast-validated by
- * the engine and stamped `status: "candidate"`. These are *vibes*, not literal
- * clones — the seed captures hue family / neutral temperature / accent scheme /
- * surface character, and the OKLCH generator does the rest (AA-nudging included).
- *
- * Two cohorts:
- *   1. NAMED — popular dev/editor/brand palettes not already in the curated 24.
- *      One seed each, hue chosen to evoke the palette's signature brand color.
- *   2. SPECTRUM — a systematic hue sweep (~every 20-30°) crossed with a couple
- *      of accent modes / neutral temps, filling the wheel so any brand hue an
- *      app picks already has a near neighbour in the pool.
- *
- * `Registry.ts` imports `PoolSeeds` and appends it after the curated seeds, so
- * the final order is: smart-qr (authored candidate) → 24 curated candidates → this pool.
- *
- * Foundation layer — no upward imports (ESLint enforces).
- * ------------------------------------------------------------------------- */
+/* The candidate theme pool: named editor and brand seeds, then a sweep of the hue wheel. */
 
-import type { ThemeSeed } from '../Theme';
+import { AccentMode, NeutralTemp, SurfaceFinish, type ThemeSeed } from '../Theme';
 
-/* ===========================================================================
- * 1. NAMED — editor / brand palettes (vibe-matched, not cloned).
- *
- * Hues are eyeballed from each palette's signature accent (OKLCH degrees):
- *   ~25 red · ~45 orange · ~75 amber/olive · ~110 chartreuse · ~145 green ·
- *   ~165 emerald/teal · ~195 teal/cyan · ~225 azure · ~255 indigo ·
- *   ~285 violet · ~320 magenta · ~350 pink/rose.
- * Ids are kebab-case and unique vs the curated 24 + smart-qr.
- * ========================================================================= */
+/* Named editor and brand seeds, their hues eyeballed from each palette's accent. */
 
 const NamedSeeds: ReadonlyArray<ThemeSeed> = [
   {
@@ -39,9 +11,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft mauve brand on warm latte neutrals — the light Catppuccin flavour.',
     tags: ['editor', 'catppuccin', 'pastel', 'warm', 'soft'],
     primaryHue: 290,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'catppuccin-frappe',
@@ -49,9 +21,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Muted mauve brand on cool slate — the mid Catppuccin flavour.',
     tags: ['editor', 'catppuccin', 'pastel', 'cool', 'muted'],
     primaryHue: 287,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'catppuccin-macchiato',
@@ -59,9 +31,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Lavender-mauve brand on deep cool neutrals — the darker Catppuccin flavour.',
     tags: ['editor', 'catppuccin', 'pastel', 'cool', 'soft'],
     primaryHue: 280,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'catppuccin-mocha',
@@ -69,9 +41,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Pastel mauve brand on the darkest Catppuccin slate — cozy and dim.',
     tags: ['editor', 'catppuccin', 'pastel', 'cool', 'soft'],
     primaryHue: 283,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'tokyo-night',
@@ -79,9 +51,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Indigo-blue brand on deep cool navy — neon-city night editor palette.',
     tags: ['editor', 'tokyo-night', 'cool', 'calm'],
     primaryHue: 252,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'tokyo-night-storm',
@@ -89,9 +61,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft blue brand on stormy blue-grey — the lighter-ground Tokyo Night variant.',
     tags: ['editor', 'tokyo-night', 'cool', 'muted'],
     primaryHue: 246,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'tokyo-night-light',
@@ -99,9 +71,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Indigo brand on crisp cool paper — the daytime Tokyo Night.',
     tags: ['editor', 'tokyo-night', 'cool', 'light'],
     primaryHue: 250,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'rose-pine',
@@ -109,9 +81,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Dusky rose brand on muted plum-grey — the cozy Rosé Pine vibe.',
     tags: ['editor', 'rose-pine', 'muted', 'soft', 'cool'],
     primaryHue: 350,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'rose-pine-moon',
@@ -119,9 +91,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft rose brand on a lighter moonlit plum ground — Rosé Pine Moon.',
     tags: ['editor', 'rose-pine', 'muted', 'soft', 'cool'],
     primaryHue: 345,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'rose-pine-dawn',
@@ -129,9 +101,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Rose brand on warm parchment — the light Rosé Pine Dawn.',
     tags: ['editor', 'rose-pine', 'warm', 'soft', 'light'],
     primaryHue: 352,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'one-dark',
@@ -139,9 +111,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Hyperlink-blue brand on cool gunmetal — the Atom/One Dark classic.',
     tags: ['editor', 'one-dark', 'cool', 'calm'],
     primaryHue: 240,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'one-light',
@@ -149,9 +121,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Blue brand on crisp neutral paper — the One Light editor theme.',
     tags: ['editor', 'one-light', 'neutral', 'light'],
     primaryHue: 240,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'ayu-dark',
@@ -159,9 +131,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm amber brand on near-black ink — Ayu Dark’s signature glow.',
     tags: ['editor', 'ayu', 'warm', 'vibrant'],
     primaryHue: 60,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'ayu-mirage',
@@ -169,9 +141,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Amber-gold brand on muted blue-grey — the mid Ayu Mirage tone.',
     tags: ['editor', 'ayu', 'warm', 'muted'],
     primaryHue: 55,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'ayu-light',
@@ -179,9 +151,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm orange brand on bright paper — the daytime Ayu Light.',
     tags: ['editor', 'ayu', 'warm', 'light'],
     primaryHue: 48,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'everforest',
@@ -189,9 +161,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft moss-green brand on warm forest-grey — the gentle Everforest palette.',
     tags: ['editor', 'everforest', 'nature', 'warm', 'muted'],
     primaryHue: 135,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'everforest-light',
@@ -199,9 +171,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Moss green brand on warm cream — the light Everforest.',
     tags: ['editor', 'everforest', 'nature', 'warm', 'light'],
     primaryHue: 130,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'kanagawa',
@@ -209,9 +181,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Wave-blue brand on warm sumi-ink grey — inspired by Hokusai’s Great Wave.',
     tags: ['editor', 'kanagawa', 'cool', 'muted', 'warm'],
     primaryHue: 220,
-    neutralTemp: 'warm',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'kanagawa-lotus',
@@ -219,9 +191,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Indigo brand on warm parchment — the light Kanagawa Lotus.',
     tags: ['editor', 'kanagawa', 'warm', 'light', 'muted'],
     primaryHue: 235,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'night-owl',
@@ -229,9 +201,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Cyan-teal brand on deep midnight blue — a palette tuned for late-night coding.',
     tags: ['editor', 'night-owl', 'cool', 'vibrant'],
     primaryHue: 195,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'light-owl',
@@ -239,9 +211,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Teal brand on crisp cool paper — the daytime Light Owl.',
     tags: ['editor', 'night-owl', 'cool', 'light'],
     primaryHue: 198,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'synthwave',
@@ -249,9 +221,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Hot-magenta brand with a cyan accent on deep purple-black — retro 80s neon.',
     tags: ['editor', 'synthwave', 'retro', 'vibrant', 'neon'],
     primaryHue: 320,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'outrun',
@@ -259,9 +231,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Sunset-orange brand with a violet accent on dark indigo — neon sunset drive.',
     tags: ['retro', 'synthwave', 'vibrant', 'warm', 'neon'],
     primaryHue: 32,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'material',
@@ -269,9 +241,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Indigo brand with a teal accent on neutral greys — the Material Design baseline.',
     tags: ['brand', 'material', 'neutral', 'classic'],
     primaryHue: 255,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'material-ocean',
@@ -279,9 +251,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Bright blue brand on deep ocean-navy — the Material Theme Ocean variant.',
     tags: ['editor', 'material', 'cool', 'calm'],
     primaryHue: 225,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'palenight',
@@ -289,9 +261,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft violet brand on dim blue-grey — the mellow Material Palenight.',
     tags: ['editor', 'material', 'cool', 'muted', 'soft'],
     primaryHue: 270,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'oceanic-next',
@@ -299,9 +271,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Teal-blue brand on slate navy — the Oceanic Next editor palette.',
     tags: ['editor', 'oceanic', 'cool', 'calm'],
     primaryHue: 200,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'horizon',
@@ -309,9 +281,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Coral-rose brand with a cyan accent on warm plum-charcoal — the warm Horizon palette.',
     tags: ['editor', 'horizon', 'warm', 'vibrant'],
     primaryHue: 5,
-    neutralTemp: 'warm',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'github-dark',
@@ -319,9 +291,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'GitHub-blue brand on cool slate — the dark GitHub interface palette.',
     tags: ['brand', 'github', 'cool', 'professional'],
     primaryHue: 235,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'github-light',
@@ -329,9 +301,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'GitHub-blue brand on crisp neutral white — the light GitHub interface.',
     tags: ['brand', 'github', 'neutral', 'professional', 'light'],
     primaryHue: 235,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'github-dimmed',
@@ -339,9 +311,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'GitHub-blue brand on softened slate — the low-glare GitHub Dimmed mode.',
     tags: ['brand', 'github', 'cool', 'muted'],
     primaryHue: 233,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'cobalt2',
@@ -349,9 +321,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Electric cobalt brand with an amber accent on deep navy — Wes Bos’ Cobalt2.',
     tags: ['editor', 'cobalt', 'cool', 'vibrant'],
     primaryHue: 228,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'panda',
@@ -359,9 +331,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Pink-magenta brand with a cyan accent on near-black grey — the friendly Panda Syntax.',
     tags: ['editor', 'panda', 'vibrant', 'neutral'],
     primaryHue: 335,
-    neutralTemp: 'neutral',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'monokai-pro',
@@ -369,9 +341,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm yellow-amber brand with a magenta accent on warm charcoal — Monokai Pro.',
     tags: ['editor', 'monokai', 'warm', 'vibrant'],
     primaryHue: 70,
-    neutralTemp: 'warm',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'solarized-dark',
@@ -379,9 +351,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Cyan-blue brand on the deep teal-grey Solarized base — the dark Solarized.',
     tags: ['editor', 'solarized', 'cool', 'muted'],
     primaryHue: 205,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'gruvbox-light',
@@ -389,9 +361,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm orange brand on retro cream — the light Gruvbox.',
     tags: ['editor', 'gruvbox', 'warm', 'retro', 'light'],
     primaryHue: 45,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'gruvbox-material',
@@ -399,9 +371,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Softened amber brand on muted warm grey — the gentler Gruvbox Material.',
     tags: ['editor', 'gruvbox', 'warm', 'retro', 'muted'],
     primaryHue: 52,
-    neutralTemp: 'warm',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'nord-light',
@@ -409,9 +381,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Frost-blue brand on bright arctic snow — the light counterpart to Nord.',
     tags: ['editor', 'nord', 'cool', 'muted', 'light'],
     primaryHue: 213,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'aurora',
@@ -419,9 +391,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Frost-green brand with a violet accent on cool slate — Nord’s Aurora highlights.',
     tags: ['editor', 'nord', 'cool', 'nature'],
     primaryHue: 150,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'dracula-pro',
@@ -429,9 +401,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Refined purple brand with a pink accent on warm-tinted charcoal — Dracula Pro.',
     tags: ['editor', 'dracula', 'vibrant', 'cool'],
     primaryHue: 268,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'shades-of-purple',
@@ -439,9 +411,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Royal violet brand with a gold accent on deep indigo — the bold SoP palette.',
     tags: ['editor', 'purple', 'vibrant', 'cool'],
     primaryHue: 275,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'winter-is-coming',
@@ -449,9 +421,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Cool blue brand on icy slate — the crisp Winter-is-Coming editor theme.',
     tags: ['editor', 'cool', 'calm', 'muted'],
     primaryHue: 218,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'cyberpunk',
@@ -459,9 +431,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Electric cyan brand with a hot-pink accent on black — high-voltage neon.',
     tags: ['retro', 'neon', 'vibrant', 'cool'],
     primaryHue: 192,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'spacegray',
@@ -469,9 +441,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Muted blue brand on understated cool grey — the calm Spacegray UI.',
     tags: ['editor', 'cool', 'muted', 'minimal'],
     primaryHue: 210,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'github-copilot',
@@ -479,9 +451,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Teal-cyan brand on neutral slate — a calm assistant-inspired palette.',
     tags: ['brand', 'cool', 'fresh', 'professional'],
     primaryHue: 185,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'vercel',
@@ -489,9 +461,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Pure achromatic brand on stark neutral greys — the high-contrast Vercel look.',
     tags: ['brand', 'neutral', 'minimal', 'grayscale'],
     primaryHue: 0,
-    neutralTemp: 'neutral',
-    accentMode: 'mono',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Mono,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'stripe',
@@ -499,9 +471,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Indigo-violet brand with an analogous accent on cool neutrals — the Stripe brand feel.',
     tags: ['brand', 'cool', 'professional', 'vibrant'],
     primaryHue: 258,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'spotify',
@@ -509,9 +481,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Vivid green brand on near-black neutral — the energetic streaming-app palette.',
     tags: ['brand', 'nature', 'vibrant', 'neutral'],
     primaryHue: 145,
-    neutralTemp: 'neutral',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'firewatch',
@@ -519,9 +491,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Sunset-orange brand with a teal accent on dusky blue — inspired by the game’s vistas.',
     tags: ['nature', 'warm', 'vibrant', 'cool'],
     primaryHue: 28,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'andromeda',
@@ -529,9 +501,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Magenta-pink brand with a green accent on deep space-blue — the vivid Andromeda palette.',
     tags: ['editor', 'vibrant', 'cool', 'neon'],
     primaryHue: 330,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'bluloco-light',
@@ -539,9 +511,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Saturated blue brand on crisp paper — the punchy Bluloco Light.',
     tags: ['editor', 'cool', 'vibrant', 'light'],
     primaryHue: 230,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'noctis',
@@ -549,9 +521,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Teal brand on deep blue-green ink — the legible Noctis editor palette.',
     tags: ['editor', 'cool', 'fresh', 'muted'],
     primaryHue: 180,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'min-dark',
@@ -559,9 +531,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Restrained cyan brand on pure dark neutral — the minimal Miniml/Min theme.',
     tags: ['editor', 'minimal', 'cool', 'neutral'],
     primaryHue: 190,
-    neutralTemp: 'neutral',
-    accentMode: 'mono',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Mono,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'poimandres',
@@ -569,9 +541,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Teal-cyan brand on deep blue-grey — the muted, modern Poimandres palette.',
     tags: ['editor', 'cool', 'muted', 'calm'],
     primaryHue: 188,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'flexoki',
@@ -579,9 +551,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm red-brown brand on inky warm paper — the analog Flexoki palette.',
     tags: ['editor', 'warm', 'muted', 'paper'],
     primaryHue: 25,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'zenburn',
@@ -589,9 +561,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Muted olive-tan brand on low-contrast warm grey — the classic low-glare Zenburn.',
     tags: ['editor', 'warm', 'muted', 'low-contrast'],
     primaryHue: 95,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'oxocarbon',
@@ -599,9 +571,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Magenta-violet brand with a cyan accent on pure carbon grey — IBM-inspired Oxocarbon.',
     tags: ['editor', 'vibrant', 'neutral', 'cool'],
     primaryHue: 300,
-    neutralTemp: 'neutral',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'iceberg',
@@ -609,9 +581,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Cool periwinkle-blue brand on icy blue-grey — the restrained Iceberg palette.',
     tags: ['editor', 'cool', 'muted', 'calm'],
     primaryHue: 245,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'apprentice',
@@ -619,9 +591,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Muted khaki-green brand on warm dark grey — the low-key Apprentice terminal palette.',
     tags: ['editor', 'warm', 'muted', 'low-contrast'],
     primaryHue: 100,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'tomorrow-night',
@@ -629,9 +601,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Calm blue brand on neutral charcoal — the balanced Tomorrow Night classic.',
     tags: ['editor', 'cool', 'calm', 'neutral'],
     primaryHue: 222,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'embark',
@@ -639,9 +611,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Violet brand with a teal accent on deep blue-purple — the vivid Embark palette.',
     tags: ['editor', 'vibrant', 'cool'],
     primaryHue: 278,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'moonlight',
@@ -649,9 +621,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Periwinkle-violet brand on deep blue night — the dreamy Moonlight II palette.',
     tags: ['editor', 'cool', 'calm', 'soft'],
     primaryHue: 262,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'bearded',
@@ -659,9 +631,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Magenta brand with a green accent on cool charcoal — a bold Bearded-style palette.',
     tags: ['editor', 'vibrant', 'cool'],
     primaryHue: 315,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'city-lights',
@@ -669,9 +641,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Steel-blue brand on deep blue-grey — the muted, urban City Lights palette.',
     tags: ['editor', 'cool', 'muted', 'calm'],
     primaryHue: 205,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'snazzy',
@@ -679,9 +651,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Bright cyan brand with a magenta accent on near-black — the punchy Hyper Snazzy.',
     tags: ['terminal', 'vibrant', 'cool', 'neon'],
     primaryHue: 188,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'tomorrow-light',
@@ -689,9 +661,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft blue brand on clean neutral paper — the original light Tomorrow.',
     tags: ['editor', 'neutral', 'calm', 'light'],
     primaryHue: 222,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'paper-color',
@@ -699,9 +671,9 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Crisp blue brand on bright paper-white — the print-like PaperColor light theme.',
     tags: ['editor', 'neutral', 'paper', 'light'],
     primaryHue: 228,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'quietlight',
@@ -709,30 +681,22 @@ const NamedSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Olive-green brand on warm cream — the soft, low-contrast Quiet Light.',
     tags: ['editor', 'warm', 'soft', 'light'],
     primaryHue: 110,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
 ];
 
-/* ===========================================================================
- * 2. SPECTRUM — systematic hue sweep filling the wheel.
- *
- * For a set of evenly-spaced hues (~every 24°), emit a few seeds varying the
- * accent mode / neutral temp / surface so the catalog covers the full circle
- * with diverse moods. Ids are `spectrum-{hue}-{accentInitial}{tempInitial}`,
- * e.g. `spectrum-204-ac` (hue 204, analogous, cool). Names are the hue's color
- * family + a descriptor so they read like real presets, not coordinates.
- * ========================================================================= */
+/* The hue sweep, with ids `spectrum-{hue}-{accent}{temp}` such as `spectrum-204-ac`. */
 
 /** A point on the wheel: hue + a human color-family label. */
 interface HueStop {
-  hue: number;
+  readonly hue: number;
   /** Color-family word used to name the spectrum presets at this hue. */
-  family: string;
+  readonly family: string;
 
   /** Mood/lightness word that pairs with the family for the display name. */
-  word: string;
+  readonly word: string;
 }
 
 /** Evenly-spaced stops around the wheel (~24° apart), each with a real name. */
@@ -755,22 +719,19 @@ const HueStops: ReadonlyArray<HueStop> = [
 ];
 
 /** Accent-mode → id initial + descriptive word for the description. */
-const AccentVariants: { mode: ThemeSeed['accentMode']; init: string; word: string }[] = [
-  { mode: 'complementary', init: 'x', word: 'complementary' },
-  { mode: 'analogous', init: 'a', word: 'analogous' },
-  { mode: 'triadic', init: 't', word: 'triadic' },
+const AccentVariants: Array<{ mode: ThemeSeed['accentMode']; init: string; word: string }> = [
+  { mode: AccentMode.Complementary, init: 'x', word: 'complementary' },
+  { mode: AccentMode.Analogous, init: 'a', word: 'analogous' },
+  { mode: AccentMode.Triadic, init: 't', word: 'triadic' },
 ];
 
 /** Neutral-temp → id initial + descriptive word. */
-const TempVariants: { temp: ThemeSeed['neutralTemp']; init: string }[] = [
-  { temp: 'cool', init: 'c' },
-  { temp: 'warm', init: 'w' },
+const TempVariants: Array<{ temp: ThemeSeed['neutralTemp']; init: string }> = [
+  { temp: NeutralTemp.Cool, init: 'c' },
+  { temp: NeutralTemp.Warm, init: 'w' },
 ];
 
-/**
- * Build the spectrum sweep: for each hue stop, cross (3 accent modes × 2 temps),
- * alternating surface so the pool isn't monotonous. 15 hues × 6 = 90 seeds.
- */
+/** Crosses each hue stop with three accent modes and two temperatures, alternating the surface. */
 function buildSpectrumSeeds(): ReadonlyArray<ThemeSeed> {
   const seeds: Array<ThemeSeed> = [];
   for (const stop of HueStops) {
@@ -778,8 +739,8 @@ function buildSpectrumSeeds(): ReadonlyArray<ThemeSeed> {
     for (const accent of AccentVariants) {
       for (const temp of TempVariants) {
         // Alternate surface across the 6 variants for visual variety.
-        const surface: ThemeSeed['surface'] = i % 2 === 0 ? 'crisp' : 'soft';
-        const tempWord = temp.temp === 'cool' ? 'cool' : 'warm';
+        const surface: ThemeSeed['surface'] = i % 2 === 0 ? SurfaceFinish.Crisp : SurfaceFinish.Soft;
+        const tempWord = temp.temp === NeutralTemp.Cool ? 'cool' : 'warm';
         seeds.push({
           id: `spectrum-${stop.hue}-${accent.init}${temp.init}`,
           name: `${stop.family} ${stop.word}`,
@@ -798,12 +759,6 @@ function buildSpectrumSeeds(): ReadonlyArray<ThemeSeed> {
 }
 
 const SpectrumSeeds: ReadonlyArray<ThemeSeed> = buildSpectrumSeeds();
-
-/* ===========================================================================
- * Exported pool — named cohort first, then the spectrum sweep.
- * `Registry.ts` appends this after the curated 24, all expanded via
- * `generateTheme` (→ `status: "candidate"`).
- * ========================================================================= */
 
 /** The full candidate pool seeds (named editor/brand palettes + hue sweep). */
 export const PoolSeeds: ReadonlyArray<ThemeSeed> = [...NamedSeeds, ...SpectrumSeeds];

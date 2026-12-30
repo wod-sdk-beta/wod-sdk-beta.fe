@@ -1,58 +1,47 @@
 import type { ShareSendResult } from './models/ShareSendResult';
-import type { ShareFailure } from './models/ShareFailure';
 
 import { isAbortError, toError } from '../errors';
 
 import { canShare } from './CanShare';
+import { ShareFailureCode } from './ShareFailureCode';
 import { toNativeSharePayload, type ShareData } from './ShareData';
 export type { ShareFailure } from './models/ShareFailure';
 export type { ShareSendResult } from './models/ShareSendResult';
-export type ShareStatus = 'shared' | ShareFailure['code'];
 
-/** Tunes a share attempt. */
+/** Defines the options of a share. */
 export interface ShareOptions {
-  /**
-   * Called with the normalized error on a `failed` result — the seam for a toast or telemetry hook. Never called
-   * for `cancelled` or `unsupported`, neither of which is a failure. A throw from this callback is swallowed.
-   */
+  /** Called with the error of a `denied` or `failed` result; its own throw is swallowed. */
   readonly onError?: (error: Error) => void;
 }
 
-/**
- * Hands a consumer's callback the failure, absorbing a throw from the callback itself. A reporter that throws
- * must not convert a typed result into an unhandled rejection. Exported for the sibling fallback module; absent
- * from the barrel.
- */
-export function reportShareError(onError: ShareOptions['onError'], error: Error): void {
+/** Hands `onError` the failure and swallows a throw from it, so a typed result never becomes a rejection. */
+function reportShareError(onError: ShareOptions['onError'], error: Error): void {
   if (onError === undefined) return;
   try {
     onError(error);
   } catch {
-    // The consumer's own reporter failed. There is nothing useful left to do with that — the result still
-    // reaches the caller, which is the guarantee that matters.
+    // The reporter threw; the result still reaches the caller.
   }
 }
 
 /**
- * Opens the native share sheet for `data` and resolves to a {@link ShareSendResult}.
+ * Opens the native share sheet; never rejects. Call it in a user gesture, without which it is `failed`.
  *
- * Call it from a user gesture: browsers require transient activation for the sheet, and without one the platform
- * rejects — which surfaces as `failed`, not `unsupported`, since the API was in fact present.
- *
- * Never throws, never rejects.
+ * @param data What to share.
+ * @param options Error reporting.
  */
 export async function share(data: ShareData, options?: ShareOptions): Promise<ShareSendResult> {
-  if (!canShare(data)) return { ok: false, failure: { code: 'unsupported' } };
+  if (!canShare(data)) return { ok: false, failure: { code: ShareFailureCode.Unsupported } };
 
   try {
     await navigator.share(toNativeSharePayload(data));
     return { ok: true, value: undefined };
   } catch (error) {
-    // The user's own decision ends the flow quietly — no `onError`, no fallback downstream.
-    if (isAbortError(error)) return { ok: false, failure: { code: 'cancelled' } };
+    // The user's own choice: no `onError`, no fallback.
+    if (isAbortError(error)) return { ok: false, failure: { code: ShareFailureCode.Cancelled } };
 
     const failure = toError(error);
     reportShareError(options?.onError, failure);
-    return { ok: false, failure: { code: 'failed', error: failure } };
+    return { ok: false, failure: { code: ShareFailureCode.Failed, error: failure } };
   }
 }

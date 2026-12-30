@@ -1,38 +1,4 @@
-// A WebSocket client that fixes the three bugs every hand-rolled one has: dropped early sends, an
-// intentional close that reconnects anyway, and a half-open socket nobody notices.
-//
-// (1) MESSAGES SENT WHILE `CONNECTING` ARE LOST. A `WebSocket` is not usable the moment it is constructed —
-// the handshake takes a round trip, and `send()` during `CONNECTING` throws `InvalidStateError`. The bug is
-// not the throw; it is that the throw happens in code that looks obviously correct (`const s =
-// createSocket(); s.send(hello)`) and disappears on a fast local connection, so it ships. This client QUEUES
-// anything sent before `OPEN` and flushes it, in order, on open — the same queue that covers sends during a
-// reconnect, when the socket is `CONNECTING` again for seconds at a time.
-//
-// The queue is BOUNDED (`queueLimit`, default 100) and drops the OLDEST frame when full. Unbounded is not an
-// option: a tab left open through an hour-long outage would otherwise accumulate every frame the app ever
-// tried to send and hand the server all of them at once on reconnect. Oldest-first is the right end to drop
-// for the state-update traffic sockets usually carry, where the newest frame supersedes the ones behind it —
-// a caller whose messages are commands rather than state should keep `queueLimit` small and watch
-// `queuedCount`.
-//
-// (2) AN INTENTIONAL `close()` MUST NOT RECONNECT. `onclose` fires for a network drop and for a deliberate
-// close identically, so a reconnect handler wired to it fights every logout, unmount, and navigation — the
-// socket keeps coming back, usually with the OLD credentials. A single `closedByCaller` flag, set before the
-// close is requested, is the whole fix; every reconnect path checks it.
-//
-// (3) A HALF-OPEN SOCKET REPORTS `OPEN` FOREVER. When a peer vanishes without a close frame — a laptop lid, a
-// dropped NAT entry, a killed load balancer — TCP has nothing to report, so `onclose` never fires and
-// `readyState` stays `OPEN`. The connection is dead and the app cannot tell. The only detector is an
-// application-level heartbeat: send a ping, require traffic back within a deadline, treat silence as death
-// and reconnect. Note the ping MUST be application-level — the WebSocket protocol has real ping/pong frames,
-// but browsers expose no API to send one, so a server-side-only heartbeat cannot be observed from here.
-//
-// ANY INBOUND FRAME CLEARS THE PONG DEADLINE, not just a frame matching some pong shape. A socket delivering
-// data is alive by definition, so requiring a specific reply would kill healthy busy connections whose pong
-// is merely queued behind other traffic. This also means a server needs no pong support at all for the
-// heartbeat to be useful on a chatty socket.
-//
-// All reconnect delays come from `Reconnect.ts`, hence from `foundation/resilience`. None are computed here.
+// A JSON WebSocket client with a bounded send queue, reconnection and a half-open heartbeat.
 
 import { toError } from '../errors';
 import type { RetryPolicy } from '../resilience';
@@ -46,10 +12,7 @@ const DefaultQueueLimit = 100;
 /** The default ping frame — an application-level heartbeat, since browsers cannot send protocol pings. */
 const DefaultPingFrame = (): string => JSON.stringify({ type: 'ping' });
 
-/**
- * The minimal `WebSocket` surface this client drives. Narrow on purpose: a test double satisfies it in a few
- * lines, and the real `WebSocket` satisfies it structurally.
- */
+/** The `WebSocket` surface this client drives, small enough for a test double. */
 export interface SocketConnection {
   /** The wire ready-state — see {@link SocketReadyState}. Gates every send. */
   readonly readyState: number;
@@ -130,7 +93,7 @@ export interface SocketClient<TOut = unknown> {
   readonly readyState: ConnectionState;
 
   /** Whether a `WebSocket` implementation was available at all; `false` under SSR, where the client is inert. */
-  readonly supported: boolean;
+  readonly isSupported: boolean;
 
   /** The number of frames buffered awaiting an open socket — non-zero means back-pressure or an outage. */
   readonly queuedCount: number;
@@ -154,22 +117,17 @@ export interface SocketClient<TOut = unknown> {
 function resolveSocketFactory(injected?: SocketFactory): SocketFactory | undefined {
   if (injected !== undefined) return injected;
   if (typeof WebSocket === 'undefined') return undefined;
-  return (url, protocols) => new WebSocket(url, protocols as string | string[] | undefined);
+  return (url, protocols) => new WebSocket(url, protocols as string | Array<string> | undefined);
 }
 
 /**
- * Opens a JSON WebSocket with a send queue, `resilience`-scheduled reconnection, and a half-open detector —
- * see this file's header for the three bugs each of those exists to prevent.
- *
- * Never throws, at import time or at call time. Where `WebSocket` does not exist (SSR) the returned client
- * reports `supported: false` and state `closed`, `send` returns `false`, and `close` is a no-op.
- *
- * @typeParam TIn - The decoded inbound message type.
- * @typeParam TOut - The outbound message type.
- * @param url - The socket endpoint (`ws://` or `wss://`).
- * @param options - Handlers, retry policy, heartbeat, codecs, and injection seams.
- * @returns The client handle. ALWAYS call `close()` when done — an abandoned socket keeps its connection, its
- * heartbeat timers, and every captured handler alive.
+ * Opens a JSON WebSocket with a send queue, reconnection and a half-open detector.
+ * @remarks Never throws; without `WebSocket` it reports unsupported, and `send` returns `false`.
+ * @typeParam TIn - The decoded inbound message.
+ * @typeParam TOut - The outbound message.
+ * @param url - The `ws://` or `wss://` endpoint.
+ * @param options - Handlers, retry policy, heartbeat, codecs and injection seams.
+ * @returns The client; call `close` when done.
  */
 export function createSocketClient<TIn = unknown, TOut = unknown>(
   url: string,
@@ -195,7 +153,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
   const scheduler = createReconnectScheduler({ retry, random });
 
   /** Frames buffered while the socket is not `OPEN`, oldest first. */
-  const queue: string[] = [];
+  const queue: Array<string> = [];
 
   let state: ConnectionState = ConnectionState.Connecting;
   let connection: SocketConnection | undefined;
@@ -249,8 +207,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
     if (closedByCaller) return;
 
     stopHeartbeat();
-    // Detach BEFORE closing: our own `close` would otherwise fire the close handler, which would schedule a
-    // second reconnect on top of this one.
+    // Detaches before closing, so our own close does not schedule a second reconnect.
     detach?.();
     detach = undefined;
     const dying = connection;
@@ -282,8 +239,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
         report(error);
       }
 
-      // Arm the deadline only if one is not already running: back-to-back pings with no traffic between them
-      // must not each reset the clock, or a dead socket is never detected.
+      // One deadline at a time, or back-to-back pings would keep a dead socket alive.
       if (pongTimer !== undefined) return;
       pongTimer = setTimeout(() => {
         pongTimer = undefined;
@@ -307,7 +263,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
 
   /** Binds every listener to a socket and returns the matching detach — one closure so no listener can be missed. */
   const bind = (target: SocketConnection): (() => void) => {
-    const bound: [type: string, listener: (event: Event) => void][] = [];
+    const bound: Array<[type: string, listener: (event: Event) => void]> = [];
 
     /** Registers a listener and records it for the paired detach. */
     const on = (type: string, listener: (event: Event) => void): void => {
@@ -325,8 +281,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
         report(error);
       }
       if (closedByCaller || connection !== target) return;
-      // Flush AFTER `onOpen`, so a handler that sends a subscribe/auth frame on connect lands ahead of the
-      // backlog rather than behind it — the ordering a protocol with a handshake requires.
+      // Flushed after `onOpen`, so a subscribe or auth frame goes before the backlog.
       flushQueue(target);
       startHeartbeat();
     });
@@ -358,8 +313,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
     });
 
     on('error', () => {
-      // The `error` event carries no detail by design (it would leak cross-origin information). The close
-      // that follows is what actually drives reconnection.
+      // The `error` event has no detail; the close that follows drives the reconnect.
       report(new Error(`The socket to ${url} reported an error.`));
     });
 
@@ -413,7 +367,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
       get readyState() {
         return state;
       },
-      supported: false,
+      isSupported: false,
       get queuedCount() {
         return 0;
       },
@@ -431,7 +385,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
     get readyState() {
       return state;
     },
-    supported: true,
+    isSupported: true,
     get queuedCount() {
       return queue.length;
     },
@@ -457,8 +411,7 @@ export function createSocketClient<TIn = unknown, TOut = unknown>(
           live.send(frame);
           return true;
         } catch (error) {
-          // The socket claimed `OPEN` and refused anyway (a race with a close). Queue it for the reconnect
-          // rather than losing it.
+          // An `OPEN` socket refused the frame, so it is queued for the reconnect.
           report(error);
         }
       }

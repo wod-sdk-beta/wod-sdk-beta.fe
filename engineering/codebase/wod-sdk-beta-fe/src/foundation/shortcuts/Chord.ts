@@ -1,22 +1,21 @@
-// The chord model — the pure, DOM-free core of the shortcuts vector. A "chord" is one keystroke combination
-// (`mod+shift+k`): a main key plus modifier flags. Parsing accepts a terse cross-platform string where `mod`
-// resolves to ⌘ on Apple and Ctrl elsewhere, so a consumer writes a shortcut once and it feels native on both.
-// Matching compares a `KeyboardEvent` against a parsed chord; formatting renders it for a `<kbd>` hint. No Vue,
-// no listeners — `UseHotkeys.ts` binds these to the DOM.
+// The DOM-free chord model: parses, matches and formats a key combination such as `mod+shift+k`.
 
+import { isApplePlatform } from '../device/Platform';
 import { Key } from '../dom/enums/Key';
 
-/** The modifier tokens a chord string accepts. `Mod` is platform-adaptive (⌘ on Apple, Ctrl elsewhere). */
+export { isApplePlatform };
+
+/** Defines the modifier tokens a chord string accepts. */
 export const Modifier = {
-  /** Platform-adaptive primary modifier — ⌘ (Command) on Apple, Ctrl elsewhere. */
+  /** Refers to the platform's primary modifier: Command on Apple, Ctrl elsewhere. */
   Mod: 'mod',
-  /** The Control key. */
+  /** Refers to the Control key. */
   Ctrl: 'ctrl',
-  /** The Meta key — ⌘ (Command) on Apple, ⊞ (Windows) elsewhere. */
+  /** Refers to the Meta key: Command on Apple, Windows elsewhere. */
   Meta: 'meta',
-  /** The Shift key. */
+  /** Refers to the Shift key. */
   Shift: 'shift',
-  /** The Alt / Option key. */
+  /** Refers to the Alt or Option key. */
   Alt: 'alt',
 } as const;
 
@@ -37,7 +36,14 @@ export interface Chord {
 }
 
 /** The `KeyboardEvent` fields a chord match reads — a structural subset satisfied by native DOM events. */
-export type KeyboardEventLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
+export type KeyboardEventLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'> &
+  Partial<Pick<KeyboardEvent, 'code'>>;
+
+/** A symbol such as `?`, which some keyboards type with Shift. */
+const SymbolKeyRegex = /^[^\p{L}\p{N}\s]$/u;
+
+/** A letter or a digit of the basic Latin set, which has a physical key code. */
+const LatinKeyRegex = /^[a-z0-9]$/i;
 
 /** Named-key aliases (case-insensitive) → canonical `KeyboardEvent.key` — `esc`/`up`/`del` for the verbose form. */
 const KeyAliases: Readonly<Record<string, string>> = {
@@ -63,19 +69,10 @@ const KeyAliases: Readonly<Record<string, string>> = {
   plus: '+',
 };
 
-/** Detects an Apple platform (for `mod` → ⌘ and symbol formatting). SSR-safe; `platformHint` forces it in tests. */
-export function isApplePlatform(platformHint?: string): boolean {
-  if (platformHint !== undefined) return /mac|iphone|ipad|ipod/i.test(platformHint);
-  if (typeof navigator === 'undefined') return false;
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-  const source = nav.userAgentData?.platform || nav.platform || nav.userAgent || '';
-  return /mac|iphone|ipad|ipod/i.test(source);
-}
-
 /** Options shared by the platform-sensitive chord helpers. */
 export interface ChordPlatformOptions {
   /** Forces Apple vs non-Apple resolution (for `mod` and formatting); defaults to runtime detection. */
-  readonly applePlatform?: boolean;
+  readonly isApplePlatform?: boolean;
 }
 
 /** Normalizes one non-modifier token to a canonical `KeyboardEvent.key`. */
@@ -89,12 +86,11 @@ function normalizeKey(token: string): string {
 }
 
 /**
- * Parses a chord string (`mod+shift+k`, `ctrl+/`, `esc`) into a {@link Chord}. Tokens split on `+`, are
- * case-insensitive, and may appear in any order; `mod` resolves per platform. Throws when no non-modifier key
- * is present. To bind the literal `+` key, write `plus` (or `mod+plus`).
+ * Parses a chord string such as `mod+shift+k`; write `plus` for the `+` key.
+ * @remarks Throws without a non-modifier key.
  */
 export function parseChord(input: string, options?: ChordPlatformOptions): Chord {
-  const apple = options?.applePlatform ?? isApplePlatform();
+  const apple = options?.isApplePlatform ?? isApplePlatform();
   const tokens = input
     .split('+')
     .map((token) => token.trim().toLowerCase())
@@ -145,14 +141,24 @@ export function parseChord(input: string, options?: ChordPlatformOptions): Chord
   return { key, ctrl, meta, shift, alt };
 }
 
-/** Tests whether a keyboard event satisfies a chord — all four modifiers exact, main key case-insensitive. */
+/** Tests the main key, read from its physical code where Option on a Mac made it type another character. */
+function isMainKey(event: KeyboardEventLike, chord: Chord): boolean {
+  if (event.key.toLowerCase() === chord.key.toLowerCase()) return true;
+  if (!chord.alt || !LatinKeyRegex.test(chord.key) || LatinKeyRegex.test(event.key)) return false;
+  return event.code === `Key${chord.key.toUpperCase()}` || event.code === `Digit${chord.key}`;
+}
+
+/**
+ * Tests whether a keyboard event satisfies a chord: the main key in any case, and exactly its modifiers.
+ * @remarks A symbol such as `?` matches with Shift held, since the layout decides whether Shift types it.
+ */
 export function matchesChord(event: KeyboardEventLike, chord: Chord): boolean {
   return (
     event.ctrlKey === chord.ctrl &&
     event.metaKey === chord.meta &&
-    event.shiftKey === chord.shift &&
+    (event.shiftKey === chord.shift || (event.shiftKey && SymbolKeyRegex.test(chord.key))) &&
     event.altKey === chord.alt &&
-    event.key.toLowerCase() === chord.key.toLowerCase()
+    isMainKey(event, chord)
   );
 }
 
@@ -173,12 +179,9 @@ function displayKey(key: string): string {
   return key.length === 1 ? key.toUpperCase() : key;
 }
 
-/**
- * Renders a chord as a human label for a `<kbd>` hint. Apple builds the compact symbol form (`⌃⌥⇧⌘K`); other
- * platforms build the `Ctrl+Alt+Shift+Win+K` form. Modifier order follows each platform's convention.
- */
+/** Formats a chord for a `<kbd>` hint in each platform's symbols and modifier order. */
 export function formatChord(chord: Chord, options?: ChordPlatformOptions): string {
-  const apple = options?.applePlatform ?? isApplePlatform();
+  const apple = options?.isApplePlatform ?? isApplePlatform();
 
   if (apple) {
     let out = '';
@@ -189,7 +192,7 @@ export function formatChord(chord: Chord, options?: ChordPlatformOptions): strin
     return out + displayKey(chord.key);
   }
 
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   if (chord.ctrl) parts.push('Ctrl');
   if (chord.alt) parts.push('Alt');
   if (chord.shift) parts.push('Shift');

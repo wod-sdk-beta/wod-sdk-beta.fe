@@ -2,5 +2,5 @@ export {
   LatestRevisionQueue,
   type LatestRevisionQueueOptions,
   type RevisionedSnapshot,
-  type RevisionQueueStatus,
+  RevisionQueueStatus,
 } from './LatestRevisionQueue';

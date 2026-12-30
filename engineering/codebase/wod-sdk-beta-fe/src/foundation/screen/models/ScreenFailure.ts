@@ -1,6 +1,6 @@
 import type { ScreenFailureCode } from '../enums/ScreenFailureCode';
 
-/** Expected reasons the operation could not produce its requested value. */
+/** Defines a failed screen request: its code, and the platform error where there is one. */
 export type ScreenFailure =
   | { readonly code: typeof ScreenFailureCode.Unsupported }
   | { readonly code: typeof ScreenFailureCode.Denied; readonly error: Error }

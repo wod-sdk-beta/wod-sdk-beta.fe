@@ -1,21 +1,7 @@
 /* eslint-disable @typescript-eslint/no-namespace */
-// Standard Schema v1 spec types — https://standardschema.dev (MIT, explicitly designed for copying).
-// Types-only: zero runtime, zero dependency, zero peer.
-//
-// WHY A SECOND COPY EXISTS: `src/formsEngine/StandardSchema.ts` holds the same vendored types, but
-// `forms-engine` sits ABOVE `foundation` in the layer graph (ESLint `boundaries`: foundation may import
-// foundation only). A foundation slice therefore cannot reach the spec type there, and a non-form caller
-// — a boot-time config parse, a URL param, an API payload — has no business importing the forms layer
-// just to describe a validated value. Vendoring the spec here puts it at the BOTTOM of the graph, where
-// every layer can reach it.
-//
-// DIRECTION OF TRAVEL: this copy is the one that should survive. `forms-engine` can later import the spec
-// type from `foundation/validators` and delete its own copy — a downward import, allowed by the boundary
-// rule. The reverse was never possible. Runtime plumbing is NOT duplicated: `runStandardSchema`,
-// `resultToFieldErrors`, and `issuePathToString` stay in `forms-engine/SchemaValidation.ts`, which is the
-// only place that needs to fold spec issues into form-field errors.
+// The Standard Schema v1 types (standardschema.dev, MIT), vendored in `foundation` so every layer reaches them.
 
-/** The Standard Schema interface. */
+/** Defines the Standard Schema interface. */
 export interface StandardSchemaV1<Input = unknown, Output = Input> {
   /** The Standard Schema properties. */
   readonly '~standard': StandardSchemaV1.Props<Input, Output>;

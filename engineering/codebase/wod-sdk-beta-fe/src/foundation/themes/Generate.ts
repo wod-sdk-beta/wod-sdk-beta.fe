@@ -1,33 +1,11 @@
-/* ---------------------------------------------------------------------------
- * OKLCH theme generator.
- *
- * `generateTheme(seed)` → a fully-resolved, validated `Theme` with both light
- * and dark `TokenSet`s. Pure & deterministic — output depends only on the seed
- * (no `Math.random`). Strategy:
- *
- *   1. Neutral ramp  — low-chroma lightness steps, hue/chroma biased by
- *      `neutralTemp`; `surface` widens/narrows the steps. Drives background /
- *      card / popover / field / muted / border / input / *-foreground.
- *   2. Primary       — from `primaryHue` at a readable chroma; soft = high-L
- *      low-C tint; foregrounds auto-nudged to clear AA.
- *   3. Accent        — primary hue rotated per `accentMode`.
- *   4. Status        — success / warning / destructive / info anchored to
- *      canonical hues but chroma-harmonized to the primary.
- *
- * Every *-foreground is contrast-paired and nudged (lighter/darker in L) until
- * it clears its WCAG AA threshold, so generated themes are "proven" by default.
- * ------------------------------------------------------------------------- */
+/* The deterministic OKLCH theme generator: a seed gives both token sets, with foregrounds nudged to AA. */
 
-import type { AccentMode, NeutralTemp, SurfaceFinish, Theme, ThemeSeed } from './Theme';
-import { ThemeStatus } from './Theme';
+import type { Theme, ThemeSeed } from './Theme';
+import { AccentMode, NeutralTemp, SurfaceFinish, ThemeStatus } from './Theme';
 import { applyToneSlots, type ToneFamilyName, type ToneSlots, type TokenSet } from './Tokens';
 import { contrastRatio, normalizeHue, oklchToCss, relativeLuminance, type Oklch } from './Oklch';
 import { AaText, AaUi, validateTheme } from './Validate';
 import { ensureForegroundContrast } from './ForegroundContrast';
-
-// ---------------------------------------------------------------------------
-// Neutral ramp configuration
-// ---------------------------------------------------------------------------
 
 /** Hue + chroma the neutral grey ramp is tinted toward, per temperature. */
 const NeutralTint: Record<NeutralTemp, { hue: number; chroma: number }> = {
@@ -44,10 +22,6 @@ const StatusHue = {
   info: 230,
 } as const;
 
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
-
 const clampL = (l: number): number => Math.min(0.985, Math.max(0.06, l));
 
 /** Pick the foreground (near-white vs near-black, tinted to `hue`) with higher contrast on `bg`. */
@@ -57,10 +31,7 @@ function bestTextOn(bg: Oklch, hue: number): Oklch {
   return contrastRatio(white, bg) >= contrastRatio(black, bg) ? white : black;
 }
 
-/**
- * Nudge a foreground's lightness toward the better-contrast end until it clears
- * `min` against `bg` (or we run out of headroom). Deterministic stepping.
- */
+/** Steps a foreground's lightness toward contrast until it clears `min` or runs out. */
 function nudgeForeground(fg: Oklch, bg: Oklch, min: number): Oklch {
   let cur = { ...fg };
   if (contrastRatio(cur, bg) >= min) return cur;
@@ -78,12 +49,7 @@ function nudgeForeground(fg: Oklch, bg: Oklch, min: number): Oklch {
   return goLighter ? { l: 0.985, c: 0, h: fg.h } : { l: 0.1, c: 0, h: fg.h };
 }
 
-/**
- * Resolve a {base, foreground} pair that clears `min`. First nudge the
- * foreground; if it's already maxed at a pole and still short, slide the BASE
- * lightness away from the foreground (darker when fg is light, lighter when fg
- * is dark) — preserving hue/chroma — until the pair passes. Returns both.
- */
+/** Returns a base and foreground that clear `min`, moving the base once the foreground is at a pole. */
 function resolveSolidPair(base: Oklch, fg: Oklch, min: number): { base: Oklch; foreground: Oklch } {
   let curFg = nudgeForeground(fg, base, min);
   if (contrastRatio(curFg, base) >= min) return { base, foreground: curFg };
@@ -101,39 +67,35 @@ function resolveSolidPair(base: Oklch, fg: Oklch, min: number): { base: Oklch; f
   return { base: curBase, foreground: curFg };
 }
 
-// ---------------------------------------------------------------------------
-// Per-mode build
-// ---------------------------------------------------------------------------
-
 interface ModeConfig {
   /** Background lightness. */
-  bgL: number;
+  readonly bgL: number;
 
   /** Step between stacked surfaces (card/popover/muted), signed toward foreground. */
-  surfStep: number;
+  readonly surfStep: number;
 
   /** Foreground (body text) lightness. */
-  fgL: number;
+  readonly fgL: number;
 
   /** Base lightness for saturated tone bases (primary/status). */
-  toneL: number;
+  readonly toneL: number;
 
   /** Chroma for saturated tone bases. */
-  toneC: number;
+  readonly toneC: number;
 
   /** Soft-surface lightness. */
-  softL: number;
+  readonly softL: number;
 
   /** Soft-surface chroma. */
-  softC: number;
+  readonly softC: number;
 
   /** Is this the dark mode build? */
-  isDark: boolean;
+  readonly isDark: boolean;
 }
 
 /** Resolve per-mode lightness/chroma knobs from the surface finish. */
 function modeConfig(isDark: boolean, surface: SurfaceFinish): ModeConfig {
-  const crisp = surface === 'crisp';
+  const crisp = surface === SurfaceFinish.Crisp;
   if (isDark) {
     return {
       bgL: crisp ? 0.16 : 0.2,
@@ -176,8 +138,7 @@ function buildMode(
   // card/popover sit one step "in front of" the background.
   const card: Oklch = { l: clampL(cfg.bgL + cfg.surfStep), c: nc, h: nh };
   const popover = card;
-  // Form fields sit below raised panels: the popover fill in light mode, the page fill in dark mode, so an open
-  // menu reads as a lighter surface over the fields it covers.
+  // Fields sit below panels: popover fill in light mode and page fill in dark, so menus read lighter.
   const field = isDark ? background : popover;
   const muted: Oklch = { l: clampL(cfg.bgL + cfg.surfStep * 1.5), c: nc * 1.4, h: nh };
 
@@ -252,7 +213,7 @@ function buildMode(
     warning: StatusHue.warning,
   };
 
-  for (const [family, hue] of Object.entries(tones) as [ToneFamilyName, number][]) {
+  for (const [family, hue] of Object.entries(tones) as Array<[ToneFamilyName, number]>) {
     // Warning runs a touch lower-chroma so the yellow doesn't blow out.
     const chromaScale = family === 'warning' ? 0.92 : 1;
     applyToneSlots(set, family, buildTone(hue, chromaScale));
@@ -261,42 +222,31 @@ function buildMode(
   return ensureForegroundContrast(set as TokenSet);
 }
 
-// ---------------------------------------------------------------------------
-// Accent derivation
-// ---------------------------------------------------------------------------
-
 function accentHueFrom(primaryHue: number, mode: AccentMode): number {
   switch (mode) {
-    case 'complementary':
+    case AccentMode.Complementary:
       return normalizeHue(primaryHue + 180);
-    case 'analogous':
+    case AccentMode.Analogous:
       return normalizeHue(primaryHue + 40);
-    case 'triadic':
+    case AccentMode.Triadic:
       return normalizeHue(primaryHue + 120);
-    case 'mono':
+    case AccentMode.Mono:
       return primaryHue;
   }
 }
 
-// ---------------------------------------------------------------------------
-// Public entry
-// ---------------------------------------------------------------------------
-
 function defaultDescription(seed: ThemeSeed): string {
-  const temp = seed.neutralTemp ?? 'neutral';
-  const surf = seed.surface ?? 'crisp';
+  const temp = seed.neutralTemp ?? NeutralTemp.Neutral;
+  const surf = seed.surface ?? SurfaceFinish.Crisp;
   return `Generated theme · hue ${Math.round(seed.primaryHue)}° · ${temp} neutrals · ${surf} surfaces.`;
 }
 
-/**
- * Expand a {@link ThemeSeed} into a validated {@link Theme}.
- * Deterministic: same seed in → identical theme out.
- */
+/** Expands a {@link ThemeSeed} into a validated {@link Theme}; the same seed gives the same theme. */
 export function generateTheme(seed: ThemeSeed): Theme {
   const primaryHue = normalizeHue(seed.primaryHue);
-  const neutralTemp = seed.neutralTemp ?? 'neutral';
-  const accentMode = seed.accentMode ?? 'complementary';
-  const surface = seed.surface ?? 'crisp';
+  const neutralTemp = seed.neutralTemp ?? NeutralTemp.Neutral;
+  const accentMode = seed.accentMode ?? AccentMode.Complementary;
+  const surface = seed.surface ?? SurfaceFinish.Crisp;
   const accentHue = accentHueFrom(primaryHue, accentMode);
 
   const light = buildMode(primaryHue, accentHue, neutralTemp, surface, false);
@@ -314,8 +264,7 @@ export function generateTheme(seed: ThemeSeed): Theme {
     light,
     dark,
     radius: seed.radius,
-    // Generated/curated themes default to `candidate` — engine-proven, not yet
-    // validated against a real app surface.
+    // Generated themes are `candidate` until validated against a real app.
     status: ThemeStatus.Candidate,
     meta,
   };

@@ -1,78 +1,56 @@
-// Structural validators: `object`, `array`, `record`, `union`, `tuple`. These are what make the slice
-// worth having — a scalar check is one line of hand-written code, but addressing a failure three levels
-// down inside a payload is not.
-//
-// COLLECT EVERY ISSUE, NOT THE FIRST: each composite keeps walking after a member fails and concatenates
-// what it finds, so one pass over a form or a config file reports all of it. Stopping at the first
-// failure turns fixing a payload into a guess-and-retry loop. Each member is validated through
-// `parseAt([...path, key])`, so an issue arrives already addressed — `['items', 0, 'name']`.
-//
-// UNION IS THE DELIBERATE EXCEPTION: it reports ONE issue naming the alternatives instead of merging
-// every branch's failures. A three-branch union over a bad value otherwise emits "expected string" +
-// "expected number" + "expected boolean" at the same path, which is noise at a UI — the useful fact is
-// which shapes were allowed.
-//
-// PROTOTYPE SAFETY: output objects are written with `Object.defineProperty`, never `target[key] = value`.
-// A payload carrying a `__proto__` key would otherwise hit the prototype setter — assignment mutates the
-// object's prototype instead of storing data, which is a prototype-pollution primitive. `defineProperty`
-// always writes a plain own data property.
-//
-// SCHEMA DEPTH BOUNDS THE WALK: recursion follows the SCHEMA, which is finite, not the DATA. A circular
-// input is therefore safe without a depth guard — `record(string())` over a self-referencing object
-// visits each value exactly once and rejects the object-valued one.
+// Structural validators. Each reports every failing member; `union` reports one issue naming the branches.
 
+import { isRecord } from '../results/IsRecord';
+import { ValidationCode, ValidationUnit } from './RuleCodes';
 import { Validator, type Infer, type InferInput } from './Validator';
 import { describeType, invalid, valid, type ValidationIssue, type ValidatorParseResult } from './ValidationOutcome';
 
-/** A map of property name to the validator for that property. */
+/** Defines a validator per property name. */
 export type ObjectShape = Readonly<Record<string, Validator<unknown>>>;
 
-/** Flattens an intersection into a single readable object type in editor tooltips and `.d.ts` output. */
+/** Flattens an intersection into one readable object type. */
 type Prettify<T> = { [K in keyof T]: T[K] };
 
-/** Keys whose validator admits `undefined` — these become optional properties on the output type. */
+/** The keys whose validator admits `undefined`, optional on the output. */
 type OptionalKeys<TShape extends ObjectShape> = {
   [K in keyof TShape]-?: undefined extends Infer<TShape[K]> ? K : never;
 }[keyof TShape];
 
-/** Keys whose validator requires a value. */
+/** The keys whose validator requires a value. */
 type RequiredKeys<TShape extends ObjectShape> = Exclude<keyof TShape, OptionalKeys<TShape>>;
 
-/**
- * The object type a shape validates to. A member built with `.optional()` becomes an optional PROPERTY
- * (`name?: string`), not merely `name: string | undefined`, so the output type matches what the runtime
- * actually produces — an absent optional key stays absent.
- */
+/** Defines the object a shape validates to; an `.optional()` member becomes an optional property. */
 export type InferObject<TShape extends ObjectShape> = Prettify<
   { [K in RequiredKeys<TShape>]: Infer<TShape[K]> } & {
     [K in OptionalKeys<TShape>]?: Infer<TShape[K]>;
   }
 >;
 
-/** The tuple type a fixed-length list of validators validates to. */
-export type InferTuple<TValidators extends readonly unknown[]> = {
+/** Defines the tuple a list of validators validates to. */
+export type InferTuple<TValidators extends ReadonlyArray<unknown>> = {
   -readonly [K in keyof TValidators]: Infer<TValidators[K]>;
 };
 
-/** Input object shape, preserving optional/defaulted inputs independently of output. */
+/** Defines the input of a shape, whose optional and defaulted members may be left out. */
 export type InferObjectInput<TShape extends ObjectShape> = Prettify<
   { [K in keyof TShape as undefined extends InferInput<TShape[K]> ? never : K]: InferInput<TShape[K]> } & {
     [K in keyof TShape as undefined extends InferInput<TShape[K]> ? K : never]?: InferInput<TShape[K]>;
   }
 >;
-export type InferTupleInput<TValidators extends readonly unknown[]> = {
+/** Defines the input tuple of a list of validators. */
+export type InferTupleInput<TValidators extends ReadonlyArray<unknown>> = {
   -readonly [K in keyof TValidators]: InferInput<TValidators[K]>;
 };
 
-/** A validator for arrays of `TItem`, carrying the length refinements. */
-export class ArrayValidator<TItem, TItemInput = TItem> extends Validator<TItem[], TItemInput[]> {
+/** Validates an array, with the length refinements. */
+export class ArrayValidator<TItem, TItemInput = TItem> extends Validator<Array<TItem>, Array<TItemInput>> {
   /** Requires at least `limit` items. */
   min(limit: number, message?: string): this {
     return this.refine(
       (value) => value.length >= limit,
       message ?? `must have at least ${limit} item${limit === 1 ? '' : 's'}`,
-      'min',
-      { min: limit, unit: 'items' },
+      ValidationCode.Min,
+      { min: limit, unit: ValidationUnit.Items },
     );
   }
 
@@ -81,8 +59,8 @@ export class ArrayValidator<TItem, TItemInput = TItem> extends Validator<TItem[]
     return this.refine(
       (value) => value.length <= limit,
       message ?? `must have at most ${limit} item${limit === 1 ? '' : 's'}`,
-      'max',
-      { max: limit, unit: 'items' },
+      ValidationCode.Max,
+      { max: limit, unit: ValidationUnit.Items },
     );
   }
 
@@ -91,27 +69,18 @@ export class ArrayValidator<TItem, TItemInput = TItem> extends Validator<TItem[]
     return this.refine(
       (value) => value.length === exact,
       message ?? `must have exactly ${exact} item${exact === 1 ? '' : 's'}`,
-      'length',
-      { length: exact, unit: 'items' },
+      ValidationCode.Length,
+      { length: exact, unit: ValidationUnit.Items },
     );
   }
 }
 
-/** Narrows to a keyed object — arrays and `null` are excluded, since neither is a record of properties. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Writes an own data property, bypassing any inherited setter (notably `__proto__`). */
+/** Writes an own data property: assigning a `__proto__` key would set the prototype instead. */
 function defineOwn(target: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
 }
 
-/**
- * Validates an object against a shape, reporting every failing property. Unknown keys are STRIPPED: the
- * output carries only declared properties, so a validated payload cannot smuggle extra fields past the
- * boundary into storage or a log.
- */
+/** Validates an object against a shape; unknown keys are stripped. */
 export function object<TShape extends ObjectShape>(
   shape: TShape,
   message?: string,
@@ -120,11 +89,13 @@ export function object<TShape extends ObjectShape>(
 
   return new Validator<InferObject<TShape>, InferObjectInput<TShape>>('object', (value, path) => {
     if (!isRecord(value)) {
-      return invalid([{ path, message: message ?? `expected object, received ${describeType(value)}`, code: 'type' }]);
+      return invalid([
+        { path, message: message ?? `expected object, received ${describeType(value)}`, code: ValidationCode.Type },
+      ]);
     }
 
     const output: Record<string, unknown> = {};
-    const issues: ValidationIssue[] = [];
+    const issues: Array<ValidationIssue> = [];
 
     for (const [key, validator] of entries) {
       const present = Object.hasOwn(value, key);
@@ -133,8 +104,7 @@ export function object<TShape extends ObjectShape>(
         issues.push(...result.failure.issues);
         continue;
       }
-      // An absent optional key stays absent. Writing `{ name: undefined }` would make `'name' in output`
-      // true, which flips `??=` merges and deep-equality comparisons downstream.
+      // An absent optional key stays absent, so `in` and merges read it as absent.
       if (result.value === undefined && !present) continue;
       defineOwn(output, key, result.value);
     }
@@ -150,12 +120,14 @@ export function array<TItem, TItemInput>(
 ): ArrayValidator<TItem, TItemInput> {
   return new ArrayValidator<TItem, TItemInput>(`${item.typeName}[]`, (value, path) => {
     if (!Array.isArray(value)) {
-      return invalid([{ path, message: message ?? `expected array, received ${describeType(value)}`, code: 'type' }]);
+      return invalid([
+        { path, message: message ?? `expected array, received ${describeType(value)}`, code: ValidationCode.Type },
+      ]);
     }
 
     const items: ReadonlyArray<unknown> = value;
-    const output: TItem[] = [];
-    const issues: ValidationIssue[] = [];
+    const output: Array<TItem> = [];
+    const issues: Array<ValidationIssue> = [];
 
     for (const [index, entry] of items.entries()) {
       const result = item.parseAt(entry, [...path, index]);
@@ -167,22 +139,20 @@ export function array<TItem, TItemInput>(
   });
 }
 
-/**
- * Validates every value of an open-keyed object against `value`, reporting each failure under its key.
- * Keys are not validated — only own enumerable string keys are visited, which is what `Object.entries`
- * gives and what a JSON payload can carry.
- */
+/** Validates every own enumerable value of an object; the keys are not validated. */
 export function record<TValue, TInput>(
   value: Validator<TValue, TInput>,
   message?: string,
 ): Validator<Record<string, TValue>, Record<string, TInput>> {
   return new Validator<Record<string, TValue>, Record<string, TInput>>(`record<${value.typeName}>`, (input, path) => {
     if (!isRecord(input)) {
-      return invalid([{ path, message: message ?? `expected object, received ${describeType(input)}`, code: 'type' }]);
+      return invalid([
+        { path, message: message ?? `expected object, received ${describeType(input)}`, code: ValidationCode.Type },
+      ]);
     }
 
     const output: Record<string, TValue> = {};
-    const issues: ValidationIssue[] = [];
+    const issues: Array<ValidationIssue> = [];
 
     for (const [key, entry] of Object.entries(input)) {
       const result = value.parseAt(entry, [...path, key]);
@@ -194,12 +164,8 @@ export function record<TValue, TInput>(
   });
 }
 
-/**
- * Accepts a value matching any one of `validators`, tried in order — the first match wins, so order
- * matters when branches overlap. A total failure reports ONE issue naming the alternatives rather than
- * every branch's issues; see the header note.
- */
-export function union<const TValidators extends readonly Validator<unknown>[]>(
+/** Accepts what any one validator accepts, the first match winning; a failure is one issue. */
+export function union<const TValidators extends ReadonlyArray<Validator<unknown>>>(
   validators: TValidators,
   message?: string,
 ): Validator<Infer<TValidators[number]>, InferInput<TValidators[number]>> {
@@ -216,18 +182,15 @@ export function union<const TValidators extends readonly Validator<unknown>[]>(
         {
           path,
           message: message ?? `expected ${label}, received ${describeType(value)}`,
-          code: 'union',
+          code: ValidationCode.Union,
         },
       ]);
     },
   );
 }
 
-/**
- * Validates a fixed-length, positionally-typed array. A length mismatch is reported once at the tuple's
- * own path; a wrong element type is reported at that element's index.
- */
-export function tuple<const TValidators extends readonly Validator<unknown>[]>(
+/** Validates a fixed-length array by position. */
+export function tuple<const TValidators extends ReadonlyArray<Validator<unknown>>>(
   validators: TValidators,
   message?: string,
 ): Validator<InferTuple<TValidators>, InferTupleInput<TValidators>> {
@@ -235,7 +198,9 @@ export function tuple<const TValidators extends readonly Validator<unknown>[]>(
 
   return new Validator<InferTuple<TValidators>, InferTupleInput<TValidators>>(label, (value, path) => {
     if (!Array.isArray(value)) {
-      return invalid([{ path, message: message ?? `expected array, received ${describeType(value)}`, code: 'type' }]);
+      return invalid([
+        { path, message: message ?? `expected array, received ${describeType(value)}`, code: ValidationCode.Type },
+      ]);
     }
 
     const items: ReadonlyArray<unknown> = value;
@@ -244,13 +209,13 @@ export function tuple<const TValidators extends readonly Validator<unknown>[]>(
         {
           path,
           message: `expected exactly ${validators.length} item${validators.length === 1 ? '' : 's'}, received ${items.length}`,
-          code: 'length',
+          code: ValidationCode.Length,
         },
       ]);
     }
 
-    const output: unknown[] = [];
-    const issues: ValidationIssue[] = [];
+    const output: Array<unknown> = [];
+    const issues: Array<ValidationIssue> = [];
 
     for (const [index, validator] of validators.entries()) {
       const result = validator.parseAt(items[index], [...path, index]);

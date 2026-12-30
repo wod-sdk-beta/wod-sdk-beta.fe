@@ -2,21 +2,17 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter, type Shallo
 import { useMediaQuery, type MediaQueryOptions } from './UseMediaQuery';
 import type { BreakpointScale } from '../Breakpoints';
 
-/** The media query for "at least `key`", or one that never matches when the scale holds no valid width for it. */
+/** Builds the "at least `key`" query, one that never matches when the scale has no valid width for it. */
 function atLeastQuery(scale: BreakpointScale, key: string): string {
   const width = scale[key];
   return typeof width === 'number' && Number.isFinite(width) && width >= 0 ? `(min-width: ${width}px)` : 'not all';
 }
 
 /**
- * Reports whether the viewport is at least the `key` breakpoint of the caller's scale — `md` and wider for `'md'`.
- * One media query, so a layout that only asks "desktop or not" never tracks the whole scale.
+ * Tracks whether the viewport is at least the `key` breakpoint; `false` on the server and the first render.
  *
- * SSR-safe: `false` on the server and in the first client render (the mobile-first base, or `options.initialValue`);
- * the viewport's answer from mount on.
- * ```ts
- * const isDesktop = useBreakpointUp(TailwindBreakpoints, 'lg');
- * ```
+ * @param scale The app's breakpoint map.
+ * @param key The breakpoint name.
  */
 export function useBreakpointUp<TScale extends BreakpointScale>(
   scale: MaybeRefOrGetter<TScale>,
@@ -27,13 +23,10 @@ export function useBreakpointUp<TScale extends BreakpointScale>(
 }
 
 /**
- * Reports whether the viewport is narrower than the `key` breakpoint of the caller's scale — a phone below `'md'`.
+ * Tracks whether the viewport is narrower than the `key` breakpoint; `true` on the server and the first render.
  *
- * SSR-safe: `true` on the server and in the first client render (the mobile-first base, or `options.initialValue`);
- * the viewport's answer from mount on.
- * ```ts
- * const isPhone = useBreakpointBelow(TailwindBreakpoints, 'md');
- * ```
+ * @param scale The app's breakpoint map.
+ * @param key The breakpoint name.
  */
 export function useBreakpointBelow<TScale extends BreakpointScale>(
   scale: MaybeRefOrGetter<TScale>,

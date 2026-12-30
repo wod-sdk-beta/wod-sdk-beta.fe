@@ -28,6 +28,20 @@ export const Key = {
   ArrowLeft: 'ArrowLeft',
   /** Refers to the right-arrow key. */
   ArrowRight: 'ArrowRight',
+  /** Refers to F2, which starts editing or renaming in place. */
+  F2: 'F2',
+  /** Refers to F10, which opens a menu bar, or a context menu with Shift. */
+  F10: 'F10',
+  /** Refers to the context-menu key. */
+  ContextMenu: 'ContextMenu',
+  /** Refers to the Alt / Option modifier key. */
+  Alt: 'Alt',
+  /** Refers to the Shift modifier key. */
+  Shift: 'Shift',
+  /** Refers to the Control modifier key. */
+  Control: 'Control',
+  /** Refers to the Meta modifier key: Command on Apple platforms, the Windows key elsewhere. */
+  Meta: 'Meta',
 } as const;
 
 export type Key = (typeof Key)[keyof typeof Key];

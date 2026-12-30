@@ -1,21 +1,29 @@
-// Count humanizers — English pluralization and ordinals. Deliberately English-only helpers (`pluralize`,
-// `ordinalSuffix` and `ordinal` know no other language), distinct from the i18n `plural` formatter, which returns the
-// locale's LDML plural *category*, not a word. For another language use `LocaleFormatters` (`foundation/i18n`).
-// Compose these with the i18n number formatter for the count itself: `` `${fmt.number(n)} ${pluralize(n, 'item')}` ``.
+// Count humanizers, English only; `foundation/i18n` holds the other languages and plural categories.
 
-/**
- * Returns the correct English word form for `count` — `singular` when the count is exactly 1 (or -1), else
- * `plural` (defaulting to `singular + 's'`). Word only, so it composes with any number rendering. English-only.
- * `pluralize(2, 'item')` → `"items"`; `pluralize(1, 'child', 'children')` → `"child"`.
- */
+/** The step a count is abbreviated by. */
+const Thousand = 1000;
+
+/** Below this many thousands a count keeps one decimal. */
+const RoundedThousandsLimit = 10;
+
+/** A decimal part that is only zero. */
+const TrailingZeroDecimalRegex = /\.0$/;
+
+/** Writes a count short, `186`, `1.4k`, `12k`; `thousands` writes the abbreviated unit. */
+export function formatShortCount(count: number, thousands: (value: string) => string): string {
+  if (count < Thousand) return String(count);
+  const value = count / Thousand;
+  return thousands(
+    value < RoundedThousandsLimit ? value.toFixed(1).replace(TrailingZeroDecimalRegex, '') : String(Math.round(value)),
+  );
+}
+
+/** Returns `singular` for a count of 1 or -1, else `plural`, by default `singular` with an `s`. */
 export function pluralize(count: number, singular: string, plural?: string): string {
   return Math.abs(count) === 1 ? singular : (plural ?? `${singular}s`);
 }
 
-/**
- * Returns the English ordinal suffix for an integer — `"st"`, `"nd"`, `"rd"`, or `"th"` (11–13 are always `"th"`).
- * English-only.
- */
+/** Returns the English ordinal suffix of an integer; 11 to 13 take `th`. */
 export function ordinalSuffix(value: number): string {
   const abs = Math.abs(Math.trunc(value));
   const lastTwo = abs % 100;
@@ -32,7 +40,7 @@ export function ordinalSuffix(value: number): string {
   }
 }
 
-/** Renders an integer with its English ordinal — `ordinal(1)` → `"1st"`, `ordinal(22)` → `"22nd"`. English only. */
+/** Writes an integer with its English ordinal, as `1st` or `22nd`. */
 export function ordinal(value: number): string {
   return `${Math.trunc(value)}${ordinalSuffix(value)}`;
 }

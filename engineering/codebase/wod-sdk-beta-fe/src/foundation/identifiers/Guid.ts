@@ -1,24 +1,24 @@
 import type { Temporal } from 'temporal-polyfill';
 
-/**
- * Defines a branded alias for a raw RFC-9562 GUID string (`0197c8f4-3e2a-7c1d-8f9a-1b2c3d4e5f60`) —
- * wire-identical to a .NET `System.Guid`.
- */
+/** Defines a raw RFC 9562 GUID string, the wire form of a .NET `System.Guid`. */
 export type Guid = string & { readonly __brand: 'Guid' };
 
+/** The hyphenated `D` form. */
 const HyphenD = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Every byte as two hex digits. */
 const HexByte = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
 
-/** Formats 16 bytes as a lowercase hyphenated `D`-string. */
+/** Formats 16 bytes as a lower case hyphenated string. */
 function format(b: Uint8Array): string {
   const h = (i: number): string => HexByte[b[i]!]!;
   return `${h(0)}${h(1)}${h(2)}${h(3)}-${h(4)}${h(5)}-${h(6)}${h(7)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}${h(14)}${h(15)}`;
 }
 
 /**
- * Creates a time-ordered **UUIDv7** (RFC 9562 §5.7) — the default factory, mirroring .NET's
- * `Guid.CreateVersion7()`. Non-monotonic within a millisecond (matches .NET). `timestamp`
- * defaults to now; pass a number (epoch ms) or `Temporal.Instant` to backdate.
+ * Creates a UUIDv7, as .NET's `Guid.CreateVersion7()`; not monotonic within a millisecond.
+ *
+ * @param timestamp Epoch ms or an instant, now by default.
  */
 function createV7(timestamp?: number | Temporal.Instant): Guid {
   const ms =
@@ -42,7 +42,7 @@ function createV7(timestamp?: number | Temporal.Instant): Guid {
   return format(b) as Guid;
 }
 
-/** Creates a random **UUIDv4** (RFC 9562 §4.4) — the .NET `Guid.NewGuid()` parallel (no `CreateVersion4`). */
+/** Creates a random UUIDv4, as .NET's `Guid.NewGuid()`. */
 function createV4(): Guid {
   const b = new Uint8Array(16);
   crypto.getRandomValues(b);
@@ -51,48 +51,48 @@ function createV4(): Guid {
   return format(b) as Guid;
 }
 
-/** The nil GUID (`00000000-0000-0000-0000-000000000000`) — the `Guid.Empty` parallel. */
+/** The nil GUID, as .NET's `Guid.Empty`. */
 const empty = '00000000-0000-0000-0000-000000000000' as Guid;
 
-/** Narrows a `string` to `Guid` when it is a legal hyphenated GUID (any version — permissive, like `Guid.Parse`). */
+/** Checks for a hyphenated GUID of any version. */
 function isGuid(s: string): s is Guid {
   return typeof s === 'string' && HyphenD.exec(s)?.[0] === s;
 }
 
-/** Validates + brands (lowercased); **throws** on a non-GUID string — the `Guid.Parse` parallel. */
+/** Returns the lower-cased GUID; throws a `TypeError` on any other string. */
 function parse(s: string): Guid {
   if (!(typeof s === 'string' && HyphenD.exec(s)?.[0] === s)) throw new TypeError(`Invalid GUID: "${s}"`);
   return s.toLowerCase() as Guid;
 }
 
-/** Validates + brands (lowercased); returns `undefined` on failure — the `Guid.TryParse` parallel. */
+/** Returns the lower-cased GUID, or `undefined` for any other string. */
 function tryParse(s: string): Guid | undefined {
   return typeof s === 'string' && HyphenD.exec(s)?.[0] === s ? (s.toLowerCase() as Guid) : undefined;
 }
 
-/** Case-insensitive value equality — the `Guid.Equals` parallel. */
+/** Checks two GUIDs for equality, in any case. */
 function equals(a: Guid, b: Guid): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
-/** Lexical compare of the lowercased strings; for v7 values, creation-time order — the `Guid.CompareTo` parallel. */
+/** Orders two GUIDs as lower case text: v7 values by creation time. */
 function compare(a: Guid, b: Guid): number {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** Reads the version nibble (`7`, `4`, …); `undefined` if not a GUID — the `Guid.Version` parallel. */
+/** Returns the version digit, or `undefined` for a non-GUID. */
 function version(s: string): number | undefined {
   return typeof s === 'string' && HyphenD.exec(s)?.[0] === s ? parseInt(s[14]!, 16) : undefined;
 }
 
-/** Identity — a `Guid` already is its `D`-string; kept for .NET `ToString("D")` symmetry. */
+/** Returns the GUID itself, as .NET\'s `ToString("D")`. */
 function toString(g: Guid): string {
   return g;
 }
 
-/** Static factory + helper surface for {@link Guid}, mirroring .NET's `System.Guid` statics. */
+/** Factories and helpers of {@link Guid}, named after .NET's `System.Guid` statics. */
 export const Guid = {
   createV7,
   createV4,

@@ -1,75 +1,45 @@
-// The Temporal toolbox: calendar, clock and zoned-instant helpers for the controls and views that speak
-// `Temporal.*` (CalendarPicker, DateInput, TimeInput, DateTimeInput, EventCalendarViewer, ScheduleView, GanttTimeline).
-// Internal: absent from the `datetime` barrel, which stays the local-`Date` family. A few names (`addDays`,
-// `isSameDay`, `isToday`, `startOfMonth`) exist in both families on purpose, each taking its own type.
-//
-// `Temporal.PlainDate` carries calendar math (no timezone), so the plain helpers are wall-clock, which is what a
-// calendar UI wants; `Temporal.PlainTime` and `Temporal.PlainDateTime` carry the clock. `Temporal.ZonedDateTime`
-// is the absolute instant (the peer of .NET `DateTimeOffset`) for the zoned helpers at the end.
-// The `parsePlain*` readers take their shape and validity rules from `IsoShapes`, shared with `parseIsoDate`.
+// Internal `Temporal` helpers of the date controls and views, not in the barrel; months are 1-12.
 
 import { Temporal } from 'temporal-polyfill';
-import { isIsoDateTime, isIsoTime, readIsoDate } from './IsoShapes';
+import { isIsoDateTime, readIsoDate } from './IsoShapes';
 
-/** Sunday-anchored column index (0 = Sun … 6 = Sat) for a PlainDate. */
-export function sundayIndex(d: Temporal.PlainDate): number {
-  // Temporal `dayOfWeek` is 1 (Mon) … 7 (Sun); map Sunday to 0 for our Su-first grid.
-  return d.dayOfWeek % 7;
-}
-
-/** Today as a PlainDate in the local time zone. */
+/** Returns today in the local time zone. */
 export function today(): Temporal.PlainDate {
   return Temporal.Now.plainDateISO();
 }
 
+/** Checks that two dates are one day; `false` when either is missing. */
 export function isSameDay(a: Temporal.PlainDate | null | undefined, b: Temporal.PlainDate | null | undefined): boolean {
   if (!a || !b) return false;
   return a.equals(b);
 }
 
+/** Checks that a date is today. */
 export function isToday(d: Temporal.PlainDate): boolean {
   return d.equals(today());
 }
 
-/** Add `n` months; Temporal clamps to the target month's last day (Jan 31 +1 → Feb 28). */
+/** Adds `n` months, clamped to the last day of the month. */
 export function addMonths(d: Temporal.PlainDate, n: number): Temporal.PlainDate {
   return d.add({ months: n });
 }
 
+/** Adds `n` days. */
 export function addDays(d: Temporal.PlainDate, n: number): Temporal.PlainDate {
   return d.add({ days: n });
 }
 
-/** First day of `d`'s month. */
+/** Returns the first day of the month. */
 export function startOfMonth(d: Temporal.PlainDate): Temporal.PlainDate {
   return d.with({ day: 1 });
 }
 
-/** Number of days in the given year/month (1-indexed month). */
+/** Returns the length of a month. */
 export function daysInMonth(year: number, month: number): number {
   return Temporal.PlainDate.from({ year, month, day: 1 }).daysInMonth;
 }
 
-/**
- * Build the 6-week (42-cell) grid that the calendar UI renders.
- * `year`/`month` are 1-indexed (Temporal convention). Cells outside the target
- * month carry `outOfMonth: true`.
- */
-export function buildMonthGrid(
-  year: number,
-  month: number,
-): ReadonlyArray<{ date: Temporal.PlainDate; outOfMonth: boolean }> {
-  const first = Temporal.PlainDate.from({ year, month, day: 1 });
-  const start = first.subtract({ days: sundayIndex(first) });
-  const cells: { date: Temporal.PlainDate; outOfMonth: boolean }[] = [];
-  for (let i = 0; i < 42; i++) {
-    const date = start.add({ days: i });
-    cells.push({ date, outOfMonth: date.month !== month });
-  }
-  return cells;
-}
-
-/** Whether two Temporal values (or two absent values) name the same moment; the objects themselves are never equal. */
+/** Checks that two values, or two absences, name one moment; the objects are never `===`. */
 export function isSameTemporal<T extends { equals(other: T): boolean }>(
   left: T | null | undefined,
   right: T | null | undefined,
@@ -78,48 +48,43 @@ export function isSameTemporal<T extends { equals(other: T): boolean }>(
   return left.equals(right);
 }
 
-/** Format PlainDate → "YYYY-MM-DD" for a native `<input type="date">` value. */
+/** Writes `YYYY-MM-DD` for a native date input; `''` without a date. */
 export function formatPlainDate(d: Temporal.PlainDate | null | undefined): string {
   if (!d) return '';
   return d.toString();
 }
 
-/** Parse "YYYY-MM-DD" → PlainDate. Returns null for invalid input. */
+/** Reads `YYYY-MM-DD`; `null` for anything else. */
 export function parsePlainDate(s: string | null | undefined): Temporal.PlainDate | null {
   if (!s) return null;
   const day = readIsoDate(s);
   return day === null ? null : new Temporal.PlainDate(day.year, day.month, day.day);
 }
 
-/** Whether the time has no seconds or fraction, so "HH:MM" says all of it. */
+/** Checks for a time without seconds or a fraction. */
 function isWholeMinute(t: Temporal.PlainTime | Temporal.PlainDateTime): boolean {
   return t.second === 0 && t.millisecond === 0 && t.microsecond === 0 && t.nanosecond === 0;
 }
 
-/** Format PlainTime → "HH:MM", or "HH:MM:SS[.fff]" when it has seconds, for a native `<input type="time">` value. */
+/** Writes `HH:MM`, with seconds only when it has them, for a native time input. */
 export function formatPlainTime(t: Temporal.PlainTime | null | undefined): string {
   if (!t) return '';
   return isWholeMinute(t) ? t.toString({ smallestUnit: 'minute' }) : t.toString();
 }
 
-/** Parse "HH:MM" (seconds optional) → PlainTime. Returns null for invalid input. */
-export function parsePlainTime(s: string | null | undefined): Temporal.PlainTime | null {
-  if (!s) return null;
-  return isIsoTime(s) ? Temporal.PlainTime.from(s, { overflow: 'reject' }) : null;
-}
-
-/** Format PlainDateTime → "YYYY-MM-DDTHH:MM" (with seconds when it has them) for a native `datetime-local` value. */
+/** Writes `YYYY-MM-DDTHH:MM[:SS]` for a native `datetime-local` input. */
 export function formatPlainDateTime(dt: Temporal.PlainDateTime | null | undefined): string {
   if (!dt) return '';
   return isWholeMinute(dt) ? dt.toString({ smallestUnit: 'minute' }) : dt.toString();
 }
 
-/** Parse "YYYY-MM-DDTHH:MM" (seconds optional) → PlainDateTime. Returns null for invalid input. */
+/** Reads `YYYY-MM-DDTHH:MM[:SS]`; `null` for anything else. */
 export function parsePlainDateTime(s: string | null | undefined): Temporal.PlainDateTime | null {
   if (!s) return null;
   return isIsoDateTime(s, false) ? Temporal.PlainDateTime.from(s, { overflow: 'reject' }) : null;
 }
 
+/** Returns the date within its bounds. */
 export function clampDate(
   d: Temporal.PlainDate,
   min?: Temporal.PlainDate | null,
@@ -130,12 +95,13 @@ export function clampDate(
   return d;
 }
 
+/** Checks that a date is outside its bounds or refused by `isDisabled`. */
 export function isDateDisabled(
   d: Temporal.PlainDate,
   options: {
-    min?: Temporal.PlainDate | null;
-    max?: Temporal.PlainDate | null;
-    isDisabled?: (d: Temporal.PlainDate) => boolean;
+    readonly min?: Temporal.PlainDate | null;
+    readonly max?: Temporal.PlainDate | null;
+    readonly isDisabled?: (d: Temporal.PlainDate) => boolean;
   },
 ): boolean {
   const { min, max, isDisabled } = options;
@@ -145,6 +111,7 @@ export function isDateDisabled(
   return false;
 }
 
+/** Checks that a date lies between two days, given in either order. */
 export function isInRange(
   d: Temporal.PlainDate,
   start: Temporal.PlainDate | null | undefined,
@@ -156,95 +123,35 @@ export function isInRange(
   return Temporal.PlainDate.compare(d, lo) >= 0 && Temporal.PlainDate.compare(d, hi) <= 0;
 }
 
-/** Signed whole-day count from `a` to `b` (positive when `b` is later). */
+/** Returns the whole days from `a` to `b`. */
 export function daysBetween(a: Temporal.PlainDate, b: Temporal.PlainDate): number {
   return a.until(b, { largestUnit: 'day' }).days;
 }
 
-/** True when `d` falls on a Saturday or Sunday. */
+/** Checks for a Saturday or a Sunday. */
 export function isWeekend(d: Temporal.PlainDate): boolean {
-  // Temporal `dayOfWeek`: 1 (Mon) … 7 (Sun); 6 = Sat, 7 = Sun.
+  // `dayOfWeek` is 1 (Mon) to 7 (Sun).
   return d.dayOfWeek === 6 || d.dayOfWeek === 7;
 }
 
-// ── Datetime helpers (ZonedDateTime) ──────────────────────────────────────
-// EventCalendarViewer / ScheduleView model absolute instants (a wall-clock time in a
-// specific zone) — the `Temporal.ZonedDateTime` peer of .NET `DateTimeOffset`.
-// The grid + navigation still project down to `Temporal.PlainDate` (via the
-// helpers above); these cover the intra-day time-slot math the grid needs.
+// Zoned helpers of the time-slot grid; the calendar grid stays on `PlainDate`.
 
-/** Now as a ZonedDateTime in the local (system) time zone. */
+/** Returns now in the local time zone. */
 export function nowZoned(): Temporal.ZonedDateTime {
   return Temporal.Now.zonedDateTimeISO();
 }
 
-/** The calendar day a ZonedDateTime falls on (its wall-clock PlainDate). */
-export function zonedToPlainDate(z: Temporal.ZonedDateTime): Temporal.PlainDate {
-  return z.toPlainDate();
-}
-
-/** True when two ZonedDateTimes land on the same wall-clock day (same zone assumed). */
-export function isSameZonedDay(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): boolean {
-  return a.toPlainDate().equals(b.toPlainDate());
-}
-
-/** True when a ZonedDateTime falls on `day` (its wall-clock date equals `day`). */
-export function isZonedOnDay(z: Temporal.ZonedDateTime, day: Temporal.PlainDate): boolean {
-  return z.toPlainDate().equals(day);
-}
-
-/** Start-of-day (00:00, zone-correct) for `day` in `z`'s time zone. */
-export function startOfZonedDay(day: Temporal.PlainDate, timeZone: Temporal.TimeZoneLike): Temporal.ZonedDateTime {
-  return day.toZonedDateTime({ timeZone, plainTime: Temporal.PlainTime.from('00:00') });
-}
-
-/** `day` at hour `hour` (minutes/seconds zeroed), zone-correct, in `timeZone`. */
-export function zonedAtHour(
-  day: Temporal.PlainDate,
-  hour: number,
-  timeZone: Temporal.TimeZoneLike,
-): Temporal.ZonedDateTime {
-  return day.toZonedDateTime({
-    timeZone,
-    plainTime: new Temporal.PlainTime(hour),
-  });
-}
-
-/** Signed minutes from `a` to `b` (positive when `b` is later). */
-export function minutesBetween(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): number {
-  return a.until(b, { largestUnit: 'minute', smallestUnit: 'minute' }).minutes;
-}
-
-/** Later of two instants. */
-export function maxZoned(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): Temporal.ZonedDateTime {
-  return Temporal.ZonedDateTime.compare(a, b) >= 0 ? a : b;
-}
-
-/** Earlier of two instants. */
-export function minZoned(a: Temporal.ZonedDateTime, b: Temporal.ZonedDateTime): Temporal.ZonedDateTime {
-  return Temporal.ZonedDateTime.compare(a, b) <= 0 ? a : b;
-}
-
-/** True when `z`'s calendar day lies within [start, end] (inclusive, by day). */
-export function isZonedDayInRange(
-  z: Temporal.ZonedDateTime,
-  start: Temporal.ZonedDateTime,
-  end: Temporal.ZonedDateTime,
-): boolean {
-  return isInRange(z.toPlainDate(), start.toPlainDate(), end.toPlainDate());
-}
-
-/** Format a ZonedDateTime's time-of-day as "HH:MM" (locale-aware). */
+/** Writes the time of day as `HH:MM` in the locale. */
 export function formatZonedTime(z: Temporal.ZonedDateTime, locale?: string): string {
   return z.toLocaleString(locale, { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Validates an offered minute interval without unbounded loops or fractional Temporal values. */
+/** Returns a whole step of 1 to 60 minutes, else 5. */
 export function normalizeMinuteStep(step: number | undefined): number {
   return step !== undefined && Number.isInteger(step) && step >= 1 && step <= 60 ? step : 5;
 }
 
-/** Inclusive same-day bounds. A reversed interval has no valid values. */
+/** Checks a time against inclusive bounds; reversed bounds admit nothing. */
 export function isTimeInBounds(
   value: Temporal.PlainTime,
   min?: Temporal.PlainTime | null,
@@ -253,6 +160,7 @@ export function isTimeInBounds(
   return (!min || Temporal.PlainTime.compare(value, min) >= 0) && (!max || Temporal.PlainTime.compare(value, max) <= 0);
 }
 
+/** Returns the time within its bounds. */
 export function clampTime(
   value: Temporal.PlainTime,
   min?: Temporal.PlainTime | null,
@@ -263,6 +171,7 @@ export function clampTime(
   return value;
 }
 
+/** Checks a date-time against inclusive bounds. */
 export function isDateTimeInBounds(
   value: Temporal.PlainDateTime,
   min?: Temporal.PlainDateTime | null,
@@ -274,6 +183,7 @@ export function isDateTimeInBounds(
   );
 }
 
+/** Returns the date-time within its bounds. */
 export function clampDateTime(
   value: Temporal.PlainDateTime,
   min?: Temporal.PlainDateTime | null,

@@ -1,34 +1,6 @@
-// `useDrag` — the single-pointer engine the rest of this slice is built on.
-//
-// WHY POINTER EVENTS AND NOTHING ELSE: a mouse/touch pair means writing the gesture twice, then discovering the
-// two disagree — touch fires a compatibility mouse sequence after every tap, `touchmove` has no capture model,
-// and a stylus is a third case both miss. `PointerEvent` is one stream for mouse, touch, and pen, carries the
-// device in `pointerType` (so an allowlist is a field read, not a UA sniff), and is the only one of the three with
-// `setPointerCapture`. There is no legacy fallback here on purpose: every browser this library targets ships it.
-//
-// WHY CAPTURE **AND** WINDOW LISTENERS — the non-obvious part. `setPointerCapture` keeps the element as the event
-// TARGET once the pointer wanders off it, which is what a consumer reading `event.target` expects and what stops
-// another element's hit-testing from interfering mid-drag. What it does not do is survive its own absence: if the
-// call fails (a stale pointer id, a test DOM without the method), events would simply stop arriving and the drag
-// would freeze mid-gesture with a consumer stuck in its dragging state. So the move/up/cancel listeners are bound
-// to `window` for the lifetime of the gesture — they arrive with or without capture — and capture is requested on
-// top for its targeting. Belt and braces, one set of listeners, no double-fire.
-//
-// SSR: the effect is post-flush and bails on a null element, so nothing here runs on the server — there is no
-// element to bind to. `window` is only ever touched from inside a `pointerdown` handler, which by construction
-// cannot fire outside a browser.
-//
-// TOUCH NEEDS `touch-action` — the one thing a consumer must do. The browser claims a touch pointer for scrolling
-// and then fires `pointercancel`, killing the drag mid-stroke. Set `touch-action: none` on the draggable element
-// (or `pan-y` / `pan-x` when only one axis is yours). This slice deliberately does not write the style itself: it
-// is headless, and silently blocking page scroll on a consumer's element is not a decision a composable should
-// make.
-//
-// NOTHING HERE ANIMATES, so nothing here consults `useReducedMotion` — these composables report where a pointer
-// went, which is a fact, not a motion preference. A consumer that TWEENS the reported delta (spring-back,
-// momentum, snap) owns that call and should read `foundation/device`' `useReducedMotion` at its own layer.
+// Tracks one pointer with pointer capture and window listeners; set `touch-action` on the element.
 
-import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
+import { computed, toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
 import { GestureAxis } from '../enums/GestureAxis';
 import {
@@ -42,12 +14,7 @@ import {
 /** How many trailing samples to retain for the velocity window — see `VelocityWindowMs`. */
 const MaxSamples = 16;
 
-/**
- * Velocity is measured over the last ~80ms of movement, not over the whole gesture and not over the single last
- * event. Whole-gesture would report a flick that followed a long slow drag as slow. The single last event is
- * worse: `pointerup` usually repeats the final `pointermove` coordinates a few milliseconds later, so a genuine
- * flick would release at a velocity of zero. A short trailing window is what makes "was that a flick" answerable.
- */
+/** Velocity reads the last 80 ms, so a release at rest or after a slow drag is judged by recent movement. */
 const VelocityWindowMs = 80;
 
 /** What a drag handler receives — the full state of the gesture at the moment of the call. */
@@ -72,84 +39,59 @@ export interface DragPayload {
 
 /** The callbacks a drag can fire. Every one is optional. */
 export interface DragHandlers {
-  /**
-   * Fired once the drag is recognized — immediately on pointer-down when `threshold` is `0`, otherwise on the
-   * first move that clears it.
-   */
+  /** Runs once the drag is recognized: on pointer-down with no threshold, else on the first move past it. */
   readonly onDragStart?: (payload: DragPayload) => void;
   /** Fired on each subsequent pointer move while the drag is active. */
   readonly onDragMove?: (payload: DragPayload) => void;
-  /**
-   * Fired on pointer-up or pointer-cancel, but ONLY if the drag was recognized — a press that never cleared the
-   * threshold produces no start and therefore no end. Read `event.type` to tell a completion from a cancellation.
-   */
+  /** Runs on pointer-up or cancel of a recognized drag only; `event.type` tells them apart. */
   readonly onDragEnd?: (payload: DragPayload) => void;
 }
 
 /** Tunes how a drag is recognized. */
 export interface DragOptions {
-  /**
-   * CSS pixels the pointer must travel before the drag is recognized. Defaults to `0` — recognized on
-   * pointer-down.
-   *
-   * Raise it to a few pixels whenever the same element is also clickable: below the threshold the interaction
-   * stays a press, so a click survives the hand tremor that accompanies every real tap.
-   */
+  /** Pixels of travel before the drag is recognized, 0 by default; raise it when the element is also clickable. */
   readonly threshold?: number;
 
   /** Axis the drag is locked to — gates recognition AND zeroes the off-axis delta. Defaults to `'both'`. */
   readonly axis?: GestureAxis;
 
-  /**
-   * Whether the drag is inert. Checked when the pointer goes DOWN; a gesture already in flight completes normally
-   * rather than stranding a consumer mid-drag with no `onDragEnd`.
-   */
-  readonly disabled?: boolean;
+  /** Whether the drag responds, true by default; turning it off drops a running drag without `onDragEnd`. */
+  readonly isEnabled?: boolean;
 
-  /**
-   * Input devices allowed to drive the drag — conventionally `'mouse'`, `'touch'`, `'pen'`. Omit for no filter.
-   * An empty array accepts nothing, which is the literal reading and makes an accidentally-empty list obvious.
-   */
+  /** Pointer types that may drive the drag; omit for all, and an empty list allows none. */
   readonly pointerTypes?: ReadonlyArray<string>;
 }
 
 /** Mutable state of one in-flight drag; `null` between gestures. */
 interface DragState {
-  pointerId: number;
-  originX: number;
-  originY: number;
-  startTime: number;
+  readonly pointerId: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly startTime: number;
   recognized: boolean;
-  samples: GestureSample[];
+  readonly samples: Array<GestureSample>;
 }
 
 /**
- * Tracks a single-pointer drag on `target`, reporting distance, position, and recent velocity.
- *
- * Takes the element as a ref or getter rather than handing one back, so the caller keeps ownership of its
- * `useTemplateRef`. Options are read through `toValue` at call time, so a reactive `disabled` or `axis` takes
- * effect without re-attaching the listener; only the element identity re-binds. When the scope is disposed every
- * listener is detached and any held pointer capture released.
- *
- * Nothing throws: a missing element, an unavailable `setPointerCapture`, or a pointer that vanishes without an
- * up event all resolve quietly.
- *
- * @param target The element to watch. A `null` value simply binds nothing.
- * @param handlers Drag lifecycle callbacks.
- * @param options Recognition tuning — threshold, axis, disabled, pointer-type filter.
+ * Tracks a single-pointer drag on `target`, reporting distance, position and recent velocity.
+ * @param target - The element to watch; `null` binds nothing.
+ * @param handlers - The drag callbacks.
+ * @param options - Threshold, axis, enablement and pointer-type filter.
  */
 export function useDrag(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   handlers: DragHandlers,
   options?: MaybeRefOrGetter<DragOptions | undefined>,
 ): void {
+  // Each on its own, so another option, or a target getter with the same answer, does not drop a running drag.
+  const isEnabled = computed(() => toValue(options)?.isEnabled !== false);
+  const node = computed(() => toValue(target));
+
   watchPostEffect((onCleanup) => {
-    if (toValue(options)?.disabled === true) return;
-    const current = toValue(target);
+    if (!isEnabled.value) return;
+    const current = node.value;
     if (!current) return;
-    // Re-bound with an explicit type: TypeScript does not carry a narrowing into a hoisted function DECLARATION
-    // (it cannot prove the declaration is not called before the guard), and every handler below is one. The alias
-    // is what keeps the listeners free of `element!` and repeated null checks.
+    // Re-bound with its type, since narrowing does not carry into the handlers below.
     const element: HTMLElement = current;
 
     let state: DragState | null = null;
@@ -228,9 +170,8 @@ export function useDrag(
     }
 
     function onPointerDown(event: PointerEvent): void {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || !isEnabled.value) return;
       const opts = toValue(options);
-      if (opts?.disabled === true) return;
       if (!acceptsPointerType(event.pointerType, opts?.pointerTypes)) return;
       if (state !== null) return; // Single-pointer gesture — a second finger is not this gesture's.
 
@@ -243,13 +184,11 @@ export function useDrag(
         samples: [{ x: event.clientX, y: event.clientY, t: event.timeStamp }],
       };
 
-      // Requested at DOWN, not at recognition: a fast flick can leave the element before the threshold is even
-      // cleared, and capture has to already be in place for the element to stay the target when it does.
+      // Captured at pointer-down, since a fast flick can leave the element before the threshold.
       try {
         element.setPointerCapture(event.pointerId);
       } catch {
-        // No capture available (stale pointer, or a DOM without the method). The window listeners below still
-        // deliver every move, so the drag degrades to "works, but `event.target` may not be this element".
+        // Without capture the window listeners still deliver every move.
       }
 
       window.addEventListener('pointermove', onPointerMove);
@@ -262,8 +201,7 @@ export function useDrag(
       };
 
       const threshold = opts?.threshold ?? 0;
-      // A zero threshold means "recognized on contact" — fire the start now rather than waiting for a move that
-      // a tap-and-hold would never produce.
+      // A zero threshold recognizes on contact, since a tap-and-hold never moves.
       if (threshold <= 0) {
         state.recognized = true;
         handlers.onDragStart?.(toPayload(state, event));

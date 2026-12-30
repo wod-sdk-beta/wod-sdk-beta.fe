@@ -1,4 +1,4 @@
-/** Provides the name fragments of a credential; a key or parameter whose normalized name contains one is masked. */
+/** The name fragments of a credential; a key or parameter that contains one is masked. */
 export const SensitiveNameFragments: ReadonlyArray<string> = Object.freeze([
   'token',
   'secret',
@@ -14,17 +14,15 @@ export const SensitiveNameFragments: ReadonlyArray<string> = Object.freeze([
   'ticket',
 ]);
 
-/** Lowercases a name and strips `-` and `_`, so `X-Api-Key`, `api_key` and `apiKey` compare equal. */
-export function normalizeName(name: string): string {
+/** Lower-cases a name and drops `-` and `_`, so `X-Api-Key` and `apiKey` compare equal. */
+function normalizeName(name: string): string {
   return name.toLowerCase().replace(/[-_]/gu, '');
 }
 
+/** The fragments, matched inside a name. */
 const Fragments: ReadonlySet<string> = new Set(SensitiveNameFragments);
 
-/**
- * Checks a name against a list: an entry from {@link SensitiveNameFragments} matches any name containing it,
- * every other entry matches the whole name. Both sides are normalized. Internal; not barrelled.
- */
+/** @internal Checks a name against a list: a credential fragment matches inside it, else whole. */
 export function matchesName(name: string, entries: ReadonlyArray<string>): boolean {
   const normalized = normalizeName(name);
   return entries.some((entry) => {

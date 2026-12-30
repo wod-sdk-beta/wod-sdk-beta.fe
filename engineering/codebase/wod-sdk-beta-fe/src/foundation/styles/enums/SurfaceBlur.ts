@@ -1,10 +1,6 @@
 /* Provides the names of the SDK's backdrop-blur utilities, so a component reads a blur by member, not by class. */
 
-/**
- * Defines the backdrop-blur axis in `src/index.css` — blur of what is behind an element, apart from any fill style.
- * Every member reads `--blur-saturate` (100%), and none blurs under reduced transparency. A style is blurred by
- * adding a member beside it (`SurfaceStyle.Glass` + `SurfaceBlur.Md`).
- */
+/** Defines the backdrop-blur axis of `index.css`, added beside a style and off under reduced transparency. */
 export const SurfaceBlur = {
   /** Refers to the theme's blur. Reads `--blur` (12px) and `--blur-saturate` (100%). */
   Default: 'surface-blur',

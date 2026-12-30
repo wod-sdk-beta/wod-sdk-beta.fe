@@ -1,25 +1,17 @@
-import type { InjectionKey } from 'vue';
+import { isInPersistentPortal, persistentPortals } from '../portal/PersistentPortal';
+import type { FocusScopeEntry } from './FocusScopeContext';
 
-/** A scope's logical ownership survives Vue Teleport. */
-export interface FocusScopeEntry {
-  readonly parent: FocusScopeEntry | null;
-  readonly node: () => HTMLElement | null;
-  readonly trapped: () => boolean;
-  readonly modal: () => boolean;
-  readonly recover: () => void;
-  readonly onKeydown: (event: KeyboardEvent) => void;
-  readonly captureReturnFocus: (document: Document) => void;
-}
-
-/** Carries logical focus ancestry across portalled descendants. */
-export const FocusScopeKey: InjectionKey<FocusScopeEntry> = Symbol('FocusScope');
-
+/** @internal The scopes of one document, the background they made inert, and what the scopes share. */
 interface ScopeRegistry {
-  readonly entries: FocusScopeEntry[];
+  readonly entries: Array<FocusScopeEntry>;
+
+  /** The inert branches, each with the `inert` attribute it had before. */
   readonly inert: Map<Element, string | null>;
   readonly observer: MutationObserver;
+
   /** Whether the observer is attached: only while a modal entry exists. */
-  observing: boolean;
+  isObserving: boolean;
+
   /** The pending animation frame that batches mutations into one inert pass, or null. */
   frame: number | null;
   readonly onFocus: (event: FocusEvent) => void;
@@ -29,7 +21,7 @@ interface ScopeRegistry {
 const Registries = new WeakMap<Document, ScopeRegistry>();
 
 /** Checks logical ancestry, including scopes whose DOM lives in another portal. */
-export function isScopeDescendant(entry: FocusScopeEntry, ancestor: FocusScopeEntry): boolean {
+function isScopeDescendant(entry: FocusScopeEntry, ancestor: FocusScopeEntry): boolean {
   for (let current: FocusScopeEntry | null = entry; current; current = current.parent) {
     if (current === ancestor) return true;
   }
@@ -37,7 +29,7 @@ export function isScopeDescendant(entry: FocusScopeEntry, ancestor: FocusScopeEn
 }
 
 /** Returns every mounted DOM branch owned by the scope. */
-export function scopeContainers(entry: FocusScopeEntry): HTMLElement[] {
+export function scopeContainers(entry: FocusScopeEntry): Array<HTMLElement> {
   const node = entry.node();
   if (!node) return [];
   const entries = Registries.get(node.ownerDocument)?.entries ?? [entry];
@@ -54,29 +46,36 @@ export function scopeContains(entry: FocusScopeEntry, target: Node | null): bool
   return target !== null && scopeContainers(entry).some((container) => container.contains(target));
 }
 
-/** Returns the currently active focus trap for this document. */
-export function topFocusScope(document: Document): FocusScopeEntry | undefined {
-  return [...(Registries.get(document)?.entries ?? [])].reverse().find((entry) => entry.trapped());
+/** Checks whether the scope lets a node hold focus: its own content, and any persistent portal. */
+export function canHoldFocus(entry: FocusScopeEntry, target: Node | null): boolean {
+  return scopeContains(entry, target) || isInPersistentPortal(target);
 }
 
-function restoreInert(registry: ScopeRegistry): void {
-  for (const [node, previous] of registry.inert) {
-    if (previous === null) node.removeAttribute('inert');
-    else node.setAttribute('inert', previous);
-  }
-  registry.inert.clear();
+/** Returns the currently active focus trap for this document. */
+export function topFocusScope(document: Document): FocusScopeEntry | undefined {
+  return Registries.get(document)
+    ?.entries.filter((entry) => entry.isTrapped())
+    .at(-1);
+}
+
+/** Gives a branch back the `inert` attribute it had before the modal opened. */
+function restoreBranch(registry: ScopeRegistry, node: Element): void {
+  const previous = registry.inert.get(node) ?? null;
+  if (previous === null) node.removeAttribute('inert');
+  else node.setAttribute('inert', previous);
+  registry.inert.delete(node);
 }
 
 /** Attaches the mutation observer while a modal needs it and detaches it otherwise. */
-function observeWhile(document: Document, registry: ScopeRegistry, wanted: boolean): void {
-  if (wanted === registry.observing) return;
-  registry.observing = wanted;
-  if (wanted) registry.observer.observe(document.body, { childList: true, subtree: true });
+function observeWhile(document: Document, registry: ScopeRegistry, isWanted: boolean): void {
+  if (isWanted === registry.isObserving) return;
+  registry.isObserving = isWanted;
+  if (isWanted) registry.observer.observe(document.body, { childList: true, subtree: true });
   else registry.observer.disconnect();
 }
 
-/** Lists the background branches the modal makes inaccessible. */
-function backgroundBranches(document: Document, allowed: readonly HTMLElement[]): Set<Element> {
+/** Lists the outermost branches of the page that hold none of the allowed elements. */
+function backgroundBranches(document: Document, allowed: ReadonlyArray<HTMLElement>): Set<Element> {
   const branches = new Set<Element>();
   const walk = (parent: Element): void => {
     for (const child of parent.children) {
@@ -91,21 +90,16 @@ function backgroundBranches(document: Document, allowed: readonly HTMLElement[])
 
 /** Brings the inert branches in line with the top modal, touching only what changed and keeping prior attributes. */
 function updateInert(document: Document, registry: ScopeRegistry): void {
-  const modal = [...registry.entries].reverse().find((entry) => entry.modal());
+  const modal = registry.entries.filter((entry) => entry.isModal()).at(-1);
   observeWhile(document, registry, modal !== undefined && Boolean(document.body));
-  const allowed = modal && document.body ? scopeContainers(modal) : [];
-  if (allowed.length === 0) {
-    restoreInert(registry);
-    return;
-  }
 
-  const wanted = backgroundBranches(document, allowed);
-  for (const [node, previous] of registry.inert) {
-    if (wanted.has(node)) continue;
-    if (previous === null) node.removeAttribute('inert');
-    else node.setAttribute('inert', previous);
-    registry.inert.delete(node);
-  }
+  const containers = modal && document.body ? scopeContainers(modal) : [];
+  const wanted =
+    containers.length > 0
+      ? backgroundBranches(document, [...containers, ...persistentPortals(document)])
+      : new Set<Element>();
+
+  for (const node of [...registry.inert.keys()]) if (!wanted.has(node)) restoreBranch(registry, node);
   for (const node of wanted) {
     if (registry.inert.has(node)) continue;
     registry.inert.set(node, node.getAttribute('inert'));
@@ -125,34 +119,40 @@ function scheduleInertUpdate(document: Document, registry: ScopeRegistry): void 
   else registry.frame = view.requestAnimationFrame(run);
 }
 
+function createRegistry(document: Document, view: Window & typeof globalThis): ScopeRegistry {
+  const registry: ScopeRegistry = {
+    entries: [],
+    inert: new Map(),
+    observer: new view.MutationObserver(() => {
+      if (Registries.get(document) === registry) scheduleInertUpdate(document, registry);
+    }),
+    isObserving: false,
+    frame: null,
+    onFocus: (event) => {
+      const top = topFocusScope(document);
+      if (top && !canHoldFocus(top, event.target as Node | null)) top.recover();
+    },
+    onKeydown: (event) => topFocusScope(document)?.onKeydown(event),
+  };
+  document.addEventListener('focusin', registry.onFocus);
+  document.addEventListener('keydown', registry.onKeydown);
+  return registry;
+}
+
 /** Registers a mounted scope with one document's trap and modal-background lifecycle. */
 export function registerFocusScope(entry: FocusScopeEntry): () => void {
   const document = entry.node()?.ownerDocument;
   const view = document?.defaultView;
   if (!document || !view) return () => undefined;
-  let registry = Registries.get(document);
-  if (!registry) {
-    const onFocus = (event: FocusEvent): void => {
-      const top = topFocusScope(document);
-      if (top && !scopeContains(top, event.target as Node | null)) top.recover();
-    };
-    const onKeydown = (event: KeyboardEvent): void => {
-      topFocusScope(document)?.onKeydown(event);
-    };
-    const observer = new view.MutationObserver(() => {
-      const current = Registries.get(document);
-      if (current) scheduleInertUpdate(document, current);
-    });
-    registry = { entries: [], inert: new Map(), observer, observing: false, frame: null, onFocus, onKeydown };
-    Registries.set(document, registry);
-    document.addEventListener('focusin', onFocus);
-    document.addEventListener('keydown', onKeydown);
-  }
+  const registry = Registries.get(document) ?? createRegistry(document, view);
+  Registries.set(document, registry);
+
   // Children mount first. Insert the parent before any already-mounted logical child.
   const descendant = registry.entries.findIndex((candidate) => isScopeDescendant(candidate, entry));
   if (descendant < 0) registry.entries.push(entry);
   else registry.entries.splice(descendant, 0, entry);
   updateInert(document, registry);
+
   return () => {
     if (Registries.get(document) !== registry) return;
     // An ancestor teardown owns all nested portals. Their later hooks must not revive this stack.
@@ -161,15 +161,25 @@ export function registerFocusScope(entry: FocusScopeEntry): () => void {
       if (candidate && isScopeDescendant(candidate, entry)) registry.entries.splice(index, 1);
     }
     updateInert(document, registry);
-    if (registry.entries.length === 0) {
-      registry.observer.disconnect();
-      if (registry.frame !== null) view.cancelAnimationFrame(registry.frame);
-      document.removeEventListener('focusin', registry.onFocus);
-      document.removeEventListener('keydown', registry.onKeydown);
-      restoreInert(registry);
-      Registries.delete(document);
-    }
+    if (registry.entries.length > 0) return;
+    if (registry.frame !== null) view.cancelAnimationFrame(registry.frame);
+    document.removeEventListener('focusin', registry.onFocus);
+    document.removeEventListener('keydown', registry.onKeydown);
+    Registries.delete(document);
   };
+}
+
+/** Registers a portal's content as part of the scope it was rendered from, so a modal keeps it reachable. */
+export function registerScopePortal(parent: FocusScopeEntry, node: HTMLElement): () => void {
+  return registerFocusScope({
+    parent,
+    node: () => node,
+    isTrapped: () => false,
+    isModal: () => false,
+    recover: () => undefined,
+    onKeydown: () => undefined,
+    captureReturnFocus: () => undefined,
+  });
 }
 
 /** Refreshes modal attributes after reactive trap/modal options change. */
@@ -179,7 +189,7 @@ export function refreshFocusScope(entry: FocusScopeEntry): void {
   if (document && registry) updateInert(document, registry);
 }
 
-/** Whether this scope still owns a mounted registry entry. */
+/** Checks whether this scope still owns a mounted registry entry. */
 export function isFocusScopeRegistered(entry: FocusScopeEntry): boolean {
   const document = entry.node()?.ownerDocument;
   return document ? Registries.get(document)?.entries.includes(entry) === true : false;

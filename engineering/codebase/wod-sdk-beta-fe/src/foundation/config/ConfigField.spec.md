@@ -13,7 +13,7 @@ snapshot and drops the rest. An explicit `sources` wins over `env`.
 
 `json()` returns `unknown`. `json(decode, options)` infers its application type from
 `decode(value: unknown): Result<T, unknown>`. JSON numeric tokens are ExactNumber values.
-Validation failures join ConfigError's aggregate; secret fields redact decoder failure details.
+Validation failures join ConfigError's aggregate; `isSecret` fields redact decoder failure details.
 Existing SDK validators compose directly: `json((value) => schema.validate(value))`.
 
 Mutable defaults require `defaultFactory`; one factory runs per missing-field resolution.

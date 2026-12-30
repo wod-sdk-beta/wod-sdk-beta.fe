@@ -1,45 +1,4 @@
-// The Vue binding for the windowing math: watch a scroll container, and hand back only the items that need to
-// exist in the DOM. Headless — it renders nothing and dictates no markup; it returns numbers.
-//
-// WHAT THE COMPOSABLE ACTUALLY OWNS: three pieces of state (scroll offset, viewport size, a measurement
-// version) and the watchers that keep them true. Everything geometric is delegated to
-// `Windowing`/`Measurements`, which stay pure and node-testable. If a change is about "which items", it
-// belongs there, not here.
-//
-// THE CONTAINER IS RESOLVED REACTIVELY, which deletes the original's re-resolve-on-every-commit effect. A
-// template ref is itself reactive, so a swapped, unmounted, or conditionally rendered container simply
-// re-triggers the computed. `getScrollElement` is still supported for a container held outside a ref, but it
-// is only re-read when something else in the same computed changes — prefer `target` when the node can move.
-//
-// SCROLL ANCHORING — the hard part, and the reason this composable is more than 40 lines:
-//
-//   When an item ABOVE the fold turns out to be taller than its estimate, every pixel below it shifts down by
-//   the difference. The user is looking at those pixels, so the list visibly jumps under them — the classic
-//   "content leaps while you're reading" bug in every hand-rolled virtual list. The fix is to add the same
-//   delta to the scroll position, which cancels the shift exactly: same content, same pixels.
-//
-//   Two details make it actually work:
-//
-//   1. WHEN to compensate. Only when the re-measured item ends AT OR ABOVE the viewport's top edge. If it
-//      merely straddles that edge, its own top is pinned above the fold and does not move, so the content the
-//      user is reading is already stable — compensating there would CAUSE the jump instead of preventing it.
-//      Below the fold, nothing visible moves at all.
-//
-//   2. WHEN to apply it. Not inside `measureItem`: at that moment the container is still its old height, so
-//      assigning a larger `scrollTop` gets silently clamped by the browser and the correction is lost. It is
-//      staged as an accumulated delta and applied from a `flush: 'post'` WATCHER — after Vue patches the taller
-//      spacer, before the browser paints. The applied value is then read back from the DOM, because the browser
-//      is the authority on how far the container can actually scroll.
-//
-//   Deltas accumulate rather than overwrite: several items commonly re-measure in one flush, and each must
-//   contribute.
-//
-// LOOP SAFETY: `measureItem` is a no-op when the size is unchanged. That single guard is what keeps a consumer
-// wiring it to a ResizeObserver from spinning measure -> render -> measure forever.
-//
-// SSR: every DOM read sits behind a resolved-element guard inside a post-flush watcher, and `target` resolves
-// to `null` on the server, so nothing here touches `scrollTop`, `clientHeight`, or `ResizeObserver` during a
-// server render. The reported window is the one implied by `initialViewportSize`.
+// Binds the windowing math to a scroll container and anchors the view when items above it are re-measured.
 
 import {
   computed,
@@ -52,16 +11,12 @@ import {
   type ShallowRef,
 } from 'vue';
 
+import { useDirectionChange } from '../dom/hooks/UseDirectionChange';
+import { isRightToLeft } from '../dom/IsRightToLeft';
 import { useResizeObserver } from '../observers';
 
 import { buildMeasurements, itemOffset, itemSize, measurementsTotalSize, type Measurements } from './Measurements';
-import {
-  DefaultOverscan,
-  computeRange,
-  computeScrollOffset,
-  type ScrollAlignment,
-  type VirtualRange,
-} from './Windowing';
+import { DefaultOverscan, computeRange, computeScrollOffset, ScrollAlignment, type VirtualRange } from './Windowing';
 
 /** One rendered row: where to put it and how big it is. */
 export interface VirtualItem {
@@ -74,7 +29,7 @@ export interface VirtualItem {
   /** The item's current size in pixels: its real measurement if one was recorded, otherwise the estimate. */
   readonly size: number;
 
-  /** Stable key for `v-for` — `getItemKey(index)` when supplied, otherwise the index itself. */
+  /** Stable key for `v-for` — `getKey(index)` when supplied, otherwise the index itself. */
   readonly key: string | number;
 }
 
@@ -98,16 +53,13 @@ export interface UseVirtualListOptions {
   readonly overscan?: MaybeRefOrGetter<number | undefined>;
 
   /** Whether the list scrolls horizontally (`scrollLeft`/`clientWidth`) instead of vertically. Defaults to `false`. */
-  readonly horizontal?: MaybeRefOrGetter<boolean | undefined>;
+  readonly isHorizontal?: MaybeRefOrGetter<boolean | undefined>;
 
-  /**
-   * Viewport size assumed before the container is measured — set it to render a sensible first frame under SSR.
-   * Defaults to `0`.
-   */
+  /** The viewport size before the first measure, for a server render; 0 by default. */
   readonly initialViewportSize?: number;
 
   /** Stable item identity for rendering and retained measurements across reorders. Defaults to the index. */
-  readonly getItemKey?: (index: number) => string | number;
+  readonly getKey?: (index: number) => string | number;
 }
 
 /** What a virtualized list hands back to its consumer. */
@@ -127,7 +79,7 @@ export interface VirtualList {
   /** Pixels of content skipped after the last rendered item. Same as `range.paddingEnd`. */
   readonly paddingEnd: ComputedRef<number>;
 
-  /** The container's current scroll position along the list's axis, as the composable last observed it. */
+  /** The last observed position from the list's start, which a right-to-left horizontal list has at its right. */
   readonly scrollOffset: Readonly<ShallowRef<number>>;
 
   /** The container's measured viewport size along the list's axis. `0` until the container mounts. */
@@ -142,28 +94,33 @@ export interface VirtualList {
   scrollToIndex(index: number, align?: ScrollAlignment): void;
 
   /**
-   * Records an item's real measured size, replacing its estimate. A no-op when the size is unchanged, so it is
-   * safe to call from a ResizeObserver or a post-flush watcher on every update.
-   *
-   * Preserves the visible content when the item sits above the fold — see this file's header.
-   *
-   * @param index The item that was measured.
-   * @param size Its real size in pixels.
+   * Records an item's measured size; an unchanged size does nothing, and the view stays put.
+   * @param index - The item measured.
+   * @param size - Its size in pixels.
    */
   measureItem(index: number, size: number): void;
 }
 
+/** @internal Returns the position from the list's start; a right-to-left scroller counts down from zero. */
+function readPosition(element: HTMLElement, isHorizontal: boolean): number {
+  if (!isHorizontal) return element.scrollTop;
+  return isRightToLeft(element) ? 0 - element.scrollLeft : element.scrollLeft;
+}
+
+/** @internal Scrolls to a position from the list's start and returns where the browser put it. */
+function scrollToPosition(element: HTMLElement, isHorizontal: boolean, position: number): number {
+  if (!isHorizontal) element.scrollTop = position;
+  else element.scrollLeft = isRightToLeft(element) ? 0 - position : position;
+  return readPosition(element, isHorizontal);
+}
+
 /**
- * Virtualizes a list: subscribes to a scroll container and reports only the items overlapping its viewport.
- *
- * Headless by design — it produces geometry, never markup. The consumer renders a spacer sized `totalSize` and
- * positions each `virtualItem` at its `start`. See the `foundation/virtualization` barrel for a usage sketch.
- *
- * @param options The item count, size estimator, and the container to watch.
- * @returns The current window, total size, and the `scrollToIndex` / `measureItem` controls.
+ * Virtualizes a list, reporting only the items over the viewport; the consumer renders them.
+ * @param options - Item count, size estimate and container.
+ * @returns The window, total size, `scrollToIndex` and `measureItem`.
  */
 export function useVirtualList(options: UseVirtualListOptions): VirtualList {
-  const horizontal = computed(() => toValue(options.horizontal) ?? false);
+  const horizontal = computed(() => toValue(options.isHorizontal) ?? false);
   const count = computed(() => toValue(options.count));
   const overscan = computed(() => toValue(options.overscan) ?? DefaultOverscan);
 
@@ -181,13 +138,14 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
   /** Scroll correction owed to items that grew/shrank above the fold, applied after the next patch. */
   let pendingScrollDelta = 0;
 
+  /** The geometry sizes measured since the last patch are read against, so a batch of rows rebuilds offsets once. */
+  let batchBase: Measurements | null = null;
+
   const measurements = computed<Measurements>(() => {
-    // `measurementVersion` is the content key for the measured-size map, which is a plain `Map` and therefore
-    // cannot be tracked itself. `estimateSize` is read at build time on purpose: making it reactive would
-    // rebuild every offset whenever an inline arrow was re-created.
+    // The measured sizes are a plain `Map`, so this version is what tracks them.
     void measurementVersion.value;
     return buildMeasurements(count.value, (index) => {
-      const measured = measuredSizes.get(options.getItemKey?.(index) ?? index);
+      const measured = measuredSizes.get(options.getKey?.(index) ?? index);
       return measured ?? options.estimateSize(index);
     });
   });
@@ -195,6 +153,7 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
   watch(
     horizontal,
     () => {
+      batchBase = null;
       measuredSizes.clear();
       pendingScrollDelta = 0;
       measurementVersion.value += 1;
@@ -204,46 +163,50 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
 
   const totalSize = computed(() => measurementsTotalSize(measurements.value));
 
-  // Track the container's scroll position. `passive` because this listener never calls `preventDefault`, so the
-  // browser may keep scrolling on its own thread. Post-flush and element-guarded, so nothing runs on the server.
+  // Passive and post-flush, so scrolling stays on its thread and nothing runs on the server.
   watchPostEffect((onCleanup) => {
     const element = scrollElement.value;
     if (!element) return;
     const isHorizontal = horizontal.value;
 
     const sync = (): void => {
-      const next = isHorizontal ? element.scrollLeft : element.scrollTop;
+      const next = readPosition(element, isHorizontal);
       if (scrollOffset.value !== next) scrollOffset.value = next;
     };
 
-    // Adopt the position the container already has — a restored scroll or a deep link would otherwise render
-    // the top of the list until the user's first scroll.
+    // Adopts an existing scroll position, as after a restore or deep link.
     sync();
     element.addEventListener('scroll', sync, { passive: true });
     onCleanup(() => element.removeEventListener('scroll', sync));
   });
 
+  // A flip moves the scroll origin to the other side, so the list takes the same place from its start again.
+  useDirectionChange(
+    () => (horizontal.value ? scrollElement.value : null),
+    () => {
+      const element = scrollElement.value;
+      if (element) scrollOffset.value = scrollToPosition(element, true, scrollOffset.value);
+    },
+  );
+
   function readViewportSize(): void {
     const element = scrollElement.value;
     if (!element) return;
-    // `clientHeight`/`clientWidth`, not the observer's `contentRect`: the scrollable viewport includes padding
-    // and excludes the scrollbar, which is exactly what these report and `contentRect` does not.
+    // `clientHeight` and `clientWidth` include padding and exclude the scrollbar.
     const next = horizontal.value ? element.clientWidth : element.clientHeight;
     if (viewportSize.value !== next) viewportSize.value = next;
   }
 
   useResizeObserver(scrollElement, readViewportSize, () => scrollElement.value !== null);
 
-  // Seed the size before the first paint. The observer also fires on attach, but that lands a frame later — long
-  // enough to paint one frame of an unwindowed (or empty) list.
+  // Read before the first paint, since the observer's first report lands a frame later.
   watchPostEffect(readViewportSize);
 
-  // Apply the anchoring correction owed from the last `measureItem` batch. Runs AFTER the patch that resized
-  // the spacer, so the container can actually reach the new offset, and BEFORE paint, so nothing jumps.
-  // Non-immediate: there is nothing to correct on the first pass, and the server has no container.
+  // Applies the anchoring correction after the spacer is patched and before paint.
   watch(
     [measurementVersion, horizontal],
     () => {
+      batchBase = null;
       const delta = pendingScrollDelta;
       if (delta === 0) return;
       pendingScrollDelta = 0;
@@ -252,13 +215,10 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
       if (!element) return;
 
       const isHorizontal = horizontal.value;
-      const currentPosition = isHorizontal ? element.scrollLeft : element.scrollTop;
-      const next = Math.max(0, currentPosition + delta);
-      if (isHorizontal) element.scrollLeft = next;
-      else element.scrollTop = next;
+      const next = Math.max(0, readPosition(element, isHorizontal) + delta);
 
       // Read back rather than trusting the arithmetic — the browser clamps to the container's real scroll range.
-      const applied = isHorizontal ? element.scrollLeft : element.scrollTop;
+      const applied = scrollToPosition(element, isHorizontal, next);
       if (scrollOffset.value !== applied) scrollOffset.value = applied;
     },
     { flush: 'post' },
@@ -270,25 +230,24 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
       viewportSize: viewportSize.value,
       itemCount: count.value,
       overscan: overscan.value,
-      // Always the variable-size path: measured sizes can make any list non-uniform at any time, and the
-      // binary search over the prefix sum is O(log n) either way.
+      // Always the variable-size path, since any list can become non-uniform.
       getOffset: (index) => itemOffset(measurements.value, index),
     }),
   );
 
-  const virtualItems = computed<readonly VirtualItem[]>(() => {
+  const virtualItems = computed<ReadonlyArray<VirtualItem>>(() => {
     const window = range.value;
     if (window.endIndex < window.startIndex) return [];
 
-    const { getItemKey } = options;
+    const { getKey } = options;
     const current = measurements.value;
-    const items: VirtualItem[] = [];
+    const items: Array<VirtualItem> = [];
     for (let index = window.startIndex; index <= window.endIndex; index += 1) {
       items.push({
         index,
         start: itemOffset(current, index),
         size: itemSize(current, index),
-        key: getItemKey ? getItemKey(index) : index,
+        key: getKey ? getKey(index) : index,
       });
     }
     return items;
@@ -297,44 +256,42 @@ export function useVirtualList(options: UseVirtualListOptions): VirtualList {
   function measureItem(index: number, size: number): void {
     if (!Number.isFinite(size) || size < 0) return;
 
-    const current = measurements.value;
-    if (!Number.isInteger(index) || index < 0 || index >= current.count) return;
+    const base = batchBase?.count === count.value ? batchBase : measurements.value;
+    if (!Number.isInteger(index) || index < 0 || index >= base.count) return;
 
-    const previous = itemSize(current, index);
+    const key = options.getKey?.(index) ?? index;
+    const previous = measuredSizes.get(key) ?? itemSize(base, index);
     // The guard that stops a measure -> render -> measure loop dead. Everything below re-derives.
     if (previous === size) return;
 
-    measuredSizes.set(options.getItemKey?.(index) ?? index, size);
+    measuredSizes.set(key, size);
+    // Held only once a size is recorded: the version bump below is what releases it.
+    batchBase = base;
 
-    // Compensate only for an item entirely above the viewport's top edge — see this file's header for why a
-    // straddling item must NOT be compensated. Accumulate: a whole batch of items can re-measure in one flush.
-    const endsAboveFold = itemOffset(current, index) + previous <= scrollOffset.value;
+    // Only an item wholly above the fold is compensated, and a batch of them accumulates.
+    const endsAboveFold = itemOffset(base, index) + previous <= scrollOffset.value;
     if (endsAboveFold) pendingScrollDelta += size - previous;
 
     measurementVersion.value += 1;
   }
 
-  function scrollToIndex(index: number, align: ScrollAlignment = 'auto'): void {
+  function scrollToIndex(index: number, align: ScrollAlignment = ScrollAlignment.Auto): void {
     const element = scrollElement.value;
     if (!element) return;
 
     const isHorizontal = horizontal.value;
     const current = measurements.value;
-    // Read position and size live off the DOM: `scrollToIndex` is often called right after a mutation, before
-    // the composable's state has caught up, and the stale value would land the item in the wrong place.
+    // Read from the DOM, since `scrollToIndex` often follows a mutation not yet in state.
     const next = computeScrollOffset({
       index,
       align,
-      scrollOffset: isHorizontal ? element.scrollLeft : element.scrollTop,
+      scrollOffset: readPosition(element, isHorizontal),
       viewportSize: isHorizontal ? element.clientWidth : element.clientHeight,
       itemCount: current.count,
       getOffset: (target) => itemOffset(current, target),
     });
 
-    if (isHorizontal) element.scrollLeft = next;
-    else element.scrollTop = next;
-
-    const applied = isHorizontal ? element.scrollLeft : element.scrollTop;
+    const applied = scrollToPosition(element, isHorizontal, next);
     if (scrollOffset.value !== applied) scrollOffset.value = applied;
   }
 

@@ -1,26 +1,19 @@
-/**
- * A Web Share payload — a structural mirror of the browser's `ShareData` dictionary. Every member is optional,
- * but the platform rejects a payload with none of them set.
- */
+/** Defines a Web Share payload; the platform refuses one with no member set. */
 export interface ShareData {
-  /** Title of the shared content. Targets may ignore it — many render `text` / `url` only. */
+  /** The title; many targets ignore it. */
   readonly title?: string;
 
-  /** Body text of the share. */
+  /** The body text. */
   readonly text?: string;
 
-  /** URL of the shared content — the member most targets render, and the one the clipboard fallback prefers. */
+  /** The URL, which most targets render and the clipboard fallback prefers. */
   readonly url?: string;
 
-  /** Files to share. Support is far narrower than the rest of the payload — always gate on `canShare`. */
+  /** Files to share; support is narrow, so gate on `canShare`. */
   readonly files?: ReadonlyArray<File>;
 }
 
-/**
- * The mutable, defined-keys-only object handed to `navigator.share` / `navigator.canShare`. Exported for the
- * sibling modules (and for declaration emit) but deliberately absent from the barrel — callers pass
- * {@link ShareData}.
- */
+/** Defines the mutable payload `navigator.share` takes, holding the set members only. */
 export interface NativeSharePayload {
   /** See {@link ShareData.title}. */
   title?: string;
@@ -31,14 +24,11 @@ export interface NativeSharePayload {
   /** See {@link ShareData.url}. */
   url?: string;
 
-  /** See {@link ShareData.files} — copied into a mutable array, which is what the DOM dictionary requires. */
-  files?: File[];
+  /** A mutable copy, which the DOM dictionary requires. */
+  files?: Array<File>;
 }
 
-/**
- * Copies a {@link ShareData} into the mutable payload the native API accepts, omitting members the caller left
- * unset. Pure; never throws.
- */
+/** Copies a payload into the shape the native API takes, omitting unset members. */
 export function toNativeSharePayload(data: ShareData): NativeSharePayload {
   const payload: NativeSharePayload = {};
   if (data.title !== undefined) payload.title = data.title;
@@ -48,14 +38,7 @@ export function toNativeSharePayload(data: ShareData): NativeSharePayload {
   return payload;
 }
 
-/**
- * Picks the one string that best represents a payload as plain text — `url`, else `text`, else `title` — for the
- * clipboard fallback.
- *
- * Blank / whitespace-only members are skipped: copying `''` would report a successful share while putting
- * nothing on the user's clipboard (and clobbering what was there). Returns `undefined` when nothing is copyable,
- * which is the files-only payload. Pure; never throws.
- */
+/** Picks the text to copy instead of sharing: `url`, else `text`, else `title`; blank members are skipped. */
 export function shareFallbackText(data: ShareData): string | undefined {
   for (const candidate of [data.url, data.text, data.title]) {
     if (candidate !== undefined && candidate.trim() !== '') return candidate;

@@ -10,38 +10,38 @@ import {
 
 import { share, type ShareSendResult } from './Share';
 import type { ShareData } from './ShareData';
+import { ShareOutcome } from './ShareOutcome';
 import { shareOrCopy, type ShareOrCopyOptions, type ShareSendOrCopyResult } from './ShareOrCopy';
 
-/** Where a `useShare` instance sits in its cycle: idle, or awaiting the native sheet / clipboard write. */
+/** Defines where a `useShare` instance sits in its cycle. */
 export const ShareState = {
-  /** Nothing in flight — the resting state, and the one every attempt returns to. */
+  /** Refers to nothing in flight. */
   Idle: 'idle',
 
-  /** The native sheet is open, or the clipboard fallback is mid-write. */
+  /** Refers to an open share sheet or a copy in progress. */
   Sharing: 'sharing',
 } as const;
 
-/** Where a `useShare` instance sits in its cycle: idle, or awaiting the native sheet / clipboard write. */
 export type ShareState = (typeof ShareState)[keyof typeof ShareState];
 
-/** What {@link useShare} returns. */
+/** Defines what `useShare` returns. */
 export interface ShareControls {
-  /** `sharing` while an attempt is in flight, `idle` otherwise. */
+  /** `sharing` while an attempt is in flight, else `idle`. */
   readonly state: Readonly<ShallowRef<ShareState>>;
 
-  /** Convenience for `state === ShareState.Sharing` — the flag a button's `disabled` / spinner wants. */
-  readonly sharing: ComputedRef<boolean>;
+  /** Whether an attempt is in flight, for a button's disabled or spinner state. */
+  readonly isSharing: ComputedRef<boolean>;
 
-  /** The most recent outcome, or `null` before the first attempt and after {@link ShareControls.reset}. */
+  /** The most recent outcome; `null` before the first attempt and after `reset`. */
   readonly result: Readonly<ShallowRef<ShareSendResult | ShareSendOrCopyResult | null>>;
 
-  /** Whether the last attempt ended in a clipboard copy — the cue for a "Link copied" confirmation. */
-  readonly copied: ComputedRef<boolean>;
+  /** Whether the last attempt ended in a copy, the cue for a "Link copied" notice. */
+  readonly isCopied: ComputedRef<boolean>;
 
-  /** Opens the native sheet with no fallback. Resolves to the result; never throws. */
+  /** Opens the native sheet with no fallback; never rejects. */
   readonly share: (data: ShareData) => Promise<ShareSendResult>;
 
-  /** Opens the native sheet, degrading to a clipboard copy when unsupported. Resolves to the result; never throws. */
+  /** Opens the native sheet, copying instead where unsupported; never rejects. */
   readonly shareOrCopy: (data: ShareData) => Promise<ShareSendOrCopyResult>;
 
   /** Clears `result` and returns `state` to `idle`. */
@@ -49,10 +49,9 @@ export interface ShareControls {
 }
 
 /**
- * Wraps the share vector in an `idle` / `sharing` + last-result state machine. Inherits the module's
- * never-throws contract — a rejected promise is not one of the outcomes.
+ * Tracks share attempts as state plus last result; never rejects.
  *
- * @param options Forwarded to `share` / `shareOrCopy`. A ref or getter is read at call time.
+ * @param options Passed to `share` and `shareOrCopy`, read at call time.
  */
 export function useShare(options?: MaybeRefOrGetter<ShareOrCopyOptions | undefined>): ShareControls {
   const state = shallowRef<ShareState>(ShareState.Idle);
@@ -96,9 +95,9 @@ export function useShare(options?: MaybeRefOrGetter<ShareOrCopyOptions | undefin
 
   return {
     state,
-    sharing: computed(() => state.value === ShareState.Sharing),
+    isSharing: computed(() => state.value === ShareState.Sharing),
     result,
-    copied: computed(() => result.value?.ok === true && result.value.value === 'copied'),
+    isCopied: computed(() => result.value?.ok === true && result.value.value === ShareOutcome.Copied),
     share: runShare,
     shareOrCopy: runShareOrCopy,
     reset,

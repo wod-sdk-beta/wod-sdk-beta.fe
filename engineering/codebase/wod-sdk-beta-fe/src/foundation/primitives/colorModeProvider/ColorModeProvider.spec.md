@@ -25,3 +25,13 @@ Regression coverage: [broker, other tabs and the default key](../../../../tests/
 [DOM ownership](../../../../tests/unit/foundation/primitives/Ownership.dom.test.ts),
 [SSR](../../../../tests/unit/foundation/primitives/ColorMode.ssr.test.ts) and
 [the pre-paint script](../../../../tests/unit/foundation/primitives/ColorModeScript.dom.test.ts).
+
+## Notes on `ColorModeScript.ts`
+
+Returns the source of a pre-paint script that applies the remembered colour mode before the first frame, so a
+dark app never flashes light. It reads the provider's storage key with the provider's rules: a stored `light` or
+`dark` wins; a stored `system`, or nothing with a `system` default, follows the OS; otherwise the default mode.
+It toggles `dark` and sets `color-scheme` on `<html>`, exactly as the provider will on mount.
+
+Inline it as a classic `<script>` in `index.html`'s `<head>` (a strict CSP needs its hash), or write it to a static
+file served from the same origin. Storage failures leave the page to the provider.

@@ -1,47 +1,47 @@
 import { PhoneCountries, type PhoneCountry } from './PhoneCountries';
 import { PhoneFormats, type PhoneFormat } from './PhoneFormats';
 
-/** Holds a value's country and national digits. */
+/** Defines a value's country and national digits. */
 export interface PhoneNumberParts {
-  /** The ISO code the value's dial prefix names, or the fallback when none of the countries matches. */
+  /** The country its dial prefix names, or the fallback. */
   readonly iso: string;
-  /** The national digits: everything after the matched dial code, or every digit when none matched. */
+  /** The digits after the dial code, or all of them without a match. */
   readonly national: string;
 }
 
-/** Holds the national digits a country's numbering plan accepts. */
+/** Defines the national digit counts a numbering plan accepts. */
 export interface PhoneLengthRange {
   /** The fewest national digits. */
   readonly min: number;
-  /** The most national digits. Equals `min` for a fixed-length plan. */
+  /** The most national digits, `min` for a fixed-length plan. */
   readonly max: number;
 }
 
-/** Describes one edit of the national-number field, as the browser left it. */
+/** Defines one edit of the national field as the browser left it. */
 export interface PhoneNationalEditInput {
-  /** The field text after the browser applied the edit, separators and stray characters included. */
+  /** The field text after the edit. */
   readonly text: string;
   /** The caret offset in `text`. */
   readonly caret: number;
   /** The national digits before the edit. */
   readonly previousDigits: string;
-  /** The `InputEvent.inputType`; `deleteContentBackward` / `deleteContentForward` step over a separator. */
+  /** The `InputEvent.inputType`; a deletion steps over a separator. */
   readonly inputType?: string;
-  /** The country's format; its `length` caps the digits. */
+  /** The country's format, whose `length` caps the digits. */
   readonly format: PhoneFormat;
 }
 
-/** Holds the result of one national-number edit. */
+/** Defines the result of one edit. */
 export interface PhoneNationalEdit {
   /** The national digits after the edit. */
   readonly digits: string;
   /** The display text: the digits through the mask. */
   readonly text: string;
-  /** The caret offset in `text`, after the same digits it followed before the edit. */
+  /** The caret offset in `text`, after the same digits as before. */
   readonly caret: number;
 }
 
-/** Holds an international number read from pasted or autofilled text. */
+/** Defines an international number read from pasted or autofilled text. */
 export interface PhoneInternationalNumber {
   /** The allowed country its dial prefix names, or `null` when none does. */
   readonly country: PhoneCountry | null;
@@ -49,11 +49,11 @@ export interface PhoneInternationalNumber {
   readonly e164: string;
 }
 
-/** Extends E.164 phone values and their national digits: country lookup, length rules, display and editing. */
+/** Extends E.164 values: country lookup, length rules, display and editing. */
 export const PhoneNumberExtensions = {
   /** @internal E.164 caps a number, dial code included, at 15 digits. */
   MaxDigits: 15,
-  /** @internal The fewest national digits a plan outside `PhoneFormats` accepts — Austria's shortest. */
+  /** @internal The fewest national digits of an unlisted plan, Austria's shortest. */
   MinNationalDigits: 4,
   /** @internal The group size of the fallback mask. */
   GroupSize: 3,
@@ -69,10 +69,7 @@ export const PhoneNumberExtensions = {
     return text.replace(PhoneNumberExtensions.NonDigit, '');
   },
 
-  /**
-   * Resolves ISO codes to known countries in the order given; unknown and repeated codes are dropped. A list with no
-   * known code reads as absent — every country — since a phone control with no country could hold no value.
-   */
+  /** Returns the known countries of the codes in order; none known reads as every country. */
   resolveCountries(isos: ReadonlyArray<string> | undefined): ReadonlyArray<PhoneCountry> {
     if (!isos) return PhoneCountries;
 
@@ -82,7 +79,7 @@ export const PhoneNumberExtensions = {
     return known.length > 0 ? known : PhoneCountries;
   },
 
-  /** Resolves the national digits a country accepts: its fixed length, else up to the E.164 cap. */
+  /** Returns the national digits a country accepts: its fixed length, else up to the E.164 cap. */
   lengthOf(country: PhoneCountry): PhoneLengthRange {
     const format = PhoneFormats[country.iso];
     if (format) return { min: format.length, max: format.length };
@@ -93,7 +90,7 @@ export const PhoneNumberExtensions = {
     };
   },
 
-  /** Resolves a country's format: its `PhoneFormats` entry, else three-digit groups up to the E.164 cap. */
+  /** Returns a country's format, else groups of three up to the E.164 cap. */
   formatOf(country: PhoneCountry): PhoneFormat {
     const format = PhoneFormats[country.iso];
     if (format) return format;
@@ -107,7 +104,7 @@ export const PhoneNumberExtensions = {
     return { mask: slots.join(''), length };
   },
 
-  /** Lays national digits into a mask; a separator shows only once a digit follows it, extra digits trail unmasked. */
+  /** Lays digits into the mask; digits past it follow unmasked. */
   formatNational(digits: string, format: PhoneFormat): string {
     let text = '';
     let next = 0;
@@ -124,7 +121,7 @@ export const PhoneNumberExtensions = {
     return text + digits.slice(next);
   },
 
-  /** Finds the offset just after the `count`-th digit of `text`; `0` for no digits, the end when it has fewer. */
+  /** Returns the offset after the `count`-th digit, the end when there are fewer. */
   caretAfterDigits(text: string, count: number): number {
     if (count <= 0) return 0;
 
@@ -137,15 +134,16 @@ export const PhoneNumberExtensions = {
   },
 
   /**
-   * Applies one edit of the national-number field: drops non-digits, steps a deletion over a separator onto the digit
-   * beside it, drops typed or pasted digits past the format's length, and keeps the caret after the same digit.
+   * Applies one edit of the national field and keeps the caret after the same digit.
+   *
+   * @remarks Non-digits and digits past the length are dropped; a deletion steps over a separator.
    */
   editNational(input: PhoneNationalEditInput): PhoneNationalEdit {
     const { format, previousDigits } = input;
     let digits = PhoneNumberExtensions.digitsOf(input.text);
     let before = PhoneNumberExtensions.digitsOf(input.text.slice(0, input.caret)).length;
 
-    // A single deleted character that left the digits whole was a separator: the deletion moves on to the digit.
+    // One deleted character with the digits whole was a separator, so the deletion moves on to the digit.
     const previousText = PhoneNumberExtensions.formatNational(previousDigits, format);
     if (digits === previousDigits && previousText.length - input.text.length === 1) {
       if (input.inputType === 'deleteContentBackward' && before > 0) {
@@ -156,7 +154,7 @@ export const PhoneNumberExtensions = {
       }
     }
 
-    // Digits past the cap are the ones just inserted, which sit right before the caret.
+    // The digits past the cap are the ones just inserted, right before the caret.
     const excess = digits.length - Math.max(format.length, previousDigits.length);
     if (excess > 0) {
       const dropped = Math.min(excess, before);
@@ -169,8 +167,9 @@ export const PhoneNumberExtensions = {
   },
 
   /**
-   * Finds the country an E.164 value belongs to: `preferredIso` when its dial code matches (a shared `+1` or `+7` stays
-   * on the reader's pick), else the longest matching dial code, a shared one going to the earlier country.
+   * Returns the country of an E.164 value: `preferredIso` when its code matches, else the longest match.
+   *
+   * @remarks The preference keeps a shared `+1` or `+7` on the reader's pick.
    */
   countryOf(value: string, countries: ReadonlyArray<PhoneCountry>, preferredIso?: string): PhoneCountry | null {
     if (!value.startsWith('+')) return null;
@@ -178,12 +177,12 @@ export const PhoneNumberExtensions = {
     const preferred = preferredIso === undefined ? undefined : countries.find((c) => c.iso === preferredIso);
     if (preferred && value.startsWith(preferred.dial)) return preferred;
 
-    // The stable sort leaves countries of one code length in list order.
+    // The stable sort keeps countries of one code length in list order.
     const longestFirst = [...countries].sort((a, b) => b.dial.length - a.dial.length);
     return longestFirst.find((c) => value.startsWith(c.dial)) ?? null;
   },
 
-  /** Splits an E.164 value into its country and national digits; a value no country matches keeps every digit. */
+  /** Splits an E.164 value into country and national digits. */
   split(value: string, countries: ReadonlyArray<PhoneCountry>, fallbackIso: string): PhoneNumberParts {
     if (!value) return { iso: fallbackIso, national: '' };
 
@@ -193,7 +192,7 @@ export const PhoneNumberExtensions = {
     return { iso: country.iso, national: PhoneNumberExtensions.digitsOf(value.slice(country.dial.length)) };
   },
 
-  /** Reads an international number from free text (`+998 99 663-25-82`): every digit after `+`, and its country. */
+  /** Reads an international number from free text such as `+998 99 663-25-82`. */
   parseInternational(
     text: string,
     countries: ReadonlyArray<PhoneCountry>,
@@ -203,10 +202,7 @@ export const PhoneNumberExtensions = {
     return { country: PhoneNumberExtensions.countryOf(e164, countries, preferredIso), e164 };
   },
 
-  /**
-   * Strips a dial code typed without its `+` (`998996632582` for Uzbekistan): only digits that are exactly the
-   * country's dial code and a full fixed-length national number, a length no national number has on its own.
-   */
+  /** Strips a dial code typed without `+`, when the digits are it and a full fixed-length number. */
   withoutDialCode(digits: string, country: PhoneCountry): string {
     const format = PhoneFormats[country.iso];
     const dial = PhoneNumberExtensions.digitsOf(country.dial);

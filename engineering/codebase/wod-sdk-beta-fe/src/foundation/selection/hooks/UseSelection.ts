@@ -1,18 +1,4 @@
-// The Vue seam over the pure selection model — state ownership only. Every op here is `commit(pureOp(...))`;
-// no selection logic lives in this file, so a headless caller and a component behave identically.
-//
-// Controlled value = the KEY ARRAY, not the whole `SelectionState`. A consumer that controls selection wants
-// to own "what is selected" (it round-trips to a URL, a form, a server); it does not want to own the anchor,
-// which is interaction history with no meaning outside this composable. So the keys flow through
-// `useControlled` while the anchor stays internal — which is what makes shift-click keep working on a fully
-// controlled list, where a naive implementation loses the anchor whenever the parent republishes its keys.
-//
-// The mode is applied by re-deriving the state through `createSelection` in a `computed`, so a controlled
-// parent that hands `['a','b']` to a `single`-mode list gets the model's normalisation rather than an invalid
-// state.
-//
-// `commit` short-circuits on reference equality: the pure ops return the same state for a no-op, so an inert
-// click (a `none`-mode row, deselecting an unselected key) fires no `onSelectionChange` at all.
+// Selection state over the pure model: the keys can be controlled while the anchor stays internal.
 
 import { computed, shallowRef, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
@@ -44,13 +30,13 @@ const NoKeys: ReadonlyArray<never> = Object.freeze([]);
 /** Options accepted by {@link useSelection}. All are optional; the default is an uncontrolled multi-select. */
 export interface UseSelectionOptions<TKey extends SelectionKey> {
   /** The selection mode. Defaults to `'multiple'`. */
-  mode?: MaybeRefOrGetter<SelectionMode | undefined>;
+  readonly mode?: MaybeRefOrGetter<SelectionMode | undefined>;
   /** The controlled selected keys. Pass to own the selection; omit for uncontrolled. */
-  selectedKeys?: MaybeRefOrGetter<ReadonlyArray<TKey> | undefined>;
+  readonly selectedKeys?: MaybeRefOrGetter<ReadonlyArray<TKey> | undefined>;
   /** The initial selected keys when uncontrolled. Read once; ignored while `selectedKeys` is passed. */
-  defaultSelectedKeys?: MaybeRefOrGetter<ReadonlyArray<TKey> | undefined>;
+  readonly defaultSelectedKeys?: MaybeRefOrGetter<ReadonlyArray<TKey> | undefined>;
   /** Fires with the next key list whenever the selection actually changes. */
-  onSelectionChange?: (keys: ReadonlyArray<TKey>) => void;
+  readonly onSelectionChange?: (keys: ReadonlyArray<TKey>) => void;
 }
 
 /** The selection state and bound operations returned by {@link useSelection}. */
@@ -92,19 +78,13 @@ export interface SelectionControls<TKey extends SelectionKey> {
   readonly extend: (target: TKey, orderedKeys: ReadonlyArray<TKey>, options?: SelectRangeOptions) => void;
 }
 
-/**
- * Binds the selection model to reactive state, controlled or uncontrolled.
- *
- * Controlled when `selectedKeys` resolves to a defined value: the composable never stores keys, it only calls
- * `onSelectionChange` with the next list. Uncontrolled otherwise, seeded from `defaultSelectedKeys`, with
- * `onSelectionChange` still firing so a consumer can observe without owning.
- */
+/** Binds the selection model to reactive state, controlled when `selectedKeys` is defined. */
 export function useSelection<TKey extends SelectionKey>(
   options: UseSelectionOptions<TKey> = {},
 ): SelectionControls<TKey> {
   const { mode, selectedKeys: controlledKeys, defaultSelectedKeys, onSelectionChange } = options;
 
-  const { value: keys, setValue: setKeys } = useControlled<readonly TKey[]>({
+  const { value: keys, setValue: setKeys } = useControlled<ReadonlyArray<TKey>>({
     controlled: () => toValue(controlledKeys),
     default: () => toValue(defaultSelectedKeys) ?? NoKeys,
     onChange: onSelectionChange,
@@ -116,7 +96,10 @@ export function useSelection<TKey extends SelectionKey>(
   const commit = (next: SelectionState<TKey>): void => {
     // Pure ops return the same reference for a no-op — nothing to publish, no listener to wake.
     if (next === state.value) return;
+    const { keys: current } = state.value;
     anchor.value = next.anchor;
+    // A click on a selected row may move the anchor alone, which the owner has no part in.
+    if (next.keys.size === current.size && [...next.keys].every((key) => current.has(key))) return;
     setKeys(selectedKeys(next));
   };
 

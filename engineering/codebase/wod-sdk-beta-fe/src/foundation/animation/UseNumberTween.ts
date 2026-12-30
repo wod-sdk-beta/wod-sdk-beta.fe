@@ -1,5 +1,7 @@
 import { getCurrentScope, onScopeDispose, shallowRef, type ShallowRef } from 'vue';
 
+import { clampFraction } from '../numbers/NumberExtensions';
+
 /** The default easing: fast at first, settling into the target. */
 export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 
@@ -12,7 +14,7 @@ export interface NumberTweenOptions {
   readonly from?: number;
 
   /** The run length in ms. A value that is not a positive finite number settles at the target at once. */
-  readonly duration: number;
+  readonly durationMs: number;
 
   /** The easing applied to the normalized time. Default {@link easeOutCubic}. */
   readonly easing?: (t: number) => number;
@@ -23,27 +25,20 @@ export interface NumberTween {
   /** The value being shown now. */
   readonly value: Readonly<ShallowRef<number>>;
 
-  /**
-   * Tweens the shown value to `target` on animation frames, replacing any run in flight. Where there are no animation
-   * frames (the server) the value jumps to `target` and no frame function is called.
-   */
-  tweenTo: (target: number, options: NumberTweenOptions) => void;
+  /** Tweens the shown value to `target`, replacing any run; without animation frames the value jumps. */
+  readonly tweenTo: (target: number, options: NumberTweenOptions) => void;
 
   /** Stops any run and shows `target` at once. */
-  settle: (target: number) => void;
+  readonly settle: (target: number) => void;
 
   /** Stops any run and keeps the value shown now. */
-  cancel: () => void;
+  readonly cancel: () => void;
 }
 
 /**
- * Tweens a number on animation frames — the one loop behind `CountUpText` and `AnimatedNumberText`.
- *
- * The run stops with the surrounding scope. Reduced motion is the caller's decision: it calls
- * {@link NumberTween.settle} instead of {@link NumberTween.tweenTo}. Server-safe: with no `requestAnimationFrame` the
- * value is the target, and neither frame function is called.
- *
- * @param initial The value shown before any run.
+ * Tweens a number on animation frames, stopping with the surrounding scope.
+ * @remarks Under reduced motion the caller calls `settle` in place of `tweenTo`.
+ * @param initial - The value shown before any run.
  * @returns The live handle.
  */
 export function useNumberTween(initial: number): NumberTween {
@@ -64,16 +59,17 @@ export function useNumberTween(initial: number): NumberTween {
 
   const tweenTo = (
     target: number,
-    { from = value.value, duration, easing = easeOutCubic }: NumberTweenOptions,
+    { from = value.value, durationMs, easing = easeOutCubic }: NumberTweenOptions,
   ): void => {
     cancel();
-    if (!hasFrames() || !Number.isFinite(duration) || duration <= 0 || from === target) {
+    if (!hasFrames() || !Number.isFinite(durationMs) || durationMs <= 0 || from === target) {
       value.value = target;
       return;
     }
     const start = performance.now();
     const tick = (now: number): void => {
-      const t = Math.min(1, (now - start) / duration);
+      // A frame carries the time it began, which may lie before the run's start.
+      const t = clampFraction((now - start) / durationMs);
       value.value = t < 1 ? from + (target - from) * easing(t) : target;
       frame = t < 1 ? requestAnimationFrame(tick) : 0;
     };

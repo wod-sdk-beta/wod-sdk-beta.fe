@@ -1,42 +1,10 @@
-// The one built-in transport — a multipart `POST` over `XMLHttpRequest`.
-//
-// WHY XHR AND NOT `fetch`: `fetch` CANNOT REPORT REQUEST-BODY PROGRESS. Its `ReadableStream` progress story
-// covers the RESPONSE body only; there is no upload-side equivalent, and the streaming-request work
-// (`duplex: 'half'`) is neither universally shipped nor a progress API. `XMLHttpRequest.upload` fires real
-// `progress` events with `loaded` / `total` during the send, so it remains the only portable way to drive an
-// upload progress bar. That single fact — not legacy inertia — is why this file exists in 2026.
-//
-// It is a convenience, never a dependency: `UploadQueue` knows only the `UploadTransport` interface, so a
-// consumer who needs S3 multipart, tus, or a presigned PUT (and no progress bar) writes their own with `fetch`
-// and loses nothing.
-//
-// Non-obvious decisions:
-// - `Content-Type` is deliberately NOT settable through `headers`. The browser derives it from the `FormData`
-//   body, including the multipart boundary; setting it by hand produces a body the server cannot parse. An
-//   explicit `content-type` entry is dropped rather than silently corrupting the request.
-// - Headers are read PER UPLOAD, not once at construction. `headers` may be a function, and `getAuthToken` and
-//   `antiforgery` are the http client's own knobs (`createApiClient`), so a token that rotated or expired during a
-//   long queue, or an antiforgery cookie issued after sign-in, is current on every attempt (a retry reads again).
-//   Precedence, last wins: `headers`, then the bearer token, then the antiforgery token. Antiforgery applies to
-//   unsafe methods only and its `refreshPath` / `isRejection` are ignored: a stale-cookie rejection reaches the
-//   queue as an `UploadHttpError`, and its retry re-reads the cookie.
-// - The credentials stay on the home origin (D9, the http client's rule): the origin of an absolute `baseUrl`, else
-//   the page's. A `url` off it, such as a presigned bucket URL, is not refused; it goes out without `Authorization`
-//   and the antiforgery header, `getAuthToken` and the antiforgery token are not read for it, and `withCredentials`
-//   drops to `false`. The caller's own `headers` are theirs and go out as given, as `defaultHeaders` do there.
-// - The abort listener is attached BEFORE the headers are read, so a cancel does not wait on a slow
-//   `getAuthToken`, and nothing is sent when the signal fired while the read was in flight.
-// - Abort rejects with a plain `AbortError`-named error, not a `DOMException` subclass check: `foundation/errors`'
-//   `isAbortError` matches on `name`, which holds across realms (iframe · worker) and in environments without
-//   the global. `xhr.abort()` also fires `load`-adjacent events in some engines, so a `settled` latch guarantees
-//   exactly one settlement.
-// - The abort listener is removed on every exit path. A long-lived `AbortSignal` (one per queue item, reused
-//   across a `cancelAll`) would otherwise accumulate one listener per attempt.
-// - A non-2xx rejects with `UploadHttpError` carrying the status, which is what makes the queue's retry decision
-//   HTTP-aware: `503` retries under the default policy, `413` stops immediately.
+// The built-in multipart upload over `XMLHttpRequest`, the only portable source of upload progress.
 
+import { AbortError } from '../async/Abort';
 import { AntiforgeryDefaults, AntiforgeryExtensions, type ApiAntiforgeryOptions } from '../http/Antiforgery';
 import { isHomeOrigin } from '../http/HomeOrigin';
+import { HttpMethod } from '../http/HttpMethod';
+import { HttpStatus } from '../http/HttpStatus';
 import { UploadHttpError, type UploadTransport, type UploadTransportContext } from './UploadTransport';
 
 /** Configures the built-in `XMLHttpRequest` multipart transport. */
@@ -44,53 +12,32 @@ export interface XhrUploadTransportOptions {
   /** The endpoint the file is sent to. */
   readonly url: string;
 
-  /**
-   * The API origin when it differs from the page. Its origin, else the page's, is the only one the bearer token, the
-   * antiforgery header and `withCredentials` reach; a `url` on another origin is sent without them.
-   */
+  /** The API origin when it differs from the page; tokens and credentials reach only that home origin. */
   readonly baseUrl?: string;
 
   /** The HTTP method. Defaults to `POST`. */
   readonly method?: string;
 
-  /**
-   * Extra request headers, or a function returning them (sync or async), read for every upload attempt. A
-   * `Content-Type` entry is ignored — the browser owns it (multipart boundary).
-   */
+  /** Extra headers or a function returning them, read per attempt; `Content-Type` is ignored. */
   readonly headers?:
     | Readonly<Record<string, string>>
     | (() => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>);
 
-  /**
-   * Supplies the bearer token, read for every upload attempt; a token sends `Authorization: Bearer <token>`
-   * over an `Authorization` entry of `headers`, `null` sends none. The same shape as `createApiClient`'s. Not read
-   * for a `url` off the home origin.
-   */
+  /** The bearer token, read per attempt and sent to the home origin only; `null` sends none. */
   readonly getAuthToken?: () => string | null | Promise<string | null>;
 
-  /**
-   * Echoes the antiforgery token on unsafe methods, read for every upload attempt (the cookie, or `getToken`).
-   * The same options `createApiClient` takes; `refreshPath` and `isRejection` are ignored here. Neither the cookie
-   * nor `getToken` is read for a `url` off the home origin.
-   */
+  /** The antiforgery token for unsafe methods, read per attempt; `refreshPath` and `isRejection` are ignored. */
   readonly antiforgery?: ApiAntiforgeryOptions;
 
   /** The multipart field name the file is sent under. Defaults to `file`. */
   readonly fieldName?: string;
 
-  /**
-   * Whether to send cookies / TLS client certs cross-origin (`XMLHttpRequest.withCredentials`). Defaults `false`;
-   * always `false` for a `url` off the home origin.
-   */
+  /** Whether to send cookies cross-origin, false by default and always off the home origin. */
   readonly withCredentials?: boolean;
 }
 
-/** Creates the `AbortError`-named rejection every cancellation path shares — recognized by `isAbortError`. */
-function createAbortError(): Error {
-  const error = new Error('The upload was aborted.');
-  error.name = 'AbortError';
-  return error;
-}
+/** The message every cancelled upload rejects with. */
+const AbortedMessage = 'The upload was aborted.';
 
 /** Parses a response body: JSON when it parses, the raw string when it does not, `undefined` when empty. */
 function parseResponseBody(text: string): unknown {
@@ -103,18 +50,14 @@ function parseResponseBody(text: string): unknown {
 }
 
 /**
- * Creates an {@link UploadTransport} that sends each file as a `multipart/form-data` request over
- * `XMLHttpRequest`, forwarding real upload-progress events to the queue.
- *
- * Resolves with the parsed JSON response body (the raw text when it is not JSON, `undefined` when empty), cast
- * to `TResult` — the server's contract is the caller's to declare. Rejects with {@link UploadHttpError} on a
- * non-2xx or a network failure, and with an `AbortError` when the attempt's signal fires.
+ * Creates a transport that sends each file as multipart form data, with upload progress.
+ * @remarks Resolves the parsed body and rejects {@link UploadHttpError} or `AbortError`.
  */
 export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTransportOptions): UploadTransport<TResult> {
   const {
     url,
     baseUrl = '',
-    method = 'POST',
+    method = HttpMethod.Post,
     headers,
     getAuthToken,
     antiforgery,
@@ -122,10 +65,7 @@ export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTranspor
     withCredentials = false,
   } = options;
 
-  /**
-   * Resolves the headers one attempt carries: `headers`, then the bearer token, then the antiforgery token. The two
-   * tokens are neither read nor sent unless `home` says `url` is on the home origin.
-   */
+  /** One attempt's headers: `headers`, then the bearer, then antiforgery, tokens for the home origin only. */
   const readHeaders = async (home: boolean): Promise<Array<[string, string]>> => {
     const entries = new Map<string, [string, string]>();
     const put = (name: string, value: string): void => {
@@ -151,7 +91,7 @@ export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTranspor
       return new Promise<TResult>((resolve, reject) => {
         const { signal, onProgress } = context;
         if (signal.aborted) {
-          reject(createAbortError());
+          reject(new AbortError(AbortedMessage));
           return;
         }
         const home = isHomeOrigin(url, baseUrl);
@@ -170,7 +110,7 @@ export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTranspor
         function onAbort(): void {
           settle(() => {
             request?.abort();
-            reject(createAbortError());
+            reject(new AbortError(AbortedMessage));
           });
         }
 
@@ -206,7 +146,7 @@ export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTranspor
           xhr.addEventListener('load', () => {
             settle(() => {
               const { status, responseText } = xhr;
-              if (status >= 200 && status < 300) {
+              if (status >= HttpStatus.Ok && status < HttpStatus.MultipleChoices) {
                 resolve(parseResponseBody(responseText) as TResult);
                 return;
               }
@@ -226,7 +166,7 @@ export function xhrUploadTransport<TResult = unknown>(options: XhrUploadTranspor
           });
 
           xhr.addEventListener('abort', () => {
-            settle(() => reject(createAbortError()));
+            settle(() => reject(new AbortError(AbortedMessage)));
           });
 
           xhr.send(body);

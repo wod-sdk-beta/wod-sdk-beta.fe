@@ -14,7 +14,7 @@ export function continuationSize(speed: number, viewportSize: number, minimum: n
 /** Configures windowing, measurement and continuation requests for an existing paged list. */
 export interface UseAdaptiveWindowOptions {
   readonly count: () => number;
-  readonly grid: () => boolean;
+  readonly isGrid: () => boolean;
   /** `true` renders only the window; `false` renders every item. Requests follow `canLoad` alone. */
   readonly isWindowed: () => boolean;
   readonly canLoad: () => boolean;
@@ -46,10 +46,7 @@ export interface AdaptiveWindow {
   readonly scroller: Readonly<ShallowRef<HTMLElement | null>>;
   /** Scrolls so `offset` px of the list sit above the viewport top. */
   scrollListTo(offset: number, behavior: ScrollBehavior): void;
-  /**
-   * Records the first item whose bottom is below the viewport top, identified by `keyAt(index)`; the returned restore,
-   * after the DOM update, moves the scroller by how far that item's top moved.
-   */
+  /** Anchors the first item in view and returns a restore that keeps it in place after the DOM update. */
   anchor(keyAt: (index: number) => unknown): () => Promise<void>;
 }
 
@@ -76,7 +73,7 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
       viewportSize: viewport.value.height,
       itemCount: rowCount.value,
       getOffset: (index: number) => itemOffset(rows, index),
-      overscan: options.grid() ? 2 : 6,
+      overscan: options.isGrid() ? 2 : 6,
     });
     let first = window.startIndex;
     let last = window.endIndex;
@@ -96,11 +93,23 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
   });
 
   let queue: (() => void) | undefined;
-  /* The request in flight belongs to the hook, not to one attachment: a switch between a list and a grid must not
-     start a second. */
+  /* One request per hook, so switching between list and grid starts no second one. */
   let loading = false;
+  /* Loading was allowed again while a request from before still ran; one that adds nothing schedules no read itself. */
+  let isWanted = false;
+  watch(options.canLoad, (isAllowed) => {
+    isWanted = isAllowed && loading;
+  });
+
+  /** Ends the request in flight and reads again when it added items or was waited for. */
+  function land(hasLoaded: boolean) {
+    loading = false;
+    if (hasLoaded || isWanted) queue?.();
+    isWanted = false;
+  }
+
   watch(
-    [list, options.grid],
+    [list, options.isGrid],
     ([element], _previous, onCleanup) => {
       const window = element?.ownerDocument.defaultView;
       if (!element || !window) return;
@@ -115,7 +124,6 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
       let lastMotion = window.performance.now();
       let speed = 0;
       let latency = 250;
-      let attached = true;
       heights.clear();
       measurementVersion.value++;
 
@@ -125,7 +133,7 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
         const rect = element.getBoundingClientRect();
         const style = window.getComputedStyle(element);
         const width = element.clientWidth;
-        const grid = options.grid();
+        const grid = options.isGrid();
         const columns = grid ? Math.max(1, style.gridTemplateColumns.trim().split(/\s+/).length) : 1;
         const gap = grid ? Number.parseFloat(style.rowGap) || 0 : 0;
         const cardWidth = (width - (columns - 1) * gap) / columns;
@@ -178,15 +186,10 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
           loading = true;
           void options.load(continuationSize(velocity, height, minimum, maximum)).then(
             (loaded) => {
-              loading = false;
-              if (loaded && attached) {
-                latency = 0.7 * latency + 0.3 * (window.performance.now() - now);
-                schedule();
-              }
+              if (loaded) latency = 0.7 * latency + 0.3 * (window.performance.now() - now);
+              land(loaded);
             },
-            () => {
-              loading = false;
-            },
+            () => land(false),
           );
         }
       }
@@ -203,7 +206,6 @@ export function useAdaptiveWindow(list: Ref<HTMLElement | null>, options: UseAda
       window.addEventListener('resize', schedule);
       schedule();
       onCleanup(() => {
-        attached = false;
         queue = undefined;
         scrollTarget.removeEventListener('scroll', schedule);
         window.removeEventListener('resize', schedule);

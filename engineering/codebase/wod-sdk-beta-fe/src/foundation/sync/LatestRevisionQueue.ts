@@ -1,17 +1,34 @@
-import { combineRequestSignals } from '../http/RequestScope';
+import { combineSignals } from '../async/CombineSignals';
+import { MaxTimerMs } from '../async/Sleep';
+import { toError } from '../errors';
+import { runIsolated } from '../state/ListenerSet';
 
-export type RevisionQueueStatus = 'saving' | 'synced' | 'offline' | 'conflict';
+/** Defines what the queue last reported about its writes. */
+export const RevisionQueueStatus = {
+  /** Refers to a write in flight. */
+  Saving: 'saving',
+  /** Refers to the latest snapshot acknowledged. */
+  Synced: 'synced',
+  /** Refers to a failed write that was not a conflict; `retry` sends it again. */
+  Offline: 'offline',
+  /** Refers to a write the server refused as a revision conflict. */
+  Conflict: 'conflict',
+} as const;
 
+export type RevisionQueueStatus = (typeof RevisionQueueStatus)[keyof typeof RevisionQueueStatus];
+
+/** Defines a snapshot the queue can write by revision. */
 export interface RevisionedSnapshot {
-  revision: number;
+  readonly revision: number;
 }
 
+/** Defines how the queue writes and reports. */
 export interface LatestRevisionQueueOptions<T extends RevisionedSnapshot> {
-  initialRevision: number;
+  readonly initialRevision: number;
   write(snapshot: T, signal: AbortSignal): Promise<T>;
   onStatus(status: RevisionQueueStatus, detail?: { error?: Error; revision?: number; acknowledged?: T }): void;
   isConflict?(error: unknown): boolean;
-  timeoutMs?: number;
+  readonly timeoutMs?: number;
 }
 
 /** Serializes revisioned writes and collapses queued work to the latest snapshot. */
@@ -45,18 +62,19 @@ export class LatestRevisionQueue<T extends RevisionedSnapshot> {
   async #drain(): Promise<void> {
     if (this.#running || this.#stopped || !this.#desired) return;
     this.#running = true;
-    this.options.onStatus('saving');
+    this.#report(RevisionQueueStatus.Saving);
     let acknowledged: T | undefined;
+    let failure: { readonly cause: unknown } | undefined;
     try {
       while (this.#desired && !this.#stopped) {
         const next: T = this.#desired;
-        // Built from `combineRequestSignals` and a timer: `AbortSignal.any` and `.timeout` throw on Safari before 17.4.
+        // Built from `combineSignals` and a timer: `AbortSignal.any` and `.timeout` throw on Safari before 17.4.
         const timeout = new AbortController();
         const timer = setTimeout(
           () => timeout.abort(new DOMException('The write timed out.', 'TimeoutError')),
-          this.options.timeoutMs ?? 15_000,
+          Math.min(this.options.timeoutMs ?? 15_000, MaxTimerMs),
         );
-        const scope = combineRequestSignals(this.#abort.signal, timeout.signal);
+        const scope = combineSignals(this.#abort.signal, timeout.signal);
         let result: T;
         try {
           result = await this.options.write({ ...next, revision: this.#revision }, scope.signal);
@@ -69,15 +87,25 @@ export class LatestRevisionQueue<T extends RevisionedSnapshot> {
         acknowledged = next;
         if (this.#desired === next) this.#desired = undefined;
       }
-      if (!this.#stopped) this.options.onStatus('synced', { revision: this.#revision, acknowledged });
     } catch (cause) {
-      if (!this.#stopped) {
-        this.#failed = true;
-        const error = cause instanceof Error ? cause : new Error(String(cause));
-        this.options.onStatus(this.options.isConflict?.(cause) ? 'conflict' : 'offline', { error });
-      }
-    } finally {
-      this.#running = false;
+      failure = { cause };
     }
+    // Free before the report, so a push or a retry made from inside it starts the next write.
+    this.#running = false;
+    if (this.#stopped) return;
+    if (failure === undefined) {
+      this.#report(RevisionQueueStatus.Synced, { revision: this.#revision, acknowledged });
+      return;
+    }
+    this.#failed = true;
+    const status = this.options.isConflict?.(failure.cause)
+      ? RevisionQueueStatus.Conflict
+      : RevisionQueueStatus.Offline;
+    this.#report(status, { error: toError(failure.cause) });
+  }
+
+  /** Reports a status; a listener that throws never stops the queue. */
+  #report(...args: Parameters<LatestRevisionQueueOptions<T>['onStatus']>): void {
+    runIsolated(() => this.options.onStatus(...args));
   }
 }

@@ -1,32 +1,22 @@
-import { isObjectLike, readMember } from './ErrorLike';
+import { DomExceptionName } from '../dom/enums/DomExceptionName';
+import { readMember } from './ErrorLike';
 
-/** Reads a value's `name` as a string — the property both recognizers key off. A throwing getter reads as absent. */
-function nameOf(value: unknown): string | undefined {
-  if (!isObjectLike(value)) return undefined;
+/** @internal Reads a value's `name` as a string; a throwing getter reads as absent. */
+export function readErrorName(value: unknown): string | undefined {
   const name = readMember(value, 'name');
   return typeof name === 'string' ? name : undefined;
 }
 
 /**
- * Checks whether a caught value is a cancellation — the `AbortError` every `fetch` / `AbortController`
- * path produces. The one recognizer every request layer needs: an abort means the caller moved on, so
- * it must be swallowed, never reported as a failure.
+ * Checks whether a caught value is a cancellation, the `AbortError` of `fetch` and `AbortController`.
  *
- * Matched on `name`, deliberately not `instanceof DOMException`: the check has to hold for a
- * `DOMException` from another realm (iframe · worker), for environments with no `DOMException` global,
- * and for the plain `{ name: 'AbortError' }` that libraries and test doubles throw.
+ * @remarks Matched on `name`, not `instanceof`, so another realm and a plain `{ name: 'AbortError' }` count.
  */
 export function isAbortError(value: unknown): boolean {
-  return nameOf(value) === 'AbortError';
+  return readErrorName(value) === DomExceptionName.Abort;
 }
 
-/**
- * Checks whether a caught value is a timeout — `AbortSignal.timeout()` rejects with a `TimeoutError`
- * `DOMException`, and libraries copy that name.
- *
- * Name-only by design: no substring match on `message`. The word "timeout" appearing in prose is not a
- * contract, and matching it would misclassify unrelated failures (and break under translation).
- */
+/** Checks whether a caught value is a timeout, by the `TimeoutError` name alone and never by message text. */
 export function isTimeoutError(value: unknown): boolean {
-  return nameOf(value) === 'TimeoutError';
+  return readErrorName(value) === DomExceptionName.Timeout;
 }

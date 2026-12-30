@@ -18,6 +18,13 @@ Composable Result-returning validation with independent Standard Schema input an
 - Null is not missing. Factory exceptions/undefined output indicate caller errors.
 - Defaults widen input to include undefined and remove undefined from output.
 
+## Model schemas
+
+- `modelSchema<Model>(shape)` builds the schema of a declared contract model: the shape needs one validator for every
+  member, optional ones included, so a forgotten member does not compile. Undeclared members are dropped.
+- `optionalMember(schema)` accepts a member a service may leave out; `null` reads as left out (`undefined`).
+- Pair it with `ApiDecoderExtensions.fromSchema` to decode a wire answer.
+
 ## Exact numbers
 
 - `exactNumber()` accepts only an SDK ExactNumber.
@@ -51,11 +58,22 @@ Composable Result-returning validation with independent Standard Schema input an
 
 ## Messages
 
-- `RuleCodes.ts` holds the vocabulary (`ValidationCodes`, `ValidationCode`, `FieldIssue`) and the FluentValidation alias tables (`FluentValidationCodes`, `FluentValidationParameters`) and imports nothing; `Messages.ts` re-exports them and `foundation/http` reads them from `RuleCodes.ts`, so a problem-body read never loads `foundation/numbers`.
+- `RuleCodes.ts` holds the vocabulary (`ValidationCode`, its list `ValidationCodes`, `ValidationUnit`, `FieldIssue`) and the FluentValidation alias tables (`FluentValidationCodes`, `FluentValidationParameters`) and imports nothing; `Messages.ts` re-exports them and `foundation/http` reads them from `RuleCodes.ts`, so a problem-body read never loads `foundation/numbers`.
 - Code aliases, parameter aliases, catalogues and labels use own-key lookups.
 - Unknown codes remain strings and fall back to their source message.
 - ExactNumber diagnostic operands retain their original numeric token in messages.
 - Empty, throwing or non-string custom message renderers fall back to the source message.
+
+## Design
+
+- Rules collect every issue rather than stopping at the first; recursion follows the schema, so a circular input is safe.
+- `union` reports one issue naming the alternatives, not every branch's failures.
+- Object outputs are written with `defineProperty`, so a `__proto__` key stays data.
+- A message names the received type, never the value: a hostile value can throw in a template, and a rejected token
+  must not reach a log.
+- Each layer validates its own scope; client and server share the code vocabulary, not the rules. An unknown code
+  renders the server's own message.
+- `url()` uses the `URL` constructor, not a regex. Zod and the like stay optional consumer peers for large schemas.
 
 ## Verification
 
@@ -63,4 +81,5 @@ Composable Result-returning validation with independent Standard Schema input an
 independent default results, callback counts, transformed input/output types and lossless HTTP diagnostics.
 `tests/unit/foundation/validators/ExactNumber.test.ts` verifies exact integer boundaries and decimal rejection.
 `tests/unit/foundation/validators/Phone.test.ts` verifies the phone lengths, codes, params and catalogue rendering.
+`tests/unit/foundation/validators/ModelSchema.test.ts` verifies the model schema and the optional member.
 `tests/unit/foundation/validators/Required.test.ts` verifies the `required` code and message, whitespace, the untrimmed value, chain order and a non-string.

@@ -5,7 +5,6 @@ export { canLocate } from './CanLocate';
 export {
   type PositionFailure,
   type PositionReadResult,
-  type PositionStatus,
   type PositionRequestOptions,
   UnreadablePositionMessage,
 } from './PositionMapping';
@@ -14,14 +13,16 @@ export { getCurrentPosition } from './GetCurrentPosition';
 
 export { watchPosition, type PositionHandler } from './WatchPosition';
 
-export { getGeolocationPermission, type PermissionQueryState } from './GeolocationPermission';
+export { getGeolocationPermission } from './GeolocationPermission';
 
 export { distanceBetween, EarthRadiusMetres } from './DistanceBetween';
 
-export { type GeolocationState, type GeolocationReading } from './models/GeolocationReading';
+export { GeolocationState, type GeolocationReading } from './models/GeolocationReading';
 
 export { useGeolocation, type GeolocationControls } from './hooks/UseGeolocation';
 
 export { useWatchPosition } from './hooks/UseWatchPosition';
 
 export { PositionFailureCode } from './PositionFailureCode';
+
+export { PositionStatus } from './PositionStatus';

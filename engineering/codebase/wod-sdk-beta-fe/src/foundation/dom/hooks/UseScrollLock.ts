@@ -1,24 +1,28 @@
 import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
+/** The lock of one document and the styles to restore. */
 interface ScrollLock {
   count: number;
-  body: HTMLElement;
-  overflow: string;
-  paddingRight: string;
+  readonly body: HTMLElement;
+  readonly overflow: string;
+  readonly paddingRight: string;
 }
+
+/** The held lock of each document. */
 const Locks = new WeakMap<Document, ScrollLock>();
 
 /**
- * Prevent body scroll while a document has active owners, compensating for its scrollbar.
- * The final owner restores the captured body styles. An optional document supports portals into frames.
+ * Stops the body scroll while any owner is active, padding for the scrollbar; the last one restores.
+ *
+ * @param target The document, so a portal into a frame locks its own.
  */
 export function useScrollLock(
-  enabled: MaybeRefOrGetter<boolean> = true,
+  isEnabled: MaybeRefOrGetter<boolean> = true,
   target: MaybeRefOrGetter<Document | null | undefined> = () => (typeof document === 'undefined' ? null : document),
 ): void {
   watchPostEffect((onCleanup) => {
     const owner = toValue(target);
-    if (!toValue(enabled) || !owner?.body || !owner.defaultView) return;
+    if (!toValue(isEnabled) || !owner?.body || !owner.defaultView) return;
     let lock = Locks.get(owner);
     if (!lock) {
       const body = owner.body;

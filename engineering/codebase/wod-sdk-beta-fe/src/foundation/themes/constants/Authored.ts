@@ -1,28 +1,13 @@
-/* Authored palettes.
- * Platform: the shared theme of the WoD platform apps, taken from Wheelhouse's live chalk/forest palette and
- * validated there. Every value is locked; the few foregrounds and the strong border nudged to clear the SDK's
- * contrast pairs are listed beside their Wheelhouse originals.
- * Glass Harbor, Frost, Bento Deck and Harbor Frost: the Wheelhouse design directions. Surfaces, fills and borders are
- * authored verbatim; text and required indicators pass through `ensureForegroundContrast`, because this SDK checks
- * placeholders, input boundaries and translucent tones the React validator did not. The glass directions carry an
- * `ambient` backdrop for `surface-ambient`.
- * Smart QR: brand fills and neutral backgrounds preserve the original app colors; foreground tokens were corrected
- * for the SDK's declared text/placeholder/glass contrast pairs and await visual review in the app.
- * Ocharo: Samarkand Turquoise, the owner-approved dome-turquoise and terracotta palette under a turquoise-and-
- * terracotta backdrop, with the approved frame glass; the tones the approval left open are derived to match it.
- * Smart QR and Ocharo stay candidates until a shipping app validates them through the registry. */
+/* Authored palettes with locked values, nudged only where a declared contrast pair required it. */
 
+import { Radius } from '../../styles/enums/Radius';
 import type { Theme, ThemeAmbient, ThemeGlass } from '../Theme';
-import { ThemeRadius, ThemeStatus } from '../Theme';
+import { ThemeStatus } from '../Theme';
 import type { TokenSet } from '../Tokens';
 import { ensureForegroundContrast } from '../ForegroundContrast';
 import { validateTheme } from '../Validate';
 
-/* ---------------------------------------------------------------------------
- * Platform — forest actions on warm chalk, pine charcoal at night, under a faint forest-and-gold backdrop.
- * Wheelhouse's values verbatim, except where a comment gives its original: those foregrounds and the strong
- * border moved in lightness only, by the least that clears the declared pairs.
- * ------------------------------------------------------------------------- */
+/* Platform: Wheelhouse's chalk and forest values, with nudged ones noted beside their originals. */
 
 const platformLight: TokenSet = {
   background: '#f4f4ef',
@@ -122,9 +107,7 @@ const platformAmbient: ThemeAmbient = {
   ].join(', '),
 };
 
-/* The frame glass, verbatim from Wheelhouse's local `--wh-glass-*` materials: the chrome at 86% / 90%, a 16px blur,
- * a forest-tinted hairline and a top highlight inside every shadow. The sidebar stays clear over the backdrop, as
- * Wheelhouse draws it. The bottom bar's shadow is the chrome shadow mirrored upward. */
+/* Wheelhouse's frame glass: chrome at 86% and 90%, 16px blur, forest hairline and a clear sidebar. */
 const platformGlass: ThemeGlass = {
   light: {
     fill: '#ffffffdb',
@@ -324,14 +307,7 @@ const smartQr: Theme = {
   meta: validateTheme({ light: smartQrLight, dark: smartQrDark }),
 };
 
-/* ---------------------------------------------------------------------------
- * Ocharo — Samarkand Turquoise, approved 2026-11-20: dome turquoise actions and a terracotta accent on warm paper
- * and ink (light) / deep teal surfaces, full colour, never black or neutral graphite (dark), under the Wheelhouse-
- * style ambient gradient and glass. Candidate 4 of the 2026-11-20 palette round. Approved values are verbatim,
- * except where a comment gives the original: those moved in lightness only, by the least that clears the declared
- * pairs. The approval left muted, subtle, inverse, field, the status families and the soft/strong neutrals open;
- * they are derived here in the same turquoise/terracotta hue family.
- * ------------------------------------------------------------------------- */
+/* Ocharo: the approved turquoise and terracotta values, moved in lightness only where a pair required it. */
 
 const ocharoLight: TokenSet = {
   background: '#f5f1ea',
@@ -419,8 +395,7 @@ const ocharoDark: TokenSet = {
   'warning-soft-foreground': '#f6dba3',
 };
 
-/* The Wheelhouse-style ambient: a turquoise glow from the top left, a terracotta one from the bottom right, at the
- * picked alphas in both modes. */
+/* The approved ambient: turquoise from the top left, terracotta from the bottom right. */
 const ocharoAmbient: ThemeAmbient = {
   light: [
     'radial-gradient(ellipse 70rem 42rem at 0% 0%, #0e6a8616, transparent 72%)',
@@ -432,9 +407,7 @@ const ocharoAmbient: ThemeAmbient = {
   ].join(', '),
 };
 
-/* The Wheelhouse-style frame glass, following the platform block's shape: the approved surface, edge, highlight and
- * shadow verbatim; the sidebar stays clear over the backdrop, and the bottom bar's shadow is the chrome shadow
- * mirrored upward, both derived rather than approved. */
+/* The approved frame glass, with a clear sidebar and a mirrored bottom-bar shadow. */
 const ocharoGlass: ThemeGlass = {
   light: {
     fill: '#fffcf7db',
@@ -465,7 +438,7 @@ const ocharo: Theme = {
   tags: ['brand', 'turquoise', 'teal', 'terracotta', 'glass', 'warm', 'deep-teal', 'candidate', 'aa', 'product'],
   light: ocharoLight,
   dark: ocharoDark,
-  radius: ThemeRadius.Lg,
+  radius: Radius.Lg,
   ambient: ocharoAmbient,
   glass: ocharoGlass,
   status: ThemeStatus.Candidate,
@@ -473,10 +446,7 @@ const ocharo: Theme = {
 };
 
 /** Authored palettes, merged before generated candidates in the registry. */
-/* ---------------------------------------------------------------------------
- * Glass Harbor — cyan brand and amber harbor lights on deep navy, under dark glass.
- * Dark is the drawn direction; light is its pale sea-glass daybreak.
- * ------------------------------------------------------------------------- */
+/* Glass Harbor: cyan and amber on deep navy under dark glass, with a pale light mode. */
 
 const glassHarborLight: TokenSet = ensureForegroundContrast({
   background: '#eaf2f6',
@@ -586,16 +556,13 @@ const glassHarbor: Theme = {
   tags: ['authored', 'glass', 'cool', 'navy', 'cyan'],
   light: glassHarborLight,
   dark: glassHarborDark,
-  radius: ThemeRadius.Lg,
+  radius: Radius.Lg,
   ambient: glassHarborAmbient,
   status: ThemeStatus.Candidate,
   meta: validateTheme({ light: glassHarborLight, dark: glassHarborDark }),
 };
 
-/* ---------------------------------------------------------------------------
- * Frost — deep teal brand on a blue, lavender and peach wash, under frosted glass.
- * Light is the drawn direction; dark is its cool slate night.
- * ------------------------------------------------------------------------- */
+/* Frost: deep teal on a blue, lavender and peach wash under frosted glass. */
 
 const frostLight: TokenSet = ensureForegroundContrast({
   background: '#eef3f8',
@@ -707,16 +674,13 @@ const frost: Theme = {
   tags: ['authored', 'glass', 'light', 'teal', 'pastel'],
   light: frostLight,
   dark: frostDark,
-  radius: ThemeRadius.Lg,
+  radius: Radius.Lg,
   ambient: frostAmbient,
   status: ThemeStatus.Candidate,
   meta: validateTheme({ light: frostLight, dark: frostDark }),
 };
 
-/* ---------------------------------------------------------------------------
- * Bento Deck — teal brand and pastel tone tiles on warm paper, with ink surfaces.
- * Flat by design: solid tiles, no glass, so no ambient backdrop.
- * ------------------------------------------------------------------------- */
+/* Bento Deck: teal and pastel tiles on warm paper, flat with no glass. */
 
 const bentoDeckLight: TokenSet = ensureForegroundContrast({
   background: '#f1eee8',
@@ -813,15 +777,10 @@ const bentoDeck: Theme = {
   tags: ['authored', 'warm', 'paper', 'pastel', 'flat'],
   light: bentoDeckLight,
   dark: bentoDeckDark,
-  radius: ThemeRadius.Lg,
+  radius: Radius.Lg,
   status: ThemeStatus.Candidate,
   meta: validateTheme({ light: bentoDeckLight, dark: bentoDeckDark }),
 };
-
-/* ---------------------------------------------------------------------------
- * Harbor Frost — the merged direction: Frost by day, Glass Harbor by night.
- * Both modes reuse the sets above, so a fix to either direction lands here too.
- * ------------------------------------------------------------------------- */
 
 /** Harbor Frost — Frost's light glass paired with Glass Harbor's dark glass. */
 const harborFrost: Theme = {
@@ -831,7 +790,7 @@ const harborFrost: Theme = {
   tags: ['authored', 'glass', 'merged', 'teal', 'navy'],
   light: frostLight,
   dark: glassHarborDark,
-  radius: ThemeRadius.Lg,
+  radius: Radius.Lg,
   ambient: { light: frostAmbient.light, dark: glassHarborAmbient.dark },
   status: ThemeStatus.Candidate,
   meta: validateTheme({ light: frostLight, dark: glassHarborDark }),

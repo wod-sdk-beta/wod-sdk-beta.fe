@@ -35,7 +35,8 @@ Proxy trap exceptions are programmer errors and propagate; this is a data codec,
 
 ## Failure and resource policy
 
-`JsonFailure.code` is InvalidSyntax, DuplicateKey, ResourceLimit, UnsupportedValue or CircularReference. Messages do not echo payloads or vendor diagnostics.
+`JsonFailure.code` is a `JsonFailureCode`: `invalidSyntax`, `duplicateKey`, `resourceLimit`, `unsupportedValue` or
+`circularReference`. Messages do not echo payloads or vendor diagnostics.
 
 `JsonLimits` declares 1,048,576 UTF-16 characters, 128 container levels and 100,000 lexical tokens/traversal budget units. The encoder's conservative budget includes property names and punctuation; encoded internal keys also count toward the intermediate-text budget. A near-limit document is not guaranteed to fit every intermediate representation. Depth and giant-array guards run before vendor recursion or array-index allocation. Strings are length-checked before escape allocation. ExactNumber's separate token and arithmetic budgets apply.
 

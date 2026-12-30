@@ -6,8 +6,9 @@ export { useOnlineStatus } from './hooks/UseOnlineStatus';
 export { DisplayMode } from './enums/DisplayMode';
 export { useDisplayMode, useIsInstalled } from './hooks/UseDisplayMode';
 
-export { Platform, getPlatform } from './Platform';
+export { Platform, getPlatform, isApplePlatform } from './Platform';
 
+export { Breakpoint } from './enums/Breakpoint';
 export {
   type BreakpointScale,
   type BreakpointQuery,
@@ -39,5 +40,5 @@ export {
 export { useMediaQuery, type MediaQueryOptions } from './hooks/UseMediaQuery';
 export * from './hooks/UseReducedMotion';
 
-export { queryPermission, type PermissionQueryName, type PermissionQueryState } from './Permissions';
+export { queryPermission, PermissionQueryState, type PermissionQueryName } from './Permissions';
 export { usePermissionState } from './hooks/UsePermissionState';

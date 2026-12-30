@@ -22,3 +22,13 @@ Existing verification: `tests/unit/foundation/icons/Icons.dom.test.ts` and `Icon
 SVG attributes are part of the public component type and remain runtime fallthrough attributes.
 Native `class` overrides merge through the shared class engine. An explicit `aria-label` supplies
 the accessible name; unnamed icons remain decorative.
+
+## Notes on `Icon.vue`
+
+The pixel size handed to the adapter. `number` only, NOT `number | string`.
+
+Component props are contravariant: an adapter satisfies this type only if it accepts every
+prop declared here. `lucide-vue-next` types its own `size` as `number`, so widening this to
+`number | string` — as the React original did, where the looser `SVGProps` made it moot —
+makes every lucide icon unassignable to `IconAdapter` and forces an `as unknown as` cast at
+each import site. Narrow is the fix; a CSS-unit size belongs on `class`, not on this prop.

@@ -1,20 +1,4 @@
-// The snapshot-based flavor — a history of STATES rather than of work. Each entry keeps the value before a
-// change and the value after it, so travelling is an assignment and there is no way for undo to disagree with do.
-//
-// Choose this flavor when the edited state is small and immutable — a form's values, a filter set, a colour
-// picker, a small drawing model. It cannot desynchronise the way the command flavor can, and a caller writes no
-// reversal logic at all. The price is memory and identity: every entry pins a whole state object, and undoing
-// hands back the previous REFERENCE, so anything holding the old value keeps working while anything that mutated
-// it in place has already corrupted both ends of the entry. Keep the state immutable and this flavor is the
-// simpler one by a wide margin.
-//
-// Non-obvious decisions:
-// - `record` publishes `present` immediately, then hands the before/after pair to the core. The caller has
-//   already decided the new state is current; the history is a witness, not a gatekeeper.
-// - Merging two adjacent snapshots keeps the OUTER pair (`previous.before` → `next.after`) and discards the
-//   intermediate value. That is precisely what coalescing means for states: one undo jumps the whole run.
-// - Recording the identical reference is a no-op. A setter that returns its own input is a common shape and must not
-//   deposit an entry that undoes to the value it already holds.
+// A history of states: each entry keeps before and after, so keep the state immutable.
 
 import { createHistoryCore, type HistoryOptions, type HistoryStore } from './HistoryCore';
 
@@ -29,10 +13,7 @@ export interface SnapshotRecordOptions {
   /** Human label for menus and history panels (`'Rename'`). Surfaces as `undoLabel` / `redoLabel`. */
   readonly label?: string;
 
-  /**
-   * Merges this state into the previous entry when they share the key and land inside the coalescing window —
-   * so a slider drag or a typed word collapses to a single undo step.
-   */
+  /** Merges into the previous entry when the key matches inside the coalescing window. */
   readonly coalesceKey?: string;
 }
 
@@ -41,24 +22,11 @@ export interface SnapshotHistory<TState> extends HistoryStore {
   /** The current state. A live getter: re-read it after every notification. */
   readonly present: TState;
 
-  /**
-   * Publishes `state` as the present and records the step from the previous one. Truncates the redo branch,
-   * evicts past `limit`, and merges into the previous entry when `coalesceKey` matches inside the window.
-   * Recording the state already held is a no-op.
-   */
+  /** Makes `state` the present and records the step; recording the current state does nothing. */
   readonly record: (state: TState, options?: SnapshotRecordOptions) => void;
 }
 
-/**
- * Creates a snapshot-based history seeded with `initial`.
- *
- * ```ts
- * const history = createSnapshotHistory({ title: '' }, { limit: 50 });
- * history.record({ title: 'Hel' }, { coalesceKey: 'title' });
- * history.record({ title: 'Hello' }, { coalesceKey: 'title' }); // same undo step
- * history.undo(); // present → { title: '' }
- * ```
- */
+/** Creates a snapshot history seeded with `initial`. */
 export function createSnapshotHistory<TState>(initial: TState, options?: HistoryOptions): SnapshotHistory<TState> {
   let present = initial;
 
@@ -73,8 +41,7 @@ export function createSnapshotHistory<TState>(initial: TState, options?: History
     options,
   });
 
-  // Delegated member by member rather than spread — `present`, `canUndo` and friends are live getters, and a
-  // spread would call each one once and freeze that answer into the facade.
+  // Delegated member by member, since a spread would freeze the live getters.
   return {
     record(state: TState, recordOptions?: SnapshotRecordOptions): void {
       if (Object.is(state, present)) return;

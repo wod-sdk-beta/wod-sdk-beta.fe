@@ -6,10 +6,13 @@ export { ProblemDetailsExtensions, type ProblemTextOptions } from './ProblemDeta
 export * from './ApiError';
 export type { ApiJsonCodec } from './ApiJsonCodec';
 export * from './ApiFailure';
+export { HttpStatus } from './HttpStatus';
+export { HttpMethod } from './HttpMethod';
 export { ApiFailureExtensions, type FailureReasonOptions } from './ApiFailureExtensions';
 export * from './Envelope';
 export * from './models/DateBrands';
 export * from './CreateApiClient';
+export { ApiResponseKind } from './ApiResponseKind';
 export { ApiDecoderExtensions, type ApiSchemaDecoderOptions } from './ApiDecoderExtensions';
 export * from './FieldErrors';
 export { AntiforgeryDefaults, AntiforgeryExtensions, type ApiAntiforgeryOptions } from './Antiforgery';

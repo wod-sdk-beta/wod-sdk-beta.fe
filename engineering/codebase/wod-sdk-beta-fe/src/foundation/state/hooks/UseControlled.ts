@@ -1,5 +1,6 @@
 import {
   computed,
+  getCurrentInstance,
   shallowRef,
   toValue,
   watch,
@@ -8,19 +9,21 @@ import {
   type WritableComputedRef,
 } from 'vue';
 
-interface UseControlledOptions<T> {
-  controlled: MaybeRefOrGetter<T | undefined>;
-  default: MaybeRefOrGetter<T>;
-  onChange?: (value: T) => void;
+/** Configures {@link useControlled}. */
+export interface UseControlledOptions<T> {
+  /** The caller's value; `undefined` leaves the state uncontrolled. */
+  readonly controlled: MaybeRefOrGetter<T | undefined>;
+
+  /** The value an uncontrolled state starts from, read once. */
+  readonly default: MaybeRefOrGetter<T>;
+
+  /** Fires with each distinct value set. */
+  readonly onChange?: (value: T) => void;
 }
 
 /** The controlled/uncontrolled handle — a writable value plus the explicit setter it delegates to. */
 export interface ControlledValue<T> {
-  /**
-   * The resolved value. Writable: `value.value = next` runs the same path as `setValue(next)`,
-   * so it drops straight into `v-model`. A writable computed rather than a plain ref because the
-   * controlled branch must never keep its own copy of the value.
-   */
+  /** The resolved value; assigning it runs `setValue`, so it drops into `v-model`. */
   readonly value: WritableComputedRef<T>;
 
   /** Sets the next value — updates internal state when uncontrolled, and emits `onChange` only for a distinct value. */
@@ -29,25 +32,38 @@ export interface ControlledValue<T> {
   /** True while `controlled` resolves to a defined value. */
   readonly isControlled: boolean;
 
-  /** Requests the original default through the same ownership path as user edits. */
+  /** Requests the starting value, through the same ownership path as a user's edit. */
   readonly reset: () => void;
 }
 
+/** Matches the props that seed a state, such as `defaultValue` and `default-open`. */
+const DefaultPropRegex = /^default[-A-Z]/;
+
+/** Returns whether the seed came from the caller: read from a `default*` prop, or handed over outside a component. */
+function isSeedGiven(seed: unknown): boolean {
+  const instance = getCurrentInstance();
+  if (!instance) return true;
+  return Object.entries(instance.vnode.props ?? {}).some(
+    ([name, value]) => value != null && DefaultPropRegex.test(name) && Object.is(value, seed),
+  );
+}
+
 /**
- * Standard controlled/uncontrolled pattern: a defined `controlled` value owns the state. See `UseControlled.spec.md`.
- *
- * `default` is read once, at setup: it seeds the own state and is what the control returns to when the owner clears.
+ * A defined `controlled` value owns the state; see `UseControlled.spec.md`.
+ * @remarks `default` is read once and is what the control returns to when the owner clears.
  */
 export function useControlled<T>({
   controlled,
   default: defaultValue,
   onChange,
 }: UseControlledOptions<T>): ControlledValue<T> {
-  // Cast: `shallowRef`'s return type is a conditional over an unresolved `T`, which leaves
-  // `.value` unassignable until `T` is known. The cast pins it to the shape it always has here.
+  // Cast, since `shallowRef`'s conditional return type leaves `.value` unassignable for an open `T`.
   const seed = toValue(defaultValue);
   const own = shallowRef(seed) as ShallowRef<T>;
   const external = (): T | undefined => toValue(controlled);
+  // An owned value whose caller names no default starts from the owner's first value, as a native input does.
+  const first = external();
+  const start = first === undefined || isSeedGiven(seed) ? seed : first;
 
   // An owner that clears its value hands the control back to the default, never to a stale own edit.
   watch(
@@ -78,6 +94,6 @@ export function useControlled<T>({
     get isControlled() {
       return external() !== undefined;
     },
-    reset: () => setValue(seed),
+    reset: () => setValue(start),
   };
 }

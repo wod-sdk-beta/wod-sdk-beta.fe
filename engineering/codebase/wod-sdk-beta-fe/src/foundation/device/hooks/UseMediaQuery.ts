@@ -1,8 +1,16 @@
-import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import {
+  getCurrentScope,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+  type ShallowRef,
+} from 'vue';
 
 import { onClientReady } from '../../dom';
 
-/** Subscribes to one media query and reports its initial browser value. */
+/** @internal Subscribes to one media query and reports its current value at once. */
 export function subscribeMediaQuery(query: string, onChange: (matches: boolean) => void): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined;
   const list = window.matchMedia(query);
@@ -12,23 +20,17 @@ export function subscribeMediaQuery(query: string, onChange: (matches: boolean) 
   return () => list.removeEventListener('change', listener);
 }
 
-/** Tunes how a media-query hook starts before the browser can answer. */
+/** Defines how a media-query hook starts before the browser can answer. */
 export interface MediaQueryOptions {
-  /**
-   * The answer on the server and in the first client render, before mount reads the browser's; defaults to `false`.
-   * Pass the value the server renders for your audience (`true` for a desktop-first layout) so hydration matches.
-   */
+  /** The answer on the server and the first render; defaults to false. */
   readonly initialValue?: boolean;
 }
 
 /**
- * Reactively follow a CSS media query. Pass a query string like
- * `'(min-width: 768px)'` or `'(prefers-reduced-motion: reduce)'`, or a ref /
- * getter when the query itself changes.
+ * Follows a CSS media query until the scope is disposed.
  *
- * SSR-safe: the ref holds `options.initialValue` (default `false`) on the server and through the first client render,
- * so a server-rendered tree that branches on it hydrates cleanly; mount then reads the browser's answer and follows
- * changes until its scope is disposed. Every device hook built on it follows the same rule.
+ * @param query The query, such as `'(min-width: 768px)'`.
+ * @param options The answer to hold before mount, so a server-rendered tree hydrates.
  */
 export function useMediaQuery(
   query: MaybeRefOrGetter<string>,
@@ -53,12 +55,13 @@ export function useMediaQuery(
     mounted = true;
     subscribe();
   });
-  // A changed query is a new subscription; `subscribe` drops the old listener first.
   watch(() => toValue(query), subscribe);
-  onScopeDispose(() => {
-    mounted = false;
-    unsubscribe();
-  });
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      mounted = false;
+      unsubscribe();
+    });
+  }
 
   return matches;
 }

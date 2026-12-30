@@ -4,6 +4,7 @@ export {
   useFormControl,
   useFormControlChrome,
   FormControlKey,
-  type FormControlChromeKind,
+  FormControlChromeKind,
   type FormControlContextValue,
 } from './FormControlContext';
+export { useFormLock, provideFormLock, type FormLockContextValue } from './FormLockContext';

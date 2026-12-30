@@ -24,18 +24,7 @@ function wholeOf(value: number, fallback: number): number {
   return Number.isFinite(value) ? Math.floor(value) : fallback;
 }
 
-/**
- * Chooses the window of `size` items that follows the current item through a series of `count`. The window keeps the
- * current item in its middle while it can; at either end of the series it stops moving and the current item drifts
- * toward that edge. An even `size` puts the current item one place before the middle. A `size` larger than the series
- * covers all of it. A pure function of three numbers: the same input always gives the same window, nothing is held
- * between calls, and a non-finite or out-of-range input is clamped instead of thrown.
- *
- * With 10 items and the third current, a window of 3 covers items 2 to 4 with the current one in the middle, and a
- * window of 5 covers items 1 to 5 with the current one in the middle; with the first current, the window covers the
- * first items and the current one is its first. Dots, thumbnail strips, breadcrumbs and any "a few around here"
- * display can draw the answer without redoing the edge cases.
- */
+/** Picks the `size` items around the current one of `count`, clamped at both ends instead of thrown. */
 export function slidingWindowOf(count: number, index: number, size: number): SlidingWindow {
   const total = Math.max(0, wholeOf(count, 0));
   if (total === 0) return { start: 0, size: 0, current: 0, offset: 0, hasBefore: false, hasAfter: false };

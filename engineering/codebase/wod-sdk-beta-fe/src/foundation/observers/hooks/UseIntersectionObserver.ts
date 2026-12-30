@@ -1,27 +1,4 @@
-// `useIntersectionObserver` — the MULTI-element form: many targets, ONE observer, one callback.
-//
-// AN OBSERVER PER LIST ITEM IS THE CLASSIC PERFORMANCE MISTAKE THIS COMPOSABLE EXISTS TO PREVENT. Reaching for
-// a per-row observer inside a row component feels natural and scales badly: a 500-row table builds 500 observers, and
-// the browser then walks 500 separate observation sets on every scroll-driven intersection pass instead of one.
-// The API is explicitly built for the many-target case — `observe()` takes an element, and a single observer
-// delivers ALL of their entries in one batched callback. That batching is the win, and it only exists if the
-// targets share an observer.
-//
-// THE OBSERVER SURVIVES TARGET CHURN. Rows mount and unmount constantly; rebuilding the observer for each would
-// throw away the batching AND re-fire an initial callback for every surviving target. So the effect diffs the
-// live target set against what is currently observed and issues only `observe()` / `unobserve()` for the delta.
-// A new observer is constructed exactly once per options change — nothing else. That is why the observer and
-// its observed set live OUTSIDE the effect and the teardown hangs off `onScopeDispose` rather than the
-// watcher's `onCleanup`: a per-run cleanup would be the churn this design exists to avoid.
-//
-// NO `once` HERE, ON PURPOSE. It is per-TARGET state, and this composable shares one observer across all of
-// them: honouring it would mean either disconnecting everybody on the first target's hit, or tracking a
-// per-element settled set — which is one observer per item, i.e. the thing this composable exists to avoid. A
-// consumer wanting once-per-row semantics keeps that bookkeeping in its own state, where the row identity
-// already lives.
-//
-// POST-FLUSH, and the targets are read through `toValue`, so the effect re-runs exactly when the reactive target
-// list changes. Under SSR the list resolves empty and nothing is constructed.
+// One `IntersectionObserver` shared by many targets, with only the added and removed ones re-observed.
 
 import { onScopeDispose, toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
@@ -34,22 +11,18 @@ import {
 
 /** Root/margin/threshold plus the one lifecycle knob that makes sense for a shared observer. */
 export interface UseIntersectionObserverOptions extends IntersectionOptions {
-  /** Suspend observation of every target without tearing down. Flipping it back re-observes them all. */
-  readonly disabled?: boolean;
+  /** Whether the targets are observed. Default `true`; `false` suspends them all, `true` again re-observes. */
+  readonly isEnabled?: boolean;
 }
 
 /**
- * Observes many elements through a single `IntersectionObserver`.
- *
- * The callback fires once per entry, and `entry.target` identifies which element it belongs to — the usual
- * consumer keeps a `Map` from element to row id, or compares against its own refs.
- *
- * @param targets The elements to observe, as a ref or getter over the list. Nulls are skipped.
- * @param callback Receives each entry plus the shared observer.
- * @param options Root, margin, threshold, `disabled`.
+ * Observes many elements with one observer, calling back per entry.
+ * @param targets - The elements; nulls are skipped.
+ * @param callback - Receives each entry and the observer.
+ * @param options - Root, margin, threshold and `isEnabled`.
  */
 export function useIntersectionObserver(
-  targets: MaybeRefOrGetter<readonly (Element | null | undefined)[]>,
+  targets: MaybeRefOrGetter<ReadonlyArray<Element | null | undefined>>,
   callback: (entry: IntersectionObserverEntry, observer: IntersectionObserver) => void,
   options?: MaybeRefOrGetter<UseIntersectionObserverOptions | undefined>,
 ): void {
@@ -78,7 +51,7 @@ export function useIntersectionObserver(
     }
 
     const next = new Set<Element>();
-    if (opts?.disabled !== true) {
+    if (opts?.isEnabled !== false) {
       for (const element of toValue(targets)) {
         if (element) next.add(element);
       }

@@ -1,20 +1,4 @@
-// Selection — the canonical model behind every selectable surface (DataTable rows, Listbox options, tree
-// nodes, transfer lists). Pure and immutable: every op takes a state and returns a state, never mutates,
-// and returns the SAME reference when the op changed nothing — so a memoized consumer can skip work on an
-// inert click without a deep compare.
-//
-// Why a `Set` plus a separate anchor rather than one array of keys: membership is the hot path (one test
-// per rendered row), and the anchor is selection *history*, not selection *content* — a shift-click must
-// know where the last plain click landed, and that has to survive ops that don't touch the key set.
-//
-// Why `mode` lives IN the state instead of being a per-call argument: the invariants then hold
-// structurally. `none` makes every mutating op inert and `single` caps the set at one key no matter which
-// op a caller reaches for, so a single-select list cannot accumulate keys by calling the wrong function.
-//
-// The set-shaped ops (`selectAll`, `invert`, `toggleAll`, `selectionStatus`) all take an explicit key list
-// rather than reading some ambient "all rows". That list is the caller's CURRENT FILTERED PAGE, which is
-// the whole point: a header checkbox on a filtered table must mean "all matching rows", and selections
-// made outside the current filter must survive it.
+// Pure immutable selection with a range anchor; an op that changes nothing returns the same state.
 
 /** Represents the identity of a selectable item — the value a surface keys its rows/options by. */
 export type SelectionKey = string | number;
@@ -55,12 +39,8 @@ export interface SelectionState<TKey extends SelectionKey> {
 
 /** Options accepted by the range ops. */
 export interface SelectRangeOptions {
-  /**
-   * The union behaviour. `true` (default) merges the range into the existing selection — the checkbox-list
-   * shift-click every data grid in this SDK wants. `false` replaces the selection with the range alone,
-   * matching a file-manager style list.
-   */
-  isAdditive?: boolean;
+  /** Whether a range adds to the selection, the default, or replaces it. */
+  readonly isAdditive?: boolean;
 }
 
 /** Reports whether two key sets hold the same members — the identity check behind the no-op short circuit. */
@@ -82,12 +62,10 @@ function withSelection<TKey extends SelectionKey>(
 }
 
 /**
- * Creates a selection state, normalising the seed to the mode: `none` drops every key, `single` keeps only
- * the first. Also the way to re-mode an existing state — `createSelection('single', state.keys)`.
- *
- * @param mode The selection mode to enforce. Defaults to `'multiple'`.
- * @param keys The initially selected keys, in priority order.
- * @param anchor The initial range anchor. Defaults to `null`.
+ * Creates a selection state, trimming the seed to the mode; also re-modes an existing one.
+ * @param mode - The mode, `multiple` by default.
+ * @param keys - The selected keys, in priority order.
+ * @param anchor - The range anchor, `null` by default.
  */
 export function createSelection<TKey extends SelectionKey>(
   mode: SelectionMode = SelectionMode.Multiple,
@@ -122,10 +100,7 @@ export function selectedKeys<TKey extends SelectionKey>(state: SelectionState<TK
   return [...state.keys];
 }
 
-/**
- * Selects a key and moves the anchor to it. In `single` mode this REPLACES the selection rather than
- * accumulating; in `none` mode it is inert.
- */
+/** Selects a key and anchors on it, replacing in `single` mode and doing nothing in `none`. */
 export function select<TKey extends SelectionKey>(state: SelectionState<TKey>, key: TKey): SelectionState<TKey> {
   if (state.mode === SelectionMode.None) return state;
   if (state.mode === SelectionMode.Single) return withSelection(state, new Set([key]), key);
@@ -134,10 +109,7 @@ export function select<TKey extends SelectionKey>(state: SelectionState<TKey>, k
   return withSelection(state, next, key);
 }
 
-/**
- * Deselects a key and moves the anchor to it. Inert in `none` mode, and inert when the key was not
- * selected — an unselected key carries no interaction to anchor on.
- */
+/** Deselects a selected key and anchors on it, doing nothing otherwise. */
 export function deselect<TKey extends SelectionKey>(state: SelectionState<TKey>, key: TKey): SelectionState<TKey> {
   if (state.mode === SelectionMode.None || !state.keys.has(key)) return state;
   const next = new Set(state.keys);
@@ -145,21 +117,13 @@ export function deselect<TKey extends SelectionKey>(state: SelectionState<TKey>,
   return withSelection(state, next, key);
 }
 
-/**
- * Flips one key's membership and moves the anchor to it — the plain click. In `single` mode, toggling the
- * selected key clears the selection and toggling any other key replaces it.
- */
+/** Flips one key and anchors on it, as a plain click does. */
 export function toggle<TKey extends SelectionKey>(state: SelectionState<TKey>, key: TKey): SelectionState<TKey> {
   if (state.mode === SelectionMode.None) return state;
   return state.keys.has(key) ? deselect(state, key) : select(state, key);
 }
 
-/**
- * Adds every given key to the selection, leaving the anchor and any selection OUTSIDE the given keys
- * untouched — so "select all" on a filtered table keeps rows selected under other filters.
- *
- * Inert in `none` and `single` modes: "all" has no meaning on a surface that holds at most one key.
- */
+/** Adds every given key in `multiple` mode, keeping the anchor and selections outside them. */
 export function selectAll<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
   keys: Iterable<TKey>,
@@ -176,12 +140,7 @@ export function clear<TKey extends SelectionKey>(state: SelectionState<TKey>): S
   return { mode: state.mode, keys: new Set<TKey>(), anchor: null };
 }
 
-/**
- * Flips the membership of every given key. Keys selected OUTSIDE the given set are left alone, so
- * inverting a filtered page inverts exactly that page.
- *
- * Inert in `none` and `single` modes.
- */
+/** Flips the membership of every given key in `multiple` mode, leaving other keys alone. */
 export function invert<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
   keys: Iterable<TKey>,
@@ -195,12 +154,7 @@ export function invert<TKey extends SelectionKey>(
   return withSelection(state, next, state.anchor);
 }
 
-/**
- * The header-checkbox click: selects every given key unless all of them are already selected, in which
- * case it deselects them. Selections outside the given keys survive either way.
- *
- * Inert in `none` and `single` modes, and on an empty key list.
- */
+/** Selects every given key unless all are selected, then deselects them, in `multiple` mode. */
 export function toggleAll<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
   keys: Iterable<TKey>,
@@ -216,10 +170,7 @@ export function toggleAll<TKey extends SelectionKey>(
   return selectAll(state, scope);
 }
 
-/**
- * The tri-state a header checkbox renders for the given keys: `'all'` when every one is selected,
- * `'none'` when none is, `'some'` otherwise. An empty key list is `'none'` — there is nothing to check.
- */
+/** Returns `all`, `some` or `none` for the given keys, `none` for an empty list. */
 export function selectionStatus<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
   keys: Iterable<TKey>,
@@ -235,15 +186,8 @@ export function selectionStatus<TKey extends SelectionKey>(
 }
 
 /**
- * Selects the contiguous run between two keys — the shift-click. `orderedKeys` is the surface's CURRENT
- * visual order (already sorted and filtered), which is what makes the range mean what the user sees.
- *
- * The anchor is left AT `anchor`, not moved to `target`: successive shift-clicks must all measure from the
- * same fixed end, so dragging a range back and forth grows and shrinks it instead of walking it away.
- *
- * Degenerate cases, all documented rather than thrown: `none` mode is inert; `single` mode collapses to
- * {@link select} on `target`; a `target` missing from `orderedKeys` is inert; an `anchor` missing from
- * `orderedKeys` falls back to selecting `target` alone.
+ * Selects the run from `anchor` to `target` in the visible order, keeping the anchor.
+ * @remarks `single` selects `target`; a missing `target` does nothing and a missing `anchor` selects it alone.
  */
 export function selectRange<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
@@ -271,11 +215,7 @@ export function selectRange<TKey extends SelectionKey>(
   return withSelection(state, next, anchor);
 }
 
-/**
- * The shift-click as a surface actually calls it: extends from the state's own anchor to `target`. With no
- * anchor yet (nothing has been plainly clicked), the target itself becomes the anchor and the range is the
- * single row — which is exactly what a shift-click on a fresh list should do.
- */
+/** Extends from the state's anchor to `target`, which becomes the anchor when there is none. */
 export function extendSelection<TKey extends SelectionKey>(
   state: SelectionState<TKey>,
   target: TKey,

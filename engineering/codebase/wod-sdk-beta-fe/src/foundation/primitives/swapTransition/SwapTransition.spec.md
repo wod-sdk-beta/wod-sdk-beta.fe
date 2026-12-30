@@ -43,12 +43,12 @@ identifies the content, as in any `<Transition>`: a keyed `<component :is>` from
 
 ## Props
 
-| Prop           | Type      | Required | Default     | Meaning                                                      |
-| -------------- | --------- | -------- | ----------- | ------------------------------------------------------------ |
-| `isEnabled`    | `boolean` | no       | `true`      | Whether swaps and height changes animate.                    |
-| `duration`     | `number`  | no       | `200`       | The height phase, in milliseconds.                           |
-| `fadeDuration` | `number`  | no       | `120`       | Each fade phase, in milliseconds.                            |
-| `easing`       | `string`  | no       | ease-out    | The easing curve of every phase (`AnimationDefaults.easing`). |
+| Prop             | Type      | Required | Default     | Meaning                                                      |
+| ---------------- | --------- | -------- | ----------- | ------------------------------------------------------------ |
+| `isEnabled`      | `boolean` | no       | `true`      | Whether swaps and height changes animate.                    |
+| `durationMs`     | `number`  | no       | `200`       | The height phase, in milliseconds.                           |
+| `fadeDurationMs` | `number`  | no       | `120`       | Each fade phase, in milliseconds.                            |
+| `easing`         | `string`  | no       | ease-out    | The easing curve of every phase (`AnimationDefaults.easing`). |
 
 ## Slots
 
@@ -66,3 +66,39 @@ identifies the content, as in any `<Transition>`: a keyed `<component :is>` from
 - Real layout, WAAPI motion, the height follow and the focus ring: `tests/unit/foundation/primitives/SwapTransition.browser.test.ts`.
 - SSR and mount breadth: `tests/unit/foundation/primitives/PrimitivesCases.ts`.
 - Demo: the `SwapTransition` card in the playground's layout group.
+
+## Notes on `SwapTransition.ts`
+
+A content swap that never jumps: the old content fades out, the box animates its height to the new content's
+height, and the new content fades in. Between swaps the box follows its content's own height changes.
+
+AUTHORED AS `defineComponent` IN PLAIN TS, like `Presence`: the whole job is a render function around Vue's
+`<Transition>` and imperative motion on two wrapper elements.
+
+NON-OBVIOUS DECISIONS:
+
+ - VUE'S `<Transition mode="out-in">` OWNS THE SWAP. It keeps the leaving child mounted until its leave hook
+   calls `done`, waits for it before rendering the newest child, and cancels an entering child that a newer swap
+   replaces. This component only supplies JS hooks (`css: false`); it never retains a vnode of its own.
+
+ - THE WRAPPERS ANIMATE, NEVER THE CONTENT. The fades run on the inner wrapper and the height on the outer box,
+   so a child's own inline styles and root shape are untouched. The inner wrapper is `display: flow-root`, so a
+   child's margins stay inside the measured height in every phase.
+
+ - COMMIT THE END, ANIMATE FROM THE START. Each phase writes its final value inline and runs a `fill: 'none'`
+   WAAPI animation from the current value (`foundation/animation` `animate`), so a cancelled or finished phase
+   always leaves the committed value behind. A swap that interrupts another reads the height and opacity on
+   screen first, so it continues from where the previous motion stood.
+
+ - A TIMER FLOOR UNDER EVERY PHASE. A hidden document runs no animation frames, so a WAAPI `finish` may never
+   arrive while a tab is in the background; out-in would then never render the new content. Each phase settles
+   on its animation or on a timer past its duration, whichever lands first.
+
+Swaps its content with a fade and a height animation: on a change of the single child's key or type, the old
+content fades out, the box animates to the new content's height, and the new content fades in. While shown, the box
+follows its content's own height changes the same way. The first render, `:is-enabled="false"` and
+`prefers-reduced-motion` swap and resize instantly.
+
+Renders a `div` box (caller `class`, `style` and attributes fall through to it) around a `flow-root` content
+wrapper. The leaving content is `inert`; focus inside it moves to the box as a programmatic focus target, so it
+never falls back to the document body.

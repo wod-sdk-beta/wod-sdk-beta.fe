@@ -1,5 +1,6 @@
 import type { Result } from '../../results';
-import type { ShareFailure } from '../Share';
+import type { ShareOutcome } from '../ShareOutcome';
+import type { ShareFailure } from './ShareFailure';
 
-/** The completed operation, carrying either its value or its typed failure. */
-export type ShareSendOrCopyResult = Result<'shared' | 'copied', ShareFailure>;
+/** Defines the completed share-or-copy: how it reached the user, or its typed failure. */
+export type ShareSendOrCopyResult = Result<ShareOutcome, ShareFailure>;

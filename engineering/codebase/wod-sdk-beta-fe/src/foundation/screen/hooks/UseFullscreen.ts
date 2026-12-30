@@ -12,13 +12,13 @@ import {
 } from '../Fullscreen';
 import type { ScreenRequestResult } from '../ScreenOutcome';
 
-/** What {@link useFullscreen} returns. */
+/** Defines what `useFullscreen` returns. */
 export interface FullscreenControls {
   /** Whether anything is currently presented fullscreen — including a transition this composable did not initiate. */
   readonly isFullscreen: Readonly<ShallowRef<boolean>>;
 
   /** Whether the Fullscreen API is present. `false` under SSR; render the control only once this is `true`. */
-  readonly supported: Readonly<ShallowRef<boolean>>;
+  readonly isSupported: Readonly<ShallowRef<boolean>>;
 
   /** Presents the composable's target fullscreen. Call from a user gesture. Resolves to the result; never throws. */
   readonly enter: () => Promise<ScreenRequestResult>;
@@ -31,27 +31,20 @@ export interface FullscreenControls {
 }
 
 /**
- * Tracks fullscreen state and exposes the three actions against an optional target.
+ * Tracks fullscreen state and exposes enter, exit and toggle against an optional target.
  *
- * Pass `target` to present one element (a video, a canvas, a dashboard panel); omit it to present the whole
- * document. Takes the element as a ref or getter rather than handing one back, so a `useTemplateRef` drops
- * straight in — and it is read at call time, so it may still be `null` when the handler is wired up.
- *
- * Inherits the module's never-throws contract.
- *
- * @param target The element to present. Defaults to `document.documentElement` when omitted or still `null`.
- * @returns The current state plus the `enter` / `exit` / `toggle` actions.
+ * @param target The element to present, read at call time; the document root when omitted.
  */
 export function useFullscreen(target?: MaybeRefOrGetter<Element | null | undefined>): FullscreenControls {
   const active = shallowRef(false);
-  const supported = shallowRef(false);
+  const isSupported = shallowRef(false);
 
   let unsubscribe: (() => void) | undefined;
 
   onClientReady(() => {
     const sync = (): void => {
       active.value = isFullscreen();
-      supported.value = isFullscreenSupported();
+      isSupported.value = isFullscreenSupported();
     };
     sync();
     unsubscribe = onFullscreenChange(sync);
@@ -66,5 +59,5 @@ export function useFullscreen(target?: MaybeRefOrGetter<Element | null | undefin
   const exit = (): Promise<ScreenRequestResult> => exitFullscreen();
   const toggle = (): Promise<ScreenRequestResult> => toggleFullscreen(toValue(target) ?? undefined);
 
-  return { isFullscreen: active, supported, enter, exit, toggle };
+  return { isFullscreen: active, isSupported, enter, exit, toggle };
 }

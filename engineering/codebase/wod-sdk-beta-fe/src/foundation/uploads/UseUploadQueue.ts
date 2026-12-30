@@ -1,64 +1,15 @@
-// The Vue subscription seam over a queue — how a component updates as uploads progress. Mirrors `commands`'
-// `UseCommandRegistry.ts`: the store is framework-free, this file is the only part that imports Vue.
-//
-// Non-obvious decisions:
-// - These track `queue.version()` as the subscription snapshot, NOT `items()` / `state()`. Both build a fresh
-//   value per call, so either as the snapshot would look changed on every read. The monotonic counter is
-//   identity-stable between mutations; the arrays and the aggregate derive from it through a `computed`.
-// - The subscription is attached through `onClientReady` (on mount in a component, at once in a bare
-//   `effectScope`) and dropped in `onScopeDispose`, the same shape `foundation/device`' `useMediaQuery` uses. The
-//   queue is plain in-memory state with no client-only source, so the SSR pass reads a correct version rather than
-//   a placeholder — the ready hook exists for the listener, not for a platform global.
-// - `useUploadQueueSnapshot(queue)` takes the queue EXPLICITLY, so an app that owns a module-scope queue (uploads
-//   that must survive tearing down the panel) can subscribe without this file creating anything.
-// - `useUploadQueue(options)` is the convenience on top and creates its queue ONCE, at setup — the queue holds
-//   in-flight work, so rebuilding it on a changed option would strand running uploads. Consequence, stated
-//   plainly: `concurrency` / `accept` / `maxSize` / `retry` are read at SETUP and later changes are ignored.
-//   Need them dynamic → own the queue and re-create it deliberately.
-// - `transport` is the exception: it is delegated through `toValue`, so an inline `{ upload: ... }` closing over
-//   current props stays live instead of being frozen at setup. Same trick `provideCommands` uses for `onError`,
-//   and it is what makes the common inline call site correct without any memoization by the caller.
-// - The action callbacks are the queue's own methods, already referentially stable, so nothing wraps them.
+// Vue bindings over the upload queue, keyed on its version; options are read once but `transport` is live.
 
-import {
-  computed,
-  onScopeDispose,
-  shallowRef,
-  toValue,
-  type ComputedRef,
-  type MaybeRefOrGetter,
-  type ShallowRef,
-} from 'vue';
+import { computed, onScopeDispose, toValue, type ComputedRef, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
-import { onClientReady } from '../dom';
+import { useStoreVersion } from '../state/hooks/UseStoreVersion';
 
 import type { UploadItem } from './UploadItem';
 import { createUploadQueue, type UploadQueue, type UploadQueueOptions, type UploadQueueState } from './UploadQueue';
 
-/**
- * Subscribes to a queue's mutations and returns its version counter. The building block behind
- * {@link useUploadQueueSnapshot}; use it directly to derive a custom projection
- * (`computed(() => (version.value, queue.items().filter(failed)))`).
- */
+/** Tracks a queue's version, for deriving a custom projection. */
 export function useUploadQueueVersion<TResult = unknown>(queue: UploadQueue<TResult>): Readonly<ShallowRef<number>> {
-  const version = shallowRef(queue.version());
-
-  let unsubscribe: (() => void) | undefined;
-
-  onClientReady(() => {
-    // Re-read first: a mutation between setup and mount would otherwise be missed entirely.
-    version.value = queue.version();
-    unsubscribe = queue.subscribe(() => {
-      version.value = queue.version();
-    });
-  });
-
-  onScopeDispose(() => {
-    unsubscribe?.();
-    unsubscribe = undefined;
-  });
-
-  return version;
+  return useStoreVersion(queue);
 }
 
 /** The item list plus the aggregate state of an explicitly-owned queue, updating the caller on every change. */
@@ -113,14 +64,9 @@ export interface UseUploadQueueControls<TResult = unknown> {
 }
 
 /**
- * Creates an upload queue scoped to the component and subscribes to it — the one-call entry point for an upload
- * panel or drop zone.
- *
- * The queue is created at setup and kept for the scope's lifetime, so `concurrency` / `accept` / `maxSize` /
- * `retry` are setup-time values (`transport` stays live — see the file header). Disposal clears the queue and cancels
- * in-flight uploads. To retain uploads, hoist `createUploadQueue` and use {@link useUploadQueueSnapshot}.
- *
- * @param options Queue configuration. A ref or getter keeps `transport` live; the rest is read once.
+ * Creates a queue for the component's lifetime, cancelling its uploads on disposal.
+ * @remarks To keep uploads alive, hoist `createUploadQueue` and use {@link useUploadQueueSnapshot}.
+ * @param options - Queue configuration; `transport` stays live and the rest is read once.
  */
 export function useUploadQueue<TResult = unknown>(
   options: MaybeRefOrGetter<UploadQueueOptions<TResult>>,

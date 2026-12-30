@@ -26,7 +26,8 @@ Public import: `import { formatRelativeTime } from '@wod-sdk-beta/fe/foundation/
   -1, 0, 1), and `o‘tgan` / `shu` / `keyingi` before `hafta`, `oy`, `chorak`, `yil`. Cyrillic: `ҳозир`, `кеча` /
   `бугун` / `эртага`, `ўтган` / `шу` / `кейинги`. Any other count keeps its number. The apostrophe is U+2018, as in
   the SDK's other Uzbek text.
-- `style` (`long`, `short`, `narrow`) does not change the table's words. The count uses the locale's number format.
+- `style` (`long`, `short`, `narrow`) does not change the table's words. The count is written as `formatNumber` writes
+  it, with Uzbek's separators where the runtime has none: `1 200 kun oldin`.
 - A non-finite value or a unit the table lacks goes to `Intl`, which rejects it. An invalid locale or option
   throws as `Intl` does.
 - Every SDK relative-time path calls it: `LocaleFormatters.relativeTime`, `FormattedRelative` and `RelativeTime`.

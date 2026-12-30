@@ -1,17 +1,25 @@
-/** Press-interaction extensions — types + constants shared by interactive components. */
-
-/** Unified press event — pointer OR keyboard activation on any HTML element. */
+/** Defines a press: a pointer or keyboard activation of an element. */
 export type PressEvent<T extends HTMLElement = HTMLElement> = (PointerEvent | KeyboardEvent) & {
-  currentTarget: T;
+  /** The pressed element. */
+  readonly currentTarget: T;
 };
 
+/** Extends a press with the reads and limits interactive components share. */
 export const PressExtensions = {
-  /**
-   * Bounds for `longPressDelay` props. Below `min`: overlaps with normal
-   * click latency, too easy to trigger accidentally. Above `max`: clearly a
-   * developer error (5-min hold). `default` is the conventional 500ms.
-   */
-  longPressDelay: {
+  /** Checks for an unhandled plain left click, which asks for no new tab, window or download. */
+  isPlainClick(event: MouseEvent): boolean {
+    return (
+      event.button === 0 &&
+      !event.defaultPrevented &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey
+    );
+  },
+
+  /** The bounds and default of `longPressDelayMs` props (ms). */
+  longPressDelayMs: {
     min: 200,
     max: 300_000,
     default: 500,

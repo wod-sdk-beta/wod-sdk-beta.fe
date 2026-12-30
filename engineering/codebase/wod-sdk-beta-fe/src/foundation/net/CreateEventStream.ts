@@ -1,32 +1,4 @@
-// Server-Sent Events with typed named-event handlers and a reconnect that does NOT fight the browser's own.
-//
-// THE DOUBLE-RECONNECT TRAP, which is the whole reason this wrapper is subtle. `EventSource` already
-// reconnects by itself: on an ordinary drop the browser sets `readyState` back to `CONNECTING`, waits out its
-// own delay (the server can set it with a `retry:` field), and re-opens the SAME `EventSource` object. It
-// fires `error` while doing so. So the naive wrapper — "on error, make a new `EventSource`" — ends up with
-// TWO live connections for one drop: the browser's retry on the old object, plus the wrapper's new one. Each
-// subsequent drop doubles again. The symptom is duplicated events and a server that sees connection counts
-// climb, never a thrown error, which is why this ships to production so often.
-//
-// HOW THIS AVOIDS IT: the `error` handler branches on `source.readyState`, which is the only signal that
-// distinguishes the two cases.
-//   - `CONNECTING` (0) — the browser owns this retry and is already running it. The wrapper arms NO timer and
-//     builds NO `EventSource`; it only reports the error with `owner: 'browser'` and shows `reconnecting`.
-//   - `CLOSED` (2) — the browser has given up for good (a non-2xx response, a wrong content type, a bad
-//     CORS preflight; none of these are retried by the spec). Only here does the wrapper take over: it
-//     detaches its listeners, closes the dead object, and schedules a fresh connect on `resilience` backoff.
-// The two owners are therefore mutually exclusive by construction, and `ReconnectOwner` reports which one is
-// acting so a consumer can log it. The scheduler's own stacking guard backstops the invariant.
-//
-// WHY THE FATAL CASE STILL RETRIES AT ALL: the browser abandons the stream on a 502 from a proxy that is
-// restarting, or on the 401 that follows an expired token — both routinely fix themselves. Leaving the page
-// permanently dead because a gateway blinked is worse than a bounded reconnect, and a caller who disagrees
-// passes `retry: false`.
-//
-// NAMED EVENTS ARE A MAP, NOT A SWITCH. A server sending `event: order-updated` delivers to a listener
-// registered for that exact name, and NOT to `onmessage` — a detail that silently breaks the "I subscribed to
-// onMessage but receive nothing" case. `options.events` registers one real listener per key, and the generic
-// parameter types each payload independently.
+// Server-sent events with typed named handlers, reconnecting only once the browser has given up.
 
 import { toError } from '../errors';
 import type { RetryPolicy } from '../resilience';
@@ -34,10 +6,7 @@ import type { RetryPolicy } from '../resilience';
 import { ConnectionState, EventSourceReadyState } from './ConnectionState';
 import { createReconnectScheduler } from './Reconnect';
 
-/**
- * The minimal `EventSource` surface this wrapper drives. Narrow on purpose: a test double or a polyfill can
- * satisfy it in a few lines, and the real `EventSource` satisfies it structurally.
- */
+/** The `EventSource` surface this wrapper drives, small enough for a test double. */
 export interface EventStreamSource {
   /** The wire ready-state — see {@link EventSourceReadyState}. The branch the double-reconnect guard turns on. */
   readonly readyState: number;
@@ -55,7 +24,7 @@ export interface EventStreamSource {
 /** Builds the underlying source — injectable so tests and polyfills need no global. */
 export type EventStreamSourceFactory = (url: string, init: { withCredentials: boolean }) => EventStreamSource;
 
-/** Identifies who is retrying a broken stream — the guard against reconnecting on top of the browser. */
+/** Defines who is retrying a broken stream, so no retry runs on top of the browser's. */
 export const ReconnectOwner = {
   /** Refers to the browser's own `EventSource` retry already being in flight; this wrapper stands down. */
   Browser: 'browser',
@@ -79,10 +48,7 @@ export interface EventStreamErrorContext {
   readonly state: ConnectionState;
 }
 
-/**
- * Maps each server event name to the payload it carries — the generic every handler in
- * {@link EventStreamOptions.events} is typed from.
- */
+/** Maps each server event name to its payload type. */
 export type EventStreamPayloads = Record<string, unknown>;
 
 /** Maps event names to their handlers, each typed by that event's payload. */
@@ -110,17 +76,10 @@ export interface EventStreamOptions<TEvents extends EventStreamPayloads = EventS
   /** Whether to send credentials cross-origin. Default `false`. */
   readonly withCredentials?: boolean;
 
-  /**
-   * Decodes a frame's `data` text. Default: `JSON.parse`, falling back to the RAW STRING when the text is not
-   * JSON — SSE carries text, and plain-text frames and sentinels like `[DONE]` are common enough that
-   * throwing on them would be hostile. Supply this to be strict, or to decode another format.
-   */
+  /** Decodes a frame's `data`; by default `JSON.parse`, falling back to the raw string. */
   readonly parse?: (raw: string) => unknown;
 
-  /**
-   * The reconnect policy for failures the browser abandons, or `false` to never reconnect.
-   * Default `DefaultReconnectPolicy`.
-   */
+  /** The reconnect policy for failures the browser abandons, or `false` for none. */
   readonly retry?: RetryPolicy | false;
 
   /** The randomness feeding backoff jitter — injectable for deterministic tests. Default `Math.random`. */
@@ -136,15 +95,12 @@ export interface EventStream {
   readonly readyState: ConnectionState;
 
   /** Whether an `EventSource` implementation was available at all; `false` under SSR, where the stream is inert. */
-  readonly supported: boolean;
+  readonly isSupported: boolean;
 
   /** The wrapper's consecutive reconnect attempts, zeroed on every successful open. */
   readonly attempts: number;
 
-  /**
-   * Closes the stream, cancels any pending reconnect, and detaches every listener. Idempotent; suppresses all
-   * further reconnection.
-   */
+  /** Closes the stream, cancels a pending reconnect and detaches every listener; idempotent. */
   close(): void;
 }
 
@@ -172,18 +128,12 @@ function resolveSourceFactory(injected?: EventStreamSourceFactory): EventStreamS
 }
 
 /**
- * Opens a Server-Sent Events stream with typed named-event handlers and a reconnect that defers to the
- * browser's own — see this file's header for how the double-reconnect is avoided.
- *
- * Never throws, at import time or at call time. Where `EventSource` does not exist (SSR, a locked-down
- * runtime) the returned stream reports `supported: false` and state `closed`, and every method is a no-op —
- * a defined answer rather than an exception a render cannot catch.
- *
- * @typeParam TEvents - Maps each server event name to its payload type.
+ * Opens a server-sent events stream with typed named handlers.
+ * @remarks Never throws; without `EventSource` it reports unsupported and closed.
+ * @typeParam TEvents - Maps each event name to its payload.
  * @param url - The stream endpoint.
- * @param options - Handlers, retry policy, parsing, and injection seams.
- * @returns The stream handle. ALWAYS call `close()` when done — an open `EventSource` survives navigation
- * within an SPA and keeps both the connection and every captured handler alive.
+ * @param options - Handlers, retry policy, parsing and injection seams.
+ * @returns The stream; call `close` when done.
  */
 export function createEventStream<TEvents extends EventStreamPayloads = EventStreamPayloads>(
   url: string,
@@ -232,7 +182,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
 
   /** Binds every listener to a source and returns the matching detach — one closure so no listener can be missed. */
   const bind = (target: EventStreamSource): (() => void) => {
-    const bound: [type: string, listener: (event: Event) => void][] = [];
+    const bound: Array<[type: string, listener: (event: Event) => void]> = [];
 
     /** Registers a listener and records it for the paired detach. */
     const on = (type: string, listener: (event: Event) => void): void => {
@@ -241,8 +191,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
     };
 
     on('open', () => {
-      // A successful open zeroes the attempt counter — otherwise a long-lived stream that blipped once
-      // spends the rest of the session starting from the maximum delay.
+      // A successful open resets the attempt count, so one blip does not keep the longest delay.
       scheduler.reset();
       setState(ConnectionState.Open);
       if (closed || source !== target) return;
@@ -253,8 +202,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
       }
     });
 
-    // The `error` event itself carries nothing useful — the spec gives it no reason, no status, no body.
-    // Everything actionable is in `readyState`, which is why only the source is passed on.
+    // The `error` event says nothing; `readyState` holds what matters.
     on('error', () => handleError(target));
 
     if (onMessage !== undefined) {
@@ -320,8 +268,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
       return;
     }
 
-    // `CLOSED` — the browser will do nothing further. Tear the dead object down completely before replacing
-    // it: an un-detached listener on a closed source still pins every closure it captured.
+    // `CLOSED` is final, so the dead object is detached before it is replaced.
     detach?.();
     detach = undefined;
     target.close();
@@ -343,7 +290,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
       get readyState() {
         return state;
       },
-      supported: false,
+      isSupported: false,
       get attempts() {
         return 0;
       },
@@ -357,7 +304,7 @@ export function createEventStream<TEvents extends EventStreamPayloads = EventStr
     get readyState() {
       return state;
     },
-    supported: true,
+    isSupported: true,
     get attempts() {
       return scheduler.attempts;
     },

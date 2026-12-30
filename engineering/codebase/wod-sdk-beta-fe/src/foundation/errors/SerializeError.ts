@@ -2,34 +2,25 @@ import { DefaultMaxCauseDepth, flattenErrorChain } from './ErrorChain';
 import { readMember } from './ErrorLike';
 import { UnknownErrorMessage } from './ToError';
 
-/**
- * Defines the JSON-safe projection of an error produced by {@link serializeError}. Every member is a plain
- * value — no getters, no prototype, no cycles.
- */
+/** Defines the JSON-safe projection of an error: plain values, no getters, no cycles. */
 export interface SerializedError {
-  /** The error kind — the source's `name`, or `'Error'` when it had none. */
+  /** The source's `name`, or `'Error'` when it had none. */
   readonly name: string;
 
-  /** The failure description — the source's `message`, or `''` when it had none (a log record, not UI copy). */
+  /** The source's `message`, or `''` when it had none. */
   readonly message: string;
 
-  /** The captured stack trace. Omitted when the source had none. */
+  /** The stack trace, omitted when the source had none. */
   readonly stack?: string;
 
-  /**
-   * The machine-readable code. Omitted unless the source carried a string or number `code` — other types are
-   * dropped to keep the payload JSON-safe.
-   */
+  /** The source's string or number `code`; another type is dropped. */
   readonly code?: string | number;
 
-  /**
-   * The serialized underlying failure. Omitted at the root of the chain, and wherever the depth cap or a cycle
-   * stopped the walk.
-   */
+  /** The wrapped failure; omitted at the root, at the depth cap and on a cycle. */
   readonly cause?: SerializedError;
 }
 
-/** Projects one normalized link, hanging the already-serialized inner link off it. */
+/** Projects one link, with the already serialized inner one. */
 function projectLink(error: Error, cause: SerializedError | undefined): SerializedError {
   const name = readMember(error, 'name');
   const message = readMember(error, 'message');
@@ -46,24 +37,19 @@ function projectLink(error: Error, cause: SerializedError | undefined): Serializ
 }
 
 /**
- * Projects any caught value into a plain object safe to hand a logger or a telemetry sink — an `Error`
- * serializes to `{}` through `JSON.stringify`, because `name` / `message` / `stack` are all
- * non-enumerable, so anything that ships errors off the device needs this first.
+ * Projects a caught value into a plain object for a logger or a telemetry sink; never throws.
  *
- * The `cause` chain nests, inheriting the walk's cycle protection and depth cap, so a circular
- * `cause` produces a finite tree rather than a `JSON.stringify` overflow. Non-JSON-safe members are
- * dropped, not coerced: the result always survives `JSON.stringify`.
- *
- * Never throws.
+ * @param error The caught value.
+ * @param maxDepth The most links of the `cause` chain kept.
+ * @remarks `JSON.stringify(new Error())` is `{}`, so serialize before shipping an error off the device.
  */
 export function serializeError(error: unknown, maxDepth: number = DefaultMaxCauseDepth): SerializedError {
   try {
     let serialized: SerializedError | undefined;
-    // Fold from the root back to the head, so each link is built with its inner one already done.
+    // From the root to the head, so each link gets its inner one already built.
     for (const link of [...flattenErrorChain(error, maxDepth)].reverse()) {
       serialized = projectLink(link, serialized);
     }
-    // `flattenErrorChain` is non-empty by contract; the fallback keeps the return type honest.
     return serialized ?? { name: 'Error', message: UnknownErrorMessage };
   } catch {
     return { name: 'Error', message: UnknownErrorMessage };

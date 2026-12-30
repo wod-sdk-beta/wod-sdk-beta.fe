@@ -1,27 +1,9 @@
-// The cross-tab wire contract — the vocabulary every transport in this slice speaks, kept in its own module so
-// the factory, the hooks, the leader election, and the in-memory test hub all agree on one shape.
-//
-// WHY AN ENVELOPE AND NOT A BARE MESSAGE: `BroadcastChannel` already refuses to deliver a tab its own message,
-// but the `storage`-event fallback has no such rule — a write is visible to every listener that shares the
-// origin, and in the fallback's own tab the listener would happily fire on its own write. Normalizing that
-// difference needs a sender identity ON THE WIRE, so both transports wrap the payload the same way and the
-// dispatch path filters `sender === self` once, for everyone. The envelope also carries `seq`, which does two
-// jobs the timestamp cannot: it makes every write to the fallback's single storage key a distinct string (some
-// browsers skip the `storage` event when `setItem` writes a byte-identical value), and it gives the receiver a
-// stable identity for a duplicate dispatch.
-//
-// `TMessage` IS A COMPILE-TIME CONTRACT ONLY. A peer is another copy of the page, not a trusted caller — the
-// envelope shape is validated at runtime, the payload inside it is not. A tab running an older bundle can put
-// anything in `message`; a consumer that treats a channel as a security or integrity boundary is holding it
-// wrong. Same-origin only, and only as trustworthy as the origin's own code.
+// The cross-tab wire contract every transport, hook and test double shares.
 
 import type { Guid } from '../identifiers';
 import type { StorageBroker } from '../storage';
 
-/**
- * Wraps one posted payload with the metadata the dispatch path needs — who sent it, in what order, and when.
- * Written to the wire by both real transports so the receiving rules are identical across them.
- */
+/** Wraps one payload with its sender, sequence and time, the same on every real transport. */
 export interface SyncEnvelope<TMessage> {
   /** Identifies the tab that posted the message; the receiver drops an envelope whose sender is itself. */
   readonly sender: Guid;
@@ -32,35 +14,25 @@ export interface SyncEnvelope<TMessage> {
   /** Records the post time in epoch milliseconds, as read from the channel's clock. */
   readonly timestamp: number;
 
-  /** Carries the caller's payload, unvalidated at runtime — see this file's header. */
+  /** Carries the caller's payload, unvalidated at runtime. */
   readonly message: TMessage;
 }
 
-/**
- * Receives a message from another tab. The payload comes first because it is what nearly every caller wants;
- * the envelope follows for the rare consumer that needs the sender or the ordering metadata.
- */
+/** Hears a message from another tab, with its envelope second. */
 export type SyncListener<TMessage> = (message: TMessage, envelope: SyncEnvelope<TMessage>) => void;
 
-/**
- * Names the delivery mechanisms a channel can sit on. `auto` picks the best one available and is the default;
- * the explicit values exist for tests and for a consumer that deliberately wants the weaker path.
- */
+/** Defines a channel's delivery mechanism; an explicit one is for tests or a deliberately weaker path. */
 export const SyncTransport = {
-  /** Requests the best mechanism available here; never the answer a channel reports back. */
+  /** Refers to the best mechanism available here, never reported back by a channel. */
   Auto: 'auto',
-
-  /** Pins delivery to `BroadcastChannel` — real messages, no storage write per post. */
+  /** Refers to delivery over `BroadcastChannel`, with no storage write per post. */
   Broadcast: 'broadcast',
-
-  /** Pins delivery to the `storage` event — the weaker fallback, for browsers without `BroadcastChannel`. */
+  /** Refers to delivery over the `storage` event, for browsers without `BroadcastChannel`. */
   Storage: 'storage',
-
-  /** Pins delivery to nothing: posts are dropped and no listener ever fires. The SSR and test-double path. */
+  /** Refers to no delivery: posts are dropped and no listener fires, as on the server. */
   Inert: 'inert',
 } as const;
 
-/** Names the delivery mechanisms a channel can sit on. */
 export type SyncTransport = (typeof SyncTransport)[keyof typeof SyncTransport];
 
 /** Names the transport a channel actually resolved to — `auto` is a request, never an answer. */
@@ -68,13 +40,10 @@ export type ResolvedSyncTransport = Exclude<SyncTransport, typeof SyncTransport.
 
 /** Defines the options that tune how a sync channel finds its peers. */
 export interface SyncChannelOptions {
-  /**
-   * Selects the delivery mechanism; defaults to `auto` (`broadcast` → `storage` → `inert`). An explicit choice
-   * that is unavailable in this environment degrades to the next one down rather than throwing.
-   */
+  /** The delivery mechanism, `auto` by default; an unavailable one degrades to the next. */
   readonly transport?: SyncTransport;
 
-  /** Supplies the persistence seam the `storage` fallback writes through; defaults to `localStorageStorageBroker`. */
+  /** Supplies the persistence seam the `storage` fallback writes through; defaults to `localStorageBroker`. */
   readonly broker?: StorageBroker;
 
   /** Prefixes the `storage` fallback's key, isolating one app's channels from another's; defaults to `wod.sync`. */
@@ -87,11 +56,7 @@ export interface SyncChannelOptions {
   readonly now?: () => number;
 }
 
-/**
- * Represents one tab's endpoint on a named cross-tab channel. Every method is total: posting on a closed
- * channel, subscribing after close, or running with no browser APIs at all are ordinary states that answer
- * quietly instead of throwing.
- */
+/** One tab's endpoint on a named channel; every method is total, even after close or with no browser. */
 export interface SyncChannel<TMessage> {
   /** Names the channel; every endpoint sharing this name on the origin is a peer. */
   readonly name: string;
@@ -103,7 +68,7 @@ export interface SyncChannel<TMessage> {
   readonly transport: ResolvedSyncTransport;
 
   /** Reports whether `close` has run — a closed channel neither sends nor delivers. */
-  readonly closed: boolean;
+  readonly isClosed: boolean;
 
   /** Sends `message` to every OTHER endpoint on the channel; never delivers to this one, and never throws. */
   post(message: TMessage): void;

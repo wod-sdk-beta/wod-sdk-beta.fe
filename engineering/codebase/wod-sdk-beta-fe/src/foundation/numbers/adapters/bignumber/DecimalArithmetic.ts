@@ -1,9 +1,11 @@
 import BigNumber from 'bignumber.js';
+import { DecimalOperation } from '../../enums/DecimalOperation';
 import { NumberRounding } from '../../enums/NumberRounding';
 import type { NumberRoundingOptions } from '../../models/NumberRoundingOptions';
 
-// Independent constructor: consumer configuration cannot change SDK arithmetic.
+/** An own constructor, so a consumer's configuration cannot change SDK arithmetic. */
 const Decimal = BigNumber.clone({ RANGE: 1_000_000_000, MODULO_MODE: BigNumber.ROUND_DOWN });
+/** The library rounding mode behind each `NumberRounding`. */
 const Rounding = {
   [NumberRounding.AwayFromZero]: BigNumber.ROUND_UP,
   [NumberRounding.TowardZero]: BigNumber.ROUND_DOWN,
@@ -16,9 +18,9 @@ const Rounding = {
   [NumberRounding.HalfFloor]: BigNumber.ROUND_HALF_FLOOR,
 } as const;
 
-/** Private adapter; accepts and returns decimal text, never a vendor instance. */
+/** @internal Runs one operation on decimal text; no vendor instance leaves the adapter. */
 export function calculateDecimal(
-  operation: 'add' | 'subtract' | 'multiply' | 'divide' | 'round' | 'modulo',
+  operation: DecimalOperation,
   left: string,
   right: string,
   options?: NumberRoundingOptions,
@@ -28,21 +30,22 @@ export function calculateDecimal(
     : Decimal;
   const value = new Constructor(left);
   const result =
-    operation === 'add'
+    operation === DecimalOperation.Add
       ? value.plus(right)
-      : operation === 'subtract'
+      : operation === DecimalOperation.Subtract
         ? value.minus(right)
-        : operation === 'multiply'
+        : operation === DecimalOperation.Multiply
           ? value.multipliedBy(right)
-          : operation === 'divide'
+          : operation === DecimalOperation.Divide
             ? value.dividedBy(right)
-            : operation === 'modulo'
+            : operation === DecimalOperation.Modulo
               ? value.modulo(right)
               : value.decimalPlaces(options!.decimalPlaces, Rounding[options!.rounding]);
   if (!result.isFinite()) throw new Error('Exact arithmetic invariant failed.');
   return result.isZero() ? '0' : result.toString();
 }
 
+/** @internal Writes a decimal integer without an exponent. */
 export function decimalIntegerText(value: string): string {
   return new Decimal(value).toFixed();
 }

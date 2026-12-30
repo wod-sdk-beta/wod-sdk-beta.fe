@@ -1,44 +1,16 @@
-// The scheduler — the headless core of the uploads vector. Owns admission (validate), ordering, a bounded
-// concurrency pool, retry, cancellation, and progress aggregation. Framework-free (no Vue import) so it can be
-// created at module scope, inside a provider, or in a plain node test; `UseUploadQueue.ts` is the Vue seam on
-// top, exactly as `commands` splits `CommandRegistry` from `useCommandRegistry`.
-//
-// THE CONTRACT: NOTHING HERE THROWS AT THE CALLER. A transport that rejects, a transport that throws
-// synchronously, a cancelled attempt, and a file rejected up front are all NORMAL OUTCOMES that land on an item's
-// `status` and leave the pool running. A queue whose `add` could throw would force a try/catch around a drop
-// handler, and one failing file would take down the other nine.
-//
-// Non-obvious decisions:
-// - RETRY MATH IS NOT WRITTEN HERE. `shouldRetry` decides, `computeRetryDelay` sizes the wait, both from
-//   `foundation/resilience` — the same primitives `foundation/http`'s client and `/query` use, so an upload backs
-//   off identically to every other request in the app. The only timing code below is a plain abortable
-//   `setTimeout`, which schedules the delay it is handed; it never computes one.
-// - `shouldRetry` is status-driven, so a transport failure is read for a numeric `status`
-//   (`readUploadErrorStatus`). No status ⇒ `0` ⇒ transient under the default policy: a dropped connection retries,
-//   a `413` does not. That is the correct default for uploads, where the payload is unchanged by a retry.
-// - A CANCELLED UPLOAD IS NEVER RETRIED. `isAbortError` (plus a direct `signal.aborted` check, for a transport
-//   that rejects with something else) short-circuits before the retry decision. Retrying a cancel would make the
-//   button lie.
-// - An item stays `uploading` THROUGH its backoff wait, holding its concurrency slot. Freeing the slot would let
-//   a queue of failing files spawn unbounded parallel waiters and defeat the cap.
-// - Progress is normalized on the RATIO the transport reports, not its raw `loaded`: a multipart body is bigger
-//   than the file (boundary + headers), so `loaded` alone would overshoot `file.size`.
-// - `version()` exists for the subscribing composable: `items()` builds a fresh array per call, so it can never
-//   be the tracked value (identity changes on every read). The monotonic counter is the stable cursor; items
-//   themselves are swapped immutably so a row can key on item identity.
-// - Every mutation notifies, including each progress event. A chatty transport therefore means frequent
-//   listeners; throttle in YOUR listener if that matters — the queue will not silently drop state changes.
-// - `patch` is a no-op for an unknown id. An in-flight upload whose item was `remove`d or `clear`ed keeps running
-//   until its abort lands, and its late writes must not resurrect a deleted row.
+// The framework-free upload queue: admission, a bounded pool, retry, cancellation and progress.
 
+import { sleep } from '../async/Sleep';
 import { isAbortError, toError } from '../errors';
+import { readErrorStatus } from '../errors/ErrorStatus';
 import { fileExtension, matchesAccept, safeFileName } from '../files';
 import { formatBytes } from '../formatters';
 import { Guid } from '../identifiers';
 import { DefaultRetryPolicy, computeRetryDelay, shouldRetry, type RetryPolicy } from '../resilience';
+import { createListenerSet } from '../state/ListenerSet';
 
 import { UploadRejectionReason, UploadStatus, isUploadTerminal, type UploadItem } from './UploadItem';
-import { readUploadErrorStatus, type UploadTransport } from './UploadTransport';
+import type { UploadTransport } from './UploadTransport';
 
 /** The default number of uploads in flight — enough to saturate a connection without starving the rest of the app. */
 export const DefaultUploadConcurrency = 3;
@@ -78,10 +50,7 @@ export interface UploadQueueState {
   /** Total bytes uploaded across in-play items. */
   readonly bytesUploaded: number;
 
-  /**
-   * Total bytes of in-play items — everything except cancelled items and files rejected up front, whose bytes
-   * will never arrive and would otherwise pin `progress` below `1` forever.
-   */
+  /** The bytes of the items still in play, so cancelled or rejected files cannot hold progress below 1. */
   readonly totalBytes: number;
 
   /** Whether any item is still queued or uploading. */
@@ -91,26 +60,18 @@ export interface UploadQueueState {
 /** The headless upload store — admission, scheduling, cancellation, retry, and change notification. */
 export interface UploadQueue<TResult = unknown> {
   /**
-   * Admits one file or many, returning the new item ids in the order given. Always returns an array, including
-   * for a single file. A file failing `accept` / `maxSize` still gets an id — as a `failed` item carrying a
-   * `rejection` — so the caller can render why. Never throws.
+   * Admits one file or many and returns their ids in order; never throws.
+   * @remarks A file failing `accept` or `maxSize` becomes a `failed` item with a `rejection`.
    */
   readonly add: (input: File | ReadonlyArray<File>) => ReadonlyArray<string>;
 
-  /**
-   * Aborts an item. A queued item flips to `cancelled` immediately; an uploading one is aborted through its
-   * signal and settles `cancelled` once the transport unwinds (asynchronously). Reports whether anything was
-   * cancellable — `false` for an unknown id or an already-terminal item.
-   */
+  /** Cancels a queued item at once, an uploading one through its signal; `false` when there is nothing to cancel. */
   readonly cancel: (id: string) => boolean;
 
   /** Aborts every queued and uploading item. In-flight ones settle asynchronously, as with {@link cancel}. */
   readonly cancelAll: () => void;
 
-  /**
-   * Re-queues a `failed` or `cancelled` item for another run; `attempt` continues from where it stopped.
-   * Refuses (`false`) an item rejected up front — re-sending an oversized file cannot change the verdict.
-   */
+  /** Re-queues a failed or cancelled item, counting attempts on; `false` for one rejected at admission. */
   readonly retry: (id: string) => boolean;
 
   /** Drops an item, aborting it first when in flight (nothing would be listening for its result). */
@@ -120,7 +81,7 @@ export interface UploadQueue<TResult = unknown> {
   readonly clear: () => void;
 
   /** Every item in admission order. Fresh array per call — never track it directly; track `version()` instead. */
-  readonly items: () => readonly UploadItem<TResult>[];
+  readonly items: () => ReadonlyArray<UploadItem<TResult>>;
 
   /** Looks up one item — `undefined` when absent. Item identity is stable between changes to that item. */
   readonly get: (id: string) => UploadItem<TResult> | undefined;
@@ -135,29 +96,7 @@ export interface UploadQueue<TResult = unknown> {
   readonly version: () => number;
 }
 
-/** Waits `ms`, resolving early (never rejecting) if `signal` aborts. The caller re-checks `signal.aborted` after. */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    // `finish` closes over `timer` declared below it: legal because it only ever runs after both are initialized
-    // (as the timer's own callback, or as an abort listener attached last).
-    const finish = (): void => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', finish);
-      resolve();
-    };
-    const timer = setTimeout(finish, ms);
-    signal.addEventListener('abort', finish, { once: true });
-  });
-}
-
-/**
- * Creates an {@link UploadQueue}. One per upload surface is the norm; create extra ones to isolate a modal's
- * uploads from a background set, or per test.
- */
+/** Creates an {@link UploadQueue}, one per upload surface. */
 export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions<TResult>): UploadQueue<TResult> {
   const { transport, accept, maxSize } = options;
   const requestedConcurrency = options.concurrency ?? DefaultUploadConcurrency;
@@ -169,20 +108,14 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
   const entries = new Map<string, UploadItem<TResult>>();
   /** The in-flight set — one controller per running attempt. Its size IS the concurrency count. */
   const controllers = new Map<string, AbortController>();
-  const listeners = new Set<UploadQueueListener>();
+  const listeners = createListenerSet();
   let revision = 0;
   let pumping = false;
 
-  /** Bumps the version then fans out over a copy, so a listener may unsubscribe while being notified. */
+  /** Bumps the version, then tells every listener; a throwing one cannot interrupt the queue lifecycle. */
   function notify(): void {
     revision += 1;
-    for (const listener of [...listeners]) {
-      try {
-        listener();
-      } catch {
-        /* Observers cannot interrupt the queue lifecycle. */
-      }
-    }
+    listeners.emit();
   }
 
   /** Replaces an item with a changed copy and notifies. Silently drops writes for an id that is no longer queued. */
@@ -216,7 +149,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
     return new Error(`"${name}" is ${describeFileType(file)}, which does not match "${accept ?? ''}".`);
   }
 
-  /** Records a transport progress report, normalized onto `file.size` (see the ratio note in the header). */
+  /** Records a transport progress report, its ratio normalized onto `file.size`. */
   function recordProgress(id: string, loaded: number, total?: number): void {
     const current = entries.get(id);
     if (current === undefined || current.status !== UploadStatus.Uploading) return;
@@ -231,10 +164,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
     patch(id, { progress: fraction, bytesUploaded });
   }
 
-  /**
-   * Runs one item to a terminal state: attempt → retry loop → settle. Never rejects; every exit path is a status.
-   * Holds a slot in `controllers` for its whole life, backoff waits included, and pumps the next item on exit.
-   */
+  /** Runs one item to its end, holding its pool slot through backoff; never rejects. */
   async function runItem(id: string): Promise<void> {
     const initial = entries.get(id);
     if (initial === undefined) return;
@@ -291,7 +221,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
             return;
           }
 
-          const status = readUploadErrorStatus(caught);
+          const status = readErrorStatus(caught);
           if (retryPolicy !== false && shouldRetry(retryPolicy, retries, status)) {
             const attemptNumber = retries + 1;
             const delayMs = computeRetryDelay(retryPolicy, attemptNumber, previousDelayMs);
@@ -326,10 +256,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
     }
   }
 
-  /**
-   * Starts queued items until the pool is full. Re-entrancy-guarded: `runItem`'s `finally` pumps again, and a
-   * transport that throws synchronously would otherwise recurse once per queued item.
-   */
+  /** Fills the pool, guarded against a transport that throws synchronously. */
   function pump(): void {
     if (pumping) return;
     pumping = true;
@@ -396,8 +323,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
       const files = input instanceof File ? [input] : input;
       const created = files.map(createItem);
       for (const item of created) entries.set(item.id, item);
-      // ONE notification for the whole admission — dropping ten files notifies once, not ten times. The `pump`
-      // below then adds one more per item it actually starts, since each of those is a real status change.
+      // One notification per admission; each start then notifies as its own change.
       notify();
       pump();
       return created.map((item) => item.id);
@@ -477,10 +403,7 @@ export function createUploadQueue<TResult = unknown>(options: UploadQueueOptions
     },
 
     subscribe(listener: UploadQueueListener): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
 
     version(): number {

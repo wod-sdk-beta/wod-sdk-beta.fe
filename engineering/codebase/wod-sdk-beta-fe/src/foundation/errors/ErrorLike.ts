@@ -1,39 +1,29 @@
-/**
- * Defines the structural shape every helper in this slice accepts — anything carrying a string
- * `message`. Deliberately structural rather than `Error`: a value crossing a realm boundary
- * (iframe, worker, `structuredClone`), rehydrated from JSON, or built by a library that never
- * subclassed `Error` all fail `instanceof` while still being perfectly usable errors.
- */
+/** Defines anything carrying a string `message`; structural, because `instanceof` fails across realms and JSON. */
 export interface ErrorLike {
-  /** The human-readable failure description — the one member that makes a value error-like. */
+  /** The human-readable description, the one member that makes a value error-like. */
   readonly message: string;
 
-  /** The error kind — `'TypeError'`, `'AbortError'`, a custom tag. Absent on hand-rolled shapes. */
+  /** The error kind, such as `'TypeError'`; absent on hand-made shapes. */
   readonly name?: string;
 
-  /** The captured stack trace, when the source recorded one. */
+  /** The stack trace, when the source recorded one. */
   readonly stack?: string;
 
-  /** The machine-readable code — Node's `'ETIMEDOUT'`, a legacy `DOMException` number, an app code. */
+  /** The machine-readable code, such as Node's `'ETIMEDOUT'` or an app code. */
   readonly code?: string | number;
 
-  /** The underlying failure this one wraps (the standard ES2022 `cause`). Untyped — anything can be thrown. */
+  /** The wrapped failure, the standard `cause`. */
   readonly cause?: unknown;
 }
 
-/**
- * Checks whether a value can carry properties at all — `typeof null` is `'object'`, and a function
- * is a legal throw target. Internal; not barrelled.
- */
+/** @internal Checks whether a value can carry properties: an object or a function. */
 export function isObjectLike(value: unknown): value is object {
   return value !== null && (typeof value === 'object' || typeof value === 'function');
 }
 
-/**
- * Reads a property without trusting the source. A getter can throw and a `Proxy` `get` trap can
- * throw, so an unguarded read would turn error handling into a second failure. Internal; not barrelled.
- */
-export function readMember(source: object, key: string): unknown {
+/** @internal Reads `key` off `source`; a primitive or a throwing getter or trap yields `undefined`. */
+export function readMember(source: unknown, key: string): unknown {
+  if (!isObjectLike(source)) return undefined;
   try {
     return (source as Record<string, unknown>)[key];
   } catch {
@@ -41,10 +31,7 @@ export function readMember(source: object, key: string): unknown {
   }
 }
 
-/**
- * Checks `instanceof Error` without trusting the value — `instanceof` invokes `getPrototypeOf`,
- * which a `Proxy` trap can throw from. Internal; not barrelled.
- */
+/** @internal Checks `instanceof Error`; a `Proxy` trap can make it throw. */
 export function isError(value: unknown): value is Error {
   try {
     return value instanceof Error;
@@ -53,7 +40,7 @@ export function isError(value: unknown): value is Error {
   }
 }
 
-/** Checks whether a value is structurally an {@link ErrorLike} — an object or function with a string `message`. */
+/** Checks whether a value is an object or function with a string `message`. */
 export function isErrorLike(value: unknown): value is ErrorLike {
   return isObjectLike(value) && typeof readMember(value, 'message') === 'string';
 }

@@ -1,20 +1,16 @@
-// A persisted ref shared by every reader. `usePersistentState` gives each component its own copy hydrated on mount;
-// an app-wide view choice — a sidebar fold, a filter switch, the last page opened — needs one value that every
-// component reads and any of them writes. `createPersistentRef` builds it once, at module scope, over the broker,
-// and decodes what storage holds before adopting it: a value written by older code, another app or a hand edit is
-// rejected to `initial`, never trusted as `T`.
+// One persisted ref, created at module scope and shared by every reader, decoded before it is adopted.
 
 import { customRef, getCurrentScope, onScopeDispose, type Ref } from 'vue';
 
 import { decodeStored, type PersistentDecoder } from './DecodeStored';
-import { localStorageStorageBroker, type StorageBroker } from './StorageBroker';
+import { localStorageBroker, type StorageBroker } from './StorageBroker';
 
 /** Tunes where a persistent ref stores and what it accepts back. */
 export interface PersistentRefOptions<T> {
   /** Validates a stored value before it is adopted; a rejection or a throw reads as `initial`. Defaults to trust. */
   readonly decode?: PersistentDecoder<T>;
 
-  /** The persistence seam to read and write through; defaults to `localStorageStorageBroker`. */
+  /** The persistence seam to read and write through; defaults to `localStorageBroker`. */
   readonly broker?: StorageBroker;
 
   /** Whether another tab's write under the same key is adopted; defaults to true. Needs a broker with `subscribe`. */
@@ -22,18 +18,11 @@ export interface PersistentRefOptions<T> {
 }
 
 /**
- * Creates a ref mirrored into a `StorageBroker` under `key`, meant to be created once and shared by every reader.
- * It reads storage when created: a miss, a stored `null`, a value `decode` rejects or a throwing `decode` yields
- * `initial`. Assigning a different value writes it through at once; reading never writes, and a failed write keeps the
- * value for this visit. Over a broker that can `subscribe` (`localStorage`, also namespaced), it adopts a decoded write
- * from another tab and returns to `initial` when another tab removes the key or clears storage.
- *
- * The ref is shallow: replace an array or object to persist it, never mutate it in place. Created inside an effect
- * scope (a component's `setup`, an `effectScope`), its tab listener detaches with the scope; at module scope it lives
- * as long as the page.
+ * Creates a shared ref mirrored into a broker under `key`, adopting other tabs' writes.
+ * @remarks Replace arrays and objects rather than mutating them; in an effect scope the listener ends with it.
  */
 export function createPersistentRef<T>(key: string, initial: T, options: PersistentRefOptions<T> = {}): Ref<T> {
-  const { decode, broker = localStorageStorageBroker, syncTabs = true } = options;
+  const { decode, broker = localStorageBroker, syncTabs = true } = options;
 
   /** The stored value, decoded; `initial` for a miss, a rejection or a throwing decoder. */
   function readStored(): T {

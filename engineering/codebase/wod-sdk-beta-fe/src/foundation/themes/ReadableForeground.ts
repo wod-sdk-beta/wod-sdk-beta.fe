@@ -4,12 +4,7 @@ import { contrastRatio, oklchToHex, parseColor, type Oklch } from './Oklch';
 const LightText: Oklch = { l: 0.985, c: 0, h: 0 };
 const DarkText: Oklch = { l: 0.18, c: 0, h: 0 };
 
-/**
- * The near-white or near-black text color that reads best on `background`.
- *
- * For surfaces a theme does not own — an event, booking or bar a consumer colors itself. Returns `null` for a color
- * the engine cannot parse (a CSS variable, a named color), leaving the inherited text color in place.
- */
+/** Returns the near-white or near-black text colour for a background, `null` for one it cannot parse. */
 export function readableForeground(background: string | null | undefined): string | null {
   const surface = background ? parseColor(background) : null;
   if (!surface) return null;

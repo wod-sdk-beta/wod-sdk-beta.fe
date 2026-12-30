@@ -1,99 +1,74 @@
 import type { PositionReadResult } from './models/PositionReadResult';
-import type { PositionFailure } from './models/PositionFailure';
 
 import { toError } from '../errors';
+import { readMember } from '../errors/ErrorLike';
 
 import { toPosition } from './models/Coordinates';
+import { PositionFailureCode } from './PositionFailureCode';
 
-/** `GeolocationPositionError.PERMISSION_DENIED` — the user or a policy refused. */
+/** `GeolocationPositionError.PERMISSION_DENIED`. */
 const PermissionDeniedCode = 1;
 
-/** `GeolocationPositionError.POSITION_UNAVAILABLE` — allowed, but no fix could be acquired. */
+/** `GeolocationPositionError.POSITION_UNAVAILABLE`. */
 const PositionUnavailableCode = 2;
 
-/** `GeolocationPositionError.TIMEOUT` — allowed, but the fix did not arrive inside the timeout budget. */
+/** `GeolocationPositionError.TIMEOUT`. */
 const TimeoutCode = 3;
 
-/** The message on the `Error` reported when the platform hands back a position nothing can be read out of. */
+/** The message of the error for a position with no readable coordinates. */
 export const UnreadablePositionMessage = 'Geolocation reported a position with no readable coordinates.';
 export type { PositionFailure } from './models/PositionFailure';
 export type { PositionReadResult } from './models/PositionReadResult';
-export type PositionStatus = 'ok' | PositionFailure['code'];
 
-/**
- * Tunes a position request. Mirrors the platform's `PositionOptions`, restated here so the public API of this
- * slice owns its own input type and can document what each field actually costs.
- */
+/** Defines the tuning of a position request: the platform's `PositionOptions`, durations named in ms. */
 export interface PositionRequestOptions {
-  /**
-   * Asks for the most accurate fix the device can give — GPS rather than wifi/cell triangulation. Slower to
-   * acquire and materially more battery-hungry; leave it off unless the accuracy genuinely changes the UI.
-   */
+  /** Asks for the best fix, such as GPS: slower and harder on the battery. */
   readonly enableHighAccuracy?: boolean;
 
-  /**
-   * Milliseconds to wait for a fix before answering `timeout`. Unset means wait indefinitely — which is why a
-   * request with no timeout can leave a UI spinning forever indoors. A cold GPS fix can need 10–30s.
-   */
-  readonly timeout?: number;
+  /** The wait for a fix (ms) before `timeout`; unset waits forever, and a cold GPS fix can take 30s. */
+  readonly timeoutMs?: number;
 
-  /**
-   * Milliseconds a cached fix may be old and still be handed back instantly. `0` (the platform default) forces
-   * a fresh acquisition every time; a few seconds is usually a better trade for a UI that asks repeatedly.
-   */
-  readonly maximumAge?: number;
+  /** The age a cached fix may have (ms); the platform's 0 always reads a new one. */
+  readonly maximumAgeMs?: number;
+}
+
+/** @internal Writes the tuning under the platform's names; an unset member takes the platform's default. */
+export function toPositionOptions(options: PositionRequestOptions | undefined): PositionOptions | undefined {
+  return (
+    options && {
+      enableHighAccuracy: options.enableHighAccuracy,
+      timeout: options.timeoutMs,
+      maximumAge: options.maximumAgeMs,
+    }
+  );
 }
 
 /**
- * Reads the numeric `code` off a value of unknown provenance. Returns `null` for a missing or non-numeric code
- * and for an accessor that throws — a platform error object is read inside a callback, where an exception
- * cannot be caught by the original caller.
- */
-function readErrorCode(raw: unknown): number | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  try {
-    const code: unknown = (raw as Record<string, unknown>).code;
-    return typeof code === 'number' ? code : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Translates a value from a geolocation error callback into its {@link PositionReadResult}. Exported for the two
- * sibling entry points; absent from the barrel.
+ * @internal Translates an error callback's value into a result; a hostile object degrades to `failed`.
  *
- * Never throws — a hostile error object degrades to `failed`, never to an exception thrown inside a platform
- * callback.
- *
- * @param raw The value handed to a `getCurrentPosition` / `watchPosition` error callback.
+ * @param raw The value handed to the error callback.
  */
 export function toPositionResult(raw: unknown): PositionReadResult {
-  switch (readErrorCode(raw)) {
+  switch (readMember(raw, 'code')) {
     case PermissionDeniedCode:
-      return { ok: false, failure: { code: 'denied' } };
+      return { ok: false, failure: { code: PositionFailureCode.Denied } };
     case PositionUnavailableCode:
-      return { ok: false, failure: { code: 'unavailable' } };
+      return { ok: false, failure: { code: PositionFailureCode.Unavailable } };
     case TimeoutCode:
-      return { ok: false, failure: { code: 'timeout' } };
+      return { ok: false, failure: { code: PositionFailureCode.Timeout } };
     default:
-      return { ok: false, failure: { code: 'failed', error: toError(raw) } };
+      return { ok: false, failure: { code: PositionFailureCode.Failed, error: toError(raw) } };
   }
 }
 
 /**
- * Translates a value from a geolocation success callback into its {@link PositionReadResult}, converting the host
- * object into a plain snapshot on the way. Exported for the two sibling entry points; absent from the barrel.
+ * @internal Translates a success callback's value into a result; an unreadable position is `failed`.
  *
- * A success callback that carries nothing readable becomes `failed` rather than `ok` with a hollow position —
- * a consumer must never receive a `status: 'ok'` it cannot plot.
- *
- * Never throws.
- *
- * @param raw The value handed to a `getCurrentPosition` / `watchPosition` success callback.
+ * @param raw The value handed to the success callback.
  */
 export function toPositionSuccess(raw: unknown): PositionReadResult {
   const position = toPosition(raw);
-  if (position === null) return { ok: false, failure: { code: 'failed', error: new Error(UnreadablePositionMessage) } };
+  if (position === null)
+    return { ok: false, failure: { code: PositionFailureCode.Failed, error: new Error(UnreadablePositionMessage) } };
   return { ok: true, value: position };
 }

@@ -1,24 +1,6 @@
-// `useLongPress` — fires once the pointer has been held still for long enough.
-//
-// THE DELAY IS NOT THIS SLICE'S TO INVENT. `PressExtensions.longPressDelay` already defines the `min` / `max` /
-// `default` every press-driven component in the library honours, and `clampLongPressDelay` in `GestureMath` is the
-// only place a requested delay meets those bounds. A second 500 here would be a second source of truth that drifts
-// the first time one of them is tuned — a hold on a `Button` and a hold through this composable must mean the
-// same thing.
-//
-// WHY A MOVE TOLERANCE RATHER THAN "ANY MOVEMENT CANCELS": no real touch is still. A finger resting on glass
-// wanders a few pixels from tremor alone and a stylus is worse, so a zero-slack rule makes long-press fire for
-// mice and almost never for the touchscreens it exists to serve. The tolerance is straight-line, not per-axis —
-// a hold has no direction to be lenient about.
-//
-// NO POINTER CAPTURE HERE, deliberately, unlike `useDrag`. Capture exists to keep tracking a pointer that LEAVES
-// the element; a hold that leaves the element is a hold that has been abandoned, and should cancel. The move and
-// release listeners go on `window` precisely so that departure is observed rather than missed.
-//
-// SSR: the effect is post-flush and bails on a null element, so nothing here runs on the server, and `window` is
-// only ever touched from inside a `pointerdown` handler.
+// Fires once a pointer is held still long enough, within a move tolerance and without capture.
 
-import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
+import { computed, toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
 import { acceptsPointerType, clampLongPressDelay, withinTolerance } from '../GestureMath';
 
@@ -31,26 +13,20 @@ export interface LongPressPayload {
   readonly x: number;
   /** Where the press began — `clientY` of the pointer-down. */
   readonly y: number;
-  /**
-   * The `pointerdown` event that opened the hold. There is no event for the completion itself: a timer fired, and
-   * inventing a synthetic one would misreport `timeStamp` and `target`.
-   */
+  /** The `pointerdown` event that opened the hold; the completion is a timer, not an event. */
   readonly event: PointerEvent;
 }
 
 /** Tunes how a hold is recognized. */
 export interface LongPressOptions {
-  /**
-   * Hold duration in milliseconds before the handler fires. Defaults to `PressExtensions.longPressDelay.default`
-   * and is clamped into that same shared `[min, max]` range — this composable defines no bounds of its own.
-   */
+  /** The hold duration, clamped into `PressExtensions.longPressDelayMs`, whose default it takes. */
   readonly delayMs?: number;
 
   /** CSS pixels the pointer may drift before the hold is abandoned. Defaults to `10`. */
   readonly moveTolerance?: number;
 
-  /** Whether the gesture is inert. Checked when the pointer goes down. */
-  readonly disabled?: boolean;
+  /** Whether the gesture responds, true by default; turning it off drops a hold in progress. */
+  readonly isEnabled?: boolean;
 
   /** Input devices allowed to drive the hold. Omit for no filter; an empty array accepts nothing. */
   readonly pointerTypes?: ReadonlyArray<string>;
@@ -58,37 +34,33 @@ export interface LongPressOptions {
 
 /** Mutable state of one in-flight hold; `null` between presses. */
 interface LongPressState {
-  pointerId: number;
-  originX: number;
-  originY: number;
-  timer: ReturnType<typeof setTimeout>;
+  readonly pointerId: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly timer: ReturnType<typeof setTimeout>;
 }
 
 /**
- * Fires `handler` after the pointer has been held on `target` for `delayMs` without drifting beyond
- * `moveTolerance`.
- *
- * Cancels on pointer-up, on pointer-cancel, and on any move past the tolerance. The pending timer is cleared when
- * the scope is disposed, so a component that disappears mid-hold can never fire into a dead tree.
- *
- * Takes the element as a ref or getter rather than handing one back. Options are read through `toValue` at call
- * time, so a reactive `disabled` or `delayMs` takes effect without re-attaching. Nothing throws.
- *
- * @param target The element to watch.
- * @param handler Called once when the hold completes.
- * @param options Delay, move tolerance, disabled, pointer-type filter.
+ * Runs `handler` once the pointer is held on `target` for `delayMs` within `moveTolerance`.
+ * @remarks Pointer-up, cancel, drifting past the tolerance and disposal all cancel it.
+ * @param target - The element to watch.
+ * @param handler - Runs once when the hold completes.
+ * @param options - Delay, tolerance, enablement and pointer-type filter.
  */
 export function useLongPress(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   handler: (payload: LongPressPayload) => void,
   options?: MaybeRefOrGetter<LongPressOptions | undefined>,
 ): void {
+  // Each on its own, so another option, or a target getter with the same answer, does not drop a hold in progress.
+  const isEnabled = computed(() => toValue(options)?.isEnabled !== false);
+  const node = computed(() => toValue(target));
+
   watchPostEffect((onCleanup) => {
-    if (toValue(options)?.disabled === true) return;
-    const current = toValue(target);
+    if (!isEnabled.value) return;
+    const current = node.value;
     if (!current) return;
-    // Re-bound with an explicit type: TypeScript does not carry a narrowing into a hoisted function DECLARATION,
-    // and every handler below is one. See the same note in `UseDrag`.
+    // Re-bound with its type, since narrowing does not carry into the handlers below.
     const element: HTMLElement = current;
 
     let state: LongPressState | null = null;
@@ -119,17 +91,15 @@ export function useLongPress(
     }
 
     function onPointerDown(event: PointerEvent): void {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || !isEnabled.value) return;
       const opts = toValue(options);
-      if (opts?.disabled === true) return;
       if (!acceptsPointerType(event.pointerType, opts?.pointerTypes)) return;
       if (state !== null) return; // A hold is already in flight; a second pointer does not restart it.
 
       const delay = clampLongPressDelay(opts?.delayMs);
       const timer = setTimeout(() => {
         const payload: LongPressPayload = { x: event.clientX, y: event.clientY, event };
-        // Cleared BEFORE the handler runs: the hold is complete, so a later pointer-up must find nothing to
-        // cancel, and a handler that unmounts the tree must not leave a live timer behind it.
+        // Cleared before the handler runs, so a later pointer-up or an unmount finds no timer.
         cancel();
         handler(payload);
       }, delay);

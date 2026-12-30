@@ -1,20 +1,4 @@
-// The Vue-free core of the mutation half of this slice. Same contract as `ObserveIntersection`: a disposer, an
-// idempotent one, and a no-op rather than a throw when the API is absent.
-//
-// AN EMPTY INIT IS A `TypeError`, SO IT IS NEVER SENT. `MutationObserver.observe` throws outright unless at least
-// one of `childList`, `attributes`, or `characterData` is true — a genuinely surprising failure, because the
-// mistake (`observe(el)` with no options, or an options object holding only `subtree`) reads as "watch
-// everything". This module defaults to `{ childList: true }` in exactly that case, which is what the caller who
-// wrote nothing meant, and turns a runtime crash into a working observer.
-//
-// THE SPEC'S IMPLICIT FLAGS ARE MADE EXPLICIT. Per DOM, `attributeFilter` implies `attributes: true` and
-// `attributeOldValue` implies it too (likewise `characterDataOldValue` → `characterData`). Relying on the
-// implication would make the "did the caller request anything?" test above wrong for an options object holding
-// only a filter — so the implications are resolved here, before the emptiness check, not left to the engine.
-//
-// RECORDS ARRIVE BATCHED AND ARE PASSED THROUGH BATCHED. Unlike intersection entries, mutation records are a
-// transaction: "these things changed together, in this order". Splitting them into one call per record would
-// destroy that grouping and make a consumer that only cares about the net effect re-derive it.
+// Vue-free mutation observing that never passes an init the DOM would throw on.
 
 /** The `MutationObserverInit` flags, with a readonly `attributeFilter`. */
 export interface MutationOptions {
@@ -30,10 +14,7 @@ export interface MutationOptions {
   /** Extend every other flag to the whole subtree rather than the target alone. Off on its own — never enough. */
   readonly subtree?: boolean;
 
-  /**
-   * Restrict attribute watching to these names, e.g. `['data-state', 'aria-expanded']`. Narrowing this is the
-   * cheapest win available: an unfiltered `attributes: true` on a busy node reports every class toggle.
-   */
+  /** Watches only these attributes, which avoids a report for every class change. */
   readonly attributeFilter?: ReadonlyArray<string>;
 
   /** Include the previous value on each attribute record. */
@@ -55,15 +36,11 @@ export function supportsMutationObserver(): boolean {
 }
 
 /**
- * Normalizes slice options into a valid `MutationObserverInit`, resolving the spec's implied flags and
- * substituting `{ childList: true }` for an init that would otherwise throw.
- *
- * Internal — not exported from the barrel.
- *
- * @param options Slice-level options, or `undefined` for the childList default.
- * @returns An init guaranteed to satisfy `observe`.
+ * Builds a valid init, adding the implied flags and `childList` for an empty one.
+ * @param options - The options.
+ * @returns An init `observe` accepts.
  */
-export function toMutationInit(options?: MutationOptions): MutationObserverInit {
+function toMutationInit(options?: MutationOptions): MutationObserverInit {
   const attributes =
     options?.attributes ?? (options?.attributeFilter !== undefined || options?.attributeOldValue === true);
   const characterData = options?.characterData ?? options?.characterDataOldValue === true;
@@ -86,27 +63,6 @@ export function toMutationInit(options?: MutationOptions): MutationObserverInit 
     init.characterDataOldValue = options.characterDataOldValue;
   }
   return init;
-}
-
-/**
- * Fingerprints the options so a composable can tell a real config change from a new object literal.
- *
- * Internal — not exported from the barrel.
- *
- * @param options Slice-level options, or `undefined`.
- * @returns A stable string that changes only when a flag actually changes.
- */
-export function mutationSignature(options?: MutationOptions): string {
-  const init = toMutationInit(options);
-  return [
-    init.childList === true,
-    init.attributes === true,
-    init.characterData === true,
-    init.subtree === true,
-    init.attributeOldValue === true,
-    init.characterDataOldValue === true,
-    (init.attributeFilter ?? []).join(','),
-  ].join('|');
 }
 
 /**

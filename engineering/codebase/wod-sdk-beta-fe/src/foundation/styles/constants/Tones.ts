@@ -1,7 +1,7 @@
-import type { Tone } from '../enums/StyleTokens';
+import { MarkTone } from '../enums/MarkTone';
+import type { Tone } from '../enums/Tone';
 
-/* Contains the (variant-family × tone) → Tailwind class lookup shared between
-   `surfaceVariants` and `buttonVariants` (and any future variant config). */
+/* Contains the tone-family and tone classes shared by the surface and button variants. */
 
 /** Defines a tone-family — the variant group that picks the same bg/border/text palette. */
 export const ToneFamily = {
@@ -25,10 +25,7 @@ export const ToneFamily = {
 
 export type ToneFamily = (typeof ToneFamily)[keyof typeof ToneFamily];
 
-/**
- * The neutral glass fill: the theme's `--glass-fill` when it sets one, else the popover at 70% — the SDK's own glass.
- * A literal class, so Tailwind finds it in the package source.
- */
+/** The theme's `--glass-fill`, else the popover at 70%; a literal class so Tailwind finds it. */
 const GlassFill = 'bg-[color:var(--glass-fill,color-mix(in_oklab,var(--color-popover)_70%,transparent))]';
 
 /** Contains the cross-engine palette: bg / text (+ border where applicable) per tone-family × tone. */
@@ -42,14 +39,7 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'bg-warning text-warning-foreground',
     info: 'bg-info text-info-foreground',
   },
-  /**
-   * Muted/tinted bg + tone-readable foreground.
-   *
-   * Pairs `bg-{tone}-soft` with `text-{tone}-soft-foreground`, the token minted for
-   * exactly this background — `themes/Validate.ts` asserts that pair at AA. The
-   * full-strength `text-{tone}` is a *solid*-fill foreground: on the soft tint it
-   * measured 2.07:1 for `warning` and 3.15:1 for `success`.
-   */
+  /** A muted tint with its `-soft-foreground`, the pair checked at AA. */
   soft: {
     neutral: 'bg-muted text-foreground',
     primary: 'bg-primary-soft text-primary-soft-foreground',
@@ -67,11 +57,7 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'border-warning/40 bg-popover text-popover-foreground',
     info: 'border-info/40 bg-popover text-popover-foreground',
   },
-  /**
-   * Popover bg + a visible tone border. The fill differs from the `field` fill of the inputs an open menu covers
-   * (in dark mode; light mode separates them by border and shadow), and the border reads at ~2:1 where `surface`'s
-   * decorative border fades into a white page.
-   */
+  /** Popover fill with a tone border, set apart from the field fill under an open menu. */
   raised: {
     neutral: 'border-border-strong/60 bg-popover text-popover-foreground',
     primary: 'border-primary/60 bg-popover text-popover-foreground',
@@ -80,15 +66,7 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'border-warning/60 bg-popover text-popover-foreground',
     info: 'border-info/60 bg-popover text-popover-foreground',
   },
-  /**
-   * Transparent bg, tone border + tone text.
-   *
-   * The fill is transparent, so the text lands on whatever surface hosts the
-   * component — the same situation `-soft-foreground` is toned for. Keeping the
-   * border at full-strength `{tone}` preserves the tone read; only the text
-   * darkens (light) / lightens (dark). Full-strength `text-{tone}` measured
-   * 2.15:1 for `warning` on the default light background.
-   */
+  /** Tone border and text on a clear fill; the text takes the soft foreground for contrast. */
   outline: {
     neutral: 'border-border text-foreground',
     primary: 'border-primary text-primary-soft-foreground',
@@ -97,11 +75,7 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'border-warning text-warning-soft-foreground',
     info: 'border-info text-info-soft-foreground',
   },
-  /**
-   * Translucent fills use soft foregrounds, verified over background/card/popover/muted.
-   * Custom colors and image backdrops require contrast verification by the caller.
-   * The neutral fill reads the theme's glass strength (`--glass-fill`); unset, it is the popover at 70%.
-   */
+  /** Translucent fills with soft foregrounds; custom colours and image backdrops need their own contrast check. */
   glass: {
     neutral: `${GlassFill} text-popover-foreground`,
     primary: 'bg-primary/30 text-primary-soft-foreground',
@@ -119,11 +93,7 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'border-warning/50 bg-warning/30 text-warning-soft-foreground',
     info: 'border-info/50 bg-info/30 text-info-soft-foreground',
   },
-  /**
-   * Low-alpha tinted fill + neutral `border-border`, no shadow. The understated
-   * "tinted panel / section band" look — quieter than `soft`, flatter than `surface`.
-   * Neutral fills from the muted token; coloured tones tint their `-soft` token at low alpha.
-   */
+  /** A low-alpha tint with a neutral border and no shadow, for a panel or section band. */
   subtle: {
     neutral: 'border-border bg-muted/30 text-foreground',
     primary: 'border-primary/20 bg-primary-soft/60 text-foreground',
@@ -132,4 +102,14 @@ export const Tones: Record<ToneFamily, Record<Tone, string>> = {
     warning: 'border-warning/20 bg-warning-soft/60 text-foreground',
     info: 'border-info/20 bg-info-soft/60 text-foreground',
   },
+};
+
+/** Maps a data mark's tone to the colour its strokes and fills inherit; marks are graphics, not text. */
+export const MarkToneClass: Readonly<Record<MarkTone, string>> = {
+  [MarkTone.Primary]: 'text-primary',
+  [MarkTone.Success]: 'text-success',
+  [MarkTone.Warning]: 'text-warning',
+  [MarkTone.Danger]: 'text-destructive',
+  [MarkTone.Neutral]: 'text-muted-foreground',
+  [MarkTone.Current]: '',
 };

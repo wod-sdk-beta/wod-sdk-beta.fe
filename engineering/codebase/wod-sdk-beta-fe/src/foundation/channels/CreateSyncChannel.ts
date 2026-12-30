@@ -1,31 +1,17 @@
-// The channel factory and its three transports. One dispatch path serves all of them, which is the whole point:
-// the receiving RULES (drop your own message, drop a duplicate, never let a listener's throw escape) live here
-// once, and a transport only has to move bytes.
-//
-// TRANSPORT LADDER (`auto`): `BroadcastChannel` → `storage` event → inert. Each rung is strictly weaker than the
-// one above, and a rung that is unavailable falls through instead of throwing — an explicit `transport:
-// 'broadcast'` in a browser without it still yields a working channel, just a lesser one.
-//
-// THE `storage` FALLBACK IS A GENUINE DOWNGRADE, not a polyfill. Its known weaknesses, all inherent:
-//   - JSON only. The envelope round-trips through `StorageBroker`, so a `Map`, `Set`, `Date`, `undefined`,
-//     cyclic object, or `ArrayBuffer` does not survive — `BroadcastChannel` structured-clones all of those.
-//   - Same-origin only, like `localStorage` itself. (`BroadcastChannel` is also same-origin, so this one is a
-//     wash — stated because consumers ask.)
-//   - Each storage event carries its own newValue; reading the current key would lose earlier burst messages.
-//   - Delivery is best-effort and unordered across senders; there is no ack and no queue.
-//   - The last envelope is left in storage on purpose. Removing it would fire a second `storage` event in every
-//     peer for no payload, and nothing reads the key on join.
-//   - Blocked storage (Safari private mode, a sandboxed iframe, quota) degrades the write to a silent no-op —
-//     the broker already swallows it, so the channel simply delivers nothing.
-//
-// WHY `post` HAS A `try`: `BroadcastChannel.postMessage` throws `DataCloneError` for a payload the structured
-// clone algorithm rejects — a function, a DOM node, a class instance with a live handle. That is the one place
-// a caller could otherwise be surprised by a throw from this slice, and the contract says nothing here throws.
+// The channel factory: `BroadcastChannel`, then the `storage` event, then inert, with one dispatch path.
 
 import { Guid } from '../identifiers';
-import { localStorageStorageBroker, type StorageBroker } from '../storage';
+import { createListenerSet } from '../state/ListenerSet';
+import { localStorageBroker, type StorageBroker } from '../storage';
 
-import type { ResolvedSyncTransport, SyncChannel, SyncChannelOptions, SyncEnvelope, SyncListener } from './SyncChannel';
+import {
+  SyncTransport,
+  type ResolvedSyncTransport,
+  type SyncChannel,
+  type SyncChannelOptions,
+  type SyncEnvelope,
+  type SyncListener,
+} from './SyncChannel';
 
 /** Namespaces the `storage` fallback's keys so one app's channels never collide with another's on a shared origin. */
 const DefaultKeyPrefix = 'wod.sync';
@@ -58,10 +44,7 @@ function isEnvelope(value: unknown): value is SyncEnvelope<unknown> {
   );
 }
 
-/**
- * Reads the `key` off a `storage` event without assuming a complete `StorageEvent` — a partial fake is a
- * realistic input.
- */
+/** Reads a storage event's `key` without assuming a complete `StorageEvent`. */
 function readEventKey(event: Event): string | null {
   const candidate = (event as Event & { readonly key?: unknown }).key;
   return typeof candidate === 'string' ? candidate : null;
@@ -94,12 +77,12 @@ function bindBroadcast(name: string, onEnvelope: (raw: unknown) => void): Transp
   channel.addEventListener('message', onMessage);
 
   return {
-    kind: 'broadcast',
+    kind: SyncTransport.Broadcast,
     send(envelope) {
       try {
         channel.postMessage(envelope);
       } catch {
-        // `DataCloneError` for a non-cloneable payload, or a closed channel — see this file's header.
+        // `DataCloneError` for a non-cloneable payload, or a closed channel.
       }
     },
     dispose() {
@@ -118,10 +101,7 @@ function bindStorage(key: string, broker: StorageBroker, onEnvelope: (raw: unkno
   const view = resolveWindow();
   if (view === null) return null;
 
-  // The event says only THAT the key changed; the value is read back through the broker rather than off
-  // `event.newValue`, so a broker with its own encoding (namespaced, versioned) stays the single source of
-  // truth for what a stored value means. The cost is a race — a second write landing before this read wins,
-  // and the first envelope is dropped, which the `seq` de-dupe turns into a loss rather than a duplicate.
+  // The value is read back through the broker, so its encoding stays the one source of truth.
   const onStorage = (event: Event): void => {
     if (readEventKey(event) !== key) return;
     const raw = (event as StorageEvent).newValue;
@@ -137,7 +117,7 @@ function bindStorage(key: string, broker: StorageBroker, onEnvelope: (raw: unkno
   view.addEventListener('storage', onStorage);
 
   return {
-    kind: 'storage',
+    kind: SyncTransport.Storage,
     send(envelope) {
       broker.write(key, envelope);
     },
@@ -149,7 +129,7 @@ function bindStorage(key: string, broker: StorageBroker, onEnvelope: (raw: unkno
 
 /** The no-peer binding — SSR, or a browser with neither mechanism. Sends nowhere and receives nothing. */
 const inertBinding: TransportBinding = {
-  kind: 'inert',
+  kind: SyncTransport.Inert,
   send() {
     // No peers exist; a single-tab app behaves correctly with every message dropped.
   },
@@ -166,42 +146,33 @@ function bind(
   broker: StorageBroker,
   onEnvelope: (raw: unknown) => void,
 ): TransportBinding {
-  if (requested === 'inert') return inertBinding;
-  if (requested === 'storage') return bindStorage(key, broker, onEnvelope) ?? inertBinding;
-  if (requested === 'broadcast') return bindBroadcast(name, onEnvelope) ?? inertBinding;
+  if (requested === SyncTransport.Inert) return inertBinding;
+  if (requested === SyncTransport.Storage) return bindStorage(key, broker, onEnvelope) ?? inertBinding;
+  if (requested === SyncTransport.Broadcast) return bindBroadcast(name, onEnvelope) ?? inertBinding;
 
   return bindBroadcast(name, onEnvelope) ?? bindStorage(key, broker, onEnvelope) ?? inertBinding;
 }
 
 /**
- * Opens this tab's endpoint on the named cross-tab channel. Messages posted here reach every other tab on the
- * same origin with a channel of the same name — and never this tab, on either transport.
- *
- * Prefers `BroadcastChannel`, falls back to a `storage`-event channel written through a `StorageBroker`, and
- * degrades to an inert no-op under SSR or when neither exists. Nothing throws: an unavailable API, a
- * non-cloneable payload, blocked storage, and a listener that throws are all absorbed, so a single-tab app and
- * a server render both behave as if the channel simply has no peers.
- *
- * @typeParam TMessage - The payload shape agreed between tabs; a compile-time contract, not a runtime guarantee.
- * @param name - Channel name; peers are every endpoint sharing it on the origin.
- * @param options - Transport selection, storage seam, key prefix, pinned id, and clock.
- * @returns The endpoint: `post`, `subscribe`, `close`, plus its resolved identity and transport.
+ * Opens this tab's endpoint on the named channel; posts reach every other tab, never this one.
+ * @remarks Falls back from `BroadcastChannel` to the `storage` event, then to inert, and never throws.
+ * @typeParam TMessage - The payload tabs agree on; unchecked at runtime.
+ * @param name - The channel name its peers share on the origin.
+ * @param options - The transport, storage seam, key prefix, pinned id and clock.
+ * @returns The endpoint, with its id and resolved transport.
  */
 export function createSyncChannel<TMessage>(name: string, options?: SyncChannelOptions): SyncChannel<TMessage> {
-  // v7 rather than v4: it is time-ordered, so a lexicographic compare of two tab ids is a compare of their
-  // creation times. The leader election's tie-break rides on exactly that (`LeaderElection.ts`).
+  // v7 ids sort by creation time, which the leader election's tie-break relies on.
   const id = options?.id ?? Guid.createV7();
   const now = options?.now ?? Date.now;
-  const broker = options?.broker ?? localStorageStorageBroker;
+  const broker = options?.broker ?? localStorageBroker;
   const key = `${options?.keyPrefix ?? DefaultKeyPrefix}.${name}`;
 
-  const listeners = new Set<SyncListener<TMessage>>();
+  const listeners = createListenerSet<Parameters<SyncListener<TMessage>>>();
   let seq = 0;
   let closed = false;
 
-  // The stamp of the last envelope handed to listeners. The fallback can dispatch the same write twice (a
-  // re-entrant handler, a browser that fires for the writer too); `sender:seq` is unique per post, so one slot
-  // is enough to suppress a repeat without growing a set that never shrinks.
+  // `sender:seq` of the last delivered envelope, since the fallback can dispatch one write twice.
   let lastStamp: string | null = null;
 
   /** Applies every receiving rule once, for every transport: shape, self, duplicate, then fan out safely. */
@@ -209,36 +180,28 @@ export function createSyncChannel<TMessage>(name: string, options?: SyncChannelO
     if (closed) return;
     if (!isEnvelope(raw)) return;
 
-    // The rule `BroadcastChannel` gives for free and the `storage` fallback does not — normalized here so both
-    // transports behave identically, which is what consumers actually depend on.
+    // `BroadcastChannel` never delivers to the sender; the fallback needs this to match.
     if (raw.sender === id) return;
 
     const stamp = `${raw.sender}:${raw.seq}`;
     if (stamp === lastStamp) return;
     lastStamp = stamp;
 
-    // The payload cannot be validated against `TMessage` at runtime; this cast is the documented seam where a
-    // peer's word is taken for it.
+    // `TMessage` cannot be checked at runtime, so a peer's payload is taken at its word here.
     const envelope = raw as SyncEnvelope<TMessage>;
 
-    // A copy, so a listener that unsubscribes (or subscribes) during dispatch cannot mutate the set being walked.
-    for (const listener of [...listeners]) {
-      try {
-        listener(envelope.message, envelope);
-      } catch {
-        // One bad listener must not strand the others, and must not surface inside a browser event dispatch.
-      }
-    }
+    // One bad listener must not strand the others, and must not surface inside a browser event dispatch.
+    listeners.emit(envelope.message, envelope);
   }
 
-  const binding = bind(options?.transport ?? 'auto', name, key, broker, deliver);
+  const binding = bind(options?.transport ?? SyncTransport.Auto, name, key, broker, deliver);
 
   return {
     name,
     id,
     transport: binding.kind,
 
-    get closed(): boolean {
+    get isClosed(): boolean {
       return closed;
     },
 
@@ -252,10 +215,7 @@ export function createSyncChannel<TMessage>(name: string, options?: SyncChannelO
     subscribe(listener: SyncListener<TMessage>): () => void {
       if (closed) return () => undefined;
 
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
 
     close(): void {

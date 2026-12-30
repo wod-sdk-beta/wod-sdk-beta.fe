@@ -1,49 +1,49 @@
 import { BackoffStrategy } from './enums/BackoffStrategy';
 import { JitterStrategy } from './enums/JitterStrategy';
 
-/** Provides the HTTP statuses treated as transient by default — network (`0`) plus the standard transient set. */
+/** The transient statuses by default, `0` standing for no answer. */
 export const DefaultTransientStatuses: ReadonlyArray<number> = Object.freeze([0, 408, 429, 500, 502, 503, 504]);
 
-/** Defines the context passed to a retry's `onRetry` hook. */
+/** Defines what `onRetry` is told. */
 export interface RetryContext {
-  /** The upcoming attempt number (1-based). */
+  /** The number of the coming retry, from 1. */
   readonly attempt: number;
 
   /** The error that triggered the retry. */
   readonly error: unknown;
 
-  /** The coerced HTTP status (`0` = network / unknown). */
+  /** The HTTP status, `0` without an answer. */
   readonly status: number;
 
-  /** The delay (ms) waited before this attempt. */
+  /** The wait before this retry (ms). */
   readonly delayMs: number;
 }
 
-/** Defines a retry policy — attempt count, backoff growth, jitter, and which failures count as transient. */
+/** Defines how often, how long apart and for which statuses to retry. */
 export interface RetryPolicy {
-  /** The max retry attempts after the first failure. */
+  /** The most retries after the first failure. */
   readonly maxRetries: number;
 
-  /** The backoff growth across attempts. */
+  /** How the delay grows. */
   readonly backoff: BackoffStrategy;
 
-  /** The base delay (ms) — the first backoff step. */
+  /** The first delay (ms). */
   readonly baseDelayMs: number;
 
-  /** The delay cap (ms); omit for uncapped. */
+  /** The longest delay (ms), none when absent. */
   readonly maxDelayMs?: number;
 
-  /** The jitter applied to each computed delay. Default `JitterStrategy.None`. */
+  /** The jitter of each delay, `None` by default. */
   readonly jitter?: JitterStrategy;
 
-  /** The HTTP statuses treated as transient (retryable). Default `DefaultTransientStatuses`. */
+  /** The statuses to retry, `DefaultTransientStatuses` by default. */
   readonly retryableStatuses?: ReadonlyArray<number>;
 
-  /** Fires before each retry — logging / metrics. */
+  /** Called before each retry. */
   readonly onRetry?: (context: RetryContext) => void;
 }
 
-/** Provides the default retry policy — 2 exponential retries, full jitter, base 1s, cap 30s, transient statuses. */
+/** The default policy: two exponential retries from 1 s up to 30 s, with full jitter. */
 export const DefaultRetryPolicy: RetryPolicy = Object.freeze({
   maxRetries: 2,
   backoff: BackoffStrategy.Exponential,

@@ -1,73 +1,33 @@
-import {
-  computed,
-  getCurrentScope,
-  onScopeDispose,
-  shallowRef,
-  toValue,
-  type MaybeRefOrGetter,
-  type ShallowRef,
-} from 'vue';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 
-import { onClientReady } from '../dom';
+import { useMinuteClock } from '../datetime/hooks/UseMinuteClock';
 
+/** Defines what the app keeps about one visitor's invitations. */
 export interface VisitInvitationRecord {
-  invitations: number;
-  lastInvitationAt?: string;
-  completedAt?: string;
-  hiddenPermanently: boolean;
+  readonly invitations: number;
+  readonly lastInvitationAt?: string;
+  readonly completedAt?: string;
+  readonly hiddenPermanently: boolean;
 }
 
+/** Defines how often a visitor may be invited. */
 export interface VisitInvitationPolicy {
-  maxInvitations: number;
-  retryDelayMs: number;
-  completedRetryDelayMs: number;
+  readonly maxInvitations: number;
+  readonly retryDelayMs: number;
+  readonly completedRetryDelayMs: number;
 }
 
+/** Defines the options of `useVisitInvitation`. */
 export interface UseVisitInvitationOptions {
-  record: MaybeRefOrGetter<VisitInvitationRecord>;
-  policy: MaybeRefOrGetter<VisitInvitationPolicy>;
+  readonly record: MaybeRefOrGetter<VisitInvitationRecord>;
+  readonly policy: MaybeRefOrGetter<VisitInvitationPolicy>;
   onChange(record: VisitInvitationRecord): void;
 
-  /**
-   * The time, in epoch milliseconds, `isDue` is judged at; a ref or getter keeps it live. Default: a clock the hook
-   * runs itself, refreshed every minute and when the page becomes visible, and released with the scope.
-   */
-  now?: MaybeRefOrGetter<number>;
+  /** The time `isDue` is judged at; by default the page's minute clock. */
+  readonly now?: MaybeRefOrGetter<number>;
 }
 
-/** How often the default clock refreshes; the finest delay a policy meaningfully counts in. */
-const ClockIntervalMs = 60_000;
-
-/**
- * A clock that follows the wall time: read at once, then every minute and whenever the page becomes visible (a
- * sleeping tab misses its timers). It starts on the client only and stops with the scope; on the server it holds
- * the time it was created at.
- */
-function useWallClock(): Readonly<ShallowRef<number>> {
-  const clock = shallowRef(Date.now());
-  const refresh = (): void => {
-    clock.value = Date.now();
-  };
-  let timer: ReturnType<typeof setInterval> | undefined;
-
-  function stop(): void {
-    if (timer === undefined) return;
-    clearInterval(timer);
-    document.removeEventListener('visibilitychange', refresh);
-    timer = undefined;
-  }
-
-  onClientReady(() => {
-    stop();
-    refresh();
-    timer = setInterval(refresh, ClockIntervalMs);
-    document.addEventListener('visibilitychange', refresh);
-  });
-  if (getCurrentScope()) onScopeDispose(stop);
-
-  return clock;
-}
-
+/** Reports whether the policy allows another invitation at `now`. */
 export function isVisitInvitationDue(
   record: VisitInvitationRecord,
   policy: VisitInvitationPolicy,
@@ -83,7 +43,7 @@ export function isVisitInvitationDue(
 /** Applies a bounded invitation policy to reactive caller-owned visit state. */
 export function useVisitInvitation(options: UseVisitInvitationOptions) {
   // A caller's `now` replaces the clock, so none runs for it.
-  const clock = options.now === undefined ? useWallClock() : undefined;
+  const clock = options.now === undefined ? useMinuteClock() : undefined;
   const due = computed(() =>
     isVisitInvitationDue(toValue(options.record), toValue(options.policy), toValue(options.now) ?? clock?.value),
   );

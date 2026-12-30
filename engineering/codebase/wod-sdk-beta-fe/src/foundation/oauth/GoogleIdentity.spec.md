@@ -8,7 +8,7 @@ Buttons own appearance; the provider owns script loading, initialization and cre
 
 GIS exposes one initialization/callback configuration per browser document. A competing live owner reports
 failure rather than silently overwriting the existing callback. Multiple buttons under one owner initialize
-once. Provider disposal releases ownership; obsolete configuration and disposed callbacks deliver no tokens.
+once, and again only when `clientId`, `autoSelect` or `cancelOnTapOutside` answers another value. Provider disposal releases ownership; obsolete configuration and disposed callbacks deliver no tokens.
 The owner remains app-local during SSR and loads only once the client is ready (`onClientReady`: after mount in a
 component, at once in an `effectScope`). A missing client ID renders nothing.
 Script failures and a bounded load timeout clear the loader cache for a later attempt.

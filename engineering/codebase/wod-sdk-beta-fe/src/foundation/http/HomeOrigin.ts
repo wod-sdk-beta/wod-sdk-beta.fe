@@ -1,13 +1,12 @@
-// The one origin rule for credentials: the bearer, the antiforgery header and cookies go only to the home origin.
-// Internal: shared by `createApiClient` and `xhrUploadTransport`, and absent from `index.ts` on purpose (a caller
-// has no use for it; each owner exposes the rule through its own `baseUrl` option).
+// The one origin rule for credentials: bearer, antiforgery header and cookies go to the home origin only.
 
-/** Stands in for the home origin when none is known, so only a relative URL resolves back onto it. */
+/** Stands in for an unknown home origin, so only a relative URL resolves onto it. */
 const RelativeBase = 'http://relative.invalid';
 /**
- * Whether a request URL stays on the home origin: the absolute `baseUrl`'s, else the page's, else none known. A
- * relative URL does; an absolute, protocol-relative or backslash-separated one does only when its origin matches, as
- * the URL parser reads it, and never when no home origin is known.
+ * @internal Checks whether a URL stays on the home origin: the `baseUrl`'s, else the page's.
+ *
+ * @param url A relative URL does; an absolute one only when the URL parser reads the same origin.
+ * @param baseUrl The client's base.
  */
 export function isHomeOrigin(url: string, baseUrl: string): boolean {
   let home: string | undefined;

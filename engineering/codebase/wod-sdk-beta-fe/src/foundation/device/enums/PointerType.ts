@@ -1,16 +1,11 @@
-// The pointer vocabulary, kept in its own file rather than inlined into the composable so a consumer can switch
-// on `PointerType.Coarse` without pulling Vue into a pure module — the same value/composable split
-// `foundation/shortcuts` uses for `Modifier` vs `UseHotkeys`.
-
-/** How precise the primary pointing device is, per the CSS `pointer` media feature. */
+/** Defines the precision of the primary pointer, spelled as the CSS `pointer` values. */
 export const PointerType = {
-  /** Low-precision primary pointer — a finger on a touchscreen, a TV remote. Size hit targets generously. */
+  /** Refers to a finger or a remote, which needs large targets. */
   Coarse: 'coarse',
-  /** High-precision primary pointer — a mouse, trackpad, or stylus. Hover affordances are meaningful here. */
+  /** Refers to a mouse, trackpad or stylus. */
   Fine: 'fine',
-  /** No pointing device at all — keyboard- or voice-driven. Also the SSR answer, where nothing is knowable yet. */
+  /** Refers to no pointer, and the SSR answer. */
   None: 'none',
 } as const;
 
-/** One of the {@link PointerType} values. */
 export type PointerType = (typeof PointerType)[keyof typeof PointerType];

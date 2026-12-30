@@ -1,27 +1,4 @@
-// A content swap that never jumps: the old content fades out, the box animates its height to the new content's
-// height, and the new content fades in. Between swaps the box follows its content's own height changes.
-//
-// AUTHORED AS `defineComponent` IN PLAIN TS, like `Presence`: the whole job is a render function around Vue's
-// `<Transition>` and imperative motion on two wrapper elements.
-//
-// NON-OBVIOUS DECISIONS:
-//
-//  - VUE'S `<Transition mode="out-in">` OWNS THE SWAP. It keeps the leaving child mounted until its leave hook
-//    calls `done`, waits for it before rendering the newest child, and cancels an entering child that a newer swap
-//    replaces. This component only supplies JS hooks (`css: false`); it never retains a vnode of its own.
-//
-//  - THE WRAPPERS ANIMATE, NEVER THE CONTENT. The fades run on the inner wrapper and the height on the outer box,
-//    so a child's own inline styles and root shape are untouched. The inner wrapper is `display: flow-root`, so a
-//    child's margins stay inside the measured height in every phase.
-//
-//  - COMMIT THE END, ANIMATE FROM THE START. Each phase writes its final value inline and runs a `fill: 'none'`
-//    WAAPI animation from the current value (`foundation/animation` `animate`), so a cancelled or finished phase
-//    always leaves the committed value behind. A swap that interrupts another reads the height and opacity on
-//    screen first, so it continues from where the previous motion stood.
-//
-//  - A TIMER FLOOR UNDER EVERY PHASE. A hidden document runs no animation frames, so a WAAPI `finish` may never
-//    arrive while a tab is in the background; out-in would then never render the new content. Each phase settles
-//    on its animation or on a timer past its duration, whichever lands first.
+// Fades out the old content, animates the box to the new height and fades the new content in.
 
 import {
   defineComponent,
@@ -37,7 +14,7 @@ import {
 
 import { animate, AnimationDefaults, type AnimationHandle } from '../../animation';
 import { useReducedMotion } from '../../device';
-import { FocusTargetAttribute, focusTarget } from '../../dom';
+import { DocumentVisibility, FocusTargetAttribute, focusTarget } from '../../dom';
 
 /** Present on the box while a swap runs — from the old content's fade-out to the new content's fade-in. */
 export const SwapTransitionAttribute = 'data-swapping';
@@ -56,9 +33,9 @@ export interface SwapTransitionProps {
   /** Whether swaps and height changes animate. Defaults to `true`; `false` swaps instantly. */
   readonly isEnabled?: boolean;
   /** The height phase in milliseconds. Defaults to `200`. */
-  readonly duration?: number;
+  readonly durationMs?: number;
   /** Each fade phase in milliseconds. Defaults to `120`. */
-  readonly fadeDuration?: number;
+  readonly fadeDurationMs?: number;
   /** The easing curve of every phase. Defaults to the house ease-out curve. */
   readonly easing?: string;
 }
@@ -78,14 +55,8 @@ function settle(handle: AnimationHandle, ms: number): Promise<void> {
 }
 
 /**
- * Swaps its content with a fade and a height animation: on a change of the single child's key or type, the old
- * content fades out, the box animates to the new content's height, and the new content fades in. While shown, the box
- * follows its content's own height changes the same way. The first render, `:is-enabled="false"` and
- * `prefers-reduced-motion` swap and resize instantly.
- *
- * Renders a `div` box (caller `class`, `style` and attributes fall through to it) around a `flow-root` content
- * wrapper. The leaving content is `inert`; focus inside it moves to the box as a programmatic focus target, so it
- * never falls back to the document body.
+ * Swaps its content with a fade and a height animation when the child's key or type changes.
+ * @remarks The first render, `:is-enabled="false"` and reduced motion swap at once; leaving content is `inert`.
  */
 export const SwapTransition = defineComponent({
   name: 'SwapTransition',
@@ -94,14 +65,14 @@ export const SwapTransition = defineComponent({
     /** Whether swaps and height changes animate. Defaults to `true`. */
     isEnabled: { type: Boolean, default: undefined },
     /** The height phase in milliseconds. Defaults to `200`. */
-    duration: { type: Number, default: undefined },
+    durationMs: { type: Number, default: undefined },
     /** Each fade phase in milliseconds. Defaults to `120`. */
-    fadeDuration: { type: Number, default: undefined },
+    fadeDurationMs: { type: Number, default: undefined },
     /** The easing curve of every phase. Defaults to the house ease-out curve. */
     easing: { type: String, default: undefined },
   },
 
-  slots: Object as SlotsType<{ default?: () => VNode[] }>,
+  slots: Object as SlotsType<{ default?: () => Array<VNode> }>,
 
   setup(props, { slots }) {
     const box = shallowRef<HTMLElement | null>(null);
@@ -117,10 +88,12 @@ export const SwapTransition = defineComponent({
     let lastHeight: number | null = null;
     let observer: ResizeObserver | null = null;
 
-    const heightDuration = (): number => props.duration ?? AnimationDefaults.duration;
-    const fadeDuration = (): number => props.fadeDuration ?? FadeDurationMs;
+    const heightDurationMs = (): number => props.durationMs ?? AnimationDefaults.durationMs;
+    const fadeDurationMs = (): number => props.fadeDurationMs ?? FadeDurationMs;
     const isAnimated = (): boolean =>
-      (props.isEnabled ?? true) && !prefersReducedMotion.value && document.visibilityState !== 'hidden';
+      (props.isEnabled ?? true) &&
+      !prefersReducedMotion.value &&
+      document.visibilityState !== DocumentVisibility.Hidden;
 
     /** Cancels the running phase; its continuation sees a newer `phase` and stops. */
     function stop(): void {
@@ -130,12 +103,12 @@ export const SwapTransition = defineComponent({
     }
 
     /** Runs one phase; resolves `true` when it ran to its end, `false` when a newer phase or unmount replaced it. */
-    async function play(element: HTMLElement, keyframes: Keyframe[], duration: number): Promise<boolean> {
+    async function play(element: HTMLElement, keyframes: Array<Keyframe>, durationMs: number): Promise<boolean> {
       stop();
       const token = phase;
-      const current = animate(element, keyframes, { duration, easing: props.easing });
+      const current = animate(element, keyframes, { durationMs, easing: props.easing });
       handle = current;
-      await settle(current, duration);
+      await settle(current, durationMs);
       if (token !== phase || isDisposed) return false;
       handle = null;
       return true;
@@ -146,7 +119,7 @@ export const SwapTransition = defineComponent({
       const from = boxElement.getBoundingClientRect().height;
       boxElement.style.height = `${to}px`;
       if (from === to) return true;
-      return play(boxElement, [{ height: `${from}px` }, { height: `${to}px` }], heightDuration());
+      return play(boxElement, [{ height: `${from}px` }, { height: `${to}px` }], heightDurationMs());
     }
 
     /** Holds the box at the height on screen, stopping whatever motion ran, for the swap that starts now. */
@@ -211,8 +184,7 @@ export const SwapTransition = defineComponent({
     function onLeave(_element: Element, done: () => void): void {
       const inner = content.value;
       if (!inner || !isSwapping) {
-        // Out-in renders the next child from `done`; called inside this patch, it would patch over a placeholder
-        // that is not mounted yet. A microtask later the patch is over and nothing has painted.
+        // `done` waits a microtask, since out-in would patch over a placeholder not yet mounted.
         queueMicrotask(done);
         return;
       }
@@ -224,7 +196,7 @@ export const SwapTransition = defineComponent({
         return;
       }
       // Always finish the leave: out-in renders nothing new until `done` runs.
-      void play(inner, [{ opacity: from }, { opacity: '0' }], fadeDuration()).then(() => {
+      void play(inner, [{ opacity: from }, { opacity: '0' }], fadeDurationMs()).then(() => {
         if (!isDisposed) done();
       });
     }
@@ -267,7 +239,7 @@ export const SwapTransition = defineComponent({
       void (async () => {
         if (!(await resizeTo(boxElement, inner.getBoundingClientRect().height))) return;
         inner.style.opacity = '';
-        if (!(await play(inner, [{ opacity: '0' }, { opacity: '1' }], fadeDuration()))) return;
+        if (!(await play(inner, [{ opacity: '0' }, { opacity: '1' }], fadeDurationMs()))) return;
         done();
       })();
     }
@@ -297,7 +269,7 @@ export const SwapTransition = defineComponent({
       isFollowing = true;
       boxElement.style.height = `${height}px`;
       boxElement.style.overflow = 'hidden';
-      void play(boxElement, [{ height: `${from}px` }, { height: `${height}px` }], heightDuration()).then(
+      void play(boxElement, [{ height: `${from}px` }, { height: `${height}px` }], heightDurationMs()).then(
         (isComplete) => {
           if (isComplete && !isSwapping) release();
         },

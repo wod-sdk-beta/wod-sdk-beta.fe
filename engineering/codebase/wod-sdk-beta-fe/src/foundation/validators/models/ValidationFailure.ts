@@ -1,7 +1,8 @@
 import type { AppError } from '../../results';
 import type { ValidationIssue } from '../ValidationOutcome';
 
-/** Expected reasons the operation could not produce its requested value. */
+/** Defines a failed validation with every issue found. */
 export interface ValidationFailure extends AppError {
+  /** Every issue, in traversal order. */
   readonly issues: ReadonlyArray<ValidationIssue>;
 }

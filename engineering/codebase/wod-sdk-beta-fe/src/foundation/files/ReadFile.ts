@@ -1,8 +1,4 @@
-// Promise wrappers over `FileReader`. The browser API is event-based and easy to get subtly wrong (an `abort`
-// that never settles, an error surfaced as `null`); these settle exactly once and reject with a real `Error`.
-// `readFileAsText` takes an encoding, which is the one thing `Blob.text()` cannot express.
-
-/** Runs one `FileReader` operation as a promise that always settles — resolve on load, reject on error or abort. */
+/** Runs one `FileReader` read as a promise that always settles, rejecting with an `Error`. */
 function readWith<T extends string | ArrayBuffer>(blob: Blob, start: (reader: FileReader) => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const reader = new FileReader();
@@ -19,17 +15,17 @@ function readWith<T extends string | ArrayBuffer>(blob: Blob, start: (reader: Fi
   });
 }
 
-/** Reads a blob/file as text. `encoding` defaults to the browser's UTF-8 (pass e.g. `windows-1251` for legacy data). */
+/** Reads a blob as text, UTF-8 unless `encoding` names another, which `Blob.text()` cannot. */
 export function readFileAsText(blob: Blob, encoding?: string): Promise<string> {
   return readWith<string>(blob, (reader) => reader.readAsText(blob, encoding));
 }
 
-/** Reads a blob/file as a `data:` URL — the form an `<img src>` or a JSON payload can carry inline. */
+/** Reads a blob as a `data:` URL. */
 export function readFileAsDataUrl(blob: Blob): Promise<string> {
   return readWith<string>(blob, (reader) => reader.readAsDataURL(blob));
 }
 
-/** Reads a blob/file as an `ArrayBuffer` — for binary inspection (magic bytes, hashing, parsing). */
+/** Reads a blob as an `ArrayBuffer`. */
 export function readFileAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   return readWith<ArrayBuffer>(blob, (reader) => reader.readAsArrayBuffer(blob));
 }

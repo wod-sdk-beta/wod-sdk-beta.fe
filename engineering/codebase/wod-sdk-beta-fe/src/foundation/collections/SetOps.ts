@@ -1,19 +1,4 @@
-// SetOps — the four set relations, expressed over ARRAYS rather than `Set`s.
-//
-// WHY ARRAYS IN AND ARRAYS OUT. A `Set` is the right internal index and the wrong public type here: `v-for`
-// renders lists, `key` bindings need a stable order, and a `Set` has no index. Every caller that reached for
-// `new Set([...a].filter(...))` had to spread it straight back to an array anyway, losing order on the way.
-// These take arrays, index with a `Set` internally, and hand back arrays.
-//
-// ORDER IS DEFINED, NOT INCIDENTAL. Results follow the FIRST argument's order, then (for `union` and
-// `symmetricDifference`) the second's. Set theory says these are unordered; a rendered list disagrees, and
-// an undefined order would reshuffle rows on every recompute.
-//
-// SET SEMANTICS MEAN DE-DUPLICATION. All four collapse duplicates within the inputs — `union([a, a], [])`
-// is `[a]`. Use `foundation/collections`' `Arrays` helpers when you want a bag, not a set.
-//
-// The optional `keyFn` is what makes these usable on entities: two fetches return equal-but-not-identical
-// row objects, so `difference(next, previous, (row) => row.id)` is the real-world call, not the identity one.
+// Set relations over arrays: de-duplicated, in the first list's order, with an optional key.
 
 /** Indexes a list by its comparison key — the shared internal step of every relation below. */
 function toKeySet<T, TKey>(items: ReadonlyArray<T>, keyFn?: (item: T) => TKey): Set<TKey | T> {
@@ -23,20 +8,19 @@ function toKeySet<T, TKey>(items: ReadonlyArray<T>, keyFn?: (item: T) => TKey): 
 }
 
 /**
- * Everything in either list, de-duplicated by key.
- *
- * Order is all of `first` followed by the members of `second` not already present. When two items share a
- * key, the one from `first` is the one kept — the left list wins, which is what an "apply these updates on
- * top of what I have" call expects.
- *
- * @param first The list whose items and order take precedence.
- * @param second The list contributing anything new.
- * @param keyFn Optional key extractor; defaults to the item itself (SameValueZero).
- * @returns A new array; neither input is mutated.
+ * Lists everything in either list by key; on a shared key `first`'s item wins.
+ * @param first - The list whose items and order come first.
+ * @param second - The list adding what is new.
+ * @param keyFn - Extracts the key; the item itself by default.
+ * @returns A new array.
  */
-export function union<T, TKey = T>(first: ReadonlyArray<T>, second: ReadonlyArray<T>, keyFn?: (item: T) => TKey): T[] {
+export function union<T, TKey = T>(
+  first: ReadonlyArray<T>,
+  second: ReadonlyArray<T>,
+  keyFn?: (item: T) => TKey,
+): Array<T> {
   const seen = new Set<TKey | T>();
-  const result: T[] = [];
+  const result: Array<T> = [];
   for (const item of first) {
     const key = keyFn ? keyFn(item) : item;
     if (seen.has(key)) continue;
@@ -53,22 +37,20 @@ export function union<T, TKey = T>(first: ReadonlyArray<T>, second: ReadonlyArra
 }
 
 /**
- * Only the items whose key appears in BOTH lists, de-duplicated, in `first`'s order and holding `first`'s
- * item instances.
- *
- * @param first The list supplying the result's items and order.
- * @param second The list acting as the membership test.
- * @param keyFn Optional key extractor; defaults to the item itself (SameValueZero).
- * @returns A new array; neither input is mutated.
+ * Lists the items of `first` whose key is also in `second`.
+ * @param first - The list giving items and order.
+ * @param second - The membership test.
+ * @param keyFn - Extracts the key; the item itself by default.
+ * @returns A new array.
  */
 export function intersection<T, TKey = T>(
   first: ReadonlyArray<T>,
   second: ReadonlyArray<T>,
   keyFn?: (item: T) => TKey,
-): T[] {
+): Array<T> {
   const other = toKeySet(second, keyFn);
   const seen = new Set<TKey | T>();
-  const result: T[] = [];
+  const result: Array<T> = [];
   for (const item of first) {
     const key = keyFn ? keyFn(item) : item;
     if (!other.has(key) || seen.has(key)) continue;
@@ -79,24 +61,20 @@ export function intersection<T, TKey = T>(
 }
 
 /**
- * The items of `first` whose key does NOT appear in `second`, de-duplicated, in `first`'s order.
- *
- * Asymmetric by definition: `difference(a, b)` answers "what did I gain", `difference(b, a)` answers "what
- * did I lose".
- *
- * @param first The list to subtract from.
- * @param second The list to subtract.
- * @param keyFn Optional key extractor; defaults to the item itself (SameValueZero).
- * @returns A new array; neither input is mutated.
+ * Lists the items of `first` whose key is not in `second`.
+ * @param first - The list to subtract from.
+ * @param second - The list to subtract.
+ * @param keyFn - Extracts the key; the item itself by default.
+ * @returns A new array.
  */
 export function difference<T, TKey = T>(
   first: ReadonlyArray<T>,
   second: ReadonlyArray<T>,
   keyFn?: (item: T) => TKey,
-): T[] {
+): Array<T> {
   const other = toKeySet(second, keyFn);
   const seen = new Set<TKey | T>();
-  const result: T[] = [];
+  const result: Array<T> = [];
   for (const item of first) {
     const key = keyFn ? keyFn(item) : item;
     if (other.has(key) || seen.has(key)) continue;
@@ -107,18 +85,16 @@ export function difference<T, TKey = T>(
 }
 
 /**
- * Everything present in exactly one of the two lists — the "what changed" relation, `first`-only entries
- * followed by `second`-only entries.
- *
- * @param first The left list.
- * @param second The right list.
- * @param keyFn Optional key extractor; defaults to the item itself (SameValueZero).
- * @returns A new array; neither input is mutated.
+ * Lists what is in exactly one list: `first`'s own entries, then `second`'s.
+ * @param first - The left list.
+ * @param second - The right list.
+ * @param keyFn - Extracts the key; the item itself by default.
+ * @returns A new array.
  */
 export function symmetricDifference<T, TKey = T>(
   first: ReadonlyArray<T>,
   second: ReadonlyArray<T>,
   keyFn?: (item: T) => TKey,
-): T[] {
+): Array<T> {
   return [...difference(first, second, keyFn), ...difference(second, first, keyFn)];
 }

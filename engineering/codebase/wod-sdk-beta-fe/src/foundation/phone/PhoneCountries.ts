@@ -1,4 +1,4 @@
-/** Represents one selectable dialling country. */
+/** Defines a dialling country. */
 export interface PhoneCountry {
   /** The ISO 3166-1 alpha-2 code. */
   readonly iso: string;
@@ -10,11 +10,9 @@ export interface PhoneCountry {
   readonly flag: string;
 }
 
-/*
- * E.164 calling codes are prefix-free, so the longest dial code a value starts with names its country. A shared code
- * (`+1` for the US and Canada, `+7` for Russia and Kazakhstan) reads as the earlier country in this list.
- */
-/** Lists the known dialling countries in display order. */
+// E.164 codes are prefix-free; a shared one (`+1`, `+7`) reads as the earlier country below.
+
+/** The known dialling countries in display order. */
 export const PhoneCountries: ReadonlyArray<PhoneCountry> = Object.freeze([
   { iso: 'US', name: 'United States', dial: '+1', flag: '🇺🇸' },
   { iso: 'CA', name: 'Canada', dial: '+1', flag: '🇨🇦' },

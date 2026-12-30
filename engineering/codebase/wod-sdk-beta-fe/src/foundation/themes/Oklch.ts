@@ -1,49 +1,33 @@
-/* ---------------------------------------------------------------------------
- * OKLCH color engine — hand-rolled, zero-dependency.
- *
- * Everything the theme generator/validator needs to reason about color:
- *   - OKLCH <-> linear sRGB <-> sRGB (gamma) <-> hex
- *   - WCAG 2.1 relative luminance + contrast ratio
- *   - small gamut helpers (in-gamut check, chroma clamp)
- *
- * Color space note: OKLCH is the cylindrical form of OKLab (Björn Ottosson,
- * 2020). L ∈ [0,1] (perceptual lightness), C ≥ 0 (chroma), H ∈ [0,360) (hue°).
- * We output CSS `oklch(L C H)` strings directly for tokens, and use the sRGB
- * conversion only for contrast math (WCAG is defined on sRGB luminance).
- * ------------------------------------------------------------------------- */
+/* The dependency-free OKLCH engine: conversions, gamut clamp and WCAG contrast. */
+
+import { clampFraction } from '../numbers/NumberExtensions';
 
 /** Cylindrical OKLab color: L ∈ [0,1], C ≥ 0, H ∈ [0,360). */
 export interface Oklch {
-  l: number;
-  c: number;
-  h: number;
+  readonly l: number;
+  readonly c: number;
+  readonly h: number;
 }
 
 /** Linear-light sRGB (not gamma-encoded), each channel ∈ [0,1] (may exceed for out-of-gamut). */
 interface LinearRgb {
-  r: number;
-  g: number;
-  b: number;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
 }
 
 /** Gamma-encoded sRGB, each channel ∈ [0,1]. */
 interface Srgb {
-  r: number;
-  g: number;
-  b: number;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
 }
-
-const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** Wrap a hue into [0,360). */
 export function normalizeHue(h: number): number {
   const m = h % 360;
   return m < 0 ? m + 360 : m;
 }
-
-// ---------------------------------------------------------------------------
-// OKLab <-> linear sRGB  (matrices from Ottosson's reference implementation)
-// ---------------------------------------------------------------------------
 
 function oklchToLinearRgb({ l, c, h }: Oklch): LinearRgb {
   const hr = (normalizeHue(h) * Math.PI) / 180;
@@ -65,12 +49,8 @@ function oklchToLinearRgb({ l, c, h }: Oklch): LinearRgb {
   };
 }
 
-// ---------------------------------------------------------------------------
-// linear sRGB <-> gamma sRGB  (IEC 61966-2-1)
-// ---------------------------------------------------------------------------
-
 function linearToSrgbChannel(x: number): number {
-  const v = clamp01(x);
+  const v = clampFraction(x);
   return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
 }
 
@@ -86,10 +66,6 @@ function linearRgbToSrgb(rgb: LinearRgb): Srgb {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Gamut
-// ---------------------------------------------------------------------------
-
 /** True when the OKLCH color maps inside the sRGB gamut (no channel clipping). */
 export function isInSrgbGamut(color: Oklch): boolean {
   const { r, g, b } = oklchToLinearRgb(color);
@@ -97,10 +73,7 @@ export function isInSrgbGamut(color: Oklch): boolean {
   return r >= -eps && r <= 1 + eps && g >= -eps && g <= 1 + eps && b >= -eps && b <= 1 + eps;
 }
 
-/**
- * Reduce chroma (keeping L and H) until the color fits the sRGB gamut.
- * Binary search on chroma — cheap, deterministic, good enough for tokens.
- */
+/** Lowers chroma by binary search until the colour fits sRGB. */
 export function clampChromaToGamut(color: Oklch): Oklch {
   if (isInSrgbGamut(color)) return color;
   let lo = 0;
@@ -113,12 +86,8 @@ export function clampChromaToGamut(color: Oklch): Oklch {
   return { l: color.l, c: lo, h: color.h };
 }
 
-// ---------------------------------------------------------------------------
-// Hex
-// ---------------------------------------------------------------------------
-
 function to2Hex(v: number): string {
-  return Math.round(clamp01(v) * 255)
+  return Math.round(clampFraction(v) * 255)
     .toString(16)
     .padStart(2, '0');
 }
@@ -130,13 +99,10 @@ export function oklchToHex(color: Oklch): string {
   return `#${to2Hex(r)}${to2Hex(g)}${to2Hex(b)}`;
 }
 
-/**
- * Format OKLCH as a CSS `oklch(L% C H)` string.
- * Rounded for compact, stable output (L→0.1%, C→4dp, H→0.1°).
- */
+/** Formats a CSS `oklch(L% C H)` string, rounded for stable output. */
 export function oklchToCss(color: Oklch): string {
   const safe = clampChromaToGamut(color);
-  const l = (clamp01(safe.l) * 100).toFixed(1);
+  const l = (clampFraction(safe.l) * 100).toFixed(1);
   const c = Math.max(0, safe.c).toFixed(4);
   const h = normalizeHue(safe.h).toFixed(1);
   return `oklch(${l}% ${c} ${h})`;
@@ -155,10 +121,6 @@ function parseHex(hex: string): Srgb | null {
     b: parseInt(h.slice(4, 6), 16) / 255,
   };
 }
-
-// ---------------------------------------------------------------------------
-// WCAG 2.1 luminance + contrast
-// ---------------------------------------------------------------------------
 
 function relativeLuminanceFromSrgb({ r, g, b }: Srgb): number {
   const R = srgbToLinearChannel(r);
@@ -207,7 +169,7 @@ export function contrastRatioCompositeCss(
   const top = toRgb(overlay);
   const bottom = toRgb(backdrop);
   if (fg === null || top === null || bottom === null) return 1;
-  const alpha = clamp01(opacity);
+  const alpha = clampFraction(opacity);
   const composite = {
     r: top.r * alpha + bottom.r * (1 - alpha),
     g: top.g * alpha + bottom.g * (1 - alpha),
@@ -215,10 +177,6 @@ export function contrastRatioCompositeCss(
   };
   return contrastFromLuminances(relativeLuminanceFromSrgb(fg), relativeLuminanceFromSrgb(composite));
 }
-
-// ---------------------------------------------------------------------------
-// Parsing back from emitted token strings (for the validator)
-// ---------------------------------------------------------------------------
 
 const OklchRegex = /^oklch\(\s*([+-]?(?:\d*\.)?\d+)%?\s+([+-]?(?:\d*\.)?\d+)\s+([+-]?(?:\d*\.)?\d+)\s*\)$/i;
 

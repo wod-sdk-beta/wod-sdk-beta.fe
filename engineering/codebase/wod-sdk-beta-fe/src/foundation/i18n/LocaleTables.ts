@@ -1,7 +1,6 @@
-/** Units a relative-time pattern is written for (`Intl.RelativeTimeFormatUnit` without its plural spellings). */
-export type RelativeUnit = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
+import type { RelativeUnit } from './enums/RelativeUnit';
 
-/** One unit's wording: `{n}` stands for the number; the three words serve `numeric: 'auto'` at -1, 0 and 1. */
+/** Defines one unit's wording: `{n}` is the number; the three words serve `numeric: 'auto'` at -1, 0 and 1. */
 export interface RelativePattern {
   readonly past: string;
   readonly future: string;
@@ -10,16 +9,18 @@ export interface RelativePattern {
   readonly next?: string;
 }
 
-/** The SDK's own wording for a language whose runtime `Intl` data can be missing (Chrome's ICU has no Uzbek). */
+/** Defines the SDK's wording for a language whose `Intl` data can be missing, as Uzbek is in Chrome. */
 export interface LocaleTable {
   readonly relative: Readonly<Record<RelativeUnit, RelativePattern>>;
-  /** Twelve months, January first; `narrow` is the long name's first letter. */
-  readonly months: { readonly long: readonly string[]; readonly short: readonly string[] };
-  /** Seven weekdays, Monday first (ISO 8601); `narrow` is the long name's first letter. */
-  readonly weekdays: { readonly long: readonly string[]; readonly short: readonly string[] };
+  /** Twelve months, January first; the narrow form is the long name's first letter. */
+  readonly months: { readonly long: ReadonlyArray<string>; readonly short: ReadonlyArray<string> };
+  /** Seven weekdays, Monday first; the narrow form is the long name's first letter. */
+  readonly weekdays: { readonly long: ReadonlyArray<string>; readonly short: ReadonlyArray<string> };
+  /** The word before the last item of a list; none where the script lists by commas alone. */
+  readonly conjunction?: string;
 }
 
-/* The apostrophe is U+2018, as in the SDK's other Uzbek text (`O‘zbekcha`). */
+/** Uzbek in Latin; the apostrophe is U+2018, as in the other Uzbek text of the SDK. */
 const UzbekLatin: LocaleTable = {
   relative: {
     second: { past: '{n} soniya oldin', future: '{n} soniyadan keyin', current: 'hozir' },
@@ -76,8 +77,10 @@ const UzbekLatin: LocaleTable = {
     long: ['dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba', 'yakshanba'],
     short: ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'],
   },
+  conjunction: 'va',
 };
 
+/** Uzbek in Cyrillic. */
 const UzbekCyrillic: LocaleTable = {
   relative: {
     second: { past: '{n} сония олдин', future: '{n} сониядан кейин', current: 'ҳозир' },
@@ -123,14 +126,11 @@ const UzbekCyrillic: LocaleTable = {
   },
 };
 
-/**
- * The SDK table for a locale tag, or `undefined` when the SDK carries none. Uzbek is the only language so far:
- * `uz` and `uz-Latn` read Latin, `uz-Cyrl` Cyrillic, and Arabic-script Uzbek (`uz-Arab`, `uz-AF`) has no table.
- */
+/** Returns the SDK table of a locale, `uz-Cyrl` in Cyrillic and `uz-Arab` none; `undefined` without one. */
 export function localeTableFor(locale: string): LocaleTable | undefined {
   const [language, ...subtags] = locale.toLowerCase().split('-');
   if (language !== 'uz') return undefined;
-  // Subtags past a singleton (`-u-nu-latn`, `-x-private`) are extensions, never a script or region.
+  // Subtags past a singleton (`-u-`, `-x-`) are extensions, never a script or region.
   const singleton = subtags.findIndex((subtag) => subtag.length === 1);
   const own = singleton === -1 ? subtags : subtags.slice(0, singleton);
   const script = /^[a-z]{4}$/.test(own[0] ?? '') ? own[0] : undefined;

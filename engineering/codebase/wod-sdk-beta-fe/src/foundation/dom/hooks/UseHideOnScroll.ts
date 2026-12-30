@@ -10,51 +10,34 @@ const DefaultTolerance = 8;
 /** The default `settleMs`. */
 const DefaultSettleMs = 250;
 
+/** An element that may not be there yet. */
 type Target = HTMLElement | null | undefined;
 
-/** Tunes when {@link useHideOnScroll} hides the bar and brings it back. */
+/** Defines when {@link useHideOnScroll} hides the bar and brings it back. */
 export interface HideOnScrollOptions {
-  /** Whether the bar may hide. Default `true`; while `false` the bar shows and scrolling is ignored. */
+  /** Lets the bar hide; on by default. */
   readonly isEnabled?: MaybeRefOrGetter<boolean>;
-  /**
-   * The offset from the top (px) within which the bar always shows, and the slack beyond the bar's height a page must
-   * have before the bar may hide at all. Default `64`.
-   */
+  /** The offset (px) within which the bar shows, and the slack a page needs to hide it; 64 by default. */
   readonly threshold?: number;
-  /** The travel (px) in one direction that hides or reveals the bar; smaller jitters are ignored. Default `8`. */
+  /** The travel (px) one way that hides or reveals the bar, 8 by default. */
   readonly tolerance?: number;
-  /** How long (ms) scroll events are ignored after the bar hides or shows, while the layout settles. Default `250`. */
+  /** How long (ms) scrolling is ignored after a change, while the layout settles; 250 by default. */
   readonly settleMs?: number;
 }
 
-/** What {@link useHideOnScroll} returns. */
+/** Defines what {@link useHideOnScroll} returns. */
 export interface HideOnScrollHandle {
-  /** Whether the bar is hidden now. Bind the class that hides it to this. */
+  /** Whether the bar is hidden. */
   readonly isHidden: Readonly<ShallowRef<boolean>>;
-  /** Shows the bar and forgets the travel so far — on navigation, say. */
+  /** Shows the bar and forgets the travel so far, as on navigation. */
   readonly reveal: () => void;
 }
 
 /**
- * Hides a top bar while the reader scrolls a region down and brings it back on the way up — the phone pattern that
- * hands a tall page the bar's space. The hook only decides; the caller hides the bar, typically with a negative top
- * margin that collapses its row so the region grows into the space.
+ * Hides a top bar while a region scrolls down and shows it on the way up or on focus; see Hooks.spec.md.
  *
- * Direction is read by accumulated travel: the movement in the current direction is summed, and the sum restarts when
- * the direction flips. `tolerance` px down while more than `threshold` from the top hides the bar; `tolerance` px up,
- * or a return to within `threshold` of the top, reveals it.
- *
- * The bar hides only on a page taller than its view by more than the bar's height plus `threshold`, measured as if the
- * bar shows: hiding grows the region by the bar's height, so a barely-tall page would otherwise hide, clamp and
- * flicker. After every change, scroll events are ignored for `settleMs` and the offset is then read afresh — the
- * region resizes while the bar animates and the browser may clamp its offset, which is layout, not the reader.
- *
- * Focus moving into the hidden bar reveals it, for a keyboard user tabbing into it.
- *
- * @param region - The scrolling element. The listener re-binds when it changes.
- * @param bar - The bar. Its `offsetHeight` is measured while it shows and kept; 56px until then.
- * @param options - The gate, the threshold, the tolerance and the settle window.
- * @returns Whether the bar is hidden, and `reveal`.
+ * @param region The scrolling element.
+ * @param bar The bar; its height is measured while it shows, 56px until then.
  */
 export function useHideOnScroll(
   region: MaybeRefOrGetter<Target>,
@@ -87,6 +70,7 @@ export function useHideOnScroll(
     travel = 0;
   }
 
+  /** Hides or shows the bar, then ignores scrolling while the layout settles. */
   function setHidden(next: boolean): void {
     if (isHidden.value === next) return;
     isHidden.value = next;
@@ -98,11 +82,13 @@ export function useHideOnScroll(
     }, settleMs);
   }
 
+  /** Shows the bar. */
   function reveal(): void {
     travel = 0;
     setHidden(false);
   }
 
+  /** Sums the travel of one direction and hides or shows the bar. */
   function onScroll(): void {
     const element = toValue(region);
     if (!element || !isEnabled() || settleTimer !== undefined) return;

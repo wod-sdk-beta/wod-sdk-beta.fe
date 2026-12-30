@@ -1,22 +1,7 @@
-// The registry — the headless core of the commands vector: a mutable, insertion-ordered `id → Command` store that
-// a palette, menu, or keybinding layer reads from. Framework-free on purpose (no Vue import) so one can be
-// created at module scope, inside a provider, or in a plain node test.
-//
-// Non-obvious decisions:
-// - Re-registering an existing `id` REPLACES the entry (last wins) and keeps its ORIGINAL position in `list()`.
-//   A `Map.set` on an existing key doesn't move it, which is what we want: a re-registration refreshing a command
-//   must not make the palette's rows jump around.
-// - A `register` disposer removes only the entry it registered. A stale disposer firing after a replace is a
-//   no-op — exactly what an effect cleanup racing a re-registration needs (cleanup runs after the next register).
-// - Expected missing/blocked/handler failures resolve to CommandRunResult. Programmer exceptions from
-//   predicates or handlers are reported to onError, then reject instead of masquerading as recoverable failures.
-// - Mutations bump a monotonic `version()` on top of notifying listeners. A subscribing composable needs a
-//   snapshot whose identity is stable between mutations; `list()` / `available()` build fresh arrays every call
-//   and would look changed on every read. The version number is the stable cursor those composables read instead.
-// - `registerAll` applies every entry then notifies ONCE, so registering a screen's ten commands wakes
-//   subscribers a single time.
+// An insertion-ordered, framework-free command store with a version that changes on every mutation.
 
 import { ResultExtensions } from '../results';
+import { createListenerSet } from '../state/ListenerSet';
 import { CommandRunFailureCode } from './CommandRunFailureCode';
 import type { CommandRunResult } from './models/CommandRunResult';
 
@@ -49,10 +34,10 @@ export interface CommandRegistry {
   readonly get: (id: string) => Command | undefined;
 
   /** Every registered command in insertion order (a replaced entry keeps its original slot). Fresh array per call. */
-  readonly list: () => readonly Command[];
+  readonly list: () => ReadonlyArray<Command>;
 
   /** The subset of `list()` that `isCommandAvailable` accepts — what a palette should show. Fresh array per call. */
-  readonly available: () => readonly Command[];
+  readonly available: () => ReadonlyArray<Command>;
 
   /** Executes a command by id. Expected failures return Result; programmer errors reject after reporting. */
   readonly run: (id: string, context?: CommandContext) => Promise<CommandRunResult>;
@@ -64,20 +49,17 @@ export interface CommandRegistry {
   readonly version: () => number;
 }
 
-/**
- * Creates a {@link CommandRegistry}. One per app is the norm (a `CommandsProvider` owns it); create extra ones for
- * isolation in tests or for a scoped palette that must not see the global set.
- */
+/** Creates a {@link CommandRegistry}, normally one per app. */
 export function createCommandRegistry(options?: CommandRegistryOptions): CommandRegistry {
   const entries = new Map<string, Command>();
   const registrations = new Map<string, symbol>();
-  const listeners = new Set<CommandRegistryListener>();
+  const listeners = createListenerSet();
   let revision = 0;
 
-  /** Bumps the version then fans out to listeners over a copy, so a listener may unsubscribe while being notified. */
+  /** Bumps the version, then tells every listener. */
   function notify(): void {
     revision += 1;
-    for (const listener of [...listeners]) listener();
+    listeners.emit();
   }
 
   /** Removes `command` only if it is still the entry under its id; reports whether it removed anything. */
@@ -152,10 +134,7 @@ export function createCommandRegistry(options?: CommandRegistryOptions): Command
     },
 
     subscribe(listener: CommandRegistryListener): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
 
     version(): number {

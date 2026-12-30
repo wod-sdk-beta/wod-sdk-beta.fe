@@ -1,69 +1,63 @@
 import { LosslessJson } from '../json';
 import { ResultExtensions, type Result } from '../results';
 
-// Typed-env field specs. A `ConfigField<T>` describes how one configuration key is parsed from its raw
-// string form, whether it is required, and its fallback — the atoms `defineConfig` reads a source through.
-// Each builder (`str`, `num`, `bool`, `oneOf`, `url`, `port`, `json`, `list`) returns a field whose `parse`
-// handles only a *present* raw string and throws a human-readable message on an invalid value; the engine
-// owns the missing / default / required decision centrally, so a field never re-implements that policy.
-
-/** Tunes one field's presence policy and fallback. A `default` (or `required: false`) makes the field optional. */
+/** Defines whether a key may be absent and what stands in for it. */
 export interface ConfigFieldOptions<T> {
-  /** Marks the field required. Defaults to `true` unless a `default` is supplied. */
+  /** Makes an absent key an error; on by default without a `default`. */
   readonly required?: boolean;
 
-  /** The value used when the key is absent or empty. Supplying it makes the field optional. */
+  /** The value of an absent or empty key. */
   readonly default?: T;
 
-  /** Creates an independent fallback for each resolution; use for mutable values. */
+  /** Creates the fallback on each resolution, for a mutable value. */
   readonly defaultFactory?: () => T;
 
-  /** Redacts the raw value from `ConfigError` messages — set for tokens, keys, and passwords. */
-  readonly secret?: boolean;
+  /** Keeps the raw value out of `ConfigError` messages, for tokens, keys and passwords. */
+  readonly isSecret?: boolean;
 }
 
 /**
- * Describes a single configuration key: its scalar type, presence policy, and how to parse a present raw
- * string into `T`. `Optional` is a phantom flag the schema inference reads to widen the output to `T | undefined`
- * for a field that is `required: false` with no `default`.
+ * Defines one configuration key: its type, its presence rule and how a present string is parsed.
+ *
+ * @remarks `Optional` widens the output to `T | undefined`: not required and no `default`.
  */
 export interface ConfigField<T, Optional extends boolean = false> {
-  /** The human-facing type name used in error messages (`string`, `number`, `one of [...]`, …). */
+  /** The type name shown in error messages, such as `number`. */
   readonly typeName: string;
 
-  /** Whether a missing key is an error. `false` when a `default` is present or `required: false`. */
+  /** Whether a missing key is an error. */
   readonly required: boolean;
 
-  /** Whether an explicit `default` was supplied. */
+  /** Whether a fallback was given. */
   readonly hasDefault: boolean;
 
-  /** The configured fallback, meaningful only when `hasDefault` is `true`. */
+  /** The fallback value, read when `hasDefault` is `true`. */
   readonly defaultValue?: T;
 
-  /** Builds an independent fallback when configured. */
+  /** Creates the fallback. */
   readonly createDefault?: () => T;
 
   /** Whether the raw value is redacted from error output. */
-  readonly secret: boolean;
+  readonly isSecret: boolean;
 
-  /** Phantom marker: `true` widens the inferred output type to `T | undefined`. Never read at runtime. */
+  /** A type marker of optionality, never set or read. */
   readonly __optional?: Optional;
 
-  /** Parses a present, non-empty raw string into `T`; throws a `string` message describing the failure. */
+  /** Parses a present, non-empty string; throws a `string` that describes the failure. */
   parse(raw: string): T;
 }
 
-/** Computes a field's phantom optionality from its options — optional iff no `default` and `required: false`. */
+/** Optional when the options give no fallback and set `required: false`. */
 type Optionality<O> = O extends { default: unknown } | { defaultFactory: unknown }
   ? false
   : O extends { required: false }
     ? true
     : false;
 
-/** The upper bound for a field of unknown scalar type — every concrete `ConfigField<T, …>` is assignable to it. */
+/** Defines a field of any type, which every `ConfigField` is assignable to. */
 export type AnyConfigField = ConfigField<unknown, boolean>;
 
-/** Shared field constructor — folds the options into the runtime presence policy around a scalar `parse`. */
+/** Creates a field from its parser and its options. */
 function createField<T>(
   typeName: string,
   parse: (raw: string) => T,
@@ -89,27 +83,27 @@ function createField<T>(
     hasDefault,
     defaultValue: hasValue ? options.default : undefined,
     createDefault: hasFactory ? options.defaultFactory : undefined,
-    // A field is required unless it carries a default or is explicitly opted out.
+    // A field is required unless it has a default or opts out.
     required: hasDefault ? false : (options?.required ?? true),
-    secret: options?.secret ?? false,
+    isSecret: options?.isSecret ?? false,
   });
 }
 
-/** A string field — preserves the raw value; empty strings are handled as missing by resolution. */
+/** Creates a string field; the value is kept as it is. */
 export function str<const O extends ConfigFieldOptions<string> = ConfigFieldOptions<string>>(
   options?: O,
 ): ConfigField<string, Optionality<O>> {
   return createField('string', (raw) => raw, options) as ConfigField<string, Optionality<O>>;
 }
 
-/** A finite-number field — rejects any raw string that does not parse to a finite JS number. */
+/** Creates a finite number field. */
 export function num<const O extends ConfigFieldOptions<number> = ConfigFieldOptions<number>>(
   options?: O,
 ): ConfigField<number, Optionality<O>> {
   return createField(
     'number',
     (raw) => {
-      const value = Number(raw);
+      const value = raw.trim() === '' ? Number.NaN : Number(raw);
       if (!Number.isFinite(value)) throw `expected a number, got "${raw}"`;
       return value;
     },
@@ -117,11 +111,13 @@ export function num<const O extends ConfigFieldOptions<number> = ConfigFieldOpti
   ) as ConfigField<number, Optionality<O>>;
 }
 
-/** The raw spellings each boolean side accepts, case-insensitively. */
+/** The spellings read as `true`, in any case. */
 const TrueTokens = new Set(['true', '1', 'yes', 'on']);
+
+/** The spellings read as `false`, in any case. */
 const FalseTokens = new Set(['false', '0', 'no', 'off']);
 
-/** A boolean field — accepts `true/1/yes/on` and `false/0/no/off` (case-insensitive); rejects anything else. */
+/** Creates a boolean field: `true/1/yes/on` or `false/0/no/off`. */
 export function bool<const O extends ConfigFieldOptions<boolean> = ConfigFieldOptions<boolean>>(
   options?: O,
 ): ConfigField<boolean, Optionality<O>> {
@@ -137,22 +133,22 @@ export function bool<const O extends ConfigFieldOptions<boolean> = ConfigFieldOp
   ) as ConfigField<boolean, Optionality<O>>;
 }
 
-/** An enum field — the value must be one of `values`; the output type narrows to that literal union. */
+/** Creates a field that takes one of `values`, typed as their union. */
 export function oneOf<
-  const V extends readonly string[],
+  const V extends ReadonlyArray<string>,
   const O extends ConfigFieldOptions<V[number]> = ConfigFieldOptions<V[number]>,
 >(values: V, options?: O): ConfigField<V[number], Optionality<O>> {
   return createField(
     `one of [${values.join(', ')}]`,
     (raw) => {
-      if ((values as readonly string[]).includes(raw)) return raw as V[number];
+      if ((values as ReadonlyArray<string>).includes(raw)) return raw as V[number];
       throw `expected one of [${values.join(', ')}], got "${raw}"`;
     },
     options,
   ) as ConfigField<V[number], Optionality<O>>;
 }
 
-/** A URL field — validated with the `URL` constructor; the parsed string is returned unchanged. */
+/** Creates a URL field; the string is kept as it is once `URL` accepts it. */
 export function url<const O extends ConfigFieldOptions<string> = ConfigFieldOptions<string>>(
   options?: O,
 ): ConfigField<string, Optionality<O>> {
@@ -160,7 +156,7 @@ export function url<const O extends ConfigFieldOptions<string> = ConfigFieldOpti
     'url',
     (raw) => {
       try {
-        // Construct-and-discard: `URL` throws on a malformed value; we keep the caller's original string.
+        // `URL` throws on a malformed value; the caller's own string is returned.
         void new URL(raw);
         return raw;
       } catch {
@@ -171,7 +167,7 @@ export function url<const O extends ConfigFieldOptions<string> = ConfigFieldOpti
   ) as ConfigField<string, Optionality<O>>;
 }
 
-/** A TCP-port field — a finite integer in `1..65535`. */
+/** Creates a TCP port field: an integer from 1 to 65535. */
 export function port<const O extends ConfigFieldOptions<number> = ConfigFieldOptions<number>>(
   options?: O,
 ): ConfigField<number, Optionality<O>> {
@@ -186,14 +182,14 @@ export function port<const O extends ConfigFieldOptions<number> = ConfigFieldOpt
   ) as ConfigField<number, Optionality<O>>;
 }
 
-/** Validates a parsed JSON value; expected failures carry the decoder's own failure data. */
+/** Defines the decoder of a parsed JSON value; its failure carries the decoder's own data. */
 export type ConfigJsonDecoder<T> = (value: unknown) => Result<T, unknown>;
 
-/** Reads JSON without claiming a decoded application shape. Numeric tokens remain ExactNumber values. */
+/** Creates a JSON field of unknown shape; numbers stay `ExactNumber` values. */
 export function json<const O extends ConfigFieldOptions<unknown> = ConfigFieldOptions<unknown>>(
   options?: O,
 ): ConfigField<unknown, Optionality<O>>;
-/** Decodes a lossless JSON value into a validated application shape; decoder failures reject the field. */
+/** Creates a JSON field decoded into its shape; a decoder failure rejects it. */
 export function json<T, const O extends ConfigFieldOptions<T> = ConfigFieldOptions<T>>(
   decode: ConfigJsonDecoder<T>,
   options?: O,
@@ -217,18 +213,18 @@ export function json(
   );
 }
 
-/** Tunes how a `list` field splits its raw value. */
-export interface ListFieldOptions extends ConfigFieldOptions<readonly string[]> {
-  /** The item separator. Defaults to a comma. */
+/** Defines how a `list` field splits its value. */
+export interface ListFieldOptions extends ConfigFieldOptions<ReadonlyArray<string>> {
+  /** The item separator, a comma by default. */
   readonly separator?: string;
 }
 
-/** A string-list field — splits on `separator` (default `,`), trims each item, and drops empty items. */
+/** Creates a string list field: split, trimmed, empty items dropped. */
 export function list<const O extends ListFieldOptions = ListFieldOptions>(
   options?: O,
 ): ConfigField<ReadonlyArray<string>, Optionality<O>> {
   const separator = options?.separator ?? ',';
-  return createField<readonly string[]>(
+  return createField<ReadonlyArray<string>>(
     'list',
     (raw) =>
       raw
@@ -236,5 +232,5 @@ export function list<const O extends ListFieldOptions = ListFieldOptions>(
         .map((item) => item.trim())
         .filter((item) => item.length > 0),
     options,
-  ) as ConfigField<readonly string[], Optionality<O>>;
+  ) as ConfigField<ReadonlyArray<string>, Optionality<O>>;
 }

@@ -1,6 +1,4 @@
-/* Provides the shared box-side vocabulary (DrawerSide / chevronSide / switchField side / twoColumn asideSide). */
-
-/** Defines a side of a box. */
+/** Defines a physical side of a box; `InlineSide` names the sides that mirror in right-to-left. */
 export const Side = {
   /** Refers to the top side. */
   Top: 'top',

@@ -1,5 +1,3 @@
-/* Provides the shared simple alignment vocabulary (cluster / inline / dataGrid / timeline / descriptionList). */
-
 /** Defines the alignment of items along an axis. */
 export const Align = {
   /** Refers to alignment at the logical start. */
@@ -11,3 +9,6 @@ export const Align = {
 } as const;
 
 export type Align = (typeof Align)[keyof typeof Align];
+
+/** Defines the start or end side of a row, mirrored in a right-to-left page. */
+export type InlineSide = Exclude<Align, typeof Align.Center>;

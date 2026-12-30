@@ -14,9 +14,10 @@ import {
   type Ref,
 } from 'vue';
 import { useOnlineStatus, useReducedMotion } from '../device';
-import { onClientReady, resolveElement } from '../dom';
-import type { ApiFailure } from '../http';
+import { DocumentVisibility, DomEvent, onClientReady, resolveElement } from '../dom';
+import { ApiFailureCode, type ApiFailure } from '../http';
 import {
+  LoadMoreLayout,
   LoadMoreState,
   type DataRegionBinding,
   type LoadMorePage,
@@ -28,6 +29,7 @@ import {
   type PageSizeBounds,
 } from './LoadMoreModels';
 import { clampPageSizes } from './LoadMorePaging';
+import { LoadMoreStateExtensions } from './LoadMoreStateExtensions';
 import { useAdaptiveWindow } from './UseAdaptiveWindow';
 
 /** The page-size bounds when none are given — the be SDK `PagingConstants`. */
@@ -50,8 +52,8 @@ export interface UseLoadMoreOptions<TItem, TCursor, TMeta, TFailure> {
   readonly pageSizes?: MaybeRefOrGetter<PageSizeBounds>;
   /** Default `pageSizes.minimum`. */
   readonly firstPageSize?: MaybeRefOrGetter<number>;
-  /** Default `'list'`. */
-  readonly layout?: MaybeRefOrGetter<'list' | 'grid'>;
+  /** Default `list`. */
+  readonly layout?: MaybeRefOrGetter<LoadMoreLayout>;
   /** List estimate, px; default 48. */
   readonly estimatedRowHeight?: number;
   /** Grid estimate, width / height; default 1. */
@@ -70,7 +72,7 @@ export interface UseLoadMoreOptions<TItem, TCursor, TMeta, TFailure> {
   readonly isCancellation?: (failure: TFailure) => boolean;
   /** Default true: `refreshHead()` when the document becomes visible again (heals a dropped live event). */
   readonly refreshesOnFocus?: boolean;
-  /** Restores a view; ignored unless `initial.queryKey` equals the current query key. */
+  /** Restores a view; ignored for another query key, or when taken before a first page had loaded. */
   readonly initial?: LoadMoreSnapshot<TItem, TCursor, TMeta>;
 }
 
@@ -127,10 +129,11 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
   const keyOf = options.key;
   const pageSizes = () => clampPageSizes(toValue(options.pageSizes) ?? DefaultPageSizes);
   const firstPageSize = () => Math.max(1, Math.floor(toValue(options.firstPageSize) ?? pageSizes().minimum));
-  const isGrid = () => toValue(options.layout) === 'grid';
+  const isGrid = () => toValue(options.layout) === LoadMoreLayout.Grid;
   const isEnabled = () => toValue(options.isEnabled) ?? true;
   const isCancellation =
-    options.isCancellation ?? ((failure: TFailure) => (failure as { code?: unknown } | null)?.code === 'cancelled');
+    options.isCancellation ??
+    ((failure: TFailure) => (failure as { code?: unknown } | null)?.code === ApiFailureCode.Cancelled);
   const queryKey = () => loadMoreQueryKey(toValue(options.query));
   const online = useOnlineStatus();
   const reducedMotion = useReducedMotion();
@@ -154,13 +157,15 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
   let pressed = false;
   let generation = 0;
   let firstInFlight = false;
+  /* Rows removed while the next page is in flight: that page's cursor was counted before they left. */
+  let removedInFlight = 0;
   const controllers = new Set<AbortController>();
   const episodes = new Set<LoadMorePhase>();
 
   const listElement = computed(() => resolveElement(toValue(options.list)));
   const view = useAdaptiveWindow(listElement, {
     count: () => items.value.length,
-    grid: isGrid,
+    isGrid,
     isWindowed: () => (toValue(options.isWindowed) ?? true) && state.value === LoadMoreState.Automatic,
     canLoad: () =>
       state.value === LoadMoreState.Automatic && hasMore && online.value && isEnabled() && !isLoadingNext.value,
@@ -185,8 +190,8 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
     options.onFailure?.(failure, phase);
   }
 
-  function dedupe(list: ReadonlyArray<TItem>, known = new Set<string | number>()): TItem[] {
-    const result: TItem[] = [];
+  function dedupe(list: ReadonlyArray<TItem>, known = new Set<string | number>()): Array<TItem> {
+    const result: Array<TItem> = [];
     for (const item of list) {
       const key = keyOf(item);
       if (known.has(key)) continue;
@@ -262,6 +267,7 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
     if (!hasMore || isLoadingNext.value || !isEnabled()) return false;
     const own = generation;
     isLoadingNext.value = true;
+    removedInFlight = 0;
     try {
       const outcome = await read(cursor, limit);
       if (!outcome) return false;
@@ -275,7 +281,8 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
       items.value = [...items.value, ...added];
       lastAdded.value = added.length;
       applyPageData(outcome.page);
-      settle(outcome.page.next);
+      const { next } = outcome.page;
+      settle(next === null ? null : options.source.shift(next, -removedInFlight));
       return true;
     } finally {
       if (own === generation) isLoadingNext.value = false;
@@ -393,7 +400,7 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
   function merge(incoming: ReadonlyArray<TItem>, detectsGap: boolean) {
     const result = [...items.value];
     const position = new Map(result.map((item, index) => [keyOf(item), index] as const));
-    const arrivals: TItem[] = [];
+    const arrivals: Array<TItem> = [];
     let neighbour: number | undefined;
     let inserted = 0;
     let changed = false;
@@ -463,6 +470,7 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
     mutate(() => {
       items.value = items.value.filter((item) => keyOf(item) !== key);
       cursor = options.source.shift(cursor, -1);
+      if (isLoadingNext.value) removedInFlight++;
     });
   }
 
@@ -501,7 +509,7 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
       return Array.from({ length: standIns.value }, (_, index) => standIn(index));
     const { start, end } = view.range.value;
     const list = items.value;
-    const result: LoadMoreRow<TItem>[] = [];
+    const result: Array<LoadMoreRow<TItem>> = [];
     for (let index = start; index < Math.min(end, list.length); index++)
       result.push({ item: list[index], index, key: keyOf(list[index]!) });
     if (end >= list.length && isLoadingNext.value) {
@@ -594,7 +602,7 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
 
   function start() {
     const initial = options.initial;
-    if (initial && initial.queryKey === queryKey()) {
+    if (initial && initial.queryKey === queryKey() && LoadMoreStateExtensions.isSettled(initial.state)) {
       items.value = initial.items;
       cursor = initial.cursor;
       hasMore = initial.hasMore;
@@ -611,11 +619,12 @@ export function useLoadMore<TItem, TCursor = string, TMeta = undefined, TFailure
   // The focus refresh listens only where a scope can release it: with none, a listener would outlive its list.
   if (typeof document !== 'undefined' && getCurrentScope()) {
     const onVisibility = () => {
-      if (document.visibilityState === 'visible' && (options.refreshesOnFocus ?? true)) void refreshHead();
+      if (document.visibilityState === DocumentVisibility.Visible && (options.refreshesOnFocus ?? true))
+        void refreshHead();
     };
-    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener(DomEvent.VisibilityChange, onVisibility);
     onScopeDispose(() => {
-      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener(DomEvent.VisibilityChange, onVisibility);
       abortAll();
     });
   }

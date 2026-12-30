@@ -1,28 +1,24 @@
+import { ClipboardFailureCode } from './ClipboardFailureCode';
 import {
   reportClipboardOutcome,
   toClipboardFailure,
   type ClipboardCopyOptions,
   type ClipboardWriteResult,
 } from './ClipboardResult';
-import { clipboardItemConstructor, clipboardMethod } from './ClipboardSupport';
+import { ClipboardMethodName, clipboardItemConstructor, clipboardMethod } from './ClipboardSupport';
 import { withLegacyFallback } from './LegacyCopy';
 
 /**
- * The representations of one clipboard entry, keyed by MIME type.
+ * Defines the representations of one clipboard entry, keyed by MIME type; a string is wrapped in a `Blob`.
  *
- * A `string` value is wrapped in a `Blob` of that same type before it reaches the platform. Engines accept only
- * a small set of types — `text/plain`, `text/html`, `image/png` are the portable ones; anything else may be
- * refused with a `failed` result.
- *
- * @example
- * copyItems({ 'text/plain': 'Total: 42', 'text/html': '<b>Total:</b> 42' });
+ * @remarks `text/plain`, `text/html` and `image/png` are portable; other types may be refused as `failed`.
  */
 export type ClipboardWriteItems = Readonly<Record<string, Blob | string>>;
 
-/** The MIME type a blob with no type of its own is written under — deliberately generic, and often refused. */
+/** The type of a blob that carries none; most engines refuse it. */
 const FallbackMimeType = 'application/octet-stream';
 
-/** The representation the legacy path can degrade to. */
+/** The one representation the legacy path can write. */
 const PlainTextMimeType = 'text/plain';
 
 /** Pulls the plain-text arm out, for the legacy fallback only. `undefined` unless it is a literal string. */
@@ -46,10 +42,10 @@ function toBlobRecord(items: ClipboardWriteItems): Record<string, Blob> {
 
 /** Runs the Clipboard API multi-format write, mapping every outcome onto the result union. Never throws. */
 async function writeItemsThroughApi(items: ClipboardWriteItems): Promise<ClipboardWriteResult> {
-  const write = clipboardMethod('write');
+  const write = clipboardMethod(ClipboardMethodName.Write);
   const ClipboardItemConstructor = clipboardItemConstructor();
   if (write === undefined || ClipboardItemConstructor === undefined)
-    return { ok: false, failure: { code: 'unsupported' } };
+    return { ok: false, failure: { code: ClipboardFailureCode.Unsupported } };
 
   try {
     await write([new ClipboardItemConstructor(toBlobRecord(items))]);
@@ -60,18 +56,10 @@ async function writeItemsThroughApi(items: ClipboardWriteItems): Promise<Clipboa
 }
 
 /**
- * Writes several representations of one payload to the clipboard in a single entry, so the paste target can pick
- * the richest format it understands.
+ * Writes several representations of one payload as one clipboard entry; never rejects. Call it in a user gesture.
  *
- * Needs `navigator.clipboard.write` and a `ClipboardItem` constructor — strictly newer than the `writeText`
- * behind `copyText`, so `unsupported` is more likely here. With `legacyFallback: true` an unsupported or refused
- * write degrades to the `text/plain` arm alone, and only when that arm is a literal string.
- *
- * Call it from a user gesture. Never throws, never rejects.
- *
- * @param items The representations, keyed by MIME type. An empty object resolves to `failed` — a write with no
- *   payload is a caller mistake, and reporting it as `copied` would claim something reached the clipboard.
- * @param options Error reporting and the legacy-fallback opt-in.
+ * @param items The representations by MIME type; an empty object is `failed`.
+ * @param options Error reporting and the legacy fallback, which writes only a literal `text/plain` string.
  */
 export async function copyItems(
   items: ClipboardWriteItems,
@@ -82,7 +70,10 @@ export async function copyItems(
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { code: 'failed', error: new TypeError('copyItems expects an object keyed by MIME type.') },
+          failure: {
+            code: ClipboardFailureCode.Failed,
+            error: new TypeError('copyItems expects an object keyed by MIME type.'),
+          },
         } as const,
         options?.onError,
       );
@@ -92,7 +83,10 @@ export async function copyItems(
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { code: 'failed', error: new Error('copyItems was given no representations to write.') },
+          failure: {
+            code: ClipboardFailureCode.Failed,
+            error: new Error('copyItems was given no representations to write.'),
+          },
         } as const,
         options?.onError,
       );
@@ -106,20 +100,11 @@ export async function copyItems(
 }
 
 /**
- * Writes a single binary payload — a generated image, a canvas export, a downloaded file — to the clipboard.
- *
- * The single-format case of {@link copyItems}, and subject to the same support: it needs
- * `navigator.clipboard.write`, and the legacy fallback cannot serve it (`execCommand` writes text only).
- *
- * Engines accept a narrow set of types for binary payloads; `image/png` is the portable one. A type the platform
- * refuses comes back `failed`.
- *
- * Never throws, never rejects.
+ * Writes one binary payload, such as a generated image, to the clipboard; never rejects.
  *
  * @param blob The payload.
- * @param mimeType The type to write it under. Defaults to the blob's own `type`, then to
- *   `application/octet-stream` — which most engines refuse, so pass a real type for a typeless blob.
- * @param options Error reporting. `legacyFallback` has no effect here.
+ * @param mimeType The type to write it under; defaults to the blob's own.
+ * @param options Error reporting; `canUseLegacyCopy` has no effect, as the legacy path writes text only.
  */
 export async function copyBlob(
   blob: Blob,
@@ -129,7 +114,10 @@ export async function copyBlob(
   try {
     if (typeof blob !== 'object' || blob === null) {
       return reportClipboardOutcome(
-        { ok: false, failure: { code: 'failed', error: new TypeError('copyBlob expects a Blob.') } } as const,
+        {
+          ok: false,
+          failure: { code: ClipboardFailureCode.Failed, error: new TypeError('copyBlob expects a Blob.') },
+        } as const,
         options?.onError,
       );
     }

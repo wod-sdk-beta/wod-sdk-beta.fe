@@ -1,6 +1,9 @@
+import { DomExceptionName } from '../dom/enums/DomExceptionName';
 import { toError } from '../errors';
+import { readMember } from '../errors/ErrorLike';
 
-import { getDocument, isFunction, readMember } from './ScreenEnvironment';
+import { getDocument, isFunction } from './ScreenEnvironment';
+import { ScreenFailureCode } from './enums/ScreenFailureCode';
 import type { ScreenFailure, ScreenRequestResult } from './ScreenOutcome';
 
 /** Matches how browsers word an activation failure — checked before the error's type, which browsers vary on. */
@@ -13,10 +16,11 @@ type FullscreenCall = (this: unknown) => Promise<void> | void;
 function classifyFullscreenRejection(cause: unknown): ScreenFailure {
   const error = toError(cause);
 
-  if (GestureRejectionPattern.test(error.message)) return { code: 'requires-gesture', error };
-  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return { code: 'denied', error };
+  if (GestureRejectionPattern.test(error.message)) return { code: ScreenFailureCode.RequiresGesture, error };
+  if (error.name === DomExceptionName.NotAllowed || error.name === DomExceptionName.Security)
+    return { code: ScreenFailureCode.Denied, error };
 
-  return { code: 'failed', error };
+  return { code: ScreenFailureCode.Failed, error };
 }
 
 /** Picks the standard member off `source`, falling back to its WebKit-prefixed twin. */
@@ -25,14 +29,7 @@ function pickPrefixed(source: unknown, standard: string, prefixed: string): Full
   return isFunction(method) ? (method as FullscreenCall) : undefined;
 }
 
-/**
- * The element currently presented fullscreen, or `null` when nothing is.
- *
- * Reads the standard `document.fullscreenElement` first and Safari's `webkitFullscreenElement` second. Returns
- * `null` under SSR.
- *
- * @returns The fullscreen element, or `null`.
- */
+/** Returns the fullscreen element, standard or WebKit-prefixed; `null` when none, and under SSR. */
 export function getFullscreenElement(): Element | null {
   const doc = getDocument();
   if (doc === undefined) return null;
@@ -46,25 +43,15 @@ export function getFullscreenElement(): Element | null {
   return null;
 }
 
-/**
- * Whether anything is currently presented fullscreen.
- *
- * A point-in-time read, not a subscription — `useFullscreen` is the reactive form. Returns `false` under SSR.
- *
- * @returns `true` when a fullscreen element is present.
- */
+/** Checks whether anything is fullscreen right now; `useFullscreen` is the reactive form. */
 export function isFullscreen(): boolean {
   return getFullscreenElement() !== null;
 }
 
 /**
- * Whether the Fullscreen API is present at all.
+ * Checks whether the Fullscreen API is present; `false` under SSR.
  *
- * Answers presence, not permission: an iframe lacking `allow="fullscreen"` still reports `true` here, and its
- * request resolves to a non-`ok` status instead. Returns `false` under SSR. See this file's header for why
- * `document.fullscreenEnabled` is not consulted.
- *
- * @returns `true` when a fullscreen request could be attempted.
+ * @remarks Presence, not permission: an iframe without `allow="fullscreen"` answers `true` and its request fails.
  */
 export function isFullscreenSupported(): boolean {
   const doc = getDocument();
@@ -75,28 +62,22 @@ export function isFullscreenSupported(): boolean {
 }
 
 /**
- * Presents `element` fullscreen, defaulting to the document root.
+ * Presents `element` (default: the document root) fullscreen; never rejects. Call it inside a user gesture.
  *
- * Call while transient user activation remains active. Failure diagnostics distinguish an explicit
- * activation rejection from permission refusals and ambiguous platform errors.
- *
- * Never throws, never rejects.
- *
- * @param element The element to present. Defaults to `document.documentElement`.
- * @returns `ok` once the platform accepts the request, or the classified failure.
+ * @param element The element to present.
  */
 export async function enterFullscreen(element?: Element): Promise<ScreenRequestResult> {
   const doc = getDocument();
-  if (doc === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (doc === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   const target = element ?? (readMember(doc, 'documentElement') as Element | null | undefined);
-  if (target === null || target === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (target === null || target === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   const request = pickPrefixed(target, 'requestFullscreen', 'webkitRequestFullscreen');
-  if (request === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (request === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   try {
-    // `await` on Safari's `undefined` return is a no-op, which is exactly the intended "already done" semantic.
+    // Safari's prefixed form returns `undefined`, which `await` passes through.
     await request.call(target);
     return { ok: true, value: undefined };
   } catch (error) {
@@ -104,22 +85,13 @@ export async function enterFullscreen(element?: Element): Promise<ScreenRequestR
   }
 }
 
-/**
- * Leaves fullscreen.
- *
- * Idempotent: exiting when nothing is fullscreen resolves to `ok` rather than surfacing the `TypeError` browsers
- * reject that call with. A caller unwinding its own state should not have to check first.
- *
- * Never throws, never rejects.
- *
- * @returns `ok` once the document is out of fullscreen, or the classified failure.
- */
+/** Leaves fullscreen; succeeds when nothing is fullscreen, and never rejects. */
 export async function exitFullscreen(): Promise<ScreenRequestResult> {
   const doc = getDocument();
-  if (doc === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (doc === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   const exit = pickPrefixed(doc, 'exitFullscreen', 'webkitExitFullscreen');
-  if (exit === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (exit === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   if (getFullscreenElement() === null) return { ok: true, value: undefined };
 
@@ -132,28 +104,18 @@ export async function exitFullscreen(): Promise<ScreenRequestResult> {
 }
 
 /**
- * Exits fullscreen when something is presented, enters with `element` otherwise.
+ * Exits fullscreen when something is presented, else enters with `element`; entering needs a user gesture.
  *
- * Inherits {@link enterFullscreen}'s gesture requirement on the entering leg. Never throws, never rejects.
- *
- * @param element The element to present when entering. Defaults to `document.documentElement`.
- * @returns The result of whichever leg ran.
+ * @param element The element to present when entering.
  */
 export function toggleFullscreen(element?: Element): Promise<ScreenRequestResult> {
   return isFullscreen() ? exitFullscreen() : enterFullscreen(element);
 }
 
 /**
- * Subscribes `listener` to fullscreen transitions, returning an unsubscribe.
+ * Subscribes `listener` to fullscreen transitions and returns the unsubscribe; a no-op under SSR.
  *
- * Listens on both `fullscreenchange` and `webkitfullscreenchange`, so a browser on either spelling is covered.
- * A browser firing both invokes `listener` twice per transition — harmless for the snapshot reads this exists to
- * drive, but do not use it to count transitions.
- *
- * Returns a no-op unsubscribe under SSR, so a caller never needs to branch on the environment.
- *
- * @param listener Invoked after every fullscreen transition.
- * @returns A function that removes both listeners.
+ * @remarks A browser firing both the standard and the WebKit event calls `listener` twice, so never count calls.
  */
 export function onFullscreenChange(listener: () => void): () => void {
   const doc = getDocument();

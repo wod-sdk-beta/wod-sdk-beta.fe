@@ -1,19 +1,13 @@
-import { toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
+import { computed, toValue, watchPostEffect, type MaybeRefOrGetter } from 'vue';
 
+/** What a listener attaches to. */
 type Target = Window | Document | HTMLElement | null | undefined;
 
 /**
- * Add an event listener and clean it up automatically. Every argument may be a
- * ref or a getter, so a `useTemplateRef` target attaches the moment the element
- * mounts and re-attaches if it is swapped — the Vue stand-in for the original's
- * handler-in-a-ref indirection.
+ * Adds an event listener and removes it with the scope; every argument but `handler` may be reactive.
  *
- * `handler` is captured at setup (it is a plain function, never a getter — a
- * getter is indistinguishable from the handler itself). Pass a wrapper when the
- * callee must stay live: `useEventListener('click', (e) => props.onClick?.(e))`.
- *
- * The default target is resolved lazily so importing this in an SSR pass never
- * touches `document`.
+ * @param handler Read once at setup; wrap a prop to keep it live.
+ * @param target The document by default, read lazily so a server never touches it.
  */
 export function useEventListener<K extends string>(
   event: MaybeRefOrGetter<K>,
@@ -21,15 +15,28 @@ export function useEventListener<K extends string>(
   target: MaybeRefOrGetter<Target> = () => (typeof document === 'undefined' ? null : document),
   options?: MaybeRefOrGetter<boolean | AddEventListenerOptions | undefined>,
 ): void {
+  // All by value: adding again moves a listener behind the others and arms a spent `once` one.
+  const element = computed(() => toValue(target));
+  const type = computed(() => toValue(event));
+  const settings = computed<AddEventListenerOptions>((previous) => {
+    const next = toValue(options);
+    const { capture = false, passive, once, signal } = typeof next === 'boolean' ? { capture: next } : (next ?? {});
+    const isSame =
+      previous?.capture === capture &&
+      previous.passive === passive &&
+      previous.once === once &&
+      previous.signal === signal;
+    return isSame ? previous : { capture, passive, once, signal };
+  });
+
   watchPostEffect((onCleanup) => {
-    const element = toValue(target);
-    if (!element) return;
-    // Capture options at attach time — remove must use the same capture flag.
-    const listenerOptions = toValue(options);
-    const capture = typeof listenerOptions === 'boolean' ? listenerOptions : (listenerOptions?.capture ?? false);
-    const type = toValue(event);
+    const node = element.value;
+    if (!node) return;
+    // Removal must use the capture flag of the attach.
+    const listenerOptions = settings.value;
+    const name = type.value;
     const listener = (e: Event): void => handler(e);
-    element.addEventListener(type, listener, listenerOptions);
-    onCleanup(() => element.removeEventListener(type, listener, capture));
+    node.addEventListener(name, listener, listenerOptions);
+    onCleanup(() => node.removeEventListener(name, listener, listenerOptions.capture));
   });
 }

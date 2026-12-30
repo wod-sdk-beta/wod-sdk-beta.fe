@@ -1,9 +1,4 @@
-/**
- * Defines the density scale an app or a region renders at, set with `data-density` on any element.
- *
- * Every spacing utility — control heights, padding, gaps — derives from Tailwind's `--spacing`, so one attribute
- * rescales everything inside it; type sizes stay put. `comfortable` is the default scale.
- */
+/** Defines the spacing scale set by `data-density`, which rescales spacing but not type. */
 export const Density = {
   /** Refers to 87.5% spacing — dense tools and tables. The smallest controls can fall under a 24px target. */
   Compact: 'compact',

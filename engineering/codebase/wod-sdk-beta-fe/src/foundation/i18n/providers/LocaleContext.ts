@@ -10,13 +10,13 @@ import {
   type MaybeRefOrGetter,
 } from 'vue';
 
-/** Interpolation variables for a message template (`Hello {name}` + `{ name: 'Sam' }`). */
+/** Defines the values of a message template, `{name}` taking `name`. */
 export type MessageVars = Record<string, string | number>;
 
-/** A message resolver — a `key → template` dictionary, or a `(key, vars) => string` callback (bring-your-own ICU). */
+/** Defines the messages: a template per key, or a resolver of its own such as an ICU one. */
 export type Messages = Record<string, string> | ((key: string, vars?: MessageVars) => string);
 
-/** Replaces `{token}` placeholders from `vars`; leaves unknown tokens untouched. */
+/** Fills `{token}` placeholders from `vars`; an unknown token stays. */
 export function interpolate(template: string, vars?: MessageVars): string {
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, token: string) =>
@@ -24,7 +24,7 @@ export function interpolate(template: string, vars?: MessageVars): string {
   );
 }
 
-/** Resolves a message: consumer `messages` override (dict or callback) → SDK-authored `fallback` → the raw key. */
+/** Resolves a message: the app's override, else the SDK's `fallback`, else the key. */
 export function resolveMessage(
   messages: Messages | undefined,
   key: string,
@@ -36,32 +36,25 @@ export function resolveMessage(
   return interpolate(template ?? fallback ?? key, vars);
 }
 
-/**
- * The active locale + message resolver exposed by `useLocale`.
- *
- * `locale` is a `ComputedRef` rather than a bare string — Vue's `provide` is not reactive on its own, and a
- * consumer switching locales must re-evaluate every descendant. `t` stays a plain function: it reads the
- * provider's messages at CALL time, so invoking it inside a `computed` tracks a message-table swap without
- * `t` itself ever changing identity.
- */
+/** Defines what `useLocale` returns. */
 export interface LocaleContextValue {
-  /** The active BCP-47 locale (e.g. `en-US`, `de`). */
-  locale: ComputedRef<string>;
-  /** Resolves a message key — consumer override, else the SDK-authored `fallback`, else the key. */
-  t: (key: string, vars?: MessageVars, fallback?: string) => string;
+  /** The active BCP 47 locale, such as `de`. */
+  readonly locale: ComputedRef<string>;
+  /** Resolves a message key, reading the messages at call time, so a `computed` tracks a swap. */
+  readonly t: (key: string, vars?: MessageVars, fallback?: string) => string;
 }
 
+/** The locale without a provider, the same on the server and the first client render. */
 const DefaultLocale = 'en-US';
 
 /** Identifies the locale owned by the nearest provider. */
 export const LocaleKey: InjectionKey<LocaleContextValue> = Symbol('wod.locale');
 
 /**
- * The provider half — used by `LocaleProvider`, and by any component that owns a locale.
+ * Provides a locale and its messages; `LocaleProvider` and any component that owns a locale call it.
  *
- * The deterministic fallback matches server and initial client rendering. Applications can pass the same
- * request locale to both, or explicitly switch to browser preferences after hydration.
- * Message callbacks are values; wrap a reactive message source in a ref or computed.
+ * @param locale The locale; `en-US` when omitted.
+ * @param messages The overrides; wrap a changing source in a ref or computed.
  */
 export function provideLocale(
   locale?: MaybeRefOrGetter<string | undefined>,
@@ -75,7 +68,7 @@ export function provideLocale(
   return value;
 }
 
-/** Reads the active locale + `t`. Works without a provider — defaults to `en-US` + fallback-only messages. */
+/** Reads the active locale and `t`; without a provider, `en-US` and the fallback texts. */
 export function useLocale(): LocaleContextValue {
   return inject(
     LocaleKey,

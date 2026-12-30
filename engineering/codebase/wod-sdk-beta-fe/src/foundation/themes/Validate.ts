@@ -1,39 +1,31 @@
-/* ---------------------------------------------------------------------------
- * Theme validator — WCAG AA contrast checks across every text/surface pair.
- *
- * "Proven" = every paired (-foreground vs its surface/base) clears AA in BOTH
- * light and dark modes. Text pairs need ≥ 4.5:1; input boundaries and focus
- * indicators need ≥ 3:1 against each declared neutral host surface.
- * ------------------------------------------------------------------------- */
+/* WCAG AA contrast checks in both modes: 4.5:1 for text, 3:1 for input edges and focus indicators. */
 
 import type { Theme, ThemeMeta } from './Theme';
 import { ToneFamilies, type SemanticToken, type TokenSet } from './Tokens';
 import { contrastRatioCss, contrastRatioCompositeCss } from './Oklch';
-import { ColorMode } from '../primitives/colorModeProvider';
+import { ColorMode } from '../styles/enums/ColorMode';
 
 /** WCAG AA thresholds. Text = normal-size body text; UI = non-text affordances. */
 export const AaText = 4.5;
+/** The WCAG AA contrast ratio for UI parts and large text. */
 export const AaUi = 3.0;
 
 /** One foreground↔background pair to verify, with its required ratio. */
 export interface ContrastPair {
   /** Foreground token (text/icon/affordance color). */
-  fg: SemanticToken;
+  readonly fg: SemanticToken;
 
   /** Background token the fg sits on. */
-  bg: SemanticToken;
+  readonly bg: SemanticToken;
 
   /** Required minimum ratio (AaText or AaUi). */
-  min: number;
+  readonly min: number;
   /** A translucent fill is evaluated over the declared opaque host surface. */
-  opacity?: number;
-  over?: SemanticToken;
+  readonly opacity?: number;
+  readonly over?: SemanticToken;
 }
 
-/**
- * The canonical set of pairs every theme must satisfy.
- * Surface text pairs, tone solid/soft foreground pairs and required neutral indicators.
- */
+/** Lists every contrast pair a theme must satisfy. */
 export function contrastPairs(): ReadonlyArray<ContrastPair> {
   const pairs: Array<ContrastPair> = [
     { fg: 'foreground', bg: 'background', min: AaText },
@@ -42,8 +34,7 @@ export function contrastPairs(): ReadonlyArray<ContrastPair> {
     { fg: 'inverse-foreground', bg: 'inverse', min: AaText },
   ];
 
-  // Small placeholders and secondary text are text under WCAG 1.4.3, including read-only inputs.
-  // These neutral surfaces host InputStyles (on `field`), CodeEditor, command inputs and ordinary body text.
+  // Placeholders and secondary text count as text, so these host surfaces are checked too.
   for (const bg of ['background', 'card', 'popover', 'muted', 'field'] as const) {
     // Required control boundaries and focus indicators (not decorative border tokens).
     for (const fg of ['input', 'border-strong', 'ring'] as const) pairs.push({ fg, bg, min: AaUi });
@@ -92,10 +83,7 @@ function checkMode(set: TokenSet, mode: ColorMode): ReadonlyArray<string> {
   return failures;
 }
 
-/**
- * Validate a theme's light AND dark token sets.
- * `contrastAA` is true only when both modes pass every pair.
- */
+/** Validates both token sets; `contrastAA` is true only when both pass. */
 export function validateTheme(theme: Pick<Theme, 'light' | 'dark'>): ThemeMeta {
   const failures = [...checkMode(theme.light, ColorMode.Light), ...checkMode(theme.dark, ColorMode.Dark)];
   return failures.length === 0 ? { contrastAA: true } : { contrastAA: false, failures };

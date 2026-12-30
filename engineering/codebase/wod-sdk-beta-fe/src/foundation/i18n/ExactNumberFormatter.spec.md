@@ -12,6 +12,8 @@ The locale-bound facade exposes `exactNumber`, `exactCurrency`, and `exactPercen
 - `maximumFractionDigits` explicitly requests rounding; the default mode is `NumberRounding.HalfEven`.
 - `minimumFractionDigits` pads zeros. If omitted, an explicit smaller maximum also lowers the default minimum.
 - `Intl.NumberFormat` owns grouping, digits, decimal marks, currency/percent placement, signs and bidi literals.
+- Where the runtime has no Uzbek number data, `ru-RU` lends Uzbek the separators and the currency's place, and
+  `uk-UA` the percentage ([Languages](Languages.spec.md)).
 - Currency display supports `symbol`, `code`, and `narrowSymbol`; `currencySign` supports `standard`/`accounting`.
 - Currency-name pluralization and scientific/compact notation are outside this surface.
 - Negative values rounded to zero retain a negative display sign unless `signDisplay` suppresses it.

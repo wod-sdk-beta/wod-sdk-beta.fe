@@ -2,11 +2,7 @@ import { shallowRef, type ShallowRef } from 'vue';
 
 import { usePolling } from './UsePolling';
 
-/**
- * Answers with the version the host serves now: the API's status call where the app and its API ship in one image,
- * else a `version.json` the build writes beside `index.html`, read with `cache: 'no-store'`. An empty answer or a
- * failure keeps the last version.
- */
+/** Reads the version the host serves now; an empty answer or a failure keeps the last one. */
 export type RunningVersionSource = () => Promise<string | null | undefined> | string | null | undefined;
 
 /** Tunes how often the running version is read. */
@@ -28,25 +24,28 @@ export interface RunningVersionHandle {
 const DefaultIntervalMs = 5 * 60_000;
 
 /**
- * Follows the version the host serves while this tab stays open, so a badge can tell a reader that the tab runs an
- * older build than the one deployed. It reads once on mount, then on an interval, and at once when the tab returns
- * from hidden or offline; the loop stops with the scope. The bundle's own version is a build-time constant and
- * cannot know about a later deployment, so the two are compared where they are shown (`VersionBadge`).
- *
+ * Follows the version the host serves, so a badge can say the tab runs an older build.
+ * @remarks Reads on mount, on an interval and on return from hidden or offline.
  * @param load - The read; see `RunningVersionSource`.
  * @param options - The interval.
- * @returns The served version and a manual `refresh`.
+ * @returns The served version and `refresh`.
  */
 export function useRunningVersion(
   load: RunningVersionSource,
   options: RunningVersionOptions = {},
 ): RunningVersionHandle {
   const version = shallowRef<string | null>(null);
+  let started = 0;
+  let answered = 0;
 
   async function refresh(): Promise<void> {
+    const read = ++started;
     try {
       const next = await load();
-      if (typeof next === 'string' && next.trim() !== '') version.value = next.trim();
+      // An older read that answers last must not put the old version back.
+      if (read < answered || typeof next !== 'string' || next.trim() === '') return;
+      answered = read;
+      version.value = next.trim();
     } catch {
       /* A failed read says nothing about the version; the last answer stands. */
     }

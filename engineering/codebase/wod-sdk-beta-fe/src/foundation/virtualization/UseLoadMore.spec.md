@@ -45,36 +45,38 @@ The controls are `LoadMoreButton` and `NewItemsButton` from `@wod-sdk-beta/fe/pr
   head read sets `isStale` and keeps the content. `visibilitychange` to visible runs `refreshHead()` unless
   `refreshesOnFocus` is `false`.
 - `insertAtStart(items)`, `upsert(item)` and `remove(key)` apply pushed changes; offset paging shifts its next offset
-  by the items added or removed (no repeat, no skip); cursor paging is unchanged. Every change above the reader is
-  anchored: the first visible item keeps its on-screen top. Scrolling back to the start merges pending items.
+  by the items added or removed (no repeat, no skip), removals during a next-page read included; cursor paging is
+  unchanged. Every change above the reader is anchored: the first visible item keeps its on-screen top. Scrolling back
+  to the start merges pending items.
 - `showPending()` scrolls to the start (instant under `prefers-reduced-motion: reduce`, else smooth), merges the
   pending items and focuses the first.
 - A focused item stays rendered while the window moves (up to 200 rendered items); past that the list element takes
   focus, so focus never falls to `body`.
 - `snapshot()` captures items, cursor, mode, totals and scroll offset; a new instance with `initial` restores them
-  when `initial.queryKey` equals the current query key and ignores it otherwise.
+  when `initial.queryKey` equals the current query key and ignores it otherwise. A snapshot taken before a first page
+  had loaded (`firstLoad`, `unavailable`) holds nothing to restore, so the first page is read.
 
 ## Options
 
-| Option | Type | Meaning |
-| --- | --- | --- |
-| `source` | `LoadMoreSource<TItem, TCursor, TMeta, TFailure>` | The paging strategy over one endpoint. |
-| `key` | `(item) => string \| number` | Stable identity for de-duplication, upsert, live inserts, focus and row keys. |
-| `list` | `MaybeRefOrGetter<Element \| ComponentPublicInstance \| null>` | The element whose direct children are the items. |
-| `query` | `MaybeRefOrGetter<unknown>` | Everything that selects the collection; a change resets. |
-| `pageSizes` | `MaybeRefOrGetter<PageSizeBounds>` | Default `{ minimum: 20, maximum: 100 }`, clamped (`minimum ≥ 1`, `maximum ≥ minimum`, whole numbers). |
-| `firstPageSize` | `MaybeRefOrGetter<number>` | Default `pageSizes.minimum`. |
-| `layout` | `MaybeRefOrGetter<'list' \| 'grid'>` | Default `'list'`. |
-| `estimatedRowHeight` | `number` | A list row's estimate, px; default 48. |
-| `cardAspectRatio` | `number` | A grid card's width / height before it is measured; default 1. |
-| `isWindowed` | `MaybeRefOrGetter<boolean>` | Default `true`; DOM windowing in `automatic`. |
-| `isEnabled` | `MaybeRefOrGetter<boolean>` | Default `true`; `false` holds every request. |
-| `isSameItem` | `(current, next) => boolean` | `true` keeps the current object on upsert. |
-| `focusTarget` | `(element) => HTMLElement \| null` | Where focus lands inside an item. |
-| `onFailure` | `(failure, phase) => void` | Once per failure episode and phase; never for a cancellation. |
-| `isCancellation` | `(failure) => boolean` | Default `failure.code === 'cancelled'`. |
-| `refreshesOnFocus` | `boolean` | Default `true`. |
-| `initial` | `LoadMoreSnapshot` | Restores a view with the same query key. |
+| Option               | Type                                                           | Meaning                                                                                               |
+| -------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `source`             | `LoadMoreSource<TItem, TCursor, TMeta, TFailure>`              | The paging strategy over one endpoint.                                                                |
+| `key`                | `(item) => string \| number`                                   | Stable identity for de-duplication, upsert, live inserts, focus and row keys.                         |
+| `list`               | `MaybeRefOrGetter<Element \| ComponentPublicInstance \| null>` | The element whose direct children are the items.                                                      |
+| `query`              | `MaybeRefOrGetter<unknown>`                                    | Everything that selects the collection; a change resets.                                              |
+| `pageSizes`          | `MaybeRefOrGetter<PageSizeBounds>`                             | Default `{ minimum: 20, maximum: 100 }`, clamped (`minimum ≥ 1`, `maximum ≥ minimum`, whole numbers). |
+| `firstPageSize`      | `MaybeRefOrGetter<number>`                                     | Default `pageSizes.minimum`.                                                                          |
+| `layout`             | `MaybeRefOrGetter<'list' \| 'grid'>`                           | Default `'list'`.                                                                                     |
+| `estimatedRowHeight` | `number`                                                       | A list row's estimate, px; default 48.                                                                |
+| `cardAspectRatio`    | `number`                                                       | A grid card's width / height before it is measured; default 1.                                        |
+| `isWindowed`         | `MaybeRefOrGetter<boolean>`                                    | Default `true`; DOM windowing in `automatic`.                                                         |
+| `isEnabled`          | `MaybeRefOrGetter<boolean>`                                    | Default `true`; `false` holds every request.                                                          |
+| `isSameItem`         | `(current, next) => boolean`                                   | `true` keeps the current object on upsert.                                                            |
+| `focusTarget`        | `(element) => HTMLElement \| null`                             | Where focus lands inside an item.                                                                     |
+| `onFailure`          | `(failure, phase) => void`                                     | Once per failure episode and phase; never for a cancellation.                                         |
+| `isCancellation`     | `(failure) => boolean`                                         | Default `failure.code === 'cancelled'`.                                                               |
+| `refreshesOnFocus`   | `boolean`                                                      | Default `true`.                                                                                       |
+| `initial`            | `LoadMoreSnapshot`                                             | Restores a view with the same query key.                                                              |
 
 ## Returns
 
@@ -94,7 +96,7 @@ an empty page, at `total` or at a short page without `total`; `shift` moves by t
   cursor paging, page mappers, page-size clamping.
 - [UseLoadMore.dom.test.ts](../../../tests/unit/foundation/virtualization/UseLoadMore.dom.test.ts) (happy-dom): the
   states, gate, focus, de-duplication, failure episodes, cancellation, query change mid-flight, head refresh, offset
-  shift, snapshot, unmount, offline hold, `visibilitychange` and the list's tail stand-ins.
+  shift and removal mid-flight, snapshot, unmount, offline hold, `visibilitychange` and the list's tail stand-ins.
 - [OnClientReady.dom.test.ts](../../../tests/unit/foundation/dom/OnClientReady.dom.test.ts): no `visibilitychange`
   listener without a scope; one, released with the scope, inside one.
 - [UseLoadMore.ssr.test.ts](../../../tests/unit/foundation/virtualization/UseLoadMore.ssr.test.ts): `firstLoad`, no

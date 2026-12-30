@@ -1,13 +1,4 @@
-// The Vue seam over the pure filter model — clause-list state, controlled or uncontrolled.
-//
-// `setFilter` upserts BY FIELD, which is the filter-bar shape: one control per column, changing it replaces
-// that column's clause in place rather than stacking a second one. The model itself allows several clauses on
-// one field (a `gt` and an `lt` AND-ed into a range), and that stays reachable through `setFilters` — the
-// upsert is a convenience over the common case, not a restriction of the model.
-//
-// As with `useSort`, no `filterItems(items)` convenience: the pure `applyFilters(items, controls.filters.value)`
-// belongs in the consumer's own `computed`. A function handed back from here would close over items it does not
-// own.
+// Filter state, controlled or not; `setFilter` replaces the clause of the same field.
 
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
@@ -21,11 +12,11 @@ const NoFilters: ReadonlyArray<never> = Object.freeze([]);
 /** Options accepted by {@link useFilters}. All are optional; the default is an uncontrolled empty filter set. */
 export interface UseFiltersOptions<TField extends string = string> {
   /** The controlled clause list. Pass to own the filter state; omit for uncontrolled. */
-  filters?: MaybeRefOrGetter<ReadonlyArray<FilterDescriptor<TField>> | undefined>;
+  readonly filters?: MaybeRefOrGetter<ReadonlyArray<FilterDescriptor<TField>> | undefined>;
   /** The initial clause list when uncontrolled. Read once; ignored while `filters` is passed. */
-  defaultFilters?: MaybeRefOrGetter<ReadonlyArray<FilterDescriptor<TField>> | undefined>;
+  readonly defaultFilters?: MaybeRefOrGetter<ReadonlyArray<FilterDescriptor<TField>> | undefined>;
   /** Fires with the next clause list whenever it changes. */
-  onFiltersChange?: (filters: ReadonlyArray<FilterDescriptor<TField>>) => void;
+  readonly onFiltersChange?: (filters: ReadonlyArray<FilterDescriptor<TField>>) => void;
 }
 
 /** The filter state and bound operations returned by {@link useFilters}. */
@@ -44,19 +35,13 @@ export interface FilterControls<TField extends string = string> {
   readonly filterFor: (field: TField) => FilterDescriptor<TField> | undefined;
 }
 
-/**
- * Binds the filter model to reactive state, controlled or uncontrolled.
- *
- * Controlled when `filters` resolves to a defined value: the composable stores nothing and only calls
- * `onFiltersChange` — the shape a server-side filtered list wants, where the clauses round-trip through a
- * query.
- */
+/** Binds the filter model to reactive state, only reporting changes when `filters` is defined. */
 export function useFilters<TField extends string = string>(
   options: UseFiltersOptions<TField> = {},
 ): FilterControls<TField> {
   const { filters: controlledFilters, defaultFilters, onFiltersChange } = options;
 
-  const { value: filters, setValue: setFilters } = useControlled<readonly FilterDescriptor<TField>[]>({
+  const { value: filters, setValue: setFilters } = useControlled<ReadonlyArray<FilterDescriptor<TField>>>({
     controlled: () => toValue(controlledFilters),
     default: () => toValue(defaultFilters) ?? NoFilters,
     onChange: onFiltersChange,

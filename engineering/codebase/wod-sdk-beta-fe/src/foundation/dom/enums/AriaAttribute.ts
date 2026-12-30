@@ -1,13 +1,4 @@
-/* Provides the ARIA attribute names components read off or write to `$attrs` and the DOM directly. */
-
-/**
- * Defines an ARIA attribute name.
- *
- * Values are the DOM spelling, kebab-case, because that is what `getAttribute` / `setAttribute` and a
- * `$attrs` key literally are — the house camelCase value rule does not apply to a wire format. The
- * constant exists so the spelling is written once: a typo'd `'aria-lable'` is silently inert in the
- * accessibility tree, and no test that renders the component will fail on it.
- */
+/** Defines an ARIA attribute name, in the DOM spelling; a typo would be silently inert. */
 export const AriaAttribute = {
   /** Refers to the accessible name carried on the element itself. */
   Label: 'aria-label',
@@ -39,6 +30,9 @@ export const AriaAttribute = {
   /** Refers to the announcement priority of a live region. */
   Live: 'aria-live',
 
+  /** Refers to the id of the row a focused composite highlights. */
+  ActiveDescendant: 'aria-activedescendant',
+
   /** Refers to the direction of a composite widget. */
   Orientation: 'aria-orientation',
 
@@ -64,5 +58,4 @@ export const AriaAttribute = {
   ValueNow: 'aria-valuenow',
 } as const;
 
-/** Defines an ARIA attribute name. */
 export type AriaAttribute = (typeof AriaAttribute)[keyof typeof AriaAttribute];

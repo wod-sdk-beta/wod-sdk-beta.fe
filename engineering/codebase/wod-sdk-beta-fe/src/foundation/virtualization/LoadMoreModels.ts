@@ -32,20 +32,31 @@ export interface PageSizeBounds {
   readonly maximum: number;
 }
 
-/** Lists the states of a loaded collection. */
+/** Defines the states of a loaded collection. */
 export const LoadMoreState = {
-  /** No items yet, first page in flight. */
+  /** Refers to no items yet, with the first page in flight. */
   FirstLoad: 'firstLoad',
-  /** The first page failed; nothing to show. */
+  /** Refers to a failed first page, with nothing to show. */
   Unavailable: 'unavailable',
-  /** The first page is shown, more exist, `Show more` is visible. */
+  /** Refers to a shown first page with more to load behind `Show more`. */
   Gated: 'gated',
-  /** `Show more` was pressed; pages load by scroll. */
+  /** Refers to pages loading by scroll after `Show more` was pressed. */
   Automatic: 'automatic',
-  /** No page follows (items may be 0 → empty). */
+  /** Refers to no page following; with no items the collection is empty. */
   End: 'end',
 } as const;
+
 export type LoadMoreState = (typeof LoadMoreState)[keyof typeof LoadMoreState];
+
+/** Defines how a loaded collection is laid out, which sets how its rows are estimated. */
+export const LoadMoreLayout = {
+  /** Refers to one item per row. */
+  List: 'list',
+  /** Refers to cards side by side in rows. */
+  Grid: 'grid',
+} as const;
+
+export type LoadMoreLayout = (typeof LoadMoreLayout)[keyof typeof LoadMoreLayout];
 
 /** Defines the read a failure belongs to. */
 export const LoadMorePhase = {

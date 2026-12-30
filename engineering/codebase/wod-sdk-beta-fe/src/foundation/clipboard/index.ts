@@ -1,11 +1,9 @@
 export {
   type ClipboardFailure,
   type ClipboardWriteResult,
-  type ClipboardWriteStatus,
   type ClipboardReadItem,
   type ClipboardReadTextResult,
   type ClipboardReadItemsResult,
-  type ClipboardReadStatus,
   type ClipboardReadOptions,
   type ClipboardCopyOptions,
 } from './ClipboardResult';
@@ -20,7 +18,7 @@ export { legacyCopyText } from './LegacyCopy';
 
 export { readText, readItems } from './ReadClipboard';
 
-export { getClipboardPermission, type ClipboardPermissionMode } from './ClipboardPermission';
+export { getClipboardPermission, ClipboardPermissionMode } from './ClipboardPermission';
 
 export * from './hooks/UseClipboard';
 

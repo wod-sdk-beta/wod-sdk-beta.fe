@@ -12,53 +12,29 @@ import {
   type ShallowRef,
 } from 'vue';
 import { AriaAttribute } from '../../dom/enums/AriaAttribute';
+import { AttributeValue } from '../../dom/enums/AttributeValue';
 import { resolveElement } from '../../dom/ResolveElement';
 
-/**
- * Defines the arrow-key navigation axis of a roving-focus group.
- *
- * Diverges from the shared `Orientation` (foundation/utils) by adding `Both`
- * (2-D grids like ColorSwatchPicker) — stays local per the enum-alignment
- * divergence rule.
- */
-export const Orientation = {
-  /** Refers to left/right arrow navigation only. */
-  Horizontal: 'horizontal',
-  /** Refers to up/down arrow navigation only. */
-  Vertical: 'vertical',
-  /** Refers to both-axis (grid) arrow navigation. */
-  Both: 'both',
-} as const;
-
-export type Orientation = (typeof Orientation)[keyof typeof Orientation];
-
+/** Defines an item registered with a roving focus group. */
 export interface ItemEntry {
-  id: string;
+  readonly id: string;
   node: HTMLElement | null;
 }
 
-/**
- * Disabled state is read from the DOM node rather than a hook option, so
- * items keep declaring it the way they already do (native `disabled`,
- * `aria-disabled="true"`, or a bare `data-disabled` attr) and the group sees
- * changes without re-registration.
- */
+/** Disabled state is read from the DOM node, so a change needs no re-registration. */
 export function isNodeDisabled(node: HTMLElement | null): boolean {
   if (!node) return false;
   return (
     node.matches(':disabled') ||
-    node.getAttribute(AriaAttribute.Disabled) === 'true' ||
+    node.getAttribute(AriaAttribute.Disabled) === AttributeValue.True ||
     node.hasAttribute('data-disabled')
   );
 }
 
+/** Reports whether a registered item's node is disabled. */
 export const isEntryDisabled = (entry: ItemEntry): boolean => isNodeDisabled(entry.node);
 
-/**
- * First enabled entry walking from `start` (inclusive) in direction `dir`.
- * Wraps at the edges when `loop`, otherwise stops there. Returns undefined
- * when no enabled entry is reachable.
- */
+/** Returns the first enabled entry from `start` in direction `dir`, wrapping when `loop`. */
 export function findEnabled(
   list: ReadonlyArray<ItemEntry>,
   start: number,
@@ -88,34 +64,38 @@ export function findNearestEnabled(list: ReadonlyArray<ItemEntry>, idx: number):
   return undefined;
 }
 
+/** Defines what a roving focus group shares with its items. */
 export interface RovingFocusContextValue {
-  register: (id: string, node: HTMLElement | null) => void;
-  unregister: (id: string) => void;
-  focusedId: Readonly<ShallowRef<string | null>>;
-  setFocusedId: (id: string) => void;
-  onItemKeyDown: (event: KeyboardEvent, id: string) => void;
+  readonly register: (id: string, node: HTMLElement | null) => void;
+  readonly unregister: (id: string) => void;
+  readonly focusedId: Readonly<ShallowRef<string | null>>;
+  readonly setFocusedId: (id: string) => void;
+  readonly onItemKeydown: (event: KeyboardEvent, id: string) => void;
   /** Re-validates that the tab stop sits on an enabled item (see useRovingFocusItem). */
-  ensureEnabledStop: (id: string) => void;
+  readonly ensureEnabledStop: (id: string) => void;
 
   /** True once the user has interacted with the group; reset when focus leaves. */
-  interacted: ShallowRef<boolean>;
-  groupEl: Readonly<ShallowRef<HTMLElement | null>>;
+  readonly interacted: ShallowRef<boolean>;
+  readonly groupEl: Readonly<ShallowRef<HTMLElement | null>>;
 }
 
+/** Identifies the roving focus context. */
 export const RovingFocusKey: InjectionKey<RovingFocusContextValue> = Symbol('wod.rovingFocus');
 
+/** Defines the options of `useRovingFocusItem`. */
 export interface UseRovingFocusItemOptions {
   /** Preferred tab stop while focus is outside the group (e.g. the selected tab) — APG composite-widget pattern. */
-  isActive?: MaybeRefOrGetter<boolean>;
+  readonly isActive?: MaybeRefOrGetter<boolean>;
 }
 
+/** Defines the bindings an item spreads onto its element. */
 export interface UseRovingFocusItemReturn {
   /** Function ref for the item's element — spread with `v-bind`, or bind explicitly with `:ref`. */
-  ref: (node: unknown) => void;
-  tabindex: 0 | -1;
-  onKeydown: (event: KeyboardEvent) => void;
-  onFocus: () => void;
-  'data-roving-focus-item': boolean;
+  readonly ref: (node: unknown) => void;
+  readonly tabindex: 0 | -1;
+  readonly onKeydown: (event: KeyboardEvent) => void;
+  readonly onFocus: () => void;
+  readonly 'data-roving-focus-item': boolean;
 }
 
 /** A function ref may receive a component's public instance; the group needs the DOM node. */
@@ -124,15 +104,8 @@ function toElement(value: unknown): HTMLElement | null {
 }
 
 /**
- * Inside a `RovingFocusGroup`, returns props to bind onto a focusable item.
- * Outside, returns inert props (tabindex 0).
- *
- * ```vue
- * <button v-bind="item">…</button>
- * ```
- *
- * The returned object is `reactive` — `tabindex` tracks the group's tab stop,
- * so bind the object rather than destructuring it.
+ * Returns the props a focusable item binds; outside a group they are inert.
+ * @remarks Bind the reactive object, never destructure it.
  */
 export function useRovingFocusItem(options: UseRovingFocusItemOptions = {}): UseRovingFocusItemReturn {
   const context = inject(RovingFocusKey, null);
@@ -173,9 +146,7 @@ export function useRovingFocusItem(options: UseRovingFocusItemOptions = {}): Use
     { flush: 'post' },
   );
 
-  // Keep the active item (e.g. selected tab) as the tab stop whenever focus
-  // is outside the group. The group element is watched alongside `isActive`
-  // because it is null until mount — React read it from a ref after commit.
+  // Keeps the active item the tab stop while focus is outside; the group is watched as it is null until mount.
   watch(
     [() => toValue(options.isActive ?? false), () => context?.groupEl.value ?? null],
     ([isActive, groupNode], _previous, onCleanup) => {
@@ -199,7 +170,7 @@ export function useRovingFocusItem(options: UseRovingFocusItemOptions = {}): Use
       node.value = toElement(value);
     },
     tabindex: computed<0 | -1>(() => (!context || context.focusedId.value === id ? 0 : -1)),
-    onKeydown: (event: KeyboardEvent) => context?.onItemKeyDown(event, id),
+    onKeydown: (event: KeyboardEvent) => context?.onItemKeydown(event, id),
     onFocus: () => {
       if (!context) return;
       context.interacted.value = true;

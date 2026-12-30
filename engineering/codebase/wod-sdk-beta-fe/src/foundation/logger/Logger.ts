@@ -1,34 +1,4 @@
-// The logger every app talks to. One contract dominates every decision in this file:
-//
-// DEFINING CONTRACT: NO METHOD HERE THROWS. `logger.error(...)` is called from `catch` blocks, error
-// boundaries, and unhandled-rejection handlers — precisely where a second exception masks the first and
-// takes down the path that was meant to recover. So the emit body is wrapped end to end, every sink is
-// invoked in isolation, and `onError` (itself wrapped) is the only place a failure ever surfaces. A hostile
-// context, a `Proxy` that throws from every trap, a sink that always throws, a clock that throws: all
-// degrade to a dropped or partial record, never to a raised exception.
-//
-// Decisions worth stating:
-//
-// - **The threshold is checked FIRST, before any work.** Merging context, walking it for redaction and
-//   serializing an error all cost more than a suppressed line is worth. Only the caller's own arguments are
-//   evaluated (`logger.debug('x', expensive())` still pays for `expensive()` — that is JS, not us); nothing
-//   this module controls is spent below the threshold, and no sink is touched.
-// - **`child()` forks the CONTEXT, and only the context.** Sinks, redaction config, `onError` and the clock
-//   are shared with the root — and so is the LEVEL, held in one mutable cell for the whole tree. That makes
-//   `setLevel` a single runtime dial ("turn debug on") instead of something to re-apply across every child
-//   an app has spawned. A child cannot diverge from its parent's level; that is the design, not a gap.
-// - **Context merges parent-first, so the more specific writer wins:** root < child < grandchild < call
-//   site. A child re-binding `requestId` overrides its parent's, which is how a reader expects the nearest
-//   scope to describe the record.
-// - **`error()`'s second argument is the ERROR unless it is a plain object that is not error-like.** This
-//   mirrors how TypeScript picks the overload — an `Error` instance is not assignable to `LogContext`
-//   (no index signature), so `error(msg, err)` resolves to the error signature and `error(msg, { userId })`
-//   to the context one. The one addition is that a PLAIN object which is error-like (`{ message: '…' }`) is
-//   also taken as the error, because `catch (e) { log.error('failed', e) }` — where a library threw a
-//   non-`Error` — is the whole reason the overload exists, and `e` is typed `unknown` there. The cost: a
-//   context whose fields include `message` reads as an error. Disambiguate with `error(msg, undefined, ctx)`.
-// - **One record object is shared across the fan-out.** Building a copy per sink would be pure waste;
-//   `LogRecord` is fully `readonly` so a sink is expected to treat it as immutable.
+// No method here throws: it is called from `catch` blocks, where a second error would hide the first.
 
 import { isErrorLike, serializeError } from '../errors';
 import { isLevelEnabled, isLogLevel, LogLevel } from './LogLevel';
@@ -36,76 +6,67 @@ import type { LogContext, LogRecord } from './LogRecord';
 import type { LogErrorHandler, LogSink } from './LogSink';
 import { DefaultRedactionMask, DefaultRedactKeys, isPlainObject, redactContext } from './Redaction';
 
-/** Provides the level a logger starts at when the options name none — production-safe, so `debug` is opt-in. */
+/** The level of a logger whose options name none. */
 export const DefaultLogLevel: LogLevel = LogLevel.Info;
 
-/** Defines the options for {@link createLogger}. */
+/** Defines the options of {@link createLogger}. */
 export interface LoggerOptions {
-  /** The starting threshold — records below it are dropped. Default {@link DefaultLogLevel}. */
+  /** The starting threshold, {@link DefaultLogLevel} by default. */
   readonly level?: LogLevel;
 
-  /** The sinks records fan out to. Copied on construction; empty means every call is a no-op. */
+  /** The sinks, copied on construction; with none every call does nothing. */
   readonly sinks?: ReadonlyArray<LogSink>;
 
-  /** The base structured fields merged into every record — service name, release, session id. */
+  /** The fields of every record, such as service name and release. */
   readonly context?: LogContext;
 
-  /** The key fragments whose values are masked, at any depth, after normalizing. Default {@link DefaultRedactKeys}. */
+  /** The key fragments masked at any depth, {@link DefaultRedactKeys} by default. */
   readonly redactKeys?: ReadonlyArray<string>;
 
-  /** The placeholder written over a redacted value. Default {@link DefaultRedactionMask}. */
+  /** The text over a redacted value, {@link DefaultRedactionMask} by default. */
   readonly redactionMask?: string;
 
-  /** Receives every sink failure. Omitted → failures are swallowed; a broken sink is never worth an app crash. */
+  /** Receives every sink failure; without it they are swallowed. */
   readonly onError?: LogErrorHandler;
 
-  /** Supplies the record timestamp (epoch ms) — injectable for deterministic tests. Default `Date.now`. */
+  /** The clock of record timestamps, `Date.now` by default. */
   readonly now?: () => number;
 }
 
-/** Defines the logger — five level methods, a context fork, and a runtime level dial. No method throws. */
+/** Defines a logger; no method throws. */
 export interface Logger {
-  /** Emits at `trace` — the finest detail, suppressed unless the threshold is lowered to it. */
+  /** Logs at `trace`. */
   trace(message: string, context?: LogContext): void;
 
-  /** Emits at `debug` — developer-facing detail while diagnosing. */
+  /** Logs at `debug`. */
   debug(message: string, context?: LogContext): void;
 
-  /** Emits at `info` — the normal-operation narrative. */
+  /** Logs at `info`. */
   info(message: string, context?: LogContext): void;
 
-  /** Emits at `warn` — a recovered or degraded condition. */
+  /** Logs at `warn`. */
   warn(message: string, context?: LogContext): void;
 
-  /** Emits at `error` with structured context only. */
+  /** Logs at `error` with fields only. */
   error(message: string, context?: LogContext): void;
 
-  /**
-   * Emits at `error` with a caught value, serialized onto the record's `error`. Pass `undefined` to log context
-   * under a `message` key.
-   */
+  /** Logs at `error` with a caught value; `undefined` in its place logs a context with `message`. */
   error(message: string, error: unknown, context?: LogContext): void;
 
-  /**
-   * Creates a logger whose records carry this one's context merged with `context` — the child's keys win.
-   * Sinks, level, and config are shared.
-   */
+  /** Returns a logger whose records add `context`, the child's keys winning; all else is shared. */
   child(context: LogContext): Logger;
 
-  /**
-   * Moves the threshold for the WHOLE logger tree at runtime — an unknown value is ignored rather than silently
-   * muting output.
-   */
+  /** Moves the threshold of the whole tree; an unknown value is ignored. */
   setLevel(level: LogLevel): void;
 
-  /** Reads the current threshold. */
+  /** Returns the current threshold. */
   getLevel(): LogLevel;
 
-  /** Checks whether a level would currently be emitted — guard an expensive context build with this. */
+  /** Checks whether a level would be logged, ahead of building a costly context. */
   isEnabled(level: LogLevel): boolean;
 }
 
-/** Holds everything a logger tree shares — every field but `level` is fixed at construction. */
+/** Holds what a logger tree shares; only `level` changes. */
 interface LoggerCore {
   /** The sinks every record in the tree fans out to. */
   readonly sinks: ReadonlyArray<LogSink>;
@@ -122,11 +83,11 @@ interface LoggerCore {
   /** The clock every record is stamped from. */
   readonly now: () => number;
 
-  /** The threshold — the one mutable cell, shared by the root and every child. */
+  /** The threshold of the root and every child. */
   level: LogLevel;
 }
 
-/** Copies a context object without trusting it — a throwing getter must not turn construction into a failure. */
+/** Copies a context object; one with a throwing getter copies as empty. */
 function copyContext(context: LogContext | undefined): LogContext {
   if (context === undefined) return {};
   try {
@@ -136,22 +97,19 @@ function copyContext(context: LogContext | undefined): LogContext {
   }
 }
 
-/** Builds a logger node over a shared core and an already-safe context — the root and every child go through it. */
+/** Builds the root or a child over a shared core and a safe context. */
 function createLoggerFrom(core: LoggerCore, context: LogContext): Logger {
-  /** Routes a sink failure to `onError` — a throwing handler is swallowed, since nowhere is left to report. */
+  /** Passes a sink failure to `onError`, swallowing what the handler throws. */
   const report = (error: unknown, sink: LogSink, record: LogRecord): void => {
     if (!core.onError) return;
     try {
       core.onError(error, { sink, record });
     } catch {
-      // The handler is the last line of defence; a throw here must not reach the caller either.
+      // A throw from the handler must not reach the caller either.
     }
   };
 
-  /**
-   * Builds one record and fans it out. `failure` is BOXED so that "no error was logged" stays distinct from
-   * "the logged error was `undefined`" — `error(msg, undefined, ctx)` means the former.
-   */
+  /** Builds one record and hands it to every sink; `failure` is boxed so `undefined` can be logged. */
   const emit = (
     level: LogLevel,
     message: string,
@@ -166,8 +124,7 @@ function createLoggerFrom(core: LoggerCore, context: LogContext): Logger {
         try {
           merged = { ...context, ...callContext };
         } catch {
-          // A hostile call-site context (a throwing getter, an `ownKeys` trap) costs its own fields, never
-          // the line — the message and the error still reach the sinks under the logger's own context.
+          // A context that cannot be read costs its own fields, never the line.
           merged = context;
         }
       }
@@ -188,8 +145,7 @@ function createLoggerFrom(core: LoggerCore, context: LogContext): Logger {
         }
       }
     } catch {
-      // A failure in the emit path itself (a hostile context spread, a clock that throws) has no record to
-      // report against and no sink proven able to receive it — the contract says drop it, never raise it.
+      // Nothing can receive a failure of the emit path, so it is dropped.
     }
   };
 
@@ -203,12 +159,12 @@ function createLoggerFrom(core: LoggerCore, context: LogContext): Logger {
     warn: (message: string, callContext?: LogContext): void => emit(LogLevel.Warn, message, callContext),
 
     error: (message: string, second?: unknown, third?: LogContext): void => {
-      // Nothing in the second slot: whatever is in the third is the context (the explicit disambiguator).
+      // With nothing second, the third argument is the context.
       if (second === undefined) {
         emit(LogLevel.Error, message, third);
         return;
       }
-      // A plain, non-error-like object is structured context — everything else is the caught value.
+      // A plain object that is not error-like is the context; anything else is the caught value.
       if (isPlainObject(second) && !isErrorLike(second)) {
         emit(LogLevel.Error, message, second);
         return;
@@ -229,13 +185,9 @@ function createLoggerFrom(core: LoggerCore, context: LogContext): Logger {
 }
 
 /**
- * Creates a {@link Logger} — one per app (or per bounded context), shared by every caller under it.
+ * Creates a {@link Logger}; with no sinks every call does nothing, so output is opt-in.
  *
- * Nothing is wired by default: with no `sinks`, every call is a no-op, so an SDK consumer opts into output
- * explicitly rather than inheriting console noise. Fan out to `consoleLogSink()` in development and add a
- * shipping sink in production; `memoryLogSink()` is the test double.
- *
- * Never throws, and neither does any method on the returned logger.
+ * @param options The level, sinks, shared context, redaction and clock.
  */
 export function createLogger(options: LoggerOptions = {}): Logger {
   const core: LoggerCore = {

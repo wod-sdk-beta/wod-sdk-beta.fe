@@ -14,13 +14,7 @@ export interface CommandsProviderProps {
 <script setup lang="ts">
 import { provideCommands } from './CommandsContext';
 
-/**
- * Renders no element of its own — the slot passes straight through — while providing a command registry to every
- * descendant, the mount point for `useCommands` / `useRegisterCommands`.
- *
- * A component that already owns a registry can call `provideCommands` directly instead of wrapping its subtree
- * in this.
- */
+/** Provides a command registry to its subtree and renders no element of its own. */
 defineOptions({ name: 'CommandsProvider' });
 
 const props = defineProps<CommandsProviderProps>();

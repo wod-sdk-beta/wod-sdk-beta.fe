@@ -7,12 +7,13 @@ interface ColorModeOwner {
   readonly mode: () => ColorMode;
 }
 interface RootColorModes {
-  readonly owners: ColorModeOwner[];
+  readonly owners: Array<ColorModeOwner>;
   readonly dark: boolean;
   readonly colorScheme: string;
   readonly priority: string;
 }
 const ColorModeOwnerKey: InjectionKey<ColorModeOwner> = Symbol('wod.colorModeOwner');
+const DarkSchemeQuery = '(prefers-color-scheme: dark)';
 const RootOwners = new WeakMap<HTMLElement, RootColorModes>();
 
 function isDescendant(owner: ColorModeOwner, ancestor: ColorModeOwner): boolean {
@@ -28,7 +29,7 @@ function applyRootMode(root: HTMLElement): void {
   const owner = state.owners.at(-1);
   if (owner) {
     const mode = owner.mode();
-    root.classList.toggle('dark', mode === 'dark');
+    root.classList.toggle('dark', mode === ColorMode.Dark);
     root.style.setProperty('color-scheme', mode);
   } else {
     root.classList.toggle('dark', state.dark);
@@ -37,20 +38,16 @@ function applyRootMode(root: HTMLElement): void {
     RootOwners.delete(root);
   }
 }
-// `ColorMode` is imported as a value by `<script setup>` below; both blocks
-// share one module scope, so re-importing the type here would duplicate it.
+// Imported as a value by `<script setup>` below, which shares this module scope.
+/** Defines the props of `ColorModeProvider`. */
 export interface ColorModeProviderProps {
   /** The mode used when nothing is persisted. `'system'` follows the OS preference. Default `'system'`. */
-  readonly defaultMode?: ColorMode | 'system';
+  readonly defaultMode?: ColorModePreference;
 
   /** The storage key for persistence; pass `null` to disable. Default `'wod-color-mode'`. */
   readonly storageKey?: string | null;
 
-  /**
-   * The broker the mode is stored through, and the source of other tabs' changes when it has `subscribe`. Default:
-   * the browser's `localStorage` holding the bare mode string, so `colorModeScript` and earlier choices keep working.
-   * A broker you pass stores the mode as a JSON string, like any `StorageBroker`.
-   */
+  /** Where the mode is stored and other tabs' changes come from; `localStorage` with the bare string by default. */
   readonly broker?: StorageBroker;
 }
 </script>
@@ -58,20 +55,15 @@ export interface ColorModeProviderProps {
 <script setup lang="ts">
 import { inject, onMounted, onScopeDispose, provide, shallowRef, watch } from 'vue';
 import { useMediaQuery } from '../../device';
-import { ColorMode, ColorModeKey, ColorModeSystemValue, type ColorModeContextValue } from './ColorModeContext';
+import { textStorageBroker } from '../../storage';
+import { ColorMode, ColorModeKey, ColorModePreference, type ColorModeContextValue } from './ColorModeContext';
 import { ColorModeStorageKey } from './ColorModeScript';
-import { colorModeStorageBroker } from './ColorModeStorage';
 
-/**
- * Renders no element of its own — the slot passes straight through — while owning the app's light/dark mode:
- * toggles the `dark` class on `<html>` (which flips every semantic token) + sets `color-scheme`, persists the
- * choice, and falls back to the OS preference. Wrap the app once; read via `useColorMode()`. This is the
- * canonical `.dark` mechanism for the design tokens.
- */
+/** Owns light and dark mode: the `dark` class and `color-scheme` on `<html>`, persisted, else the OS. */
 defineOptions({ name: 'ColorModeProvider' });
 
 const props = withDefaults(defineProps<ColorModeProviderProps>(), {
-  defaultMode: 'system',
+  defaultMode: ColorModePreference.System,
   storageKey: ColorModeStorageKey,
 });
 
@@ -81,16 +73,18 @@ defineSlots<{
 }>();
 
 /** Explicit defaults are shared by SSR and the first client render. */
-const mode = shallowRef<ColorMode>(props.defaultMode === 'system' ? ColorMode.Light : props.defaultMode);
+const mode = shallowRef<ColorMode>(
+  props.defaultMode === ColorModePreference.System ? ColorMode.Light : props.defaultMode,
+);
 let root: HTMLElement | undefined;
 const owner: ColorModeOwner = { parent: inject(ColorModeOwnerKey, null), mode: () => mode.value };
 provide(ColorModeOwnerKey, owner);
 const followsSystem = shallowRef(false);
-const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+const prefersDark = useMediaQuery(DarkSchemeQuery);
 let unsubscribe: (() => void) | undefined;
 
 function storageBroker(): StorageBroker {
-  return props.broker ?? colorModeStorageBroker;
+  return props.broker ?? textStorageBroker;
 }
 
 /** The stored choice, or null when none is kept or storage is blocked: the in-memory control still works. */
@@ -108,8 +102,8 @@ function writeStored(value: string): void {
 function adopt(stored: string | null): void {
   // A stored `system` choice follows the OS even when the default names a fixed mode.
   followsSystem.value =
-    stored === ColorModeSystemValue ||
-    (stored !== ColorMode.Light && stored !== ColorMode.Dark && props.defaultMode === 'system');
+    stored === ColorModePreference.System ||
+    (stored !== ColorMode.Light && stored !== ColorMode.Dark && props.defaultMode === ColorModePreference.System);
   mode.value =
     stored === ColorMode.Light || stored === ColorMode.Dark
       ? stored
@@ -117,7 +111,7 @@ function adopt(stored: string | null): void {
         ? prefersDark.value
           ? ColorMode.Dark
           : ColorMode.Light
-        : props.defaultMode === 'system'
+        : props.defaultMode === ColorModePreference.System
           ? ColorMode.Light
           : props.defaultMode;
 }
@@ -169,11 +163,10 @@ function followSystem(): void {
   followsSystem.value = true;
   mode.value = prefersDark.value ? ColorMode.Dark : ColorMode.Light;
   // A failed write leaves following the OS active for this session.
-  writeStored(ColorModeSystemValue);
+  writeStored(ColorModePreference.System);
 }
 
-// A getter, so consumers read `ctx.mode` as a plain value exactly like the
-// React context object — and tracking still happens on access.
+// A getter, so `ctx.mode` reads as a plain value and is tracked.
 const context: ColorModeContextValue = {
   get mode() {
     return mode.value;

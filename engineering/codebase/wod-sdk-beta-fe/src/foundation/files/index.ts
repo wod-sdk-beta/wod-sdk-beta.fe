@@ -1,8 +1,4 @@
-// files — foundation seam. Client-side file handling: `accept`-attribute matching (`matchesAccept` for a real
-// `File`, `matchesAcceptType` for the advisory pre-drop check), file-name parsing (`fileExtension`/`fileBaseName`/
-// `safeFileName`), promise-wrapped `FileReader` reads, and object-URL downloads that always revoke. No Vue —
-// the `FileUpload` / `FilePicker` components are consumers, not owners, of these rules. Pair with
-// `foundation/formatters`'s `formatBytes` to render sizes.
+// Client-side file handling: `accept` matching, file names, reads and downloads. No Vue.
 
 export {
   type FileLike,
@@ -11,6 +7,8 @@ export {
   matchesAccept,
   matchesAcceptType,
 } from './Accept';
+
+export { ExtensionTokenPolicy } from './ExtensionTokenPolicy';
 
 export { type SafeFileNameOptions, fileExtension, fileBaseName, safeFileName } from './FileName';
 

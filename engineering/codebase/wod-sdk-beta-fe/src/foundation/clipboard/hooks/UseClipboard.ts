@@ -1,50 +1,42 @@
 import { onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { MaxTimerMs } from '../../async/Sleep';
+import { ClipboardFailureCode } from '../ClipboardFailureCode';
 import { copyText } from '../CopyText';
 import type { ClipboardWriteResult } from '../ClipboardResult';
 
+/** How long the flags of a copy are held by default (ms). */
+const DefaultResetAfterMs = 2000;
+
+/** Defines the options of `useClipboard`. */
 export interface UseClipboardOptions {
-  /** Reset `copied` and `error` after this many ms. Default 2000. Set 0 to keep state until explicitly reset. */
-  resetAfter?: MaybeRefOrGetter<number>;
+  /** Milliseconds before `isCopied` and `error` clear; 2000 by default, 0 keeps them until `reset`. */
+  readonly resetAfterMs?: MaybeRefOrGetter<number>;
 
-  /**
-   * Whether a write the Clipboard API cannot complete retries through the legacy `document.execCommand('copy')`
-   * path. Default `true`: a copy button that does nothing in a non-secure context, an embedded webview or a
-   * browser that refuses the write is worse than the deprecated path. Pass `false` to stay on the standard API.
-   */
-  legacyFallback?: boolean;
+  /** Retries through `document.execCommand` when the Clipboard API is missing or refuses; defaults to true. */
+  readonly canUseLegacyCopy?: boolean;
 }
 
+/** Defines what `useClipboard` returns. */
 export interface ClipboardControls {
-  /** True for `resetAfter` ms after a successful copy. */
-  copied: Readonly<ShallowRef<boolean>>;
+  /** True for `resetAfterMs` after a successful copy. */
+  readonly isCopied: Readonly<ShallowRef<boolean>>;
 
-  /** The last failed copy's error, held for the `resetAfter` window (or until the next copy or `reset`). */
-  error: Readonly<ShallowRef<Error | null>>;
+  /** The last failed copy's error, held for the `resetAfterMs` window or until the next copy or `reset`. */
+  readonly error: Readonly<ShallowRef<Error | null>>;
 
-  /**
-   * Writes text and returns the completed success or failure to the caller. Pass the element that triggered the
-   * copy as `anchor` so the legacy fallback stays inside that element's dialog.
-   */
-  copy: (text: string, anchor?: Element | null) => Promise<ClipboardWriteResult>;
+  /** Writes text and returns the result; pass the triggering element as `anchor` for the legacy path. */
+  readonly copy: (text: string, anchor?: Element | null) => Promise<ClipboardWriteResult>;
 
-  /** Force-clear the `copied` flag. */
-  reset: () => void;
+  /** Clears `isCopied` and `error` at once. */
+  readonly reset: () => void;
 }
 
-/**
- * Wraps `navigator.clipboard.writeText` with transient `copied` and `error` flags for
- * post-action UI (icon swap, "Copied!" tooltip, failure state). The write falls back to
- * `document.execCommand('copy')` when the Clipboard API is missing or refuses it. Pass
- * `resetAfter: 0` to keep the state until you call `reset()`.
- *
- * `resetAfter` may be a ref or getter; it is read at copy time, so a window
- * changed between copies takes effect on the next one.
- */
+/** Copies text with transient `isCopied` and `error` flags for post-action UI. */
 export function useClipboard({
-  resetAfter = 2000,
-  legacyFallback = true,
+  resetAfterMs = DefaultResetAfterMs,
+  canUseLegacyCopy = true,
 }: UseClipboardOptions = {}): ClipboardControls {
-  const copied = shallowRef(false);
+  const isCopied = shallowRef(false);
   const error = shallowRef<Error | null>(null);
   let timeout: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
@@ -54,7 +46,7 @@ export function useClipboard({
     generation++;
     if (timeout) clearTimeout(timeout);
     timeout = null;
-    copied.value = false;
+    isCopied.value = false;
     error.value = null;
   };
 
@@ -62,28 +54,33 @@ export function useClipboard({
   const settleAfter = (window: number): void => {
     if (window <= 0) return;
     if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => {
-      timeout = null;
-      copied.value = false;
-      error.value = null;
-    }, window);
+    timeout = setTimeout(
+      () => {
+        timeout = null;
+        isCopied.value = false;
+        error.value = null;
+      },
+      Math.min(window, MaxTimerMs),
+    );
   };
 
   const copy = async (text: string, anchor?: Element | null): Promise<ClipboardWriteResult> => {
     const operation = ++generation;
     if (timeout) clearTimeout(timeout);
     timeout = null;
-    const result = await copyText(text, { legacyFallback, anchor });
+    const result = await copyText(text, { canUseLegacyCopy, anchor });
     if (disposed || operation !== generation) return result;
     if (result.ok) {
       error.value = null;
-      copied.value = true;
+      isCopied.value = true;
     } else {
-      copied.value = false;
+      isCopied.value = false;
       error.value =
-        result.failure.code === 'unsupported' ? new Error('Clipboard is unavailable.') : result.failure.error;
+        result.failure.code === ClipboardFailureCode.Unsupported
+          ? new Error('Clipboard is unavailable.')
+          : result.failure.error;
     }
-    settleAfter(toValue(resetAfter));
+    settleAfter(toValue(resetAfterMs));
     return result;
   };
 
@@ -92,5 +89,5 @@ export function useClipboard({
     if (timeout) clearTimeout(timeout);
   });
 
-  return { copied, error, copy, reset };
+  return { isCopied, error, copy, reset };
 }

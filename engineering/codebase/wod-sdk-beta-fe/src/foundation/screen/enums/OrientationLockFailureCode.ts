@@ -1,9 +1,10 @@
 import { ScreenFailureCode } from './ScreenFailureCode';
 
-/** Closed failure vocabulary for OrientationLockFailure. */
+/** Defines why an orientation lock failed. */
 export const OrientationLockFailureCode = {
   ...ScreenFailureCode,
-  RequiresFullscreen: 'requires-fullscreen',
+  /** Refers to a lock asked for outside fullscreen. */
+  RequiresFullscreen: 'requiresFullscreen',
 } as const;
 
 export type OrientationLockFailureCode = (typeof OrientationLockFailureCode)[keyof typeof OrientationLockFailureCode];

@@ -1,37 +1,15 @@
-// The engine both history flavors run on — one linear entry list plus one pointer, and every branch rule
-// (truncate · evict · coalesce · group) implemented exactly once. The command flavor and the snapshot flavor
-// differ only in what an entry's payload is and how two payloads merge; they must never differ in when the
-// redo branch dies, so that decision lives here and nowhere else.
-//
-// The model is an array + an `index` cursor, not a past/future pair of stacks. `entries.slice(0, index)` is
-// applied, `entries.slice(index)` is redoable. One array means truncation is `entries.length = index` — the
-// single most important rule in an undo stack, expressed as one line that cannot drift between flavors.
-//
-// Non-obvious decisions:
-// - The store is exposed through GETTERS (`canUndo`, `size`, `undoLabel`), not snapshot values. A history is a
-//   long-lived mutable object a toolbar re-reads after every notification; a frozen boolean would be stale the
-//   moment anything pushed. This is also why a facade must delegate getter-by-getter — a spread would evaluate
-//   each one once and bake the answer in.
-// - `version()` sits alongside `subscribe()` for the same reason `CommandRegistry` has one: a subscribing
-//   composable re-reads after every notification, and a value with fresh identity per call would look changed
-//   every time. The monotonic revision is the identity-stable cursor a composable subscribes to.
-// - Coalescing anchors on the LAST PUSH, and any undo / redo / clear drops the anchor. Merging a fresh keystroke
-//   into an entry the user just travelled back through would rewrite history they are currently inspecting.
-// - A failed `undo` / `redo` leaves the cursor exactly where it was and reports through `onError`. A half-moved
-//   pointer is worse than a failed undo: every later entry would then revert against a state that never existed.
-// - `transact` flattens by depth counter rather than by nesting entries. A nested group is a caller's structural
-//   detail; the user pressing ⌘Z wants the OUTERMOST intent reversed in one step, so inner labels are dropped.
-// - A transaction whose body throws still commits what it buffered. The mutations already landed in the world —
-//   discarding them would leave the stack unable to reverse work that actually happened.
+// The shared engine of both histories: one entry list, one cursor, and every branch rule in one place.
+
+import { createListenerSet } from '../state/ListenerSet';
 
 /** Notified after any change to a history — push, undo, redo, or clear. Carries no payload; re-read the store. */
 export type HistoryListener = () => void;
 
-/** Identifies which direction of travel threw, so an `onError` handler can word its message. */
+/** Defines which way a step through a history goes. */
 export const HistoryPhase = {
-  /** The failure came from an entry's `undo` work. */
+  /** Refers to a step back, which runs an entry's `undo` work. */
   Undo: 'undo',
-  /** The failure came from an entry's `do` work, replayed by `redo()`. */
+  /** Refers to a step forward, which replays an entry's `do` work. */
   Redo: 'redo',
 } as const;
 
@@ -45,16 +23,10 @@ export const DefaultCoalesceMs = 500;
 
 /** Tunes a history at creation. Every field is optional; the default is an unbounded, 500 ms-coalescing history. */
 export interface HistoryOptions {
-  /**
-   * Caps how many entries are retained. Exceeding it discards the OLDEST entry, so recent work always survives.
-   * Omitted → unbounded.
-   */
-  readonly limit?: number;
+  /** How many entries are kept, dropping the oldest; unbounded when omitted. */
+  readonly maxEntries?: number;
 
-  /**
-   * How long after an entry a same-keyed push still merges into it, in milliseconds.
-   * Defaults to {@link DefaultCoalesceMs}. Only pushes carrying a `coalesceKey` are ever candidates.
-   */
+  /** How long a same-keyed push still merges into the previous entry, {@link DefaultCoalesceMs} by default. */
   readonly coalesceMs?: number;
 
   /** Where an error thrown by an entry's `do` / `undo` work is reported. Omitted → the failure is swallowed. */
@@ -81,10 +53,7 @@ export interface UndoRedoTarget {
 
 /** Everything both flavors share — travel, grouping, introspection, and change notification. */
 export interface HistoryStore extends UndoRedoTarget {
-  /**
-   * Groups every push made inside `fn` into ONE reversible entry labelled `label`, and returns `fn`'s result.
-   * Nested calls flatten into the outermost group. A throwing `fn` still commits what it buffered, then rethrows.
-   */
+  /** Groups every push inside `fn` into one entry; a throwing `fn` still commits what it pushed. */
   readonly transact: <TResult>(label: string | undefined, fn: () => TResult) => TResult;
 
   /** Drops every entry (both directions). State already applied stays applied — this forgets, it does not revert. */
@@ -141,28 +110,28 @@ export interface HistoryCoreConfig<TPayload> {
 
 /** One retained entry. Mutable because coalescing replaces the payload of the entry already on the stack. */
 interface CoreEntry<TPayload> {
-  label: string | undefined;
-  payload: TPayload;
-  coalesceKey: string | undefined;
+  readonly label: string | undefined;
+  readonly payload: TPayload;
+  readonly coalesceKey: string | undefined;
 }
 
-/**
- * Builds the shared engine. Not exported from the slice barrel — consumers take `createUndoHistory` or
- * `createSnapshotHistory`, which are this core plus a payload type.
- */
+/** Builds the shared engine; consumers take `createUndoHistory` or `createSnapshotHistory`. */
 export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>): HistoryCore<TPayload> {
   const { applyForward, applyBackward, mergePayloads, options } = config;
 
-  const listeners = new Set<HistoryListener>();
-  const entries: CoreEntry<TPayload>[] = [];
+  const listeners = createListenerSet();
+  const entries: Array<CoreEntry<TPayload>> = [];
 
   /** How many entries are applied — the cursor. Everything at or after it is the redo branch. */
   let cursor = 0;
   let revision = 0;
 
+  /** Whether an entry's own work is running; what that work records or travels is part of the step, not a new one. */
+  let isTravelling = false;
+
   /** Transaction nesting depth; pushes buffer instead of committing while it is above zero. */
   let depth = 0;
-  let buffer: CoreEntry<TPayload>[] = [];
+  let buffer: Array<CoreEntry<TPayload>> = [];
   let bufferLabel: string | undefined;
 
   /** The coalescing anchor — the key of the last committed push and when it landed. */
@@ -174,10 +143,10 @@ export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>)
     return options?.now?.() ?? Date.now();
   }
 
-  /** Bumps the revision then fans out over a copy, so a listener may unsubscribe while being notified. */
+  /** Bumps the revision, then tells every listener. */
   function notify(): void {
     revision += 1;
-    for (const listener of [...listeners]) listener();
+    listeners.emit();
   }
 
   /** Ends the run of consecutive pushes — travel or a reset must not leave a merge target behind. */
@@ -185,11 +154,11 @@ export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>)
     anchorKey = undefined;
   }
 
-  /** Enforces `limit` by discarding from the front; the cursor follows so it keeps pointing at the same entry. */
+  /** Enforces `maxEntries` by discarding from the front; the cursor follows, so it stays on the same entry. */
   function evict(): void {
-    const limit = options?.limit;
-    if (limit === undefined || !Number.isFinite(limit)) return;
-    const max = Math.max(0, limit);
+    const maxEntries = options?.maxEntries;
+    if (maxEntries === undefined || !Number.isFinite(maxEntries)) return;
+    const max = Math.max(0, maxEntries);
     while (entries.length > max) {
       entries.shift();
       cursor = Math.max(0, cursor - 1);
@@ -242,8 +211,33 @@ export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>)
     commit({ label: bufferLabel ?? first.label, payload, coalesceKey: undefined });
   }
 
+  /** Runs the work of the entry next to the cursor, then moves the cursor past it; `false` when nothing moved. */
+  function travel(phase: HistoryPhase): boolean {
+    const isUndo = phase === HistoryPhase.Undo;
+    const entry = entries[isUndo ? cursor - 1 : cursor];
+    if (isTravelling || entry === undefined) return false;
+    isTravelling = true;
+    try {
+      if (isUndo) applyBackward(entry.payload);
+      else applyForward(entry.payload);
+    } catch (error) {
+      isTravelling = false;
+      // Cursor untouched — the entry stays in place so a caller can fix the cause and retry.
+      options?.onError?.(error, phase);
+      return false;
+    }
+    isTravelling = false;
+    // Work that cleared the history left no entry to move past.
+    if (entries.length === 0) return true;
+    cursor += isUndo ? -1 : 1;
+    dropAnchor();
+    notify();
+    return true;
+  }
+
   return {
     push(request: HistoryPushRequest<TPayload>): void {
+      if (isTravelling) return;
       const entry: CoreEntry<TPayload> = {
         label: request.label,
         payload: request.payload,
@@ -273,37 +267,8 @@ export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>)
       }
     },
 
-    undo(): boolean {
-      if (cursor === 0) return false;
-      const entry = entries.at(cursor - 1);
-      if (entry === undefined) return false;
-      try {
-        applyBackward(entry.payload);
-      } catch (error) {
-        // Cursor untouched — the entry stays undoable so a caller can fix the cause and retry.
-        options?.onError?.(error, HistoryPhase.Undo);
-        return false;
-      }
-      cursor -= 1;
-      dropAnchor();
-      notify();
-      return true;
-    },
-
-    redo(): boolean {
-      const entry = entries.at(cursor);
-      if (cursor >= entries.length || entry === undefined) return false;
-      try {
-        applyForward(entry.payload);
-      } catch (error) {
-        options?.onError?.(error, HistoryPhase.Redo);
-        return false;
-      }
-      cursor += 1;
-      dropAnchor();
-      notify();
-      return true;
-    },
+    undo: () => travel(HistoryPhase.Undo),
+    redo: () => travel(HistoryPhase.Redo),
 
     clear(): void {
       entries.length = 0;
@@ -315,10 +280,7 @@ export function createHistoryCore<TPayload>(config: HistoryCoreConfig<TPayload>)
     },
 
     subscribe(listener: HistoryListener): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listeners.add(listener);
     },
 
     version(): number {

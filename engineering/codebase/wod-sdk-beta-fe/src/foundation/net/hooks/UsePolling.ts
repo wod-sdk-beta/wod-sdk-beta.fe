@@ -28,16 +28,11 @@ export interface PollingHandle {
 }
 
 /**
- * Runs `fn` on an interval for the lifetime of the scope, suspended automatically while the tab is hidden or
- * the browser is offline.
- *
- * The loop stops when the scope is disposed. A changed `intervalMs` retunes the live poller, so a manual `pause()`
- * or `stop()` survives it. `fn` is read fresh on each tick, so a ref whose target changes needs no rebuild.
- *
- * @param fn - The work to repeat; a returned promise is awaited before the next tick is scheduled.
- * @param options - Interval and suspension behaviour, read once when the loop is built; handler callbacks are
- *   re-read per emission, so a ref or getter keeps them live.
- * @returns The poller state and `pause` / `resume` / `stop`.
+ * Runs `fn` on an interval for the scope, suspended while the tab is hidden or the browser offline.
+ * @remarks A new `intervalMs` retunes the live poller, keeping a manual `pause` or `stop`.
+ * @param fn - The work; a promise is awaited before the next tick.
+ * @param options - Read once; callbacks are read per use.
+ * @returns The poller state and `pause`, `resume`, `stop`.
  */
 export function usePolling(fn: MaybeRef<PollFn>, options: MaybeRefOrGetter<PollerOptions> = {}): PollingHandle {
   const state = shallowRef<PollerState>(PollerState.Idle);

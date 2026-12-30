@@ -11,11 +11,7 @@ export function cursorPaging<TItem, TCursor = string, TMeta = undefined, TFailur
   return { read, shift: (cursor) => cursor };
 }
 
-/**
- * Skip/take endpoints: the cursor is the number of server rows consumed. The end is an empty page, `next >= total`
- * when the server counts, else a page shorter than asked. Rows deleted server-side before the cursor are still
- * skipped — prefer `cursorPaging` where the endpoint offers a keyset.
- */
+/** Skip and take paging, whose cursor is the rows consumed; prefer `cursorPaging` where keysets exist. */
 export function offsetPaging<TItem, TMeta = undefined, TFailure = ApiFailure>(
   read: (request: {
     offset: number;

@@ -1,53 +1,31 @@
-// The windowing math: given where the list is scrolled and how big the viewport is, which slice of items must
-// actually exist in the DOM, and how much empty space stands in for the rest.
-//
-// Everything here is a PURE FUNCTION of numbers — no Vue, no DOM, no time. That is deliberate: this is the
-// part with the off-by-one edges (boundary-exact scroll positions, overscan clamping, an empty list, a viewport
-// larger than the content), so it has to be exhaustively testable in node without a layout engine. The Vue
-// composable is a thin shell over these two functions.
-//
-// TWO PATHS, ONE ANSWER:
-//
-//  - FIXED SIZE (`estimateSize` is a number, no `getOffset`) — the index at a pixel is a division. O(1), no
-//    search, no array. The overwhelmingly common list.
-//  - VARIABLE SIZE (`getOffset` supplied) — the index at a pixel is a binary search over cumulative offsets,
-//    O(log n) (`Measurements.findIndexByOffsetAccessor`). A linear scan would be O(n) on EVERY scroll frame,
-//    which is the exact cost virtualization exists to remove, so it is not an option here.
-//
-// Both paths are defined to return the same thing: the last item whose start edge is at or before the pixel.
-// The tests assert they agree, because a silent divergence between them would only show up as a one-row flicker
-// at certain scroll positions.
-//
-// CLAMPING IS PART OF THE CONTRACT, not defensive noise. Real scroll containers report values this math must
-// survive: negative offsets during macOS rubber-band overscroll, offsets past the end during a bounce, a
-// viewport taller than the content, `count` dropping to 0 mid-flight. Each is clamped to the nearest sane
-// window rather than producing a NaN range that renders nothing.
+// Pure windowing math over fixed or variable item sizes, clamped against any scroll input.
 
+import { clamp } from '../numbers/NumberExtensions';
 import { findIndexByOffsetAccessor } from './Measurements';
 
 /** The default number of off-screen items kept mounted on each side — enough to cover a fast flick's first frames. */
 export const DefaultOverscan = 3;
 
-/** Where a `scrollToIndex` should land the target item within the viewport. */
-export type ScrollAlignment =
-  /** Item's top edge at the viewport's top edge. */
-  | 'start'
-  /** Item centred in the viewport. */
-  | 'center'
-  /** Item's bottom edge at the viewport's bottom edge. */
-  | 'end'
-  /** Scroll the shortest distance to bring the item fully into view; do nothing if it already is. */
-  | 'auto';
+/** Defines where `scrollToIndex` lands the target item within the viewport. */
+export const ScrollAlignment = {
+  /** Refers to the item's top edge at the viewport's top edge. */
+  Start: 'start',
+  /** Refers to the item centred in the viewport. */
+  Center: 'center',
+  /** Refers to the item's bottom edge at the viewport's bottom edge. */
+  End: 'end',
+  /** Refers to the shortest scroll that brings the item fully into view, or none when it already is. */
+  Auto: 'auto',
+} as const;
+
+export type ScrollAlignment = (typeof ScrollAlignment)[keyof typeof ScrollAlignment];
 
 /** The slice of a list that must be rendered, plus the empty space standing in for everything else. */
 export interface VirtualRange {
   /** First item index to render, overscan included. `0` when nothing renders. */
   readonly startIndex: number;
 
-  /**
-   * Last item index to render, INCLUSIVE and overscan included. `-1` when nothing renders (an empty list), so
-   * `endIndex < startIndex` is the emptiness test and `endIndex - startIndex + 1` is always the rendered count.
-   */
+  /** The last index to render, overscan included; `-1` for an empty list. */
   readonly endIndex: number;
 
   /** Pixels of skipped content before `startIndex` — the leading spacer's size. */
@@ -76,23 +54,13 @@ export interface ComputeRangeOptions {
   /** How many items the list has. Floored to a non-negative integer. */
   readonly itemCount: number;
 
-  /**
-   * Item sizing. A NUMBER selects the fixed-size fast path (O(1), no search). A FUNCTION is a per-index
-   * estimate and forces an O(n) prefix-sum build here, so pass `getOffset` instead on any hot path — that is
-   * exactly what `useVirtualList` does. Omit entirely only alongside `getOffset`.
-   */
+  /** A number is the fixed-size fast path; a function builds offsets in O(n), so pass `getOffset` when hot. */
   readonly estimateSize?: number | ((index: number) => number);
 
-  /**
-   * Extra items rendered beyond each edge of the viewport. Defaults to `0`; `useVirtualList` overrides that
-   * with {@link DefaultOverscan}.
-   */
+  /** Items rendered beyond each edge, 0 here and {@link DefaultOverscan} in `useVirtualList`. */
   readonly overscan?: number;
 
-  /**
-   * Cumulative start-offset accessor, defined for `0 .. itemCount` (where `itemCount` yields the total size).
-   * Supplying it selects the variable-size path — the binary search. Takes precedence over `estimateSize`.
-   */
+  /** The start offset of `0..itemCount`, the variable-size path, which wins over `estimateSize`. */
   readonly getOffset?: (index: number) => number;
 }
 
@@ -110,16 +78,7 @@ function finite(value: number): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-/** Constrains `value` to `[min, max]`. */
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
-
-/**
- * Resolves the options bag to a single non-decreasing offset accessor over `0 .. itemCount`, so the range math
- * below never has to branch on how the list is sized. The `estimateSize`-as-function case materializes a prefix
- * sum (O(n)) — see the `estimateSize` docs for why that path is a convenience, not a hot path.
- */
+/** Resolves the options to one offset accessor, so the math does not branch on sizing. */
 function resolveOffsetAt(options: ComputeRangeOptions, itemCount: number): (index: number) => number {
   const { getOffset, estimateSize } = options;
 
@@ -148,14 +107,9 @@ function resolveOffsetAt(options: ComputeRangeOptions, itemCount: number): (inde
 }
 
 /**
- * Computes the slice of items overlapping the viewport, widened by `overscan` and clamped to the list.
- *
- * Boundary rule: an item whose start edge sits EXACTLY on the viewport's bottom edge is not visible and is not
- * included (before overscan). Both sizing paths implement that identically.
- *
- * @param options Scroll position, viewport size, item count, and the sizing input.
- * @returns The indices to render plus the leading/trailing spacer sizes. `paddingStart` + the rendered items'
- * combined size + `paddingEnd` always equals the list's total size.
+ * Returns the items over the viewport plus overscan; one starting on the bottom edge is out.
+ * @param options - Scroll position, viewport, count and sizing.
+ * @returns The indices and spacer sizes, which add up to the total.
  */
 export function computeRange(options: ComputeRangeOptions): VirtualRange {
   const itemCount = Number.isFinite(options.itemCount) ? Math.max(0, Math.floor(options.itemCount)) : 0;
@@ -167,14 +121,12 @@ export function computeRange(options: ComputeRangeOptions): VirtualRange {
   const offsetAt = resolveOffsetAt(options, itemCount);
   const totalSize = offsetAt(itemCount);
 
-  // The container cannot scroll past its own content; a bounce or a stale offset lands on the last window
-  // rather than on an empty one. This also collapses the "viewport bigger than content" case to offset 0.
+  // A stale or bouncing offset lands on the last window rather than an empty one.
   const maxScroll = Math.max(0, totalSize - viewportSize);
   const scrollOffset = clamp(finite(options.scrollOffset), 0, maxScroll);
   const bottomEdge = scrollOffset + viewportSize;
 
-  // The fixed path is arithmetic only when the uniform size is positive; a zero/degenerate size falls through
-  // to the search so both paths still agree on the answer.
+  // Arithmetic only for a positive uniform size, else the search, so both paths agree.
   const uniformSize =
     !options.getOffset && typeof options.estimateSize === 'number' ? Math.max(0, finite(options.estimateSize)) : 0;
 
@@ -189,8 +141,7 @@ export function computeRange(options: ComputeRangeOptions): VirtualRange {
   } else {
     firstVisible = findIndexByOffsetAccessor(offsetAt, itemCount, scrollOffset);
     lastVisible = findIndexByOffsetAccessor(offsetAt, itemCount, bottomEdge);
-    // The search is inclusive of `<= bottomEdge`; an item starting exactly ON the edge is off-screen. Only
-    // step back when doing so still leaves something rendered.
+    // An item starting on the bottom edge is off screen, unless nothing else would render.
     if (lastVisible > firstVisible && offsetAt(lastVisible) >= bottomEdge) lastVisible -= 1;
   }
 
@@ -214,15 +165,14 @@ function alignedOffset(
   current: number,
 ): number {
   switch (align) {
-    case 'start':
+    case ScrollAlignment.Start:
       return start;
-    case 'end':
+    case ScrollAlignment.End:
       return end - viewportSize;
-    case 'center':
+    case ScrollAlignment.Center:
       return start + (end - start) / 2 - viewportSize / 2;
-    case 'auto': {
-      // Already fully visible, or already covering the whole viewport (an item taller than it) — hold still.
-      // Moving here would be the jump `auto` exists to avoid.
+    case ScrollAlignment.Auto: {
+      // Holds still when the item is visible or fills the viewport.
       if (start >= current && end <= current + viewportSize) return current;
       if (start <= current && end >= current + viewportSize) return current;
       // An item that cannot fit pins its top edge; otherwise take the shorter of the two edges.
@@ -233,13 +183,9 @@ function alignedOffset(
 }
 
 /**
- * Computes the scroll offset that brings `index` into view under a given alignment.
- *
- * `'auto'` is a no-op when the item is already fully visible (or already spans the whole viewport), which is
- * what makes it safe to call on every selection change without fighting the user's scrolling.
- *
- * @param options Geometry plus the target `index` and `align`.
- * @returns The offset to assign to the container, clamped to `[0, totalSize - viewportSize]`.
+ * Returns the scroll offset that shows `index` under an alignment; `auto` leaves a visible item alone.
+ * @param options - Geometry, the target index and alignment.
+ * @returns The offset, clamped into the scrollable range.
  */
 export function computeScrollOffset(options: ComputeScrollOffsetOptions): number {
   const itemCount = Number.isFinite(options.itemCount) ? Math.max(0, Math.floor(options.itemCount)) : 0;
@@ -256,5 +202,5 @@ export function computeScrollOffset(options: ComputeScrollOffsetOptions): number
   const start = offsetAt(index);
   const end = offsetAt(index + 1);
 
-  return clamp(alignedOffset(options.align ?? 'auto', start, end, viewportSize, current), 0, maxScroll);
+  return clamp(alignedOffset(options.align ?? ScrollAlignment.Auto, start, end, viewportSize, current), 0, maxScroll);
 }

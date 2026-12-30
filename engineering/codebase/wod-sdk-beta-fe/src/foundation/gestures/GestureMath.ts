@@ -1,26 +1,4 @@
-// The pure core of the gestures slice: every recognition decision — direction, velocity, scale, rotation, and each
-// threshold gate — computed from plain numbers, with no DOM, no Vue, and no time source of its own.
-//
-// WHY THE MATH IS SPLIT OUT AT ALL: gesture bugs are almost never listener bugs, they are ARITHMETIC bugs — a
-// diagonal that resolves to the wrong axis, a velocity that divides by a zero interval, a rotation that jumps 350°
-// instead of reporting -10°. Those are exactly the cases that are miserable to reach through a synthesized pointer
-// stream and trivial to pin as a table of inputs. The composables in this slice are deliberately thin wrappers so that
-// the part which can be exhaustively tested, is.
-//
-// TWO CONVENTIONS TO KNOW BEFORE READING ANY SIGNATURE:
-//
-//  - VELOCITY IS PX PER MILLISECOND, not px/s. Every duration in this slice arrives as `elapsedMs` (that is what
-//    the event timeline hands over), so px/ms keeps the unit chain honest with no hidden ×1000. For calibration:
-//    a deliberate flick lands near 0.5–2 px/ms, a slow drag well under 0.1.
-//
-//  - COORDINATES ARE SCREEN AXES. `y` grows DOWNWARD (the DOM's convention, not the maths class's), so a positive
-//    `dy` is a downward move and `pointerAngle` rotates clockwise. Every function here follows the DOM rather than
-//    silently flipping a sign, because the inputs come from `clientX`/`clientY` and the outputs go back to CSS.
-//
-// NOTHING HERE THROWS. A degenerate input — a zero elapsed time, a pinch that starts with both pointers on the
-// same pixel, a non-finite coordinate from a synthetic event — returns the identity answer (0 velocity, scale 1,
-// no direction) rather than an exception or a `NaN` that poisons a transform downstream. A gesture recognizer
-// firing mid-interaction has no caller in a position to catch anything.
+// Pure gesture arithmetic in screen axes with velocity in px/ms; a degenerate input answers the identity.
 
 import { PressExtensions } from '../dom/PressExtensions';
 
@@ -50,14 +28,10 @@ function finiteOrZero(value: number): number {
 }
 
 /**
- * Speed along one axis, in CSS pixels per millisecond.
- *
- * Returns `0` for a non-positive or non-finite interval — two pointer events can share a timestamp, and a gesture
- * must not report infinite speed because the clock did not tick.
- *
- * @param delta Distance travelled on the axis, in CSS pixels. Sign is preserved, so the result is signed too.
- * @param elapsedMs Time the movement took, in milliseconds.
- * @returns Signed velocity in px/ms; `0` when `elapsedMs <= 0`.
+ * Returns signed speed along one axis in px/ms, or 0 for a non-positive interval.
+ * @param delta - The distance on the axis, in CSS pixels.
+ * @param elapsedMs - The time it took.
+ * @returns The velocity.
  */
 export function gestureVelocity(delta: number, elapsedMs: number): number {
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
@@ -65,25 +39,11 @@ export function gestureVelocity(delta: number, elapsedMs: number): number {
 }
 
 /**
- * Velocity over the tail of a movement history, which is what "was that a flick" actually asks.
- *
- * Neither naive reading works. Measuring across the WHOLE gesture reports a fast release that followed a long
- * slow drag as slow. Measuring the LAST PAIR of samples is worse: `pointerup` repeats the final `pointermove`
- * coordinates a few milliseconds later, so a genuine flick would end at exactly zero — the single most common
- * way a swipe recognizer silently stops working. Two rules together fix both:
- *
- *  1. A TRAILING RUN OF STATIONARY SAMPLES IS TRIMMED. A sample at the same position as its predecessor carries
- *     no speed information, so measurement ends at the last point the pointer actually moved.
- *  2. UNLESS THE POINTER REALLY STOPPED. If that last moving sample is further back than the window, the trim is
- *     abandoned and the answer is zero: pressing, flicking, HOLDING, then releasing is not a flick, and rule 1
- *     alone would report the stale speed from before the hold.
- *
- * Between those, the base is the oldest sample still inside the window; when everything earlier has aged out, the
- * immediately-preceding sample is used instead, so a slow drag still reports its real (small) speed.
- *
- * @param samples Chronological history, oldest first; the last entry is treated as "now".
- * @param windowMs How far back to reach, in milliseconds.
- * @returns Signed px/ms on each axis; both `0` when fewer than two samples exist or the pointer had come to rest.
+ * Measures velocity over the last `windowMs` of movement, trimming stationary samples at the end.
+ * @remarks Zero when the pointer rested longer than the window before release.
+ * @param samples - History, oldest first; the last one is now.
+ * @param windowMs - How far back to reach.
+ * @returns The velocity on each axis in px/ms.
  */
 export function windowedVelocity(
   samples: ReadonlyArray<GestureSample>,
@@ -133,15 +93,10 @@ export function windowedVelocity(
 }
 
 /**
- * Resolves a two-axis displacement to the single direction a swipe reads as.
- *
- * The dominant axis wins. An exact diagonal (`|dx| === |dy|`, both non-zero) is broken toward the HORIZONTAL axis
- * — an arbitrary but fixed choice, made so the answer is deterministic rather than dependent on argument order;
- * a caller that needs the other bias should compare the deltas itself.
- *
- * @param dx Horizontal displacement in CSS pixels; negative is leftward.
- * @param dy Vertical displacement in CSS pixels; negative is upward.
- * @returns The dominant {@link SwipeDirection}, or `null` when there was no movement at all.
+ * Returns the dominant direction of a displacement; an exact diagonal reads as horizontal.
+ * @param dx - The horizontal displacement; negative is leftward.
+ * @param dy - The vertical displacement; negative is upward.
+ * @returns The direction, or `null` without movement.
  */
 export function swipeDirection(dx: number, dy: number): SwipeDirection | null {
   const x = finiteOrZero(dx);
@@ -166,14 +121,10 @@ export function pointerDistance(a: GesturePoint, b: GesturePoint): number {
 }
 
 /**
- * Angle of the line from `a` to `b`, in degrees.
- *
- * Measured from the positive x-axis and rotating CLOCKWISE, because `y` grows downward on screen: `0` points
- * right, `90` points down, `-90` points up.
- *
- * @param a Origin point.
- * @param b Target point.
- * @returns The angle in degrees, within `[-180, 180]`.
+ * Returns the angle from `a` to `b` in degrees, clockwise from the positive x-axis.
+ * @param a - The origin.
+ * @param b - The target.
+ * @returns Degrees within `[-180, 180]`.
  */
 export function pointerAngle(a: GesturePoint, b: GesturePoint): number {
   const dx = finiteOrZero(b.x) - finiteOrZero(a.x);
@@ -196,16 +147,10 @@ export function pointerCenter(a: GesturePoint, b: GesturePoint): GesturePoint {
 }
 
 /**
- * Scale factor of a pinch — how far apart the two pointers are now, relative to where they started.
- *
- * `1` means unchanged, `2` means the fingers doubled their separation, `0.5` means they halved it.
- *
- * Returns `1` for a non-positive starting distance: two pointers that went down on the same pixel define no
- * baseline to scale against, and dividing by it would hand a consumer `Infinity` to write into a transform.
- *
- * @param startDistance Separation when the pinch began, in CSS pixels.
- * @param currentDistance Separation now, in CSS pixels.
- * @returns The multiplicative scale factor; `1` when no valid baseline exists.
+ * Returns a pinch's scale against its start distance, 1 when there is no baseline.
+ * @param startDistance - The separation at the start.
+ * @param currentDistance - The separation now.
+ * @returns The scale factor.
  */
 export function pinchScale(startDistance: number, currentDistance: number): number {
   if (!Number.isFinite(startDistance) || startDistance <= 0) return 1;
@@ -213,14 +158,10 @@ export function pinchScale(startDistance: number, currentDistance: number): numb
 }
 
 /**
- * Signed rotation of a pinch, in degrees, taking the shortest way round.
- *
- * Crossing the ±180° seam is the whole reason this is not a subtraction: a pointer pair rotating from 170° to
- * -170° turned 20° clockwise, not 340° counter-clockwise.
- *
- * @param startAngle Angle between the pointers when the pinch began, in degrees.
- * @param currentAngle Angle between them now, in degrees.
- * @returns The rotation in degrees within `[-180, 180)`; positive is clockwise on screen.
+ * Returns a pinch's rotation in degrees, the shortest way round; positive is clockwise.
+ * @param startAngle - The angle at the start.
+ * @param currentAngle - The angle now.
+ * @returns Degrees within `[-180, 180)`.
  */
 export function pinchRotation(startAngle: number, currentAngle: number): number {
   return normalizeAngle(finiteOrZero(currentAngle) - finiteOrZero(startAngle));
@@ -239,13 +180,11 @@ export function normalizeAngle(degrees: number): number {
 }
 
 /**
- * Zeroes the component a constrained gesture must not report, so a consumer can bind the payload straight to a
- * transform without re-clamping it.
- *
- * @param dx Horizontal displacement in CSS pixels.
- * @param dy Vertical displacement in CSS pixels.
- * @param axis The axis the gesture is locked to.
- * @returns The displacement with the off-axis component set to `0`.
+ * Zeroes the component off the locked axis.
+ * @param dx - The horizontal displacement.
+ * @param dy - The vertical displacement.
+ * @param axis - The locked axis.
+ * @returns The constrained displacement.
  */
 export function constrainToAxis(
   dx: number,
@@ -260,19 +199,12 @@ export function constrainToAxis(
 }
 
 /**
- * Whether a displacement has travelled far enough to count, measured along the gesture's own axis.
- *
- * This is the gate that stops a drag from stealing a click: below the threshold the pointer is still "pressing",
- * not "dragging". An unconstrained gesture measures straight-line distance; a constrained one measures only its
- * axis, so a vertical scroll never trips an `axis: 'x'` drag.
- *
- * A threshold of `0` always passes — that is the documented way to recognize on pointer-down.
- *
- * @param dx Horizontal displacement in CSS pixels.
- * @param dy Vertical displacement in CSS pixels.
- * @param threshold Distance in CSS pixels that must be met or exceeded. Non-finite is treated as `0`.
- * @param axis The axis the gesture is locked to.
- * @returns `true` once the displacement reaches the threshold.
+ * Reports whether a displacement on the gesture's axis reached the threshold.
+ * @param dx - The horizontal displacement.
+ * @param dy - The vertical displacement.
+ * @param threshold - The distance to reach; non-finite reads as 0.
+ * @param axis - The locked axis.
+ * @returns `true` once reached; a threshold of 0 always passes.
  */
 export function exceedsThreshold(dx: number, dy: number, threshold: number, axis: GestureAxis): boolean {
   const limit = Number.isFinite(threshold) ? Math.max(0, threshold) : 0;
@@ -284,13 +216,11 @@ export function exceedsThreshold(dx: number, dy: number, threshold: number, axis
 }
 
 /**
- * Whether a pointer has stayed still enough for a hold to survive — the inverse gate to {@link exceedsThreshold},
- * and always measured as straight-line distance because a hold is not directional.
- *
- * @param dx Horizontal displacement in CSS pixels since the press began.
- * @param dy Vertical displacement in CSS pixels since the press began.
- * @param tolerance Slack in CSS pixels, to absorb the finger tremor every real touch carries. Non-finite is `0`.
- * @returns `true` while the pointer remains within tolerance.
+ * Reports whether a pointer stayed within a hold's straight-line tolerance.
+ * @param dx - The horizontal displacement since the press.
+ * @param dy - The vertical displacement since the press.
+ * @param tolerance - The slack in CSS pixels; non-finite reads as 0.
+ * @returns `true` while within it.
  */
 export function withinTolerance(dx: number, dy: number, tolerance: number): boolean {
   const limit = Number.isFinite(tolerance) ? Math.max(0, tolerance) : 0;
@@ -298,14 +228,9 @@ export function withinTolerance(dx: number, dy: number, tolerance: number): bool
 }
 
 /**
- * Applies a `pointerTypes` allowlist to one pointer.
- *
- * `undefined` means no filter — every input device is accepted. An EMPTY array is read literally as "accept
- * nothing" rather than being quietly upgraded to "accept everything": an allowlist that arrived empty from a
- * caller's own filtering should visibly disable the gesture, not silently widen it.
- *
- * @param pointerType The event's `pointerType` — conventionally `'mouse'`, `'touch'`, or `'pen'`.
- * @param allowed The allowlist, or `undefined` for no filtering.
+ * Applies a `pointerTypes` allowlist; `undefined` accepts every device and an empty list none.
+ * @param pointerType - The event's `pointerType`.
+ * @param allowed - The allowlist.
  * @returns `true` when this pointer may drive the gesture.
  */
 export function acceptsPointerType(pointerType: string, allowed: ReadonlyArray<string> | undefined): boolean {
@@ -314,17 +239,12 @@ export function acceptsPointerType(pointerType: string, allowed: ReadonlyArray<s
 }
 
 /**
- * Clamps a long-press delay into the shared `PressExtensions.longPressDelay` bounds.
- *
- * The bounds are NOT redefined here — they are the same `min` / `max` / `default` every other press-driven
- * component in the library already honours, so a hold configured on a `Button` and a hold configured through
- * `useLongPress` can never disagree about what counts as "too fast to be deliberate".
- *
- * @param delayMs The requested delay in milliseconds; `undefined` or non-finite falls back to the shared default.
- * @returns A delay within `[min, max]`.
+ * Clamps a long-press delay into the shared `PressExtensions.longPressDelayMs` bounds.
+ * @param delayMs - The requested delay; the shared default when not finite.
+ * @returns A delay within the bounds.
  */
 export function clampLongPressDelay(delayMs: number | undefined): number {
-  const bounds = PressExtensions.longPressDelay;
+  const bounds = PressExtensions.longPressDelayMs;
   if (delayMs === undefined || !Number.isFinite(delayMs)) return bounds.default;
   return Math.min(bounds.max, Math.max(bounds.min, delayMs));
 }

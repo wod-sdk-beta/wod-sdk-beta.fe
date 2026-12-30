@@ -1,16 +1,11 @@
-// storage — foundation seam. The generic, domain-agnostic client-side persistence contract
-// (`StorageBroker`) plus its three implementations: `localStorageStorageBroker` (production, SSR-safe),
-// `sessionStorageStorageBroker` (the same over the tab-scoped `sessionStorage`) and `memoryStorageBroker` (isolated
-// in-memory double). The persistence hooks in this capability
-// (`usePersistentState`, `useRecentItems`) read and write through this seam. v2 adds `namespacedBroker` (key
-// prefixing / isolation) over any broker. `createPersistentRef` is the app-wide counterpart of
-// `usePersistentState`: one decoded ref, created at module scope and shared by every reader.
+// The client-side persistence seam: brokers, `usePersistentState`, `useRecentItems` and shared refs.
 
 export {
   type StorageBroker,
-  localStorageStorageBroker,
-  memoryStorageBroker,
-  sessionStorageStorageBroker,
+  localStorageBroker,
+  memoryBroker,
+  sessionStorageBroker,
+  textStorageBroker,
 } from './StorageBroker';
 
 export { namespacedBroker } from './NamespacedBroker';

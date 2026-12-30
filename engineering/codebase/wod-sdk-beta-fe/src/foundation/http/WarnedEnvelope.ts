@@ -1,10 +1,8 @@
 import { ResultExtensions } from '../results';
-import { ApiFailureFactory } from './ApiFailure';
+import { isRecord } from '../results/IsRecord';
+import { ApiFailureCode, ApiFailureFactory } from './ApiFailure';
 import type { ApiDecoder } from './CreateApiClient';
 import type { ApiWarned, ApiWarning } from './models/ApiWarning';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Reads one warning; `null` when a required member is not text. */
 function toWarning(value: unknown): ApiWarning | null {
@@ -15,21 +13,19 @@ function toWarning(value: unknown): ApiWarning | null {
 }
 
 /**
- * Builds a decoder for a `{ data, warnings }` success envelope — the backend SDK's `ApiResponse<T>.Ok(data, warnings)`.
- * Request it with `unwrap: false`, so the decoder sees the whole envelope; a missing `warnings` reads as none.
- * ```ts
- * client.post('/api/codes', { body, unwrap: false, decode: decodeWarned(decodeCode) });
- * ```
+ * Builds a decoder of the `{ data, warnings }` envelope; request it with `unwrap: false`.
+ *
+ * @param decodeData The decoder of `data`; missing `warnings` read as none.
  */
 export function decodeWarned<T>(decodeData: ApiDecoder<T>): ApiDecoder<ApiWarned<T>> {
   return (value) => {
     if (!isRecord(value) || !Object.hasOwn(value, 'data'))
-      return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+      return ResultExtensions.fail(ApiFailureFactory.create(ApiFailureCode.Protocol));
     const raw = value['warnings'] ?? [];
-    if (!Array.isArray(raw)) return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+    if (!Array.isArray(raw)) return ResultExtensions.fail(ApiFailureFactory.create(ApiFailureCode.Protocol));
     const warnings = raw.map(toWarning);
     if (warnings.some((warning) => warning === null))
-      return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+      return ResultExtensions.fail(ApiFailureFactory.create(ApiFailureCode.Protocol));
     const data = decodeData(value['data']);
     return data.ok ? ResultExtensions.ok({ data: data.value, warnings: warnings as ReadonlyArray<ApiWarning> }) : data;
   };

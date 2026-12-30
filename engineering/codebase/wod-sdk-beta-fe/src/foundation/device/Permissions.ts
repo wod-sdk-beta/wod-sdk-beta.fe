@@ -1,36 +1,24 @@
-/**
- * The state of a queried permission.
- *
- * - `granted` / `denied` — the user decided.
- * - `prompt` — not decided; requesting the capability will show a prompt.
- * - `unsupported` — no Permissions API, an unknown permission name, or an unreadable answer. Not a state the
- *   platform has; the wrapper's own "no usable answer".
- */
+/** Defines the state of a queried permission. */
 export const PermissionQueryState = {
-  /** The user allowed the capability; using it raises no prompt. */
+  /** Refers to an allowed capability, which raises no prompt. */
   Granted: 'granted',
 
-  /** The user refused. Only browser settings can undo it — stop asking. */
+  /** Refers to a refusal only the browser settings can undo, so stop asking. */
   Denied: 'denied',
 
-  /** Not decided yet; requesting the capability will show a prompt. */
+  /** Refers to an undecided permission; requesting the capability prompts. */
   Prompt: 'prompt',
 
-  /** No usable answer came back — no Permissions API, an unknown name, or an off-spec state. Not `prompt`. */
+  /** Refers to no usable answer: no Permissions API, an unknown name or an off-spec state. */
   Unsupported: 'unsupported',
 } as const;
 
-/** The state of a queried permission. */
 export type PermissionQueryState = (typeof PermissionQueryState)[keyof typeof PermissionQueryState];
 
-/**
- * A permission name. The DOM's `PermissionName` union supplies autocomplete for the well-known names, and the
- * `string` arm keeps the door open for the ones a given engine ships ahead of the type definitions
- * (`accelerometer`, `clipboard-read`, …) — passing one of those is exactly the case `unsupported` exists for.
- */
+/** Defines a permission name: the DOM names, or any string an engine knows ahead of the types. */
 export type PermissionQueryName = PermissionName | (string & Record<never, never>);
 
-/** Reads `navigator.permissions` if it is there and usable. Guarded end-to-end; returns `undefined` under SSR. */
+/** Returns `navigator.permissions` where it is usable; `undefined` under SSR. */
 function permissionsApi(): Permissions | undefined {
   try {
     if (typeof navigator === 'undefined') return undefined;
@@ -43,11 +31,8 @@ function permissionsApi(): Permissions | undefined {
   }
 }
 
-/**
- * Maps a `PermissionStatus`'s current `state` onto the union. Exported for the sibling composables; absent from the
- * barrel. Never throws — an unreadable or off-spec state reads as `unsupported`.
- */
-export function readPermissionState(status: PermissionStatus): PermissionQueryState {
+/** @internal Maps a status onto the union; an unreadable or off-spec state is `unsupported`. */
+function readPermissionState(status: PermissionStatus): PermissionQueryState {
   try {
     const state: unknown = status.state;
     if (
@@ -58,25 +43,18 @@ export function readPermissionState(status: PermissionStatus): PermissionQuerySt
       return state;
     }
   } catch {
-    // A throwing `state` getter. Falls through to the same answer as an off-spec value.
+    // A throwing `state` getter reads like an off-spec value.
   }
   return PermissionQueryState.Unsupported;
 }
 
-/**
- * Resolves the live `PermissionStatus` object for `name`, or `null` when the API is absent, refuses the name,
- * or answers with something that is not a status. Exported for the sibling composables — which need the object itself
- * to subscribe to — and absent from the barrel, where {@link queryPermission} is the flat answer callers want.
- *
- * Never throws, never rejects.
- */
-export async function getPermissionStatus(name: PermissionQueryName): Promise<PermissionStatus | null> {
+/** @internal Returns the live status object for `name`, or `null`; never rejects. */
+async function getPermissionStatus(name: PermissionQueryName): Promise<PermissionStatus | null> {
   const permissions = permissionsApi();
   if (permissions === undefined) return null;
 
   try {
-    // Not `await permissions.query(...)` in isolation: Safari throws synchronously for an unknown name, so the
-    // call itself has to sit inside the `try`.
+    // Safari throws synchronously for an unknown name, so the call sits inside the `try`.
     const status: unknown = await permissions.query({ name: name as PermissionName });
     if (typeof status !== 'object' || status === null) return null;
     return status as PermissionStatus;
@@ -86,14 +64,9 @@ export async function getPermissionStatus(name: PermissionQueryName): Promise<Pe
 }
 
 /**
- * Reads a permission's current state.
+ * Reads a permission's state once; never rejects. `usePermissionState` follows changes.
  *
- * A one-shot read: the answer is a snapshot, and the browser fires no event on this promise. Use
- * `usePermissionState` to follow changes.
- *
- * Never throws, never rejects.
- *
- * @param name The permission to query — `'notifications'`, `'geolocation'`, `'camera'`, …
+ * @param name The permission to query, such as `'geolocation'`.
  */
 export async function queryPermission(name: PermissionQueryName): Promise<PermissionQueryState> {
   const status = await getPermissionStatus(name);
@@ -101,19 +74,11 @@ export async function queryPermission(name: PermissionQueryName): Promise<Permis
 }
 
 /**
- * Subscribes to a permission's `change` event.
- *
- * `onChange` is called once with the current state as soon as the status resolves — including `unsupported`,
- * so a subscriber always hears exactly one answer even where the API is absent — and again on every later
- * change. Exported for the sibling composables; absent from the barrel, where they are the Vue-facing form.
- *
- * The returned unsubscribe is synchronous and safe to call before the status has resolved: it cancels the
- * pending attachment as well as detaching an attached listener, so a scope disposal that beats the promise
- * leaks nothing. Never throws; a throwing `onChange` is swallowed.
+ * @internal Calls `onChange` with the current state, then on each change; never throws.
  *
  * @param name The permission to follow.
- * @param onChange Called with the current state, then on every change.
- * @returns The unsubscribe function.
+ * @param onChange The listener; its throw is swallowed.
+ * @returns The unsubscribe, safe to call before the status resolves.
  */
 export function subscribeToPermissionChange(
   name: PermissionQueryName,
@@ -122,12 +87,12 @@ export function subscribeToPermissionChange(
   let cancelled = false;
   let detach: (() => void) | undefined;
 
-  /** Hands the subscriber a state, absorbing a throw from their own callback. */
+  /** Hands the subscriber a state and swallows its throw. */
   const emit = (state: PermissionQueryState): void => {
     try {
       onChange(state);
     } catch {
-      // The subscriber's handler failed. Their problem, not a reason to break the subscription.
+      // The subscriber threw; the subscription stands.
     }
   };
 
@@ -151,15 +116,14 @@ export function subscribeToPermissionChange(
           try {
             status.removeEventListener('change', listener);
           } catch {
-            // A stand-in without a full `EventTarget` surface. Nothing to detach from.
+            // A stand-in without `EventTarget`: nothing to detach.
           }
         };
       } catch {
-        // No usable `addEventListener` — the one emitted state stands, with no updates after it.
+        // No `addEventListener`: the one emitted state stands.
       }
     },
-    // `getPermissionStatus` is contractually non-rejecting; the handler exists so a future edit to it cannot
-    // turn this fire-and-forget `then` into an unhandled rejection.
+    // `getPermissionStatus` never rejects; the handler guards a future change.
     () => {
       if (!cancelled) emit(PermissionQueryState.Unsupported);
     },

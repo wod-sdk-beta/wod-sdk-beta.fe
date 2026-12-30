@@ -1,4 +1,4 @@
-import type { ColorMode } from './ColorModeContext';
+import { ColorModePreference } from '../../styles/enums/ColorMode';
 
 /** The `localStorage` key `ColorModeProvider` persists to by default. */
 export const ColorModeStorageKey = 'wod-color-mode';
@@ -9,7 +9,7 @@ export interface ColorModeScriptOptions {
   readonly storageKey?: string;
 
   /** The provider's `defaultMode`. Default `'system'`. */
-  readonly defaultMode?: ColorMode | 'system';
+  readonly defaultMode?: ColorModePreference;
 }
 
 /* JSON is valid JavaScript; escaping `<` keeps a value from closing an inline `<script>` element. */
@@ -17,18 +17,10 @@ function literal(value: string): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-/**
- * Returns the source of a pre-paint script that applies the remembered colour mode before the first frame, so a
- * dark app never flashes light. It reads the provider's storage key with the provider's rules: a stored `light` or
- * `dark` wins; a stored `system`, or nothing with a `system` default, follows the OS; otherwise the default mode.
- * It toggles `dark` and sets `color-scheme` on `<html>`, exactly as the provider will on mount.
- *
- * Inline it as a classic `<script>` in `index.html`'s `<head>` (a strict CSP needs its hash), or write it to a static
- * file served from the same origin. Storage failures leave the page to the provider.
- */
+/** Returns the pre-paint script that applies the stored colour mode, so a dark app never flashes light. */
 export function colorModeScript(options: ColorModeScriptOptions = {}): string {
   const key = literal(options.storageKey ?? ColorModeStorageKey);
-  const fallback = literal(options.defaultMode ?? 'system');
+  const fallback = literal(options.defaultMode ?? ColorModePreference.System);
   return (
     '(function(){try{' +
     `var s=localStorage.getItem(${key}),d=${fallback},m;` +

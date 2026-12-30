@@ -1,33 +1,35 @@
-import { ResultExtensions, type Result } from '../results';
-import { ApiFailureFactory, type ApiFailure } from './ApiFailure';
+import type { Result } from '../results';
+import { fail, ok } from '../results/ResultExtensions';
+import { isRecord } from '../results/IsRecord';
+import { ApiFailureCode, ApiFailureFactory, type ApiFailure } from './ApiFailure';
 
-const isJsonObject = (parsed: unknown): parsed is Record<string, unknown> =>
-  parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
-
-/** Declares success-envelope decoding and non-success transport diagnostics. */
+/** Defines how a success body is opened and a non-success body becomes a failure. */
 export interface ResponseEnvelope {
+  /** Returns the payload of a success body. */
   readonly unwrap: (parsed: unknown, response: Response) => Result<unknown, ApiFailure>;
+  /** Builds the failure of a non-success answer. */
   readonly toFailure: (parsed: unknown, response: Response) => ApiFailure;
 }
 
-/** Requires a JSON object with its own data member. */
+/** Requires a JSON object with its own `data` member. */
 export const wodEnvelope: ResponseEnvelope = {
   unwrap: (parsed, response) =>
-    isJsonObject(parsed) && Object.hasOwn(parsed, 'data')
-      ? ResultExtensions.ok(parsed['data'])
-      : ResultExtensions.fail(ApiFailureFactory.create('protocol', response)),
-  toFailure: (parsed, response) => ApiFailureFactory.create('http', response, isJsonObject(parsed) ? parsed : null),
+    isRecord(parsed) && Object.hasOwn(parsed, 'data')
+      ? ok(parsed['data'])
+      : fail(ApiFailureFactory.create(ApiFailureCode.Protocol, response)),
+  toFailure: (parsed, response) =>
+    ApiFailureFactory.create(ApiFailureCode.Http, response, isRecord(parsed) ? parsed : null),
 };
 
-/** Leaves un-enveloped JSON values unchanged. */
+/** Leaves a value without an envelope unchanged. */
 export const rawEnvelope: ResponseEnvelope = {
-  unwrap: (parsed) => ResultExtensions.ok(parsed),
-  toFailure: (_parsed, response) => ApiFailureFactory.create('http', response),
+  unwrap: (parsed) => ok(parsed),
+  toFailure: (_parsed, response) => ApiFailureFactory.create(ApiFailureCode.Http, response),
 };
 
-/** Unwraps `data` when the JSON object has its own `data` member and leaves any other value unchanged. */
+/** Opens `data` when the object has one of its own, else leaves the value. */
 export const optionalEnvelope: ResponseEnvelope = {
-  unwrap: (parsed) =>
-    ResultExtensions.ok(isJsonObject(parsed) && Object.hasOwn(parsed, 'data') ? parsed['data'] : parsed),
-  toFailure: (parsed, response) => ApiFailureFactory.create('http', response, isJsonObject(parsed) ? parsed : null),
+  unwrap: (parsed) => ok(isRecord(parsed) && Object.hasOwn(parsed, 'data') ? parsed['data'] : parsed),
+  toFailure: (parsed, response) =>
+    ApiFailureFactory.create(ApiFailureCode.Http, response, isRecord(parsed) ? parsed : null),
 };

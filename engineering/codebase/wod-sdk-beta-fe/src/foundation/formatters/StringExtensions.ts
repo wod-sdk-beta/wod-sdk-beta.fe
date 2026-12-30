@@ -1,6 +1,6 @@
 /** Extends `string` for display labels. */
 export const StringExtensions = {
-  /** Trims and lowercases a label with `toLowerCase()`; `undefined` when it is missing or blank. */
+  /** Trims and lower-cases a label; `undefined` when it is missing or blank. */
   toLowerCase(value: string | null | undefined): string | undefined {
     if (value == null) return undefined;
 

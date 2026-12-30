@@ -1,17 +1,7 @@
-/* ---------------------------------------------------------------------------
- * Curated theme registry.
- *
- * ~24 named presets. Every one is authored as a `ThemeSeed` and expanded through
- * `generateTheme`, so the whole catalog is contrast-validated the same way an
- * app's bespoke theme would be. Names nod to well-known palettes but the colors
- * are generated (not literal clones) — the seed captures the *vibe* (hue family,
- * neutral temperature, accent scheme, surface character).
- *
- * `THEMES` resolves and caches entries on first access; `getTheme(id)` looks one up.
- * ------------------------------------------------------------------------- */
+/* The curated theme registry, each preset expanded through `generateTheme` and cached on first read. */
 
 import type { Theme, ThemeSeed } from './Theme';
-import { ThemeStatus } from './Theme';
+import { AccentMode, NeutralTemp, SurfaceFinish, ThemeStatus } from './Theme';
 import { generateTheme } from './Generate';
 import { AuthoredThemes } from './constants/Authored';
 import { PoolSeeds } from './constants/Pool';
@@ -24,9 +14,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'House blue — the @wod-beta/ui default vibe, regenerated in OKLCH.',
     tags: ['brand', 'default'],
     primaryHue: 264,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'midnight',
@@ -34,9 +24,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Deep indigo on cool slate — calm, focused, low-glare.',
     tags: ['cool', 'calm'],
     primaryHue: 268,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'slate',
@@ -44,9 +34,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Neutral steel-blue brand on balanced greys — quiet and professional.',
     tags: ['neutral', 'professional'],
     primaryHue: 235,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'ocean',
@@ -54,9 +44,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Azure brand with a teal accent over cool neutrals.',
     tags: ['cool', 'fresh'],
     primaryHue: 222,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'forest',
@@ -64,9 +54,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Pine green brand, warm-leaning neutrals, earthy accent.',
     tags: ['nature', 'warm'],
     primaryHue: 150,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'emerald',
@@ -74,9 +64,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Vivid green-teal brand on crisp cool greys.',
     tags: ['nature', 'cool'],
     primaryHue: 165,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'sunset',
@@ -84,9 +74,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm orange brand with a violet accent — energetic dusk palette.',
     tags: ['warm', 'vibrant'],
     primaryHue: 42,
-    neutralTemp: 'warm',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'amber',
@@ -94,9 +84,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Golden brand on warm stone — cozy and grounded.',
     tags: ['warm', 'cozy'],
     primaryHue: 75,
-    neutralTemp: 'warm',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'rose',
@@ -104,9 +94,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Soft crimson-pink brand with a warm neutral ground.',
     tags: ['warm', 'soft'],
     primaryHue: 12,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'crimson',
@@ -114,9 +104,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Bold red brand on neutral greys — high-impact and direct.',
     tags: ['warm', 'bold'],
     primaryHue: 25,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'plum',
@@ -124,9 +114,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Rich magenta-purple brand with a green accent.',
     tags: ['vibrant', 'cool'],
     primaryHue: 330,
-    neutralTemp: 'cool',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'grape',
@@ -134,9 +124,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Royal violet brand over cool neutrals, analogous accent.',
     tags: ['cool', 'vibrant'],
     primaryHue: 295,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'lavender',
@@ -144,9 +134,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Gentle violet brand, soft surfaces, low-glare.',
     tags: ['cool', 'soft'],
     primaryHue: 285,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'teal',
@@ -154,9 +144,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Balanced teal brand with a coral accent on neutral greys.',
     tags: ['cool', 'fresh'],
     primaryHue: 195,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'cyan',
@@ -164,9 +154,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Bright cyan brand, cool neutrals, electric feel.',
     tags: ['cool', 'vibrant'],
     primaryHue: 210,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'mint',
@@ -174,9 +164,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Light spring-green brand on soft cool greys.',
     tags: ['nature', 'soft'],
     primaryHue: 158,
-    neutralTemp: 'neutral',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'nord',
@@ -184,9 +174,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Arctic blue brand on desaturated cool slate — Nord-inspired.',
     tags: ['cool', 'calm', 'muted'],
     primaryHue: 213,
-    neutralTemp: 'cool',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'solarized',
@@ -194,9 +184,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Cyan-blue brand on warm tan neutrals — Solarized-inspired balance.',
     tags: ['warm', 'muted'],
     primaryHue: 205,
-    neutralTemp: 'warm',
-    accentMode: 'complementary',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'dracula',
@@ -204,9 +194,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Purple brand with a pink-magenta accent on cool neutrals — Dracula-inspired.',
     tags: ['cool', 'vibrant'],
     primaryHue: 265,
-    neutralTemp: 'cool',
-    accentMode: 'triadic',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Triadic,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'gruvbox',
@@ -214,9 +204,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm orange-amber brand on retro warm neutrals — Gruvbox-inspired.',
     tags: ['warm', 'retro', 'muted'],
     primaryHue: 50,
-    neutralTemp: 'warm',
-    accentMode: 'analogous',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Analogous,
+    surface: SurfaceFinish.Soft,
   },
   {
     id: 'monokai',
@@ -224,9 +214,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Lime-green brand with a magenta accent on neutral greys — Monokai-inspired.',
     tags: ['vibrant', 'neutral'],
     primaryHue: 130,
-    neutralTemp: 'neutral',
-    accentMode: 'complementary',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Complementary,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'mono',
@@ -234,9 +224,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Achromatic — black/white brand on pure neutral greys. Minimal, content-first.',
     tags: ['neutral', 'minimal', 'grayscale'],
     primaryHue: 270,
-    neutralTemp: 'neutral',
-    accentMode: 'mono',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Neutral,
+    accentMode: AccentMode.Mono,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'graphite',
@@ -244,9 +234,9 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Near-mono with a faint cool-blue brand — understated and dense.',
     tags: ['neutral', 'minimal'],
     primaryHue: 240,
-    neutralTemp: 'cool',
-    accentMode: 'mono',
-    surface: 'crisp',
+    neutralTemp: NeutralTemp.Cool,
+    accentMode: AccentMode.Mono,
+    surface: SurfaceFinish.Crisp,
   },
   {
     id: 'sand',
@@ -254,24 +244,16 @@ export const ThemeSeeds: ReadonlyArray<ThemeSeed> = [
     description: 'Warm taupe brand on soft sandy neutrals — paper-like and gentle.',
     tags: ['warm', 'soft', 'minimal'],
     primaryHue: 60,
-    neutralTemp: 'warm',
-    accentMode: 'mono',
-    surface: 'soft',
+    neutralTemp: NeutralTemp.Warm,
+    accentMode: AccentMode.Mono,
+    surface: SurfaceFinish.Soft,
   },
 ];
 
-/**
- * Every candidate seed, in emit order: the curated 24 first, then the larger
- * diverse pool (named editor/brand palettes + the full-wheel hue sweep) from
- * `constants/Pool.ts`. Kept as a single list so `ThemeIds`/`ThemeSeeds` consumers and
- * the studio see the whole candidate catalog.
- */
+/** Every candidate seed in emit order: the curated ones, then the pool. */
 const CandidateSeeds: ReadonlyArray<ThemeSeed> = [...ThemeSeeds, ...PoolSeeds];
 
-/**
- * The generator-built presets. AA-proven by the engine but not yet validated
- * against a real app surface → `generateTheme` stamps them `status: "candidate"`.
- */
+/** The generated presets, stamped `candidate`. */
 const ResolvedCandidates = new Map<ThemeSeed, Theme>();
 
 /** Dense array accessors defer expensive color generation until that entry is read. */
@@ -293,10 +275,7 @@ function createThemeCatalog(): ReadonlyArray<Theme> {
   return Object.freeze(themes);
 }
 
-/**
- * The full registry: validated (real-app-proven) themes FIRST, then the curated
- * candidate presets. Order here = order in the emitted stylesheet / manifest.
- */
+/** Validated themes first, then candidates, which is the order of the emitted stylesheet. */
 export const THEMES: ReadonlyArray<Theme> = createThemeCatalog();
 
 /** Look up a theme by id. Returns `undefined` when absent. */

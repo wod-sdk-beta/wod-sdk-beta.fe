@@ -1,27 +1,4 @@
-// Vue binding for `createEventStream` — one stream per scope, closed when the scope is disposed.
-//
-// THE LIFETIME RULE THIS ENFORCES: an `EventSource` is a live HTTP connection that outlives the component
-// that opened it. Nothing about unmounting a tree closes it, so a route change away from a page holding an
-// un-closed stream leaves the connection open, the handlers subscribed, and the reconnect timer armed — and
-// navigating back opens a SECOND one. Binding the stream to `onClientReady` / `onScopeDispose` makes the teardown
-// automatic.
-//
-// OPENED FROM `onClientReady`, NEVER FROM AN IMMEDIATE WATCHER. `createEventStream` resolves `EventSource` inside
-// the call, and an immediate watcher also runs during a server render. `onClientReady` is client-only by
-// construction, so the SSR pass reports `closed` / `supported: true` and the stream opens at hydration.
-//
-// HANDLERS ARE READ THROUGH `toValue` AT CALL TIME, the Vue counterpart of the original's handlers-in-a-ref.
-// A component's `setup` runs once, so a plain options object is already stable — but a caller that wants
-// genuinely live handlers can pass a ref or getter and every callback re-reads it per event, with the stream
-// itself staying put.
-//
-// OPTIONS ARE READ ONCE, when the stream opens. Changing `retry`, `events`, or `withCredentials` after mount
-// does NOT rebuild the stream; only `url` does. Options are configuration, not state — a consumer that must
-// genuinely swap them at runtime should remount with a `key`. This mirrors `useSyncChannel` in
-// `foundation/channels`.
-//
-// A `null` URL MEANS "NOT YET", not "broken" — the shape every real app needs while it waits for a token or a
-// route param. No stream is opened, and the state reads `closed`.
+// Keeps one server-sent events stream for the scope, opened once the client is ready.
 
 import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
@@ -40,23 +17,18 @@ export interface EventStreamHandle {
   readonly readyState: Readonly<ShallowRef<ConnectionState>>;
 
   /** Whether `EventSource` exists in this runtime; `false` under SSR and in a locked-down browser. */
-  readonly supported: Readonly<ShallowRef<boolean>>;
+  readonly isSupported: Readonly<ShallowRef<boolean>>;
 
   /** Closes the stream early. The scope-disposal cleanup calls it anyway. */
   readonly close: () => void;
 }
 
 /**
- * Opens a Server-Sent Events stream for the lifetime of the scope.
- *
- * The stream is closed when the scope is disposed and re-opened whenever `url` changes. Pass `null` to hold
- * off connecting (waiting for auth, a route param, a feature flag) — a ref or getter is how that flips.
- *
- * @typeParam TEvents - Maps each server event name to its payload type.
- * @param url - The stream endpoint, or `null` to stay disconnected.
- * @param options - Handlers and configuration, read once when the stream opens; handler callbacks are re-read
- *   per event, so a ref or getter keeps them live.
- * @returns The connection state, support flag, and `close`.
+ * Opens a server-sent events stream for the scope's lifetime, re-opening when `url` changes.
+ * @typeParam TEvents - Maps each event name to its payload.
+ * @param url - The endpoint, or `null` to stay disconnected.
+ * @param options - Read once per open; handlers are read per event.
+ * @returns The connection state, support flag and `close`.
  */
 export function useEventStream<TEvents extends EventStreamPayloads = EventStreamPayloads>(
   url: MaybeRefOrGetter<string | null>,
@@ -65,7 +37,7 @@ export function useEventStream<TEvents extends EventStreamPayloads = EventStream
   const readyState = shallowRef<ConnectionState>(
     toValue(url) === null ? ConnectionState.Closed : ConnectionState.Connecting,
   );
-  const supported = shallowRef(true);
+  const isSupported = shallowRef(true);
 
   let stream: EventStream | null = null;
 
@@ -86,8 +58,7 @@ export function useEventStream<TEvents extends EventStreamPayloads = EventStream
     const current = toValue(options);
     const next = createEventStream<TEvents>(endpoint, {
       ...current,
-      // Every consumer callback is re-read through `toValue` at call time, which is what lets the watcher
-      // depend on `url` alone. `onStateChange` is additionally intercepted to drive this scope's own state.
+      // Callbacks are read with `toValue` at call time, so the watcher depends on `url` alone.
       onStateChange: (state) => {
         readyState.value = state;
         toValue(options).onStateChange?.(state);
@@ -98,7 +69,7 @@ export function useEventStream<TEvents extends EventStreamPayloads = EventStream
     });
 
     stream = next;
-    supported.value = next.supported;
+    isSupported.value = next.isSupported;
     readyState.value = next.readyState;
   }
 
@@ -111,5 +82,5 @@ export function useEventStream<TEvents extends EventStreamPayloads = EventStream
     stream?.close();
   };
 
-  return { readyState, supported, close };
+  return { readyState, isSupported, close };
 }

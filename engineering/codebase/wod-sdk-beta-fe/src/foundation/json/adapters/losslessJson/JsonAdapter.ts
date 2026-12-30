@@ -1,12 +1,12 @@
 import { parse, stringify } from 'lossless-json';
 import { ExactNumber } from '../../../numbers';
 
-/** Keys have already been encoded to avoid the vendor's special object properties. */
+/** @internal Parses text whose keys are already encoded, away from the vendor's special properties. */
 export function parseJson(text: string, number: (token: string) => ExactNumber): unknown {
   return parse(text, undefined, { parseNumber: number });
 }
 
-/** Special number serialization runs before ExactNumber's deliberately throwing toJSON. */
+/** @internal Writes exact numbers as tokens, ahead of their throwing `toJSON`. */
 export function stringifyJson(value: unknown, space = 0): string {
   const text = stringify(value, undefined, space, [
     {

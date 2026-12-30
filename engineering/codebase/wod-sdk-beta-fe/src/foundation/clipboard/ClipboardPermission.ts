@@ -1,37 +1,30 @@
-import { queryPermission, type PermissionQueryState } from '../device';
+import { PermissionQueryState, queryPermission } from '../device/Permissions';
 
-/** Which half of the clipboard a permission query is about. */
+/** Defines which half of the clipboard a permission query is about. */
 export const ClipboardPermissionMode = {
-  /** Asks about reading the clipboard — the `clipboard-read` permission name. */
+  /** Refers to reading the clipboard. */
   Read: 'read',
 
-  /** Asks about writing the clipboard — the `clipboard-write` permission name. */
+  /** Refers to writing the clipboard. */
   Write: 'write',
 } as const;
 
-/** Which half of the clipboard a permission query is about. */
 export type ClipboardPermissionMode = (typeof ClipboardPermissionMode)[keyof typeof ClipboardPermissionMode];
 
-/** The Permissions API names, which differ from this slice's vocabulary and are not implemented everywhere. */
+/** The Permissions API name behind each mode; not every engine implements them. */
 const PermissionNames: Readonly<Record<ClipboardPermissionMode, string>> = {
-  read: 'clipboard-read',
-  write: 'clipboard-write',
+  [ClipboardPermissionMode.Read]: 'clipboard-read',
+  [ClipboardPermissionMode.Write]: 'clipboard-write',
 };
 
 /**
- * Reads the browser's recorded permission for clipboard reading or writing.
+ * Reads the recorded permission for clipboard reading or writing; never rejects.
  *
- * Returns `unsupported` when the Permissions API cannot query the name. Treat this as unknown,
- * not denied: clipboard operations may remain available without a supported permission query.
- *
- * A one-shot snapshot; the browser fires no event on this promise.
- *
- * Never throws, never rejects.
- *
- * @param mode `'read'` for `clipboard-read`, `'write'` for `clipboard-write`.
+ * @param mode Which half of the clipboard to ask about.
+ * @remarks `unsupported` means unknown, not denied: the clipboard may work where the query does not.
  */
 export async function getClipboardPermission(mode: ClipboardPermissionMode): Promise<PermissionQueryState> {
   const name = PermissionNames[mode];
-  if (name === undefined) return 'unsupported';
+  if (name === undefined) return PermissionQueryState.Unsupported;
   return queryPermission(name);
 }

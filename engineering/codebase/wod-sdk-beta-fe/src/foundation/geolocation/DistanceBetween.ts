@@ -1,12 +1,12 @@
 import type { LatLng } from './models/Coordinates';
 
-/** IUGG mean Earth radius (R₁), in metres. The sphere the haversine result is measured on. */
+/** The IUGG mean Earth radius (m), the sphere distances are measured on. */
 export const EarthRadiusMetres = 6_371_008.8;
 
-/** Degrees → radians. */
+/** Radians per degree. */
 const DegreesToRadians = Math.PI / 180;
 
-/** Whether all four coordinate components are real numbers this can compute on. */
+/** Checks whether all four coordinates are finite. */
 function isMeasurable(a: LatLng, b: LatLng): boolean {
   return (
     Number.isFinite(a.latitude) &&
@@ -17,21 +17,11 @@ function isMeasurable(a: LatLng, b: LatLng): boolean {
 }
 
 /**
- * Great-circle ("as the crow flies") distance between two points, in metres.
+ * Measures the great-circle distance between two points (m); `NaN` for a non-finite coordinate.
  *
- * Pure and symmetric — `distanceBetween(a, b) === distanceBetween(b, a)` — and exactly `0` for identical
- * points. Correct across the antimeridian and the poles without any special-casing by the caller. Accepts
- * anything with `latitude` / `longitude`, so a {@link Position} from this slice can be passed directly.
- *
- * Not road distance and not ellipsoidal: ~0.5% worst case against a geodesic solution, dominated by the
- * spherical-Earth assumption rather than by the formula. Fine for proximity, sorting, and radius filters; not
- * for surveying.
- *
- * Never throws. Returns `NaN` if any component is `NaN`, `Infinity`, or otherwise not a finite number.
- *
- * @param a One endpoint.
- * @param b The other endpoint.
- * @returns Metres along the great circle, or `NaN` for unmeasurable input.
+ * @param a One point.
+ * @param b The other point.
+ * @remarks Spherical, so up to about 0.5% off a geodesic: for proximity and sorting, not surveying.
  */
 export function distanceBetween(a: LatLng, b: LatLng): number {
   if (!isMeasurable(a, b)) return Number.NaN;

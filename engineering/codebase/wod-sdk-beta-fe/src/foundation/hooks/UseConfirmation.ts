@@ -2,10 +2,10 @@ import { onScopeDispose, shallowRef, type ShallowRef } from 'vue';
 
 /** The state and decisions for one imperative confirmation host. */
 export interface ConfirmationController<TRequest> {
-  request: ShallowRef<TRequest | null>;
-  confirm: (request: TRequest) => Promise<boolean>;
-  accept: () => void;
-  cancel: () => void;
+  readonly request: ShallowRef<TRequest | null>;
+  readonly confirm: (request: TRequest) => Promise<boolean>;
+  readonly accept: () => void;
+  readonly cancel: () => void;
 }
 
 /** Owns asynchronous confirmation requests without invoking browser-native UI. */

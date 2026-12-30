@@ -1,51 +1,83 @@
-// The Vue binding for FLIP: snapshot geometry across an update, animate the difference.
-//
-// WHY `flush: 'post'` AND NOT A DEFAULT WATCHER — this is the whole reason the composable exists:
-//
-//   A pre-flush watcher runs BEFORE Vue patches the DOM, so a rect measured there is the OLD box and the FLIP
-//   has nothing to invert. A `flush: 'post'` watcher runs after the patch but still inside the same tick, so
-//   the invert lands in the same frame as the layout change and the first thing the user sees is the
-//   animation's first frame. This is the exact counterpart of the original's `useLayoutEffect`: post-commit,
-//   pre-paint. There is no correct pre-flush version of this composable.
-//
-// HOW THE SNAPSHOT SURVIVES THE UPDATE: there is no "before the change" callback. Instead the composable
-// measures at the END of every run and keeps that rect in a closure variable. On the next `deps` change the
-// variable still holds the PREVIOUS commit's geometry — that is "First" — and a fresh measurement is "Last".
-// So the snapshot is always one commit old by construction, which is exactly what FLIP wants.
-//
-// `onMounted` SEEDS THE FIRST SNAPSHOT and animates nothing: a mount is an enter transition, which is
-// `foundation/primitives`' `Presence`, not this slice. It is also why nothing here runs in an immediate
-// watcher — `measureRect` reads the element's box, and there is no element on the server.
-//
-// Reduced motion is read here (`useReducedMotion`) rather than inside `playFlip`, keeping the pure layer
-// Vue-free. An explicit `reducedMotion` option still wins, so a consumer can force either behaviour.
+// Animates one element across layout changes, from the box kept at the last commit to the box it has now.
 
-import { onMounted, onScopeDispose, toValue, watch, type MaybeRefOrGetter, type WatchSource } from 'vue';
+import { onScopeDispose, toValue, watch, type MaybeRefOrGetter, type WatchSource } from 'vue';
 
 import { useReducedMotion } from '../device';
+import { onClientReady } from '../dom/OnClientReady';
 
 import type { AnimationHandle } from './Animate';
-import { measureRect, playFlip, type FlipOptions, type RectLike } from './Flip';
+import { addRunOffset, measureRect, parentOf, playFlipBetween, type FlipOptions, type RectLike } from './Flip';
 
 /** Tunes a `useFlip` binding. Same knobs as `playFlip`, plus an on/off switch for the whole binding. */
 export interface UseFlipOptions extends FlipOptions {
-  /** Whether the binding animates at all. `false` still keeps the snapshot current. Defaults to `true`. */
-  readonly enabled?: boolean;
+  /** Whether the binding animates at all. Defaults to `true`. */
+  readonly isEnabled?: boolean;
+}
+
+/** Represents an element's box, read against the element around it. */
+interface KeptBox {
+  readonly element: Element;
+  readonly container: Element | null;
+  readonly rect: RectLike;
+  /** The container's own box at that reading, which tells a later change of its size. */
+  readonly within: RectLike | null;
+}
+
+/** The observer of each container and the elements read against it; one observer serves them all. */
+const containers = new WeakMap<Element, { readonly observer: ResizeObserver; readonly followers: Set<() => void> }>();
+
+/** Calls `onResize` on each size change of `container` until the returned stop is called. */
+function followSize(container: Element, onResize: () => void): (() => void) | null {
+  if (typeof ResizeObserver === 'undefined') return null;
+  let shared = containers.get(container);
+  if (!shared) {
+    const followers = new Set<() => void>();
+    const observer = new ResizeObserver(() => {
+      for (const follower of followers) follower();
+    });
+    observer.observe(container);
+    shared = { observer, followers };
+    containers.set(container, shared);
+  }
+  const { observer, followers } = shared;
+  followers.add(onResize);
+  return () => {
+    followers.delete(onResize);
+    if (followers.size > 0) return;
+    observer.disconnect();
+    containers.delete(container);
+  };
+}
+
+/** The nearest element around `element` that has a box of its own, which `display: contents` does not. */
+function containerOf(element: Element): Element | null {
+  const view = element.ownerDocument.defaultView;
+  let around = parentOf(element);
+  while (around && view?.getComputedStyle(around).display === 'contents') around = parentOf(around);
+  return around ?? null;
+}
+
+/** Reads `element` against its container, which what moves or scrolls around the two leaves alone. */
+function readBox(element: Element | null | undefined): KeptBox | null {
+  const rect = measureRect(element);
+  // A box nothing renders (`display: none`, detached) is no place to move from.
+  if (!element || !rect || (rect.width === 0 && rect.height === 0)) return null;
+  const container = containerOf(element);
+  const within = measureRect(container);
+  // A fixed box is placed by the viewport, not by its container.
+  const isFixed = element.ownerDocument.defaultView?.getComputedStyle(element).position === 'fixed';
+  if (!container || !within || isFixed) return { element, container, rect, within };
+  const x = rect.x - within.x + container.scrollLeft;
+  const y = rect.y - within.y + container.scrollTop;
+  return { element, container, rect: { ...rect, x, y }, within };
 }
 
 /**
- * FLIP-animates a single element across a layout-affecting change.
- *
- * Pass the sources that cause the change (the sort key, the collapsed flag, the filter). On every change the
- * composable animates the element from where it was in the previous commit to where it is now, before the
- * browser paints.
- *
- * Takes the element as a ref or getter rather than handing one back, so a `useTemplateRef` drops straight in.
- * SSR-safe: nothing is measured until `onMounted`.
- *
- * @param target The element whose layout changes.
- * @param deps The watch source(s) whose change signals "the layout just moved".
- * @param options Duration, easing, the reduced-motion override, and `enabled`. Read at play time.
+ * FLIP-animates one element whenever `deps` change its layout.
+ * @remarks The move is read against the element around it; nothing is measured before mount.
+ * @param target - The element whose layout changes.
+ * @param deps - The watch sources whose change moves the layout.
+ * @param options - Duration, easing, `isReducedMotion` and `isEnabled`, read at play time.
  */
 export function useFlip<T extends Element = HTMLElement>(
   target: MaybeRefOrGetter<T | null | undefined>,
@@ -54,39 +86,79 @@ export function useFlip<T extends Element = HTMLElement>(
 ): void {
   const prefersReducedMotion = useReducedMotion();
 
-  let previousRect: RectLike | null = null;
+  /** The box the last commit left, or `null` when there is none to move from. */
+  let committed: KeptBox | null = null;
+  /** The run under way. */
   let handle: AnimationHandle | null = null;
+  let followed: Element | null = null;
+  let stopFollowing: (() => void) | null = null;
 
   function cancel(): void {
     handle?.cancel();
     handle = null;
   }
 
-  function snapshotAndPlay(): void {
+  /** Re-reads the box on each size change of `container`, in place of the one followed before. */
+  function follow(container: Element | null): void {
+    if (container === followed) return;
+    stopFollowing?.();
+    followed = container;
+    stopFollowing = container && followSize(container, reflow);
+  }
+
+  /** Keeps the box the element has now and returns it; call it with no run on the element. */
+  function commit(element: Element | null | undefined): KeptBox | null {
+    follow(element ? containerOf(element) : null);
+    committed = readBox(element);
+    return committed;
+  }
+
+  /** Keeps the box of an element not kept yet. */
+  function seed(): void {
+    const element = toValue(target) ?? null;
+    if (element !== (committed?.element ?? null)) commit(element);
+  }
+
+  /** Reads the box again once the container changes size, which moves elements no dependency names. */
+  function reflow(): void {
+    const size = measureRect(followed);
+    // The commit's own change of size arrives here too, after the box was read.
+    if (committed && committed.within?.width === size?.width && committed.within?.height === size?.height) return;
+    // A run shows the element off its box, so no box is kept until the run ends.
+    if (handle) committed = null;
+    else commit(toValue(target));
+  }
+
+  function play(): void {
     const element = toValue(target);
-    if (!element) return;
-
+    // A run under way shows the element off its box, and the next move starts from what is on screen.
+    const shown = handle ? readBox(element) : null;
     cancel();
-
-    // Measure BEFORE playing: `playFlip` re-reads the same (still-clean) layout, and doing it in this order
-    // means the stored snapshot is the element's real post-change box, never a transformed one.
-    const last = measureRect(element);
-    const first = previousRect;
-    previousRect = last;
-
-    const { enabled = true, reducedMotion, ...flip } = toValue(options);
-    if (!enabled || !first) return;
-
-    handle = playFlip(element, first, {
+    const previous = committed;
+    const next = commit(element);
+    const { isEnabled = true, isReducedMotion, ...flip } = toValue(options);
+    // Boxes read against two containers do not compare.
+    if (!isEnabled || !previous || !next || previous.container !== next.container) return;
+    const first = shown ? addRunOffset(previous.rect, shown.rect, next.rect) : previous.rect;
+    const run = playFlipBetween(next.element, first, next.rect, {
       ...flip,
-      reducedMotion: reducedMotion ?? prefersReducedMotion.value,
+      isReducedMotion: isReducedMotion ?? prefersReducedMotion.value,
+    });
+    handle = run;
+    void run.finished.then(() => {
+      if (handle !== run) return;
+      handle = null;
+      if (!committed) commit(toValue(target));
     });
   }
 
-  // Seeds the first snapshot without animating — and keeps every DOM read off the server.
-  onMounted(snapshotAndPlay);
-  // `deps` is the consumer's own list: it names the state whose change moves the element. `target` and the
-  // options are read through `toValue` precisely so they cannot (and must not) widen it.
-  watch(deps as WatchSource | WatchSource[], snapshotAndPlay, { flush: 'post' });
-  onScopeDispose(cancel);
+  // Mount keeps the first box before a change can queue a replay; the watcher keeps one that appears later.
+  onClientReady(seed);
+  watch(() => toValue(target), seed, { flush: 'post' });
+  // `deps` alone triggers a replay; the target and options are read with `toValue` so they cannot widen it.
+  watch(deps as WatchSource | Array<WatchSource>, play, { flush: 'post' });
+  onScopeDispose(() => {
+    cancel();
+    follow(null);
+  });
 }

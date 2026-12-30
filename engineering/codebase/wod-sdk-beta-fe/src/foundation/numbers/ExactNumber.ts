@@ -2,13 +2,15 @@ import { ResultExtensions, type Result } from '../results';
 import type { ExactNumber as ExactNumberValue } from './models/ExactNumber';
 import type { NumberFailure } from './models/NumberFailure';
 import type { NumberRoundingOptions } from './models/NumberRoundingOptions';
+import { DecimalOperation } from './enums/DecimalOperation';
 import { NumberFailureCode } from './enums/NumberFailureCode';
 import { NumberRounding } from './enums/NumberRounding';
 import { NumberLimits } from './NumberLimits';
 import { calculateDecimal, decimalIntegerText } from './adapters/bignumber/DecimalArithmetic';
 
-// Public value/type pair; the instance shape is owned by its models file.
+/** Defines an immutable exact decimal; `models/ExactNumber` holds its members. */
 export type ExactNumber = ExactNumberValue;
+/** The lexical parts of a token: the digits without outer zeros and the power of ten behind them. */
 interface DecimalParts {
   readonly text: string;
   readonly digits: string;
@@ -28,7 +30,8 @@ function parts(value: ExactNumberValue): DecimalParts {
   return stored;
 }
 
-function withinWorkBudget(...values: DecimalParts[]): boolean {
+/** Checks that aligning and multiplying the operands stays inside the work budget. */
+function withinWorkBudget(...values: Array<DecimalParts>): boolean {
   const limit = BigInt(NumberLimits.maxArithmeticPlaces);
   let low = 0n,
     high = 0n;
@@ -39,7 +42,6 @@ function withinWorkBudget(...values: DecimalParts[]): boolean {
     if (value.power < low) low = value.power;
     if (end > high) high = end;
   }
-  // Covers alignment, multiplication coefficient growth and bounded division work.
   return (
     high - low <= limit &&
     values.reduce((sum, value) => sum + value.digits.length, 0) <= NumberLimits.maxArithmeticPlaces
@@ -58,41 +60,41 @@ function validRounding(options: NumberRoundingOptions): boolean {
 }
 
 function work(
-  operation: Parameters<typeof calculateDecimal>[0],
+  operation: DecimalOperation,
   left: ExactNumberValue,
   right: ExactNumberValue,
   options?: NumberRoundingOptions,
 ): Result<ExactNumberValue, NumberFailure> {
   const a = parts(left),
     b = parts(right);
-  if ((operation === 'divide' || operation === 'round') && !validRounding(options!))
+  if ((operation === DecimalOperation.Divide || operation === DecimalOperation.Round) && !validRounding(options!))
     return fail(NumberFailureCode.InvalidRounding, 'Specify a supported decimal precision and rounding mode.');
-  if ((operation === 'divide' || operation === 'modulo') && b.digits === '')
+  if ((operation === DecimalOperation.Divide || operation === DecimalOperation.Modulo) && b.digits === '')
     return fail(NumberFailureCode.DivisionByZero, 'The divisor must be nonzero.');
   if (!withinWorkBudget(a, b)) return fail(NumberFailureCode.ResourceLimit, 'The arithmetic work budget was exceeded.');
-  // Zero is sent canonically: its arbitrarily large original exponent must never reach the vendor.
+  // Zero is sent as `0`: its original exponent, however large, must never reach the vendor.
   return parse(calculateDecimal(operation, a.digits === '' ? '0' : a.text, b.digits === '' ? '0' : b.text, options));
 }
 
-// Shared frozen methods avoid allocating a closure set for every JSON numeric token.
+// One frozen prototype, so a parsed JSON number allocates no methods.
 const ExactNumberPrototype = Object.freeze<ExactNumberValue>({
   add(other: ExactNumberValue) {
-    return work('add', this, other);
+    return work(DecimalOperation.Add, this, other);
   },
   subtract(other: ExactNumberValue) {
-    return work('subtract', this, other);
+    return work(DecimalOperation.Subtract, this, other);
   },
   multiply(other: ExactNumberValue) {
-    return work('multiply', this, other);
+    return work(DecimalOperation.Multiply, this, other);
   },
   divide(other: ExactNumberValue, options: NumberRoundingOptions) {
-    return work('divide', this, other, options);
+    return work(DecimalOperation.Divide, this, other, options);
   },
   round(options: NumberRoundingOptions) {
-    return work('round', this, this, options);
+    return work(DecimalOperation.Round, this, this, options);
   },
   modulo(other: ExactNumberValue) {
-    return work('modulo', this, other);
+    return work(DecimalOperation.Modulo, this, other);
   },
   compare(other: ExactNumberValue): Result<-1 | 0 | 1, NumberFailure> {
     const value = parts(this);
@@ -104,7 +106,7 @@ const ExactNumberPrototype = Object.freeze<ExactNumberValue>({
     const rightOrder = b.power + BigInt(b.digits.length);
     let comparison: -1 | 0 | 1 = leftOrder < rightOrder ? -1 : leftOrder > rightOrder ? 1 : 0;
     if (comparison === 0) {
-      // Equal decimal order: compare coefficients with virtual trailing zeros, never expand powers.
+      // Same order of magnitude: compare digits with virtual trailing zeros, never expanding a power.
       for (let i = 0; i < Math.max(value.digits.length, b.digits.length); i++) {
         const leftDigit = value.digits[i] ?? '0';
         const rightDigit = b.digits[i] ?? '0';
@@ -181,7 +183,7 @@ const ExactNumberPrototype = Object.freeze<ExactNumberValue>({
 
 function make(value: DecimalParts): ExactNumberValue {
   const instance = Object.create(ExactNumberPrototype) as ExactNumberValue;
-  // One shared own function keeps structuredClone/postMessage/IndexedDB from silently losing the value.
+  // An own function makes `structuredClone` fail instead of silently losing the value.
   Object.defineProperty(instance, 'toJSON', { value: ExactNumberPrototype.toJSON, enumerable: true });
   Values.set(instance, value);
   return Object.freeze(instance);
@@ -201,7 +203,7 @@ function parse(text: string): Result<ExactNumberValue, NumberFailure> {
   return ResultExtensions.ok(make({ text, digits, power, negative: match[1] === '-' }));
 }
 
-/** Creates immutable exact decimal values without native-number conversion. */
+/** Creates immutable exact decimals without passing through a native number (ExactNumber.spec.md). */
 export const ExactNumber = Object.freeze({
   parse,
   isExactNumber(value: unknown): value is ExactNumberValue {

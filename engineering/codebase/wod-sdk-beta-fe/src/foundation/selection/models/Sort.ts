@@ -1,22 +1,4 @@
-// Sort — the canonical descriptor list + comparator behind every sortable surface. A list of
-// `SortDescriptor`s rather than one `{ field, direction }` because multi-field sort is the same model with
-// more entries: precedence IS array order, so a header click that appends a field reads the same as one
-// that replaces it.
-//
-// Two rules are load-bearing and neither is guessable from the types, so they are stated here and tested:
-//
-//   1. NULLISH SORTS LAST IN BOTH DIRECTIONS. The direction flip is applied to the value comparison only,
-//      never to the nullish check. A blank cell is an absence, not a smallest-value — flipping to `desc`
-//      to see the biggest revenue must not float every revenue-less row to the top. (This is where the
-//      model deliberately differs from the ad-hoc comparator in `presentation` DataTable, which negates
-//      the whole result and therefore floats nullish to the top on `desc`.)
-//   2. THE CYCLE IS `asc → desc → none`. A third click clears the field rather than returning to `asc`, so
-//      "unsorted" stays reachable by clicking — otherwise a user who sorts a table can never get back to
-//      the server's natural order.
-//
-// String comparison goes through `foundation/i18n`' `compareStrings` — the SDK's one cached, numeric-aware
-// `Intl.Collator`. There is no second collator in this slice, deliberately: text ordering must not differ
-// between a DataTable header and a headless `applySort` call.
+// The multi-field sort model: absent values last in both directions, and a click cycles asc, desc, none.
 
 import { ExactNumber } from '../../numbers';
 import type { Temporal } from 'temporal-polyfill';
@@ -37,10 +19,7 @@ const TemporalTags: ReadonlySet<string> = new Set([
   'Temporal.Instant',
 ]);
 
-/**
- * Whether `value` is one of the five Temporal types the model orders, read from `Symbol.toStringTag` so no value of
- * `temporal-polyfill` is needed. Exported for the filter model; absent from the barrel.
- */
+/** Reports a Temporal value by `Symbol.toStringTag`, so no polyfill value is needed. */
 export function isTemporalValue(value: unknown): value is TemporalValue {
   if (typeof value !== 'object' || value === null) return false;
   const tag = (value as { readonly [Symbol.toStringTag]?: unknown })[Symbol.toStringTag];
@@ -67,22 +46,13 @@ export interface SortDescriptor<TField extends string = string> {
 
 /** Options accepted by {@link toggleSort}. */
 export interface ToggleSortOptions {
-  /**
-   * The multi-field behaviour. `false` (default) keeps at most one sorted field — a click on a new field
-   * replaces the ordering. `true` appends the new field after the existing ones, so precedence follows
-   * click order (the shift-click-a-second-header behaviour).
-   */
-  isMulti?: boolean;
+  /** Whether a new field joins the ordering, or replaces it, the default. */
+  readonly isMultiple?: boolean;
 }
 
 /**
- * Compares two non-nullish values with the SDK's default ordering, direction-agnostic (callers negate).
- * Handles, in order: numbers, bigints, booleans (`false` before `true`), the `Temporal` types, native
- * `Date`, strings, and finally anything else via its text form.
- *
- * Nullish handling is deliberately NOT here — {@link applySort} applies it outside the direction flip so
- * absent values sort last in both directions. Calling this with a nullish value falls through to the text
- * comparison, which is not the documented ordering.
+ * Compares two present values in ascending order: numbers, booleans, Temporal, `Date`, strings, else text.
+ * @remarks Leave absent values to {@link applySort}, which puts them last in both directions.
  */
 export function compareValues(a: unknown, b: unknown, options: LocaleOptions = {}): number {
   if (Object.is(a, b)) return 0;
@@ -94,15 +64,12 @@ export function compareValues(a: unknown, b: unknown, options: LocaleOptions = {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   if (typeof a === 'bigint' && typeof b === 'bigint') return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
-  // Temporal values are told apart by their `Symbol.toStringTag`, not `instanceof`: this slice imports the polyfill
-  // as types only, and a value from a native `Temporal` (or another copy of the polyfill) sorts the same way.
-  // A plain object that only wears the tag has no `compare`: it falls through to the text comparison, never throws.
+  // Told apart by `Symbol.toStringTag`, so a native or second-copy Temporal sorts the same.
   if (isTemporalValue(a) && isTemporalValue(b) && a[Symbol.toStringTag] === b[Symbol.toStringTag]) {
     const temporal = a.constructor as unknown as { compare?: (x: unknown, y: unknown) => number };
     if (typeof temporal.compare === 'function') return temporal.compare(a, b);
   }
-  // Native `Date` stays supported: a consumer's row data is arbitrary, and a `Date` in a column must not
-  // silently degrade to a string comparison of its locale form.
+  // A `Date` compares by time, never by its locale text.
   if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
   if (typeof a === 'string' && typeof b === 'string') return compareStrings(a, b, options.locale);
   return compareStrings(String(a), String(b), options.locale);
@@ -116,10 +83,7 @@ export function sortDirectionFor<TField extends string>(
   return descriptors.find((descriptor) => descriptor.field === field)?.direction ?? null;
 }
 
-/**
- * The 0-based precedence of a field in the ordering, or `-1` when unsorted — the number a multi-sort header
- * renders as its "1 / 2 / 3" badge (add one for display).
- */
+/** Returns a field's 0-based precedence in the ordering, or `-1` when unsorted. */
 export function sortIndexFor<TField extends string>(
   descriptors: ReadonlyArray<SortDescriptor<TField>>,
   field: TField,
@@ -128,13 +92,8 @@ export function sortIndexFor<TField extends string>(
 }
 
 /**
- * Advances one field through the `asc → desc → none` cycle and returns the next descriptor list.
- *
- * Single-field (default): the result is `[{ field, 'asc' }]`, `[{ field, 'desc' }]`, or `[]`. Clicking a
- * different field restarts that field's cycle at `asc` and drops the previous one.
- *
- * Multi-field (`{ isMulti: true }`): the field keeps its position while cycling `asc → desc`, and the third
- * click removes it, leaving the other fields' precedence intact. A field not yet in the list is appended.
+ * Advances one field through asc, desc, none and returns the next descriptor list.
+ * @remarks Single-field replaces the ordering; with `isMultiple` the field keeps its place.
  */
 export function toggleSort<TField extends string>(
   descriptors: ReadonlyArray<SortDescriptor<TField>>,
@@ -142,9 +101,9 @@ export function toggleSort<TField extends string>(
   options: ToggleSortOptions = {},
 ): ReadonlyArray<SortDescriptor<TField>> {
   const current = sortDirectionFor(descriptors, field);
-  const isMulti = options.isMulti ?? false;
+  const isMultiple = options.isMultiple ?? false;
 
-  if (!isMulti) {
+  if (!isMultiple) {
     if (current === SortDirection.Asc) return [{ field, direction: SortDirection.Desc }];
     if (current === SortDirection.Desc) return [];
     return [{ field, direction: SortDirection.Asc }];
@@ -159,14 +118,7 @@ export function toggleSort<TField extends string>(
   );
 }
 
-/**
- * Builds the comparator an ordering describes — exported so a virtualised or server-side surface can feed
- * it to its own machinery instead of materialising a sorted array.
- *
- * Fields are consulted in array order and the first non-zero result wins. Within each field: absent values
- * (`null` / `undefined` / `NaN`) sort last regardless of direction, then {@link compareValues} decides and
- * the direction is applied to that result only.
- */
+/** Builds the comparator of an ordering, for a surface that sorts with its own machinery. */
 export function sortComparator<T, TField extends string = string>(
   descriptors: ReadonlyArray<SortDescriptor<TField>>,
   accessors?: FieldAccessors<T, TField>,
@@ -191,13 +143,7 @@ export function sortComparator<T, TField extends string = string>(
   };
 }
 
-/**
- * Sorts a list by an ordering, without mutating the input. Returns the input array itself when there is
- * nothing to order, so an unsorted render costs no copy.
- *
- * The sort is stable (`Array.prototype.sort` has been stable since ES2019), which is what makes multi-field
- * ordering composable: equal rows keep the order the previous field — or the server — put them in.
- */
+/** Sorts a copy by an ordering, stably, returning the input itself when there is nothing to order. */
 export function applySort<T, TField extends string = string>(
   items: ReadonlyArray<T>,
   descriptors: ReadonlyArray<SortDescriptor<TField>>,

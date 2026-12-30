@@ -1,7 +1,10 @@
-/** Closed failure vocabulary for ClipboardFailure. */
+/** Defines why a clipboard operation failed. */
 export const ClipboardFailureCode = {
+  /** Refers to a refusal by permission, user or context. */
   Denied: 'denied',
+  /** Refers to a platform without the needed API. */
   Unsupported: 'unsupported',
+  /** Refers to any other failure. */
   Failed: 'failed',
 } as const;
 

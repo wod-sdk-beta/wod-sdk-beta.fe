@@ -1,15 +1,29 @@
 import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
+import { MaxTimerMs } from '../../async/Sleep';
 import type { AppError, Result } from '../../results';
 
-/** The lifecycle of the latest autosave intent, including a queued trailing write. */
-export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
+/** Defines the lifecycle of the latest autosave intent, including a queued trailing write. */
+export const AutosaveStatus = {
+  /** Refers to no edit to save. */
+  Idle: 'idle',
+  /** Refers to an edit waiting out the quiet period or an earlier write. */
+  Pending: 'pending',
+  /** Refers to a write in flight. */
+  Saving: 'saving',
+  /** Refers to the latest edit saved. */
+  Saved: 'saved',
+  /** Refers to the latest write failing. */
+  Error: 'error',
+} as const;
+
+export type AutosaveStatus = (typeof AutosaveStatus)[keyof typeof AutosaveStatus];
 
 /** Tunes autosave timing, gating and failure reporting. */
 export interface UseAutosaveOptions {
   /** The quiet period in milliseconds. Defaults to 800; read when an edit is scheduled. */
   readonly delayMs?: MaybeRefOrGetter<number>;
-  /** Disabling drops pending work and invalidates completion state; reenabling schedules the current value. */
-  readonly enabled?: MaybeRefOrGetter<boolean>;
+  /** `false` drops pending work and invalidates completion state; `true` again schedules the current value. */
+  readonly isEnabled?: MaybeRefOrGetter<boolean>;
   /** Reports a current write's explicit failure or exception while the scope remains enabled and live. */
   readonly onError?: (error: unknown) => void | PromiseLike<void>;
 }
@@ -29,29 +43,14 @@ export interface AutosaveControls {
   cancel(): void;
 }
 
-/**
- * Watches edits deeply and serializes saves, retaining only the latest pending value behind an active write.
- * A new edit immediately supersedes the old completion status, even while its debounce is still pending.
- * The sink receives the latest value when its turn starts. For mutable drafts, a sink that needs an immutable
- * payload must snapshot before its first await; autosave does not impose a cloning policy on domain values.
- *
- * A void sink acknowledges completion by returning normally, preserving synchronous storage adapters.
- * A Result sink acknowledges success explicitly or supplies an AppError. Neither means durable persistence
- * beyond the sink's own contract. Thrown/rejected exceptions remain the original error in the handle/onError;
- * they are not converted into an expected Result failure. Error-observer failures are reported diagnostically.
- *
- * The initial value is not saved. Disable/cancel discard queued writes and invalidate late completion state.
- * Disposal cancels scheduling and starts no new writes; the rejection of an already-started sink is observed
- * without updating disposed state or invoking onError. Flush readies queued work but does not await durability;
- * disposal still cancels a write queued behind an active sink.
- */
+/** Watches edits deeply and saves them one at a time, keeping only the latest behind an active write. */
 export function useAutosave<T>(
   value: MaybeRefOrGetter<T>,
   save: (value: T) => void | Result<void, AppError> | PromiseLike<void | Result<void, AppError>>,
   options: UseAutosaveOptions = {},
 ): AutosaveControls {
-  const { delayMs = 800, enabled = true, onError } = options;
-  const status = shallowRef<AutosaveStatus>('idle');
+  const { delayMs = 800, isEnabled = true, onError } = options;
+  const status = shallowRef<AutosaveStatus>(AutosaveStatus.Idle);
   const error = shallowRef<unknown | null>(null);
   const lastSavedAt = shallowRef<number | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -60,7 +59,7 @@ export function useAutosave<T>(
   let pending = false;
   let ready = false;
   let revision = 0;
-  const isEnabled = (): boolean => toValue(enabled);
+  const readEnabled = (): boolean => toValue(isEnabled);
 
   function clearTimer(): void {
     if (timer === null) return;
@@ -95,8 +94,8 @@ export function useAutosave<T>(
       failure = caught;
     }
     isRunning = false;
-    if (!isDisposed && isEnabled() && currentRevision === revision) {
-      status.value = failed ? 'error' : 'saved';
+    if (!isDisposed && readEnabled() && currentRevision === revision) {
+      status.value = failed ? AutosaveStatus.Error : AutosaveStatus.Saved;
       error.value = failed ? failure : null;
       if (failed) reportError(failure);
       else lastSavedAt.value = Date.now();
@@ -105,17 +104,17 @@ export function useAutosave<T>(
   }
 
   function drain(): void {
-    if (isDisposed || !isEnabled() || isRunning || !pending || !ready) return;
+    if (isDisposed || !readEnabled() || isRunning || !pending || !ready) return;
     clearTimer();
     pending = false;
     ready = false;
     isRunning = true;
-    status.value = 'saving';
+    status.value = AutosaveStatus.Saving;
     void execute(revision);
   }
 
   function flush(): void {
-    if (isDisposed || !isEnabled() || !pending) return;
+    if (isDisposed || !readEnabled() || !pending) return;
     clearTimer();
     ready = true;
     drain();
@@ -127,15 +126,15 @@ export function useAutosave<T>(
     ready = false;
     revision += 1;
     if (isDisposed) return;
-    status.value = 'idle';
+    status.value = AutosaveStatus.Idle;
     error.value = null;
   }
 
   watch(
-    [() => toValue(value), isEnabled],
+    [() => toValue(value), readEnabled],
     () => {
       if (isDisposed) return;
-      if (!isEnabled()) {
+      if (!readEnabled()) {
         cancel();
         return;
       }
@@ -143,7 +142,7 @@ export function useAutosave<T>(
       clearTimer();
       pending = true;
       ready = false;
-      status.value = 'pending';
+      status.value = AutosaveStatus.Pending;
       error.value = null;
       const delay = toValue(delayMs);
       timer = setTimeout(
@@ -152,7 +151,7 @@ export function useAutosave<T>(
           ready = true;
           drain();
         },
-        Number.isFinite(delay) ? Math.max(0, delay) : 800,
+        Number.isFinite(delay) ? Math.min(Math.max(0, delay), MaxTimerMs) : 800,
       );
     },
     // Invalidate a completion immediately on edit; a queued watcher could otherwise report obsolete success.
@@ -162,7 +161,7 @@ export function useAutosave<T>(
   onScopeDispose(() => {
     isDisposed = true;
     cancel();
-    status.value = 'idle';
+    status.value = AutosaveStatus.Idle;
     error.value = null;
   });
   return { status, error, lastSavedAt, flush, cancel };

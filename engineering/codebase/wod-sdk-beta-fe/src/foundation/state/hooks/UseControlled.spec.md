@@ -16,6 +16,19 @@ stay uncontrolled.
 ## Setting
 
 `setValue` skips an equal value. Uncontrolled: it stores the value and calls `onChange`. Controlled: it only calls
-`onChange`, and the owner decides. `reset()` requests the original `default` through the same path.
-A parent that holds `undefined` and ignores `onChange` therefore still sees the edit; a parent that must refuse an
-edit holds a defined value.
+`onChange`, and the owner decides. A parent that holds `undefined` and ignores `onChange` therefore still sees the edit;
+a parent that must refuse an edit holds a defined value.
+
+## Resetting
+
+`reset()` requests the starting value through the same path as an edit:
+
+| The caller passed                            | A reset asks for                                          |
+| -------------------------------------------- | --------------------------------------------------------- |
+| a `default*` prop, with or without a model   | that default, an empty one included                       |
+| only a model with a defined value            | the value the model held at setup, as a native input does |
+| neither, or a model that started `undefined` | the component's own fallback                              |
+
+The composable tells a passed default from a fallback (`props.defaultValue ?? ''`) by the raw props of the component: the
+seed is one of its `default*` props. A `null` default names nothing, so it counts as a fallback; so does a default the
+component rewrites first, as `RangeSliderInput` sorts its ends.

@@ -1,42 +1,13 @@
-// Comparison — structural equality for memo boundaries: `v-memo`, `computed` guards, "is this form
-// dirty", "did the server actually send something new".
-//
-// THREE FUNCTIONS, THREE COSTS, PICK DELIBERATELY. `arrayShallowEqual` is O(n) reference checks and is
-// what a list-prop memo wants. `shallowEqual` is the same one level deep on either arrays or objects.
-// `deepEqual` walks the whole structure — correct, and the one you must not put on a hot path over a large
-// payload without meaning to.
-//
-// `shallowEqual` DELEGATES its plain-object case to `foundation/collections`' `Equality.shallowEquals` rather
-// than re-deriving it; this file only adds the array dispatch and the deep walk, which that helper
-// deliberately does not do.
-//
-// WHY A DEEP VARIANT LIVES HERE AT ALL. `forms-engine` already carries a local `deepEqual`, scoped to form
-// values (primitives, plain objects, arrays, `Date`, `File`/`Blob`) and reachable only from that layer —
-// `foundation` may not import upward. This one is the general one: it additionally handles `Map`, `Set`,
-// `RegExp`, `ArrayBuffer` and typed arrays, and it terminates on circular structures.
-//
-// CIRCULARITY IS CO-INDUCTIVE. A pair already being compared higher in the stack is ASSUMED equal, so two
-// structures that loop the same way compare equal instead of recursing forever — the standard rule, and
-// the only one that terminates. The in-progress pair is dropped again when a comparison fails, because the
-// `Map`/`Set` matchers below probe candidate pairs whose failure must not be remembered as a success.
-//
-// TYPED ARRAYS COMPARE BYTE-WISE (same constructor, same byte length, same bytes). One consequence worth
-// knowing: `+0` and `-0` differ in bits, so they compare UNEQUAL inside a `Float64Array` while comparing
-// equal as plain numbers. Bit-equality is the right reading for a buffer.
+// Shallow, one-level and deep structural equality, the deep one safe on circular structures.
 
 import { Equality } from './Equality';
 import { ExactNumber } from '../numbers';
 
 /**
- * Compares two arrays element-by-element with `Object.is` — no recursion, no allocation.
- *
- * The cheapest correct check for a list prop rebuilt each render from stable item references (a `.map()`
- * over cached rows, a `computed` dependency). `NaN` equals `NaN`; two structurally identical but distinct
- * objects do not.
- *
- * @param first The left array.
- * @param second The right array.
- * @returns `true` when both have the same length and every index holds the same value.
+ * Compares two arrays element by element with `Object.is`.
+ * @param first - The left array.
+ * @param second - The right array.
+ * @returns `true` when the lengths and every index match.
  */
 export function arrayShallowEqual<T>(first: ReadonlyArray<T>, second: ReadonlyArray<T>): boolean {
   if (first === second) return true;
@@ -48,15 +19,10 @@ export function arrayShallowEqual<T>(first: ReadonlyArray<T>, second: ReadonlyAr
 }
 
 /**
- * Compares two values one level deep.
- *
- * Dispatches on shape: identical values short-circuit, two arrays go to {@link arrayShallowEqual}, two
- * objects compare their own enumerable keys with `Object.is`, and anything else (a primitive pair that was
- * not already identical, or a mismatched pair such as array vs object) is unequal.
- *
- * @param first The left value.
- * @param second The right value.
- * @returns `true` when the two are equal at one level of depth.
+ * Compares two arrays or two objects one level deep with `Object.is`.
+ * @param first - The left value.
+ * @param second - The right value.
+ * @returns `true` when equal at one level.
  */
 export function shallowEqual(first: unknown, second: unknown): boolean {
   if (Object.is(first, second)) return true;
@@ -69,18 +35,11 @@ export function shallowEqual(first: unknown, second: unknown): boolean {
 }
 
 /**
- * Compares two values structurally, all the way down.
- *
- * Understands `Date` (by timestamp), `RegExp` (source + flags), `Array`, `Map`, `Set`, `ArrayBuffer` and
- * every typed array / `DataView` (byte-wise), and plain objects (own enumerable string keys). `NaN` equals
- * `NaN`. Anything else falls back to `Object.is`: opaque objects and distinct class instances compare unequal.
- * Their internal state is not inspected.
- *
- * Terminates on circular structures: a pair already under comparison is treated as equal.
- *
- * @param first The left value.
- * @param second The right value.
- * @returns `true` when the two are structurally equal.
+ * Compares two values structurally, including dates, patterns, maps, sets and buffers.
+ * @remarks Other class instances compare by `Object.is`; a pair already under comparison counts as equal.
+ * @param first - The left value.
+ * @param second - The right value.
+ * @returns `true` when structurally equal.
  */
 export function deepEqual(first: unknown, second: unknown): boolean {
   return deepEqualWithin(first, second, new Map<object, Set<object>>());
@@ -178,11 +137,7 @@ function bytesEqual(first: Uint8Array, second: Uint8Array): boolean {
   return true;
 }
 
-/**
- * Compares two equally-sized maps. Takes the direct route when every key of `first` is a key of `second`
- * (the string/number-key case, O(n)); otherwise falls back to matching each entry against an unclaimed
- * entry of `second`, which is the only correct answer when keys are themselves objects.
- */
+/** Matches maps of equal size by shared keys, else entry by entry for object keys. */
 function mapsEqual(
   first: ReadonlyMap<unknown, unknown>,
   second: ReadonlyMap<unknown, unknown>,
@@ -213,12 +168,9 @@ function mapsEqual(
   return true;
 }
 
-/**
- * Compares two equally-sized sets. Members present in both by identity are settled first and cost nothing;
- * only the structural leftovers are matched pairwise.
- */
+/** Settles identical members first, then matches the rest pairwise. */
 function setsEqual(first: ReadonlySet<unknown>, second: ReadonlySet<unknown>, seen: Map<object, Set<object>>): boolean {
-  const unmatched: unknown[] = [];
+  const unmatched: Array<unknown> = [];
   for (const member of first) {
     if (!second.has(member)) unmatched.push(member);
   }

@@ -1,5 +1,6 @@
-/** Orders registered controls by their current DOM positions without mutating their registry. */
+/** Orders registered controls by their DOM position, leaving the registry as it is. */
 export const DomOrderExtensions = {
+  /** Returns the items in document order, those without a node last. */
   inDocumentOrder<T>(items: ReadonlyArray<T>, getNode: (item: T) => Node | null | undefined): Array<T> {
     return items
       .map((item) => ({ item, node: getNode(item) }))

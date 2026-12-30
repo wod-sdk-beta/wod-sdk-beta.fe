@@ -1,40 +1,20 @@
-// The WAAPI seam of the animation vector — one way to start an animation, one handle shape to control it.
-//
-// WHY a wrapper at all, when `element.animate()` already exists:
-//
-//  - THREE FAILURE MODES COLLAPSE INTO ONE PATH. A null element (SSR, an unattached ref), a host without WAAPI
-//    (Safari < 13.1, jsdom), and a reduced-motion user all want the same outcome: the state change lands, the
-//    tween does not. Each caller would otherwise re-derive that branch — and most would forget one of the three.
-//
-//  - `finished` NEVER REJECTS. The native `Animation.finished` promise rejects with an `AbortError` when the
-//    animation is cancelled, so every `await` needs a try/catch and every un-awaited handle risks an unhandled
-//    rejection. Here `finished` SETTLES — on finish, on cancel, or on browser removal — because the only thing
-//    callers actually want to know is "the animation is no longer running, run cleanup". It resolves `void`; a
-//    caller that must distinguish the two reads the element's state, not the promise.
-//
-//  - DURATION 0 IS THE REDUCED-MOTION CONTRACT. `reducedMotion: true` and `duration: 0` take the exact same
-//    branch: commit the final keyframe synchronously and return a settled handle. Reduced motion means "skip the
-//    tween", never "skip the state change" — an element that was going to end up opaque still ends up opaque.
-//
-// `reducedMotion` is an explicit OPTION, not a `useReducedMotion()` call inside. That keeps `animate` a pure
-// function usable outside Vue (an imperative controller, a node test) and leaves exactly one place — the
-// composable layer — that reads the media query. See `UseFlip.ts` for the Vue side that wires the two together.
+// Starts Web Animations API tweens that never reject, and jumps to the end state under reduced motion.
 
 import { TransitionExtensions } from './TransitionExtensions';
 
 /** A keyframe list (`[{ opacity: '0' }, { opacity: '1' }]`) or a property-indexed map (`{ opacity: ['0', '1'] }`). */
-export type AnimationKeyframes = Keyframe[] | PropertyIndexedKeyframes;
+export type AnimationKeyframes = Array<Keyframe> | PropertyIndexedKeyframes;
 
 /** Tunes a single `animate()` call. Mirrors the subset of `KeyframeAnimationOptions` this slice commits to. */
 export interface AnimateOptions {
   /** Run length in milliseconds. `0` (or less) commits the final keyframe instantly. Defaults to `200`. */
-  readonly duration?: number;
+  readonly durationMs?: number;
 
   /** CSS easing function (`'ease-out'`, a `cubic-bezier(…)`). Defaults to the house ease-out curve. */
   readonly easing?: string;
 
   /** Milliseconds to wait before the first frame. Defaults to `0`. */
-  readonly delay?: number;
+  readonly delayMs?: number;
 
   /** Whether the animated values persist outside the active window. Defaults to `'none'` — no style residue. */
   readonly fill?: FillMode;
@@ -43,15 +23,12 @@ export interface AnimateOptions {
   readonly iterations?: number;
 
   /** When `true`, skip the tween and commit the final keyframe immediately. Defaults to `false`. */
-  readonly reducedMotion?: boolean;
+  readonly isReducedMotion?: boolean;
 }
 
 /** The control surface returned by every entry point in this slice. Always safe to call, even on a no-op handle. */
 export interface AnimationHandle {
-  /**
-   * Settles when the animation stops running — finished, cancelled, or removed by the browser.
-   * Never rejects, so it is safe to `await` without a try/catch and safe to ignore entirely.
-   */
+  /** Settles when the animation finishes, is cancelled or is removed; never rejects. */
   readonly finished: Promise<void>;
 
   /** Stops the animation and reverts to the element's own styles. Settles `finished`. */
@@ -67,15 +44,10 @@ export interface AnimationHandle {
   play(): void;
 }
 
-/**
- * Motion defaults for the slice. `duration` reuses `TransitionExtensions.duration.default` (200ms) — the
- * single existing motion constant in this codebase — so a WAAPI tween and a CSS presence transition agree.
- * `easing` mirrors Tailwind's `ease-out` (the curve `ScrollViewport` already animates with); there is no
- * easing token in `foundation/themes` to consume, so this is the slice's declaration of one.
- */
+/** The default duration and easing, shared with the CSS presence transitions. */
 export const AnimationDefaults = {
   /** Default run length in milliseconds. */
-  duration: TransitionExtensions.duration.default,
+  durationMs: TransitionExtensions.durationMs.default,
   /** Default easing curve — Tailwind `ease-out`. */
   easing: 'cubic-bezier(0, 0, 0.2, 1)',
 } as const;
@@ -85,19 +57,13 @@ const NonStyleKeyframeKeys: ReadonlySet<string> = new Set(['offset', 'easing', '
 
 const noop = (): void => {};
 
-/**
- * An already-settled handle for the paths that never start an animation (no element, no WAAPI, reduced motion,
- * a no-op FLIP). Callers branch on nothing — `await handle.finished` resolves and `cancel()` is harmless.
- */
+/** Returns a settled handle for the paths that start no animation. */
 export function noopAnimationHandle(): AnimationHandle {
   return { finished: Promise.resolve(), cancel: noop, finish: noop, pause: noop, play: noop };
 }
 
-/**
- * The element's inline style declaration, or `null` for a node that has none (a bare `Element`, a text node
- * reached through a loose cast). `HTMLElement` and `SVGElement` both qualify; nothing else is assumed.
- */
-export function inlineStyleOf(element: Element): CSSStyleDeclaration | null {
+/** Returns the element's inline style declaration, or `null` for a node with none. */
+function inlineStyleOf(element: Element): CSSStyleDeclaration | null {
   const styled = element as Partial<ElementCSSInlineStyle>;
   return styled.style ?? null;
 }
@@ -113,15 +79,11 @@ function setStyleProperty(style: CSSStyleDeclaration, property: string, value: s
 }
 
 /** Reads the last defined value of a property-indexed keyframe entry (`['0', '1']` → `'1'`; `'1'` → `'1'`). */
-function lastValueOf(value: string | string[] | number | null | (number | null)[] | undefined) {
+function lastValueOf(value: string | Array<string> | number | null | Array<number | null> | undefined) {
   return Array.isArray(value) ? value.at(-1) : value;
 }
 
-/**
- * Commits the final frame of `keyframes` as inline styles — the instant-jump branch shared by reduced motion,
- * `duration: 0`, and hosts without WAAPI. Frame-config keys (`offset`/`easing`/`composite`) and `null` values
- * are skipped; a `null` in a keyframe means "use the underlying value", which is what NOT writing achieves.
- */
+/** Commits the last keyframe as inline styles, skipping frame-config keys and `null` values. */
 export function applyFinalKeyframe(element: Element, keyframes: AnimationKeyframes): void {
   const style = inlineStyleOf(element);
   if (!style) return;
@@ -146,14 +108,11 @@ export function applyFinalKeyframe(element: Element, keyframes: AnimationKeyfram
 
 /**
  * Animates `element` through `keyframes` and returns a handle to control it.
- *
- * Falls back to committing the final keyframe instantly — with a settled handle, never a throw — when the
- * element is missing, the host has no `element.animate`, `reducedMotion` is set, or `duration` is `0`.
- *
- * @param element The target node. `null`/`undefined` (SSR, an unattached ref) yields a no-op handle.
- * @param keyframes The frames to run, in either WAAPI shape.
- * @param options Timing and the reduced-motion switch.
- * @returns A handle whose `finished` promise settles when the animation stops running.
+ * @remarks Commits the last frame at once when there is no element or WAAPI, under reduced motion, or at duration 0.
+ * @param element - The target node; `null` or `undefined` yields a no-op handle.
+ * @param keyframes - The frames to run, in either WAAPI shape.
+ * @param options - Timing and the reduced-motion switch.
+ * @returns A handle whose `finished` settles when the animation stops.
  */
 export function animate(
   element: Element | null | undefined,
@@ -163,24 +122,22 @@ export function animate(
   if (!element) return noopAnimationHandle();
 
   const {
-    duration = AnimationDefaults.duration,
+    durationMs = AnimationDefaults.durationMs,
     easing = AnimationDefaults.easing,
-    delay = 0,
+    delayMs = 0,
     fill = 'none',
     iterations = 1,
-    reducedMotion = false,
+    isReducedMotion = false,
   } = options;
 
-  if (reducedMotion || duration <= 0 || typeof element.animate !== 'function') {
+  if (isReducedMotion || durationMs <= 0 || typeof element.animate !== 'function') {
     applyFinalKeyframe(element, keyframes);
     return noopAnimationHandle();
   }
 
-  const animation = element.animate(keyframes, { duration, easing, delay, fill, iterations });
+  const animation = element.animate(keyframes, { duration: durationMs, easing, delay: delayMs, fill, iterations });
 
-  // Event-based rather than `animation.finished`, whose rejection on cancel would surface as an unhandled
-  // rejection for any caller that does not await. Subscribing synchronously after `animate()` cannot miss an
-  // event — the animation is play-pending until at least the next frame.
+  // Listens for events, since `animation.finished` rejects on cancel; a new animation cannot have finished yet.
   const finished = new Promise<void>((resolve) => {
     const settle = (): void => resolve();
     animation.addEventListener('finish', settle, { once: true });

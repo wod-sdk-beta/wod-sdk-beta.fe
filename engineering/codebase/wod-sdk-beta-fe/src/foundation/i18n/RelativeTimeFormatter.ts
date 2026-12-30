@@ -1,14 +1,14 @@
+import { RelativeNumeric } from './enums/RelativeNumeric';
+import type { RelativeUnit } from './enums/RelativeUnit';
 import { intlOptionsKey, memoIntl } from './IntlCache';
-import { localeTableFor, type RelativePattern, type RelativeUnit } from './LocaleTables';
+import { writeNumber } from './IntlFormatters';
+import { localeTableFor, type RelativePattern } from './LocaleTables';
 
-/* The root locale's wording when a runtime has no data for a language: "-4 h" in the past, "+4 h" ahead. */
+/** The root locale writes `-4 h` and `+4 h` for a language the runtime has no data for. */
 const BarePast = /^[-−]\s*\d/;
 const BareFuture = /^\+\s*\d/;
 
-/**
- * True when the runtime's `Intl.RelativeTimeFormat` has no patterns for `locale` and answers with the root
- * fallback (`-1 d`, `+1 d`). Probed once per locale and cached with the other `Intl` instances.
- */
+/** Checks whether the runtime answers `locale` with the root fallback; probed once per locale. */
 function lacksPatterns(locale: string): boolean {
   return memoIntl(`rp|${locale}`, () => {
     const probe = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'long' });
@@ -16,35 +16,33 @@ function lacksPatterns(locale: string): boolean {
   });
 }
 
-/* `Intl` takes both spellings (`day`, `days`); the SDK tables are written for the singular. */
+/** Reads the singular of a unit: `Intl` takes both spellings, the SDK tables one. */
 function singular(unit: Intl.RelativeTimeFormatUnit): RelativeUnit {
   return unit.replace(/s$/, '') as RelativeUnit;
 }
 
+/** Words a distance from an SDK pattern; `undefined` without one or for a non-finite value. */
 function fromPattern(
   pattern: RelativePattern | undefined,
   value: number,
   locale: string,
-  numeric: 'always' | 'auto',
+  numeric: RelativeNumeric,
 ): string | undefined {
   if (pattern === undefined || !Number.isFinite(value)) return undefined;
-  if (numeric === 'auto') {
+  if (numeric === RelativeNumeric.Auto) {
     const word =
       value === 0 ? pattern.current : value === -1 ? pattern.previous : value === 1 ? pattern.next : undefined;
     if (word !== undefined) return word;
   }
-  const count = memoIntl(`rn|${locale}`, () => new Intl.NumberFormat(locale)).format(Math.abs(value));
-  // `Intl` reads `-0` as the past, so "0 seconds ago" and "in 0 seconds" stay apart here too.
+  const count = writeNumber(Math.abs(value), locale);
+  // `Intl` reads `-0` as the past, which keeps "0 seconds ago" apart from "in 0 seconds".
   return (value < 0 || Object.is(value, -0) ? pattern.past : pattern.future).replace('{n}', count);
 }
 
 /**
- * Formats a signed distance in one unit ("3 days ago", "in 2 hours") for `locale`.
+ * Writes a signed distance in one unit, such as "3 days ago", with the SDK's Uzbek where `Intl` has none.
  *
- * Reads `Intl.RelativeTimeFormat` when the runtime has patterns for the locale, and the SDK's own wording when it
- * does not and the SDK carries a table for the language — Uzbek (`uz`, `uz-Latn`, `uz-Cyrl`), whose patterns
- * Chrome's ICU lacks and which `Intl` renders as "-4 h". Every other locale keeps `Intl`'s output, patterns or not.
- * Negative `value` is the past, positive the future; `options` are `Intl.RelativeTimeFormatOptions`.
+ * @param value Negative is the past, positive the future.
  */
 export function formatRelativeTime(
   value: number,
@@ -52,11 +50,11 @@ export function formatRelativeTime(
   locale: string,
   options?: Intl.RelativeTimeFormatOptions,
 ): string {
-  // Built first, so an invalid locale or option throws exactly as `Intl` does whichever wording is used.
+  // Built first, so a bad locale or option throws as `Intl` does whichever wording is used.
   const native = memoIntl(`r|${locale}|${intlOptionsKey(options)}`, () => new Intl.RelativeTimeFormat(locale, options));
   const table = localeTableFor(locale);
   if (table !== undefined && lacksPatterns(locale)) {
-    const text = fromPattern(table.relative[singular(unit)], value, locale, options?.numeric ?? 'always');
+    const text = fromPattern(table.relative[singular(unit)], value, locale, options?.numeric ?? RelativeNumeric.Always);
     if (text !== undefined) return text;
   }
   return native.format(value, unit);

@@ -1,19 +1,4 @@
-// A cursor-paged list that fetches its next page before the reader reaches the end. Headless — it renders nothing and
-// owns no network code: the consumer supplies `load(cursor)`, binds `sentinel` to an empty element after the last
-// item, and renders `items`.
-//
-// THE SENTINEL IS THE WHOLE TRIGGER. An `IntersectionObserver` with a bottom `rootMargin` watches the element, so a
-// page starts loading while it is still `rootMargin` below the fold. The observer is rebuilt after every page that
-// lands: a fresh observer reports the sentinel's CURRENT state, which is what keeps a tall viewport loading until it
-// is full and what keeps a stale "still intersecting" answer from fetching a page nobody needs.
-//
-// A FAILURE STOPS THE LOADING. `error` is set, the observer is dropped, and nothing is retried on its own — a
-// sentinel that stays in view would otherwise hammer a failing endpoint. `loadMore()` is the retry.
-//
-// `reset()` IS A NEW LIST. It aborts the request in flight, ignores its late answer, clears the items and the
-// cursor, and loads the first page again — what a changed filter or search wants.
-//
-// SSR: the effect that observes and the first load run after mount, so a server render holds an empty list.
+// A headless cursor-paged list that loads the next page as a sentinel nears view, stopping on failure.
 
 import {
   getCurrentScope,
@@ -44,10 +29,7 @@ export interface AdaptiveListPage<TItem, TCursor = string> {
 
 /** Defines the options of `useAdaptiveList`. */
 export interface UseAdaptiveListOptions<TItem, TCursor = string> {
-  /**
-   * Loads one page. `cursor` is `null` for the first page, then the previous page's `next`. `signal` aborts when
-   * the list resets or its scope ends; pass it to `fetch` to cancel the request.
-   */
+  /** Loads one page; `cursor` is `null` first, and `signal` aborts on reset or disposal. */
   readonly load: (cursor: TCursor | null, signal: AbortSignal) => Promise<AdaptiveListPage<TItem, TCursor>>;
 
   /** The scroll container the sentinel is measured against. Omit, or pass `null`, for the viewport. */
@@ -85,10 +67,8 @@ export interface AdaptiveList<TItem> {
 }
 
 /**
- * Returns a cursor-paged list that loads its next page before the sentinel after the last item scrolls into view.
- *
- * @deprecated Use `useLoadMore` with `LoadMoreButton` — the `Show more` gate, speed-sized pages, windowing and live
- * data. Kept while fe-events `EventsFeed.vue` and the playground still call it; removed once they migrate.
+ * Returns a cursor-paged list that loads ahead of its sentinel.
+ * @deprecated Use `useLoadMore` with `LoadMoreButton`; kept until fe-events and the playground move off it.
  */
 export function useAdaptiveList<TItem, TCursor = string>(
   options: UseAdaptiveListOptions<TItem, TCursor>,

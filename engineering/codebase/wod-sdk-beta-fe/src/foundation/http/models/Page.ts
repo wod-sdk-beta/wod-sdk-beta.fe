@@ -1,54 +1,48 @@
-// Composable paginated-response contracts. Each `IHas*` fragment names one concern of a page;
-// concrete `Page<T>` (offset) and `TokenPage<T>` (cursor) compose the subset they carry, and a
-// screen intersects opt-in fragments (`Page<T> & IHasQueryTiming`) rather than the SDK shipping a
-// combinatorial zoo. Fully additive, type-only — see engineering/architecture/analysis/pagination-model.md.
+// Page contracts: each `IHas*` names one concern, `Page` and `TokenPage` compose them.
 
 /** Defines a page's rows — the universal fragment every page carries. */
 export interface IHasItems<T> {
-  items: ReadonlyArray<T>;
+  readonly items: ReadonlyArray<T>;
 }
 
 /** Defines the effective page size a read was served at. */
 export interface IHasPageSize {
-  pageSize: number;
+  readonly pageSize: number;
 }
 
 /** Defines the 1-based page index echo (offset paradigm; matches the `Pagination` component's `page`). */
 export interface IHasPageNumber {
-  pageNumber: number;
+  readonly pageNumber: number;
 }
 
 /** Defines the raw skip/limit echo — the alternate offset encoding for skip/take backends. */
 export interface IHasOffset {
-  offset: number;
+  readonly offset: number;
 }
 
 /** Defines the total number of matching rows across all pages (offset paradigm). */
 export interface IHasTotalCount {
-  totalCount: number;
+  readonly totalCount: number;
 }
 
-/**
- * Defines the opaque forward continuation cursor (cursor/token paradigm). Generic over the token type
- * (`string` by default, but a `number`, id, or any opaque cursor). An **absent** token marks the last page.
- */
+/** Defines the opaque forward cursor, of any type; an absent one marks the last page. */
 export interface IHasPageToken<TToken = string> {
-  nextPageToken?: TToken;
+  readonly nextPageToken?: TToken;
 }
 
 /** Defines the "another page exists" flag — carry only when a backend sends one; otherwise has-more is derived. */
 export interface IHasMore {
-  hasMore: boolean;
+  readonly hasMore: boolean;
 }
 
 /** Defines the server-side query elapsed time (diagnostics) — carry only where a screen renders it. */
 export interface IHasQueryTiming {
-  queryElapsedMs?: number;
+  readonly queryElapsedMs?: number;
 }
 
 /** Defines an echo of applied filter/sort/paging (`TQuery` = the product's `{Noun}QueryDto`) — stretch, opt-in. */
 export interface IHasAppliedQuery<TQuery> {
-  appliedQuery?: TQuery;
+  readonly appliedQuery?: TQuery;
 }
 
 /** Defines an offset/page-indexed slice of a list read — the shape `useAppPaginatedQuery` binds `TPage` to. */

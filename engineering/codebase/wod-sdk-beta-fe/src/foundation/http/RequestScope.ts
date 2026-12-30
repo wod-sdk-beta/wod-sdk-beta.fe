@@ -1,19 +1,28 @@
-/** One captured lifetime; cancellation and revision checks protect asynchronous side effects. */
+import { DomExceptionName } from '../dom/enums/DomExceptionName';
+
+/** Defines one captured lifetime, checked before an asynchronous side effect. */
 export interface RequestSnapshot {
+  /** The number of this lifetime. */
   readonly revision: number;
+  /** Aborted when the lifetime ends. */
   readonly signal: AbortSignal;
+  /** Whether the lifetime is still the current one. */
   readonly isCurrent: () => boolean;
 }
 
-/** An explicitly owned lifetime shared by transport, authentication and server-state adapters. */
+/** Defines an owned lifetime that transport, authentication and server state share. */
 export interface RequestScope {
+  /** Captures the current lifetime. */
   readonly capture: () => RequestSnapshot;
+  /** Cancels the current lifetime's work and opens the next. */
   readonly invalidate: () => void;
+  /** Ends the scope for good. */
   readonly dispose: () => void;
+  /** Calls `listener` on each invalidation; returns the unsubscribe. */
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-/** Creates an isolated lifetime. Invalidation cancels old work and opens a fresh revision. */
+/** Creates an isolated lifetime. */
 export function createRequestScope(): RequestScope {
   let revision = 0;
   let disposed = false;
@@ -25,7 +34,7 @@ export function createRequestScope(): RequestScope {
     controller = new AbortController();
     if (disposed) controller.abort();
     previous.abort();
-    const failures: unknown[] = [];
+    const failures: Array<unknown> = [];
     for (const listener of [...listeners]) {
       try {
         listener();
@@ -65,42 +74,15 @@ export function createRequestScope(): RequestScope {
   };
 }
 
-/** Combines owned signals without relying on newer AbortSignal.any browser support. */
-export function combineRequestSignals(...signals: Array<AbortSignal | null | undefined>): {
-  readonly signal: AbortSignal;
-  readonly dispose: () => void;
-} {
-  const controller = new AbortController();
-  const cleanups: Array<() => void> = [];
-  const dispose = (): void => {
-    for (const cleanup of cleanups.splice(0)) cleanup();
-  };
-  for (const signal of signals) {
-    if (!signal) continue;
-    if (signal.aborted) {
-      controller.abort(signal.reason);
-      break;
-    }
-    const abort = (): void => {
-      controller.abort(signal.reason);
-      dispose();
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    cleanups.push(() => signal.removeEventListener('abort', abort));
-  }
-  if (controller.signal.aborted) dispose();
-  return { signal: controller.signal, dispose };
-}
-
-/** Settles promptly on cancellation, even when an async delegate ignores its signal. */
+/** Settles as soon as the signal aborts, even when `work` ignores it. */
 export function awaitRequest<T>(work: () => T | PromiseLike<T>, signal?: AbortSignal | null): Promise<T> {
-  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException('Cancelled', 'AbortError'));
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException('Cancelled', DomExceptionName.Abort));
   return new Promise<T>((resolve, reject) => {
-    const abort = (): void => reject(signal?.reason ?? new DOMException('Cancelled', 'AbortError'));
+    const abort = (): void => reject(signal?.reason ?? new DOMException('Cancelled', DomExceptionName.Abort));
     signal?.addEventListener('abort', abort, { once: true });
     Promise.resolve()
       .then(() => {
-        if (signal?.aborted) throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
+        if (signal?.aborted) throw signal.reason ?? new DOMException('Cancelled', DomExceptionName.Abort);
         return work();
       })
       .then(resolve, reject)

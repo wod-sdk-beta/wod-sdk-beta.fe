@@ -17,7 +17,7 @@ export function useBreakpoint<TScale extends BreakpointScale>(
     dispose = undefined;
     if (!mounted) return;
     const current = queries.value;
-    const matches: boolean[] = current.map(() => false);
+    const matches: Array<boolean> = current.map(() => false);
     active.value = null;
     const disposers = current.map((entry, index) =>
       subscribeMediaQuery(entry.query, (value) => {

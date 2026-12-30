@@ -1,8 +1,4 @@
-/**
- * One form field as a control and its chrome see it: the value to bind, the blur that marks it touched, the messages
- * to show and the form's lock. An engine's binding is a live-getter object: bind to it, never destructure it.
- * `value` is writable, so `v-model="field.value"` writes through `setValue`.
- */
+/** A form field as a control sees it: live accessors, so keep the object whole; writing `value` sets the field. */
 export interface FieldBinding<TValue> {
   value: TValue;
   readonly setValue: (value: TValue) => void;

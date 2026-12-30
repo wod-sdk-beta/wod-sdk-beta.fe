@@ -1,9 +1,9 @@
 import type { Result } from '../results';
 
-/** Opt-in JSON wire codec; runs before numeric tokens can be converted by native JSON. */
+/** Defines a JSON codec that runs in place of native JSON, ahead of any number conversion. */
 export interface ApiJsonCodec {
-  /** Expected malformed-input outcomes become protocol failures; programmer exceptions propagate. */
+  /** Reads text; a failed result is a `protocol` failure, a thrown bug propagates. */
   readonly parse: (text: string) => Result<unknown, unknown>;
-  /** Expected encoding outcomes become validation failures without sending or retrying the request. */
+  /** Writes a body; a failed result is a `validation` failure and nothing is sent. */
   readonly stringify: (value: unknown) => Result<string, unknown>;
 }

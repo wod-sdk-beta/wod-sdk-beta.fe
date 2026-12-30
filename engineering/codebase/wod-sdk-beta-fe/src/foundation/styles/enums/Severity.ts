@@ -1,17 +1,17 @@
-/* Provides the shared severity vocabulary for status-bearing feedback surfaces. */
+import { Tone } from './Tone';
 
-/** Defines the severity of a feedback surface (alert / banner / toast / callout). */
+/** Defines how severe a message or a status is. */
 export const Severity = {
   /** Refers to a neutral, non-semantic message. */
-  Neutral: 'neutral',
+  Neutral: Tone.Neutral,
   /** Refers to an informational message. */
-  Info: 'info',
+  Info: Tone.Info,
   /** Refers to a positive / success message. */
-  Success: 'success',
+  Success: Tone.Success,
   /** Refers to a caution / warning message. */
-  Warning: 'warning',
+  Warning: Tone.Warning,
   /** Refers to a destructive / error message. */
-  Danger: 'danger',
+  Danger: Tone.Danger,
 } as const;
 
 export type Severity = (typeof Severity)[keyof typeof Severity];

@@ -1,15 +1,19 @@
+import { DocumentVisibility } from '../dom/enums/DocumentVisibility';
+import { DomEvent } from '../dom/enums/DomEvent';
+import { DomExceptionName } from '../dom/enums/DomExceptionName';
 import { toError } from '../errors';
+import { readMember } from '../errors/ErrorLike';
 
-import { getDocument, getNavigator, isFunction, readMember } from './ScreenEnvironment';
-import type { ScreenFailure, ScreenStatus, ScreenRequestResult } from './ScreenOutcome';
+import { getDocument, getNavigator, isFunction } from './ScreenEnvironment';
+import { ScreenFailureCode } from './enums/ScreenFailureCode';
+import { ScreenStatus, type ScreenFailure, type ScreenRequestResult } from './ScreenOutcome';
 
-/** The kinds of wake lock the platform defines. Only `screen` exists; the spec keeps the axis open. */
+/** Defines a kind of wake lock. */
 export const WakeLockKind = {
-  /** Keeps the display on and undimmed. The only kind any browser implements today. */
+  /** Refers to keeping the display on and undimmed, the one kind browsers implement. */
   Screen: 'screen',
 } as const;
 
-/** One of the {@link WakeLockKind} values. */
 export type WakeLockKind = (typeof WakeLockKind)[keyof typeof WakeLockKind];
 
 /** `navigator.wakeLock.request`, as the platform exposes it. */
@@ -18,32 +22,34 @@ type WakeLockRequest = (this: unknown, type: string) => Promise<unknown>;
 /** `WakeLockSentinel.release`, as the platform exposes it. */
 type WakeLockRelease = (this: unknown) => Promise<void>;
 
-/**
- * A held wake lock. Wraps the platform's `WakeLockSentinel` so that {@link WakeLockHandle.release} is total and
- * {@link WakeLockHandle.released} reads through to the live sentinel rather than a snapshot taken at request
- * time — the platform flips that flag on its own when the page is hidden.
- */
+/** Defines a held wake lock over the platform's `WakeLockSentinel`. */
 export interface WakeLockHandle {
   /** The kind of lock held. */
   readonly type: WakeLockKind;
 
-  /** Whether the lock is no longer held — by an explicit release, or by the platform hiding the page. */
-  readonly released: boolean;
+  /** Read live: the platform releases the lock by itself when the page is hidden. */
+  readonly isReleased: boolean;
 
   /** Releases the lock. Safe to call twice, and on an already-released lock. Never throws. */
-  release: () => Promise<void>;
+  readonly release: () => Promise<void>;
 
   /** Subscribes to platform release, including battery/visibility revocation. */
-  subscribeRelease: (listener: () => void) => () => void;
+  readonly subscribeRelease: (listener: () => void) => () => void;
 }
 
-/** Where a {@link holdWakeLock} sits: `idle` before its first request settles, then the last request's status. */
-export type WakeLockStatus = 'idle' | ScreenStatus;
+/** Defines where a wake-lock hold stands: idle before its first request settles, then the last outcome. */
+export const WakeLockStatus = {
+  /** Refers to a hold whose first request has not settled. */
+  Idle: 'idle',
+  ...ScreenStatus,
+} as const;
 
-/** The observable state of a {@link WakeLockHold}. */
+export type WakeLockStatus = (typeof WakeLockStatus)[keyof typeof WakeLockStatus];
+
+/** Defines the observable state of a wake-lock hold. */
 export interface WakeLockState {
   /** Whether a lock is held right now. Drops to `false` when the page is hidden, back to `true` on return. */
-  readonly held: boolean;
+  readonly isHeld: boolean;
 
   /** The status of the most recent request, or `idle` before the first one settles. */
   readonly status: WakeLockStatus;
@@ -67,31 +73,27 @@ export interface WakeLockHold {
   readonly state: WakeLockState;
 
   /** Stops re-acquiring, unsubscribes, and releases any held lock. Idempotent. */
-  release: () => void;
+  readonly release: () => void;
 }
 
-/**
- * The state before any request has settled. A module constant, not a fresh literal: `useWakeLock` resets to it
- * whenever it goes inactive, and a stable identity is what keeps that reset from waking every watcher on it.
- */
-export const IdleWakeLockState: WakeLockState = { held: false, status: 'idle', error: null };
+/** The state before any request settles; one stable object, so resetting to it wakes no watcher. */
+export const IdleWakeLockState: WakeLockState = { isHeld: false, status: WakeLockStatus.Idle, error: null };
 
-/** Sorts a rejected wake-lock request into the slice's vocabulary — see this file's header on `denied`. */
+/** Sorts a rejected request into a failure code. */
 function classifyWakeLockRejection(cause: unknown): ScreenFailure {
   const error = toError(cause);
 
-  if (error.name === 'NotAllowedError') return { code: 'denied', error };
+  if (error.name === DomExceptionName.NotAllowed) return { code: ScreenFailureCode.Denied, error };
 
-  return { code: 'failed', error };
+  return { code: ScreenFailureCode.Failed, error };
 }
 
-/** Wraps a platform sentinel so `release` cannot throw and `released` stays live. */
+/** Wraps a platform sentinel so `release` cannot throw and `isReleased` stays live. */
 function toWakeLockHandle(sentinel: unknown, type: WakeLockKind): WakeLockHandle {
   return {
     type,
 
-    get released(): boolean {
-      // Read through on every access — the platform flips this when it takes the lock back.
+    get isReleased(): boolean {
       return readMember(sentinel, 'released') === true;
     },
 
@@ -119,34 +121,28 @@ function toWakeLockHandle(sentinel: unknown, type: WakeLockKind): WakeLockHandle
       try {
         await release.call(sentinel);
       } catch {
-        // Already released, or the sentinel was detached with the document. Either way the lock is gone, which
-        // is what the caller asked for — there is nothing to recover or report.
+        // Already released, or detached with the document: the lock is gone either way.
       }
     },
   };
 }
 
 /**
- * Requests a single wake lock.
+ * Requests one wake lock; never rejects, and a hidden document is refused as `denied`.
  *
- * The lock this yields is released by the platform as soon as the page is hidden and is NOT restored on return —
- * prefer {@link holdWakeLock} unless you genuinely want one attempt. Must be called from an active, visible
- * document; a hidden one is rejected as `denied`.
- *
- * Never throws, never rejects.
- *
- * @param type The kind of lock. Defaults to `screen`.
- * @returns `ok` with the handle, or the classified failure.
+ * @param type The kind of lock.
+ * @remarks The platform releases it when the page is hidden and does not restore it; `holdWakeLock` does.
  */
 export async function requestWakeLock(
   type: WakeLockKind = WakeLockKind.Screen,
 ): Promise<ScreenRequestResult<WakeLockHandle>> {
   const nav = getNavigator();
-  if (nav === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (nav === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   const wakeLock = readMember(nav, 'wakeLock');
   const request = readMember(wakeLock, 'request') as WakeLockRequest | undefined;
-  if (!isFunction(request) || request === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (!isFunction(request) || request === undefined)
+    return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   try {
     const sentinel = await request.call(wakeLock, type);
@@ -157,18 +153,9 @@ export async function requestWakeLock(
 }
 
 /**
- * Holds a wake lock, re-acquiring it whenever the page returns to visible.
- *
- * This is the form a consumer normally wants: the platform drops the lock on every tab switch, notification, and
- * screen blank, and without the re-acquire the feature quietly stops working after the first one. Starts
- * requesting immediately and reports each transition through `options.onChange`.
- *
- * Call {@link WakeLockHold.release} when done — nothing else ends the cycle.
- *
- * Never throws.
+ * Holds a wake lock and takes it again each time the page returns to visible; `release` ends the hold.
  *
  * @param options The lock kind and the state-change callback.
- * @returns The live hold.
  */
 export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
   const type = options?.type ?? WakeLockKind.Screen;
@@ -177,8 +164,9 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
   let handle: WakeLockHandle | null = null;
   let disposed = false;
   let acquiring = false;
+  let isAskedAgain = false;
   let unsubscribeRelease: (() => void) | undefined;
-  const isHidden = (): boolean => readMember(getDocument(), 'visibilityState') === 'hidden';
+  const isHidden = (): boolean => readMember(getDocument(), 'visibilityState') === DocumentVisibility.Hidden;
 
   const publish = (next: WakeLockState): void => {
     state = next;
@@ -189,23 +177,26 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
     try {
       onChange(next);
     } catch {
-      // The consumer's own listener failed. The hold is unaffected and keeps its lock — swallowing here is the
-      // same posture `foundation/share` takes with a throwing `onError`.
+      // The consumer's listener failed; the hold keeps its lock.
     }
   };
 
   const acquire = async (): Promise<void> => {
-    if (disposed || acquiring || isHidden()) return;
-    // Still holding a live lock — a `visible` → `visible` notification must not stack a second one.
-    if (handle !== null && !handle.released) return;
+    if (disposed || isHidden()) return;
+    if (acquiring) {
+      // The page came back while a request made before it hid is in flight; that one may be refused.
+      isAskedAgain = true;
+      return;
+    }
+    // A live lock: a `visible` to `visible` notification must not stack a second one.
+    if (handle !== null && !handle.isReleased) return;
 
     acquiring = true;
     try {
       const result = await requestWakeLock(type);
 
       if (disposed || isHidden()) {
-        // Released while the request was in flight. Nothing is watching the state any more, but the lock itself
-        // is real and would otherwise outlive the hold that owns it.
+        // Released or hidden while the request was in flight: the lock would outlive its hold.
         if (result.ok) void result.value.release();
         return;
       }
@@ -219,20 +210,24 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
           handle = null;
           unsubscribeRelease?.();
           unsubscribeRelease = undefined;
-          publish({ held: false, status: 'ok', error: null });
+          publish({ isHeld: false, status: WakeLockStatus.Ok, error: null });
         });
-        publish({ held: !current.released, status: 'ok', error: null });
+        publish({ isHeld: !current.isReleased, status: WakeLockStatus.Ok, error: null });
         return;
       }
 
       handle = null;
       publish({
-        held: false,
+        isHeld: false,
         status: result.failure.code,
-        error: result.failure.code === 'unsupported' ? null : result.failure.error,
+        error: result.failure.code === ScreenFailureCode.Unsupported ? null : result.failure.error,
       });
     } finally {
       acquiring = false;
+      if (isAskedAgain) {
+        isAskedAgain = false;
+        void acquire();
+      }
     }
   };
 
@@ -242,24 +237,23 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
     const doc = getDocument();
     if (doc === undefined) return;
 
-    if (readMember(doc, 'visibilityState') === 'visible') {
+    if (readMember(doc, 'visibilityState') === DocumentVisibility.Visible) {
       void acquire();
       return;
     }
 
-    // Hidden: the platform has already taken the lock back without telling us. Drop the handle so the next
-    // `visible` re-requests, and report the loss so a consumer's indicator does not keep claiming it is held.
+    // Hidden: the platform took the lock back silently, so drop the handle and report the loss.
     const hiddenHandle = handle;
     handle = null;
     unsubscribeRelease?.();
     unsubscribeRelease = undefined;
     if (hiddenHandle) void hiddenHandle.release();
-    if (state.held) publish({ held: false, status: state.status, error: state.error });
+    if (state.isHeld) publish({ isHeld: false, status: state.status, error: state.error });
   };
 
   const doc = getDocument();
   const listening = doc !== undefined && isFunction(readMember(doc, 'addEventListener'));
-  if (listening && doc !== undefined) doc.addEventListener('visibilitychange', onVisibilityChange);
+  if (listening && doc !== undefined) doc.addEventListener(DomEvent.VisibilityChange, onVisibilityChange);
 
   void acquire();
 
@@ -272,7 +266,7 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
       if (disposed) return;
       disposed = true;
 
-      if (listening && doc !== undefined) doc.removeEventListener('visibilitychange', onVisibilityChange);
+      if (listening && doc !== undefined) doc.removeEventListener(DomEvent.VisibilityChange, onVisibilityChange);
 
       const current = handle;
       handle = null;
@@ -280,8 +274,7 @@ export function holdWakeLock(options?: WakeLockHoldOptions): WakeLockHold {
       unsubscribeRelease = undefined;
       if (current !== null) void current.release();
 
-      // State is reset WITHOUT publishing. `release` runs from a scope-disposal cleanup, and calling back into a
-      // consumer that is tearing down buys nothing — `useWakeLock` resets its own state on the same path.
+      // Reset without publishing: the caller is tearing down.
       state = IdleWakeLockState;
     },
   };

@@ -10,7 +10,7 @@ Public import: `import { ApiFailureExtensions, ProblemDetailsExtensions } from '
   `AppError` with a `problem` member; `null` for a missing, `null`, array or scalar problem.
 - `ProblemDetailsExtensions.text(problem, options?)` reads the first readable candidate, in order:
   1. the first field message — the WoD `errors` array (`[{ property, message }]`) or the ASP.NET `errors` map
-     (`{ field: string[] }`), read through `fieldIssues`; skipped with `fields: false`
+     (`{ field: string[] }`), read through `fieldIssues`; skipped with `showFields: false`
   2. `detail`
   3. `title`
 - each candidate loses control characters (`\p{Cc}`) and bidirectional overrides (U+202A–U+202E, U+2066–U+2069),
@@ -31,5 +31,5 @@ if (!result.ok) refusal.value = ApiFailureExtensions.reason(result.failure, { st
 ## Verification
 
 [FailureReason.test.ts](../../../tests/unit/foundation/http/FailureReason.test.ts) reads failures that
-`createApiClient` built from canned responses: both `errors` shapes, labels, `fields: false`, detail over title,
+`createApiClient` built from canned responses: both `errors` shapes, labels, `showFields: false`, detail over title,
 character and prefix stripping, the length budget, transport and non-JSON failures, `ApiError`, `AppError` and nothing.

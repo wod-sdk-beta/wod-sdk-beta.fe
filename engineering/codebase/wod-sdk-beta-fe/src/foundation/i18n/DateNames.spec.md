@@ -25,9 +25,14 @@ The locale-bound facade offers them as `monthName(month, style?)`, `weekdayName(
   - Cyrillic months `январ … декабр`, short `янв … дек`; weekdays `душанба … якшанба`, short `Ду Се Чо Па Жу Ша Як`;
   - `narrow` is the first letter of the long name, capitalised: `D S C P J S Y`, `Y F M A M I I A S O N D`.
 - Table names keep the case the table writes; the caller capitalises them for a title or a header.
+- A date written whole (`LocaleFormatters.date` and `.time`, `RelativeTime`, `HeatmapCalendarGrid`) takes the same
+  words: its parts that read `M11` or an English weekday are replaced by name, in the order the runtime wrote them.
+  A `medium` date style takes the short month, `long` and `full` the long one; numbers and `narrow` stay.
 
 ## Verification
 
 - [DateNames.test.ts](../../../tests/unit/foundation/i18n/DateNames.test.ts) covers `en` and `ru` through `Intl`, the
   range errors, and `uz` / `uz-Cyrl` on a stub of `Intl.DateTimeFormat` that answers `M11` and English: all names in
   every style, the month-and-year title, separate month and weekday probes, and the probe's cache.
+- [UzbekRuntime.browser.test.ts](../../../tests/unit/foundation/i18n/UzbekRuntime.browser.test.ts) runs on Chromium's
+  own data: whole dates, a dated component, numbers and lists.

@@ -1,21 +1,4 @@
-// Vue binding for `createSocketClient` — one socket per scope, closed when the scope is disposed.
-//
-// THE LIFETIME RULE THIS ENFORCES: a `WebSocket` abandoned by its component stays connected, keeps its
-// heartbeat interval running, and keeps reconnecting on backoff — forever, since nothing else holds a
-// reference with which to close it. In an SPA that is one leaked socket per visit to the page, and the server
-// sees the connection count climb with no matching users. Binding the client to `onClientReady` /
-// `onScopeDispose` makes the teardown automatic.
-//
-// OPENED FROM `onClientReady`, NEVER FROM AN IMMEDIATE WATCHER. `createSocketClient` resolves `WebSocket` inside
-// the call, and an immediate watcher also runs during a server render, where that global does not exist.
-//
-// THE RETURNED `send` IS ALWAYS SAFE TO CALL. It reads the current client from the closure, so it never goes
-// stale, and it works BEFORE the socket finishes connecting — the client's queue is what makes that true (see
-// `CreateSocketClient.ts`, bug 1). Calling it after disposal is a no-op rather than a crash, which matters
-// because an in-flight event handler routinely outlives the tree.
-//
-// HANDLERS ARE READ THROUGH `toValue` AT CALL TIME, options are read once, and a `null` URL means "not yet" —
-// same three rules as `useEventStream`, for the same reasons.
+// Keeps one JSON WebSocket for the scope, opened once the client is ready.
 
 import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 
@@ -29,7 +12,7 @@ export interface SocketHandle<TOut> {
   readonly readyState: Readonly<ShallowRef<ConnectionState>>;
 
   /** Whether `WebSocket` exists in this runtime; `false` under SSR. */
-  readonly supported: Readonly<ShallowRef<boolean>>;
+  readonly isSupported: Readonly<ShallowRef<boolean>>;
 
   /**
    * Sends a message, queueing it while the socket is still connecting.
@@ -43,17 +26,13 @@ export interface SocketHandle<TOut> {
 }
 
 /**
- * Opens a JSON WebSocket for the lifetime of the scope.
- *
- * The socket is closed when the scope is disposed and re-opened whenever `url` changes. Pass `null` to hold
- * off connecting (waiting for auth, a route param, a feature flag) — a ref or getter is how that flips.
- *
- * @typeParam TIn - The decoded inbound message type.
- * @typeParam TOut - The outbound message type.
- * @param url - The socket endpoint, or `null` to stay disconnected.
- * @param options - Handlers and configuration, read once when the socket opens; handler callbacks are re-read
- *   per message, so a ref or getter keeps them live.
- * @returns The connection state, support flag, and `send` / `close`.
+ * Opens a JSON WebSocket for the scope's lifetime, re-opening when `url` changes.
+ * @remarks `send` is safe before the socket connects and does nothing after disposal.
+ * @typeParam TIn - The decoded inbound message.
+ * @typeParam TOut - The outbound message.
+ * @param url - The endpoint, or `null` to stay disconnected.
+ * @param options - Read once per open; handlers are read per message.
+ * @returns The connection state, support flag, `send` and `close`.
  */
 export function useSocket<TIn = unknown, TOut = unknown>(
   url: MaybeRefOrGetter<string | null>,
@@ -62,7 +41,7 @@ export function useSocket<TIn = unknown, TOut = unknown>(
   const readyState = shallowRef<ConnectionState>(
     toValue(url) === null ? ConnectionState.Closed : ConnectionState.Connecting,
   );
-  const supported = shallowRef(true);
+  const isSupported = shallowRef(true);
 
   let client: SocketClient<TOut> | null = null;
 
@@ -83,8 +62,7 @@ export function useSocket<TIn = unknown, TOut = unknown>(
     const current = toValue(options);
     const next = createSocketClient<TIn, TOut>(endpoint, {
       ...current,
-      // Every consumer callback is re-read through `toValue` at call time, which is what lets the watcher
-      // depend on `url` alone. `onStateChange` is additionally intercepted to drive this scope's own state.
+      // Callbacks are read with `toValue` at call time, so the watcher depends on `url` alone.
       onStateChange: (state) => {
         readyState.value = state;
         toValue(options).onStateChange?.(state);
@@ -96,7 +74,7 @@ export function useSocket<TIn = unknown, TOut = unknown>(
     });
 
     client = next;
-    supported.value = next.supported;
+    isSupported.value = next.isSupported;
     readyState.value = next.readyState;
   }
 
@@ -111,5 +89,5 @@ export function useSocket<TIn = unknown, TOut = unknown>(
     client?.close();
   };
 
-  return { readyState, supported, send, close };
+  return { readyState, isSupported, send, close };
 }

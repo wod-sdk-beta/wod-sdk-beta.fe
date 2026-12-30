@@ -1,12 +1,4 @@
-// The Vue seam over the pure sort model — descriptor-list state, controlled or uncontrolled.
-//
-// Deliberately NOT exposed here: a `sortItems(items)` convenience. The honest seam is: the composable owns the
-// descriptors, the consumer calls the pure `applySort(items, controls.descriptors.value, accessors)` inside its
-// own `computed`. A sorting function handed back from here would close over items it does not own, and would
-// invite exactly the re-sort-on-every-read bug this model exists to avoid. Same for `useFilters`.
-//
-// The controlled value is the descriptor ARRAY even for single-field sort, so switching a surface from
-// single to multi is a flag (`isMulti`) rather than a state-shape migration.
+// Sort descriptor state; apply it with `applySort` in the consumer's own `computed`.
 
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
@@ -20,13 +12,13 @@ const NoSort: ReadonlyArray<never> = Object.freeze([]);
 /** Options accepted by {@link useSort}. All are optional; the default is an uncontrolled single-field sort. */
 export interface UseSortOptions<TField extends string = string> {
   /** The controlled ordering. Pass to own the sort state; omit for uncontrolled. */
-  sort?: MaybeRefOrGetter<ReadonlyArray<SortDescriptor<TField>> | undefined>;
+  readonly sort?: MaybeRefOrGetter<ReadonlyArray<SortDescriptor<TField>> | undefined>;
   /** The initial ordering when uncontrolled. Read once; ignored while `sort` is passed. */
-  defaultSort?: MaybeRefOrGetter<ReadonlyArray<SortDescriptor<TField>> | undefined>;
+  readonly defaultSort?: MaybeRefOrGetter<ReadonlyArray<SortDescriptor<TField>> | undefined>;
   /** Fires with the next ordering whenever it changes. */
-  onSortChange?: (sort: ReadonlyArray<SortDescriptor<TField>>) => void;
+  readonly onSortChange?: (sort: ReadonlyArray<SortDescriptor<TField>>) => void;
   /** The multi-field behaviour of {@link SortControls.toggle}. Defaults to `false` (one sorted field). */
-  isMulti?: MaybeRefOrGetter<boolean | undefined>;
+  readonly isMultiple?: MaybeRefOrGetter<boolean | undefined>;
 }
 
 /** The sort state and bound operations returned by {@link useSort}. */
@@ -45,17 +37,11 @@ export interface SortControls<TField extends string = string> {
   readonly indexFor: (field: TField) => number;
 }
 
-/**
- * Binds the sort model to reactive state, controlled or uncontrolled.
- *
- * Controlled when `sort` resolves to a defined value: the composable stores nothing and only calls
- * `onSortChange` — the shape a server-side sorted table wants, where the ordering round-trips through a query
- * rather than local state.
- */
+/** Binds the sort model to reactive state, only reporting changes when `sort` is defined. */
 export function useSort<TField extends string = string>(options: UseSortOptions<TField> = {}): SortControls<TField> {
-  const { sort, defaultSort, onSortChange, isMulti } = options;
+  const { sort, defaultSort, onSortChange, isMultiple } = options;
 
-  const { value: descriptors, setValue: setDescriptors } = useControlled<readonly SortDescriptor<TField>[]>({
+  const { value: descriptors, setValue: setDescriptors } = useControlled<ReadonlyArray<SortDescriptor<TField>>>({
     controlled: () => toValue(sort),
     default: () => toValue(defaultSort) ?? NoSort,
     onChange: onSortChange,
@@ -63,7 +49,8 @@ export function useSort<TField extends string = string>(options: UseSortOptions<
 
   return {
     descriptors: computed(() => descriptors.value),
-    toggle: (field) => setDescriptors(toggleSort(descriptors.value, field, { isMulti: toValue(isMulti) ?? false })),
+    toggle: (field) =>
+      setDescriptors(toggleSort(descriptors.value, field, { isMultiple: toValue(isMultiple) ?? false })),
     setSort: setDescriptors,
     clear: () => setDescriptors(NoSort),
     directionFor: (field) => sortDirectionFor(descriptors.value, field),

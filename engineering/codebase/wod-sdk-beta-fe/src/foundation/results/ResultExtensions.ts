@@ -1,15 +1,21 @@
 import type { Result } from './models/Result';
 
+/** @internal Creates what `ResultExtensions.ok` does; alone, it leaves the transforms out of a bundle. */
+export function ok<T>(value: T): Result<T, never> {
+  return { ok: true, value };
+}
+
+/** @internal Creates what `ResultExtensions.fail` does; alone, it leaves the transforms out of a bundle. */
+export function fail<F>(failure: F): Result<never, F> {
+  return { ok: false, failure };
+}
+
 /** Builds and transforms completed operation outcomes. */
 export const ResultExtensions = {
   /** Creates a success, including a void success. */
-  ok<T>(value: T): Result<T, never> {
-    return { ok: true, value };
-  },
+  ok,
   /** Creates an expected failure. */
-  fail<F>(failure: F): Result<never, F> {
-    return { ok: false, failure };
-  },
+  fail,
   /** Narrows to the successful branch. */
   isOk<T, F>(result: Result<T, F>): result is { readonly ok: true; readonly value: T } {
     return result.ok;

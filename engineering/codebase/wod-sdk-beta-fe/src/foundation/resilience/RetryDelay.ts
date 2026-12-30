@@ -2,7 +2,7 @@ import { BackoffStrategy } from './enums/BackoffStrategy';
 import { JitterStrategy } from './enums/JitterStrategy';
 import { DefaultTransientStatuses, type RetryPolicy } from './RetryPolicy';
 
-/** Computes the raw (pre-jitter) backoff delay for an attempt, capped at `maxDelayMs`. */
+/** Computes the capped backoff delay of an attempt, before jitter. */
 function backoffDelay(policy: RetryPolicy, attempt: number): number {
   const { backoff, baseDelayMs } = policy;
   const raw =
@@ -14,7 +14,7 @@ function backoffDelay(policy: RetryPolicy, attempt: number): number {
   return policy.maxDelayMs != null ? Math.min(raw, policy.maxDelayMs) : raw;
 }
 
-/** Applies the policy's jitter to a delay; `previousDelayMs` powers decorrelated jitter. */
+/** Applies the policy's jitter; decorrelated jitter grows from the previous delay. */
 function applyJitter(policy: RetryPolicy, delay: number, previousDelayMs: number, random: () => number): number {
   switch (policy.jitter ?? JitterStrategy.None) {
     case JitterStrategy.Full:
@@ -31,8 +31,10 @@ function applyJitter(policy: RetryPolicy, delay: number, previousDelayMs: number
 }
 
 /**
- * Computes the delay (ms) to wait before a retry attempt (1-based), per the policy's backoff + jitter.
- * `random` is injectable for deterministic tests.
+ * Computes the wait before a retry (ms) by the policy's backoff and jitter.
+ *
+ * @param attempt The retry number, from 1.
+ * @param random The source of jitter in [0, 1).
  */
 export function computeRetryDelay(
   policy: RetryPolicy,
@@ -63,7 +65,7 @@ export function computeRetryDelay(
   return policy.maxDelayMs === undefined ? rounded : Math.min(rounded, Math.floor(policy.maxDelayMs));
 }
 
-/** Decides whether a failed attempt should retry — within `maxRetries` and the status is transient per the policy. */
+/** Checks that a failure should retry: within `maxRetries` and of a transient status. */
 export function shouldRetry(policy: RetryPolicy, failureCount: number, status: number): boolean {
   if (
     (!Number.isSafeInteger(policy.maxRetries) && policy.maxRetries !== Infinity) ||

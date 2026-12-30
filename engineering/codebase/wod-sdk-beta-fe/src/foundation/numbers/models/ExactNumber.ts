@@ -3,7 +3,7 @@ import type { NumberFailure } from './NumberFailure';
 import type { NumberRoundingOptions } from './NumberRoundingOptions';
 
 declare const ExactNumberBrand: unique symbol;
-/** Immutable finite decimal value; use the ExactNumber factory to create one. */
+/** Defines an immutable finite decimal, created by the `ExactNumber` factory. */
 export interface ExactNumber {
   readonly [ExactNumberBrand]: true;
   /** Adds without rounding; fails if the work/output resource budget is exceeded. */

@@ -1,47 +1,39 @@
-// File-name parsing — extension and base-name extraction, plus safe-name sanitizing for a download. Pure string
-// work, deliberately separate from the DOM helpers so it stays node-testable.
+import { sliceText } from '../formatters/Text';
 
-/**
- * Returns the lower-cased extension of a file name, without the leading dot. Yields `''` when there is no
- * extension, when the name is a dotfile (`.gitignore` — the dot starts the name, it doesn't separate one), or
- * when the dot is trailing.
- */
+/** Returns the lower-cased extension without its dot; `''` for a dotfile or a trailing dot. */
 export function fileExtension(filename: string): string {
   const lastDot = filename.lastIndexOf('.');
   if (lastDot <= 0 || lastDot === filename.length - 1) return '';
   return filename.slice(lastDot + 1).toLowerCase();
 }
 
-/** Returns the file name without its extension (`report.final.pdf` → `report.final`). Dotfiles are returned whole. */
+/** Returns the name without its extension; a dotfile is kept whole. */
 export function fileBaseName(filename: string): string {
   const lastDot = filename.lastIndexOf('.');
   if (lastDot <= 0 || lastDot === filename.length - 1) return filename;
   return filename.slice(0, lastDot);
 }
 
-/** Tunes download-name sanitizing. */
+/** Defines how a download name is made safe. */
 export interface SafeFileNameOptions {
-  /** The character replacing each illegal run. Defaults to `-`. */
+  /** What replaces each illegal run, `-` by default. */
   readonly replacement?: string;
 
-  /** Maximum length of the result (extension preserved when truncating). Defaults to `255`. */
+  /** The longest name, its extension kept; 255 by default. */
   readonly maxLength?: number;
 }
 
-/**
- * Control characters (C0 range plus DEL) — built from escape sequences rather than a regex literal so no literal
- * control byte ever appears in this source file.
- */
+/** The C0 control characters and DEL, as escapes so this file holds no control byte. */
 // eslint-disable-next-line no-control-regex -- stripping control chars is the point of this pattern
 const ControlCharacters = new RegExp('[\\u0000-\\u001f\\u007f]', 'g');
 
-/** Path separators + the characters Windows reserves in a file name. */
+/** The path separators and the characters Windows reserves. */
 const ReservedCharacters = /[/\\<>:"|?*]+/g;
 
 /**
- * Sanitizes a string into a file name safe across Windows / macOS / Linux: strips path separators, the reserved
- * characters `< > : " | ? *`, and control characters; collapses whitespace; trims leading/trailing dots and
- * spaces. Truncates to `maxLength` while preserving the extension. Returns `'file'` when nothing usable remains.
+ * Makes a name safe on Windows, macOS and Linux; `'file'` when nothing usable is left.
+ *
+ * @remarks Drops reserved and control characters, collapses whitespace and trims dots and spaces.
  */
 export function safeFileName(name: string, options?: SafeFileNameOptions): string {
   const replacement = (options?.replacement ?? '-').replace(ControlCharacters, '').replace(ReservedCharacters, '-');
@@ -58,13 +50,13 @@ export function safeFileName(name: string, options?: SafeFileNameOptions): strin
   if (cleaned === '') return 'file'.slice(0, maxLength);
   if (cleaned.length <= maxLength) return cleaned;
 
-  // Truncate the base, keep the extension so the file still opens with the right handler.
+  // The extension is kept, so the file still opens with the right handler.
   const extension = fileExtension(cleaned);
-  if (extension === '') return cleaned.slice(0, maxLength).replace(/[.\s]+$/g, '') || 'file'.slice(0, maxLength);
+  if (extension === '') return sliceText(cleaned, maxLength).replace(/[.\s]+$/g, '') || 'file'.slice(0, maxLength);
 
   const suffix = `.${extension}`;
   if (suffix.length >= maxLength)
-    return cleaned.slice(0, maxLength).replace(/[.\s]+$/g, '') || 'file'.slice(0, maxLength);
+    return sliceText(cleaned, maxLength).replace(/[.\s]+$/g, '') || 'file'.slice(0, maxLength);
   const headLength = maxLength - suffix.length;
-  return fileBaseName(cleaned).slice(0, headLength) + suffix;
+  return sliceText(fileBaseName(cleaned), headLength) + suffix;
 }

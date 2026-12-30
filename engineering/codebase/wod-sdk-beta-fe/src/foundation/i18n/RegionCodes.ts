@@ -31,7 +31,11 @@ export const RegionCodes: ReadonlyArray<string> = Object.freeze(
   ).split(' '),
 );
 
+/** The codes as a set, for lookups. */
 const KnownCodes: ReadonlySet<string> = new Set(RegionCodes);
+
+/** Two letters. */
+const TwoLetterPattern = /^[A-Za-z]{2}$/;
 
 /** Reports whether a value is an officially assigned ISO 3166-1 alpha-2 code, written in uppercase. */
 export function isRegionCode(value: unknown): value is string {
@@ -55,6 +59,6 @@ export function regionName(code: string, locale?: string): string {
 
 /** Returns a region's flag emoji — its letters as regional indicator symbols. Empty unless two letters. */
 export function regionFlag(code: string): string {
-  if (!/^[A-Za-z]{2}$/.test(code)) return '';
+  if (!TwoLetterPattern.test(code)) return '';
   return String.fromCodePoint(...[...code.toUpperCase()].map((letter) => 0x1f1a5 + letter.charCodeAt(0)));
 }

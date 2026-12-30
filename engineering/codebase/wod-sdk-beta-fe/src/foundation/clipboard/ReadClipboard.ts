@@ -1,3 +1,4 @@
+import { ClipboardFailureCode } from './ClipboardFailureCode';
 import {
   reportClipboardOutcome,
   toClipboardFailure,
@@ -6,23 +7,17 @@ import {
   type ClipboardReadOptions,
   type ClipboardReadTextResult,
 } from './ClipboardResult';
-import { clipboardMethod } from './ClipboardSupport';
+import { ClipboardMethodName, clipboardMethod } from './ClipboardSupport';
 
-/**
- * Turns one platform `ClipboardItem` into its flat `{ type, blob }` representations.
- *
- * Each type is resolved independently and a type that fails to resolve is SKIPPED rather than failing the read:
- * a clipboard entry carrying `text/plain` plus an exotic type the engine cannot materialize should still yield
- * its text. Never throws.
- */
-async function flattenItem(item: ClipboardItem): Promise<ClipboardReadItem[]> {
-  const flattened: ClipboardReadItem[] = [];
+/** Flattens one `ClipboardItem`, skipping a type that fails to resolve rather than failing the read. */
+async function flattenItem(item: ClipboardItem): Promise<Array<ClipboardReadItem>> {
+  const flattened: Array<ClipboardReadItem> = [];
 
   let types: ReadonlyArray<string>;
   try {
     const declared: unknown = item.types;
     if (!Array.isArray(declared)) return flattened;
-    types = declared as readonly string[];
+    types = declared as ReadonlyArray<string>;
   } catch {
     return flattened;
   }
@@ -33,7 +28,7 @@ async function flattenItem(item: ClipboardItem): Promise<ClipboardReadItem[]> {
       const blob = await item.getType(type);
       if (typeof blob === 'object' && blob !== null) flattened.push({ type, blob });
     } catch {
-      // This representation could not be materialized. The others still can.
+      // This representation is unreadable; the others still are.
     }
   }
 
@@ -41,22 +36,15 @@ async function flattenItem(item: ClipboardItem): Promise<ClipboardReadItem[]> {
 }
 
 /**
- * Reads the clipboard's plain text.
- *
- * Requires a user gesture and, in Chromium, an explicit permission prompt the user can dismiss — a dismissal is
- * `denied`. Resolves to `unsupported` when the runtime lacks the method, including under SSR.
- *
- * Prefer `event.clipboardData` on a `paste` event wherever the flow is "the user pastes something": that path needs no
- * permission and works everywhere.
- *
- * Never throws, never rejects.
+ * Reads the clipboard's plain text; never rejects. Needs a user gesture, and Chromium prompts for permission.
  *
  * @param options Error reporting.
+ * @remarks For what the user just pasted, read `event.clipboardData` on `paste`: no permission needed.
  */
 export async function readText(options?: ClipboardReadOptions): Promise<ClipboardReadTextResult> {
   try {
-    const read = clipboardMethod('readText');
-    if (read === undefined) return { ok: false, failure: { code: 'unsupported' } };
+    const read = clipboardMethod(ClipboardMethodName.ReadText);
+    if (read === undefined) return { ok: false, failure: { code: ClipboardFailureCode.Unsupported } };
 
     const text = await read();
     return typeof text === 'string'
@@ -65,7 +53,7 @@ export async function readText(options?: ClipboardReadOptions): Promise<Clipboar
           {
             ok: false,
             failure: {
-              code: 'failed',
+              code: ClipboardFailureCode.Failed,
               error: new TypeError('navigator.clipboard.readText resolved with a non-string.'),
             },
           } as const,
@@ -77,35 +65,31 @@ export async function readText(options?: ClipboardReadOptions): Promise<Clipboar
 }
 
 /**
- * Reads every representation currently on the clipboard — the multi-format counterpart of {@link readText}, and
- * the only way to pull a copied image.
- *
- * Same gating as {@link readText}, and narrower support still: `navigator.clipboard.read` postdates `readText`
- * in every engine that has it. Representations the platform cannot materialize are dropped from the result
- * rather than failing the whole read.
- *
- * Never throws, never rejects.
+ * Reads every representation on the clipboard, such as a copied image; never rejects.
  *
  * @param options Error reporting.
  */
 export async function readItems(options?: ClipboardReadOptions): Promise<ClipboardReadItemsResult> {
   try {
-    const read = clipboardMethod('read');
-    if (read === undefined) return { ok: false, failure: { code: 'unsupported' } };
+    const read = clipboardMethod(ClipboardMethodName.Read);
+    if (read === undefined) return { ok: false, failure: { code: ClipboardFailureCode.Unsupported } };
 
     const raw: unknown = await read();
     if (!Array.isArray(raw)) {
       return reportClipboardOutcome(
         {
           ok: false,
-          failure: { code: 'failed', error: new TypeError('navigator.clipboard.read resolved with a non-array.') },
+          failure: {
+            code: ClipboardFailureCode.Failed,
+            error: new TypeError('navigator.clipboard.read resolved with a non-array.'),
+          },
         } as const,
         options?.onError,
       );
     }
 
-    const items: ClipboardReadItem[] = [];
-    for (const entry of raw as readonly ClipboardItem[]) {
+    const items: Array<ClipboardReadItem> = [];
+    for (const entry of raw as ReadonlyArray<ClipboardItem>) {
       if (typeof entry !== 'object' || entry === null) continue;
       items.push(...(await flattenItem(entry)));
     }

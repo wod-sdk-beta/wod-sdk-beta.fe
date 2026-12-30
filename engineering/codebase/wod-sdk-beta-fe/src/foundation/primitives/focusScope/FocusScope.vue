@@ -1,31 +1,51 @@
 <script lang="ts">
+/** Defines props for a region that owns keyboard focus. */
 export interface FocusScopeProps {
   /** Wrap Tab and Shift+Tab at the scope edges. Default false. */
   readonly canLoop?: boolean;
-  /** @deprecated Use `canLoop`; this alias is removed next release. */
-  readonly loop?: boolean;
-  /** Recover focus when it leaves this scope and its logical portal descendants. */
+
+  /** Recover focus when it leaves this scope and its logical portal descendants. Default false. */
   readonly isTrapped?: boolean;
-  /** @deprecated Use `isTrapped`; this alias is removed next release. */
-  readonly trapped?: boolean;
+
   /** Make background content inert while this modal scope is mounted. Default false. */
   readonly isModal?: boolean;
-  /** @deprecated Use `isModal`; this alias is removed next release. */
-  readonly modal?: boolean;
+
   /** Cancel the initial focus move with preventDefault(). */
   readonly onMountAutoFocus?: (event: CustomEvent) => void;
+
   /** Cancel restoration to the opening control with preventDefault(). */
   readonly onUnmountAutoFocus?: (event: CustomEvent) => void;
+
   /** Merge into the single slot child instead of rendering a wrapper div. */
   readonly asChild?: boolean;
+
   /** Resolve a pre-gesture return target at teardown; scope ownership still governs restoration. */
   readonly returnFocus?: () => HTMLElement | null;
 }
 
-const FocusableSelector = 'a[href],button,input,select,textarea,[tabindex],[contenteditable="true"]';
+/** @internal Selects every element that can take focus before its state is checked. */
+const FocusableSelector =
+  'a[href],button,input,select,textarea,summary,iframe,[tabindex],[contenteditable],audio[controls],video[controls]';
+
+/** @internal Selects the elements Tab reaches although their `tabIndex` can read -1. */
+const ImplicitTabStop = '[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
+
+/** Checks whether Tab stops at an element, going by its `tabindex` and its kind. */
+function isTabStop(element: HTMLElement): boolean {
+  if (element.hasAttribute('tabindex')) return element.tabIndex >= 0;
+  return element.tabIndex >= 0 || element.matches(ImplicitTabStop);
+}
+
+/** Checks for a radio that Tab passes over, since another one of its group is checked. */
+function isPassedRadio(element: HTMLElement): boolean {
+  if (!element.matches('input[type="radio"]:not(:checked)')) return false;
+  const { name, form, ownerDocument } = element as HTMLInputElement;
+  const checked = (form ?? ownerDocument).querySelectorAll<HTMLInputElement>('input[type="radio"]:checked');
+  return name !== '' && Array.from(checked).some((radio) => radio.name === name && radio.form === form);
+}
 
 function isFocusable(element: HTMLElement): boolean {
-  if (element.tabIndex < 0 || element.matches(':disabled,input[type="hidden"]')) return false;
+  if (!isTabStop(element) || element.matches(':disabled,input[type="hidden"]') || isPassedRadio(element)) return false;
   if (element.closest('[inert],[hidden],[aria-hidden="true"]')) return false;
   return (
     element.checkVisibility?.({ visibilityProperty: true, contentVisibilityAuto: true }) ??
@@ -36,39 +56,30 @@ function isFocusable(element: HTMLElement): boolean {
 
 <script setup lang="ts">
 import { inject, onBeforeMount, onMounted, onScopeDispose, provide, useTemplateRef, watch } from 'vue';
+import { Key } from '../../dom/enums/Key';
 import { Primitive } from '../slot';
 import type { ComponentElement } from '../slot/ComponentElement';
+import { FocusScopeKey, type FocusScopeEntry } from './FocusScopeContext';
 import {
-  FocusScopeKey,
+  canHoldFocus,
   isFocusScopeRegistered,
   registerFocusScope,
+  registerScopePortal,
   refreshFocusScope,
   scopeContains,
   scopeContainers,
   topFocusScope,
-  type FocusScopeEntry,
 } from './FocusScopeRegistry';
 
 /** Renders a focus scope with logical portal ancestry, modal background isolation and focus restoration. */
 defineOptions({ name: 'FocusScope' });
-const props = withDefaults(defineProps<FocusScopeProps>(), {
-  canLoop: undefined,
-  loop: undefined,
-  isTrapped: undefined,
-  trapped: undefined,
-  isModal: undefined,
-  modal: undefined,
-  asChild: false,
-});
 
-/* Each flag reads its prefixed name first, then the deprecated alias. */
-const loops = (): boolean => props.canLoop ?? props.loop ?? false;
-const traps = (): boolean => props.isTrapped ?? props.trapped ?? false;
-const isModalScope = (): boolean => props.isModal ?? props.modal ?? false;
+const props = defineProps<FocusScopeProps>();
 
 defineSlots<{ default(): unknown }>();
+
 const scope = useTemplateRef<ComponentElement>('scope');
-const parent = inject(FocusScopeKey, null);
+const parent = inject(FocusScopeKey, null)?.entry ?? null;
 let previouslyFocused: HTMLElement | null = null;
 let lastFocused: HTMLElement | null = null;
 let unregister: (() => void) | null = null;
@@ -78,7 +89,7 @@ function containerEl(): HTMLElement | null {
   return candidate?.nodeType === 1 ? candidate : null;
 }
 
-function focusableItems(): HTMLElement[] {
+function focusableItems(): Array<HTMLElement> {
   const nodes = scopeContainers(entry).flatMap((container) =>
     Array.from(container.querySelectorAll<HTMLElement>(FocusableSelector)),
   );
@@ -99,8 +110,8 @@ function focusFirst(): void {
 const entry: FocusScopeEntry = {
   parent,
   node: containerEl,
-  trapped: traps,
-  modal: isModalScope,
+  isTrapped: () => props.isTrapped,
+  isModal: () => props.isModal,
   recover: focusFirst,
   onKeydown,
   captureReturnFocus: (document) => {
@@ -109,7 +120,7 @@ const entry: FocusScopeEntry = {
     previouslyFocused = active && 'focus' in active ? (active as HTMLElement) : null;
   },
 };
-provide(FocusScopeKey, entry);
+provide(FocusScopeKey, { entry, registerPortal: (node) => registerScopePortal(entry, node) });
 
 onBeforeMount(() => {
   const active = typeof document === 'undefined' ? null : document.activeElement;
@@ -143,7 +154,7 @@ onScopeDispose(() => {
   if (!event.defaultPrevented && ownedFocus && document) {
     const top = topFocusScope(document);
     const target = props.returnFocus?.() ?? previouslyFocused;
-    if (target?.isConnected && !target.closest('[inert]') && (!top || scopeContains(top, target))) {
+    if (target?.isConnected && !target.closest('[inert]') && (!top || canHoldFocus(top, target))) {
       target.focus({ preventScroll: true });
     } else top?.recover();
   }
@@ -152,7 +163,7 @@ onScopeDispose(() => {
 });
 
 watch(
-  () => [traps(), isModalScope()],
+  () => [props.isTrapped, props.isModal],
   () => refreshFocusScope(entry),
   { flush: 'post' },
 );
@@ -162,7 +173,7 @@ function onFocusin(event: FocusEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Tab' || event.defaultPrevented || (!loops() && !traps())) return;
+  if (event.key !== Key.Tab || event.defaultPrevented || (!props.canLoop && !props.isTrapped)) return;
   const container = containerEl();
   if (!container) return;
   const top = topFocusScope(container.ownerDocument);
@@ -171,14 +182,14 @@ function onKeydown(event: KeyboardEvent): void {
   const first = items[0];
   const last = items[items.length - 1];
   if (!first || !last) {
-    if (traps()) event.preventDefault();
+    if (props.isTrapped) event.preventDefault();
     return;
   }
   const active = container.ownerDocument.activeElement;
   const atEdge = event.shiftKey ? active === first || active === container : active === last || active === container;
   if (!atEdge) return;
   event.preventDefault();
-  if (loops()) (event.shiftKey ? last : first).focus({ preventScroll: true });
+  if (props.canLoop) (event.shiftKey ? last : first).focus({ preventScroll: true });
 }
 </script>
 

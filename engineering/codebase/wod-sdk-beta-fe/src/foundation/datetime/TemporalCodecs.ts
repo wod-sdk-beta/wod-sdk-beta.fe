@@ -1,28 +1,36 @@
 import { Temporal } from 'temporal-polyfill';
 import { AppErrorFactory, ResultExtensions, type Result } from '../results';
 
-/** Decodes one declared wire field and encodes its corresponding Temporal value. */
+/** Defines the decoding and encoding of one declared wire field. */
 export interface TemporalFieldCodec<T> {
+  /** Reads the wire value. */
   readonly decode: (value: unknown) => Result<T>;
+  /** Writes the wire value. */
   readonly encode: (value: T) => Result<string>;
 }
 
+/** The wire shapes of each codec. */
 const IsoDatePattern = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const IsoTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?$/;
 const IsoInstantPattern =
   /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 const IsoDurationPattern =
   /^-?P(?=\d|T\d)(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+(?:\.\d+)?H)?(?:\d+(?:\.\d+)?M)?(?:\d+(?:\.\d+)?S)?)?$/;
+/** The CLR constant `[-][d.]hh:mm:ss[.fffffff]`. */
 const TimeSpanPattern = /^(-)?(?:(0|[1-9]\d{0,7})\.)?([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,7}))?$/;
+/** A CLR tick is 100 ns. */
 const TicksPerSecond = 10_000_000n;
 const TicksPerDay = 86400n * TicksPerSecond;
+/** The range of a signed 64-bit tick count. */
 const MinTicks = -9223372036854775808n;
 const MaxTicks = 9223372036854775807n;
 
+/** The failure of any rejected value, which never echoes it. */
 function invalid<T>(): Result<T> {
   return ResultExtensions.fail(AppErrorFactory.validation());
 }
 
+/** Builds a codec that takes only text matching `pattern`, both ways. */
 function codec<T>(pattern: RegExp, parse: (text: string) => T, format: (value: T) => string): TemporalFieldCodec<T> {
   return {
     decode: (value) => {
@@ -48,6 +56,7 @@ function codec<T>(pattern: RegExp, parse: (text: string) => T, format: (value: T
   };
 }
 
+/** Reads a CLR TimeSpan into a duration, exact in ticks. */
 function decodeTimeSpan(value: unknown): Result<Temporal.Duration> {
   if (typeof value !== 'string') return invalid();
   const match = TimeSpanPattern.exec(value);
@@ -74,6 +83,7 @@ function decodeTimeSpan(value: unknown): Result<Temporal.Duration> {
   );
 }
 
+/** Writes a duration as a CLR TimeSpan; years, months and sub-tick parts fail. */
 function encodeTimeSpan(value: Temporal.Duration): Result<string> {
   try {
     if (value.years !== 0 || value.months !== 0) return invalid();
@@ -109,15 +119,15 @@ function encodeTimeSpan(value: Temporal.Duration): Result<string> {
   }
 }
 
-/** Explicit, field-scoped Temporal wire encodings. Ordinary JSON strings are never inspected globally. */
+/** The wire codecs a declared field chooses; no other JSON string is touched. */
 export const TemporalCodecs = {
-  /** An ISO instant with seconds and an explicit UTC offset; emits canonical UTC. */
+  /** An ISO instant with seconds and an offset, written as UTC. */
   instant: codec(
     IsoInstantPattern,
     (value) => Temporal.Instant.from(value),
     (value: Temporal.Instant) => value.toString(),
   ),
-  /** An ISO-calendar date without a timezone or time-of-day. */
+  /** An ISO calendar date. */
   plainDate: codec(
     IsoDatePattern,
     (value) => Temporal.PlainDate.from(value),
@@ -126,18 +136,18 @@ export const TemporalCodecs = {
       return value.toString();
     },
   ),
-  /** A clock time without a timezone, retaining up to nanosecond precision. */
+  /** A clock time, up to nanoseconds. */
   plainTime: codec(
     IsoTimePattern,
     (value) => Temporal.PlainTime.from(value),
     (value: Temporal.PlainTime) => value.toString(),
   ),
-  /** An ISO duration; calendar years and months retain their calendar meaning. */
+  /** An ISO duration; years and months stay calendar units. */
   isoDuration: codec(
     IsoDurationPattern,
     (value) => Temporal.Duration.from(value),
     (value: Temporal.Duration) => value.toString(),
   ),
-  /** CLR constant TimeSpan encoding, exact signed 64-bit ticks at 100 ns; days mean 24 elapsed hours. */
+  /** A CLR TimeSpan in signed 64-bit ticks; a day is 24 elapsed hours. */
   clrTimeSpan: { decode: decodeTimeSpan, encode: encodeTimeSpan } satisfies TemporalFieldCodec<Temporal.Duration>,
 } as const;

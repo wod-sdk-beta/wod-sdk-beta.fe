@@ -1,19 +1,32 @@
-// String humanizers — truncation, casing, slugs, initials, and masking. All pure and locale-light (casing uses
-// the default locale's `toUpperCase`/`toLowerCase`); no `Intl` dependency.
+import { Align, type InlineSide } from '../styles/enums/Align';
 
-/** Tunes truncation. */
-export interface TruncateOptions {
-  /** The overflow indicator appended when the text is cut. Defaults to `…`. */
-  readonly ellipsis?: string;
+/** The boundary between a lower-case and an upper-case letter: `rateLimited`. */
+const CamelCaseBoundaryRegex = /([a-z])([A-Z])/g;
 
-  /** Cut back to the last word boundary so a word is never split mid-way. Defaults to `false`. */
-  readonly wordBoundary?: boolean;
+/** The underscores and dashes a code joins words with. */
+const WordSeparatorsRegex = /[_-]+/g;
+
+/** The punctuation that ends a sentence. */
+const SentenceEndRegex = /[.!?…]$/;
+
+/** The first half of a character cut in two, such as an emoji. */
+const CutCharacterRegex = /[\uD800-\uDBFF]$/;
+
+/** @internal Returns the first `length` characters of a text, one fewer where that would halve an emoji. */
+export function sliceText(text: string, length: number): string {
+  return text.slice(0, length).replace(CutCharacterRegex, '');
 }
 
-/**
- * Truncates `text` to at most `maxLength` characters *including* the ellipsis. Returns the text unchanged when it
- * already fits. With `wordBoundary`, trims back to the last space before the cut so no word is split.
- */
+/** Defines how a long text is cut. */
+export interface TruncateOptions {
+  /** What ends a cut text, `…` by default. */
+  readonly ellipsis?: string;
+
+  /** Cuts back to the last space so no word is split; off by default. */
+  readonly keepWords?: boolean;
+}
+
+/** Cuts a text to `maxLength` characters, the ellipsis included. */
 export function truncate(text: string, maxLength: number, options?: TruncateOptions): string {
   if (maxLength < 0) throw new RangeError(`truncate: maxLength must be ≥ 0, got ${maxLength}`);
   if (text.length <= maxLength) return text;
@@ -22,23 +35,36 @@ export function truncate(text: string, maxLength: number, options?: TruncateOpti
   if (maxLength <= ellipsis.length) return ellipsis.slice(0, maxLength);
 
   let end = maxLength - ellipsis.length;
-  let head = text.slice(0, end);
-  if (options?.wordBoundary === true) {
+  let head = sliceText(text, end);
+  if (options?.keepWords === true) {
     const lastSpace = head.lastIndexOf(' ');
     if (lastSpace > 0) {
       end = lastSpace;
-      head = text.slice(0, end);
+      head = sliceText(text, end);
     }
   }
   return head.trimEnd() + ellipsis;
 }
 
-/** Upper-cases the first character, leaving the rest untouched (`"hi there"` → `"Hi there"`). */
+/** Upper-cases the first character and leaves the rest. */
 export function capitalize(text: string): string {
   return text.length === 0 ? text : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Upper-cases the first letter of each whitespace-separated word (rest of each word lowercased). */
+/** Writes a code such as `pageLimit` or `rate_limited` as lower-case words. */
+export function codeToWords(code: string): string {
+  return code.replace(CamelCaseBoundaryRegex, '$1 $2').replace(WordSeparatorsRegex, ' ').trim().toLowerCase();
+}
+
+/** Gives a message a capital and a closing stop; a blank one stays empty. */
+export function toSentence(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const capital = capitalize(trimmed);
+  return SentenceEndRegex.test(capital) ? capital : `${capital}.`;
+}
+
+/** Upper-cases the first letter of every word and lower-cases the rest. */
 export function titleCase(text: string): string {
   return text
     .split(/(\s+)/)
@@ -48,37 +74,30 @@ export function titleCase(text: string): string {
     .join('');
 }
 
-/** Tunes slug generation. */
+/** Defines how a slug is built. */
 export interface SlugifyOptions {
-  /** The literal word separator; empty joins words without a separator. Defaults to `-`. */
+  /** The literal word separator, `-` by default; empty joins the words. */
   readonly separator?: string;
 }
 
-/**
- * Builds a URL-safe slug: strips diacritics (NFKD normalize + drop combining marks), lower-cases, replaces every
- * interior run of non-alphanumeric characters with the literal separator, and removes edge punctuation.
- * `"Héllo, World!"` → `"hello-world"`.
- */
+/** Builds a URL slug of ASCII letters and digits: `Héllo, World!` gives `hello-world`. */
 export function slugify(text: string, options?: SlugifyOptions): string {
   const separator = options?.separator ?? '-';
   return text
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '') // combining diacritical marks split off by NFKD
+    .replace(/[̀-ͯ]/g, '') // Combining marks that NFKD splits off.
     .toLowerCase()
     .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
     .replace(/[^a-z0-9]+/g, () => separator);
 }
 
-/** Tunes initials extraction. */
+/** Defines how many initials a name gives. */
 export interface InitialsOptions {
-  /** Maximum number of initials to take. Defaults to `2`. */
+  /** The most initials, 2 by default. */
   readonly max?: number;
 }
 
-/**
- * Extracts up-to-`max` upper-cased initials from a name — the first letter of the first and last significant
- * words. `"John Ronald Reuel Tolkien"` → `"JT"`. Returns `""` for a blank name.
- */
+/** Returns the initials of the first words and the last: `John Ronald Tolkien` gives `JT`. */
 export function initials(name: string, options?: InitialsOptions): string {
   const max = Math.max(1, options?.max ?? 2);
   const words = name
@@ -87,41 +106,36 @@ export function initials(name: string, options?: InitialsOptions): string {
     .filter((word) => word.length > 0);
   if (words.length === 0) return '';
 
-  // First `max-1` words plus the last word — so a long name yields "first…last" initials, not the first N.
-  // `words` is non-empty here, so the last element is present (the cast satisfies `noUncheckedIndexedAccess`).
+  // The last word is always taken, so a long name reads first and last.
   const last = words[words.length - 1] as string;
   const picked = words.length <= max ? words : [...words.slice(0, max - 1), last];
   return picked
     .slice(0, max)
-    .map((word) => word.charAt(0).toUpperCase())
+    .map((word) => String.fromCodePoint(word.codePointAt(0)!).toUpperCase())
     .join('');
 }
 
-/** Tunes masking. */
+/** Defines how a secret is masked. */
 export interface MaskOptions {
-  /** Number of characters left visible. Defaults to `4`; invalid counts mask every character. */
+  /** The characters left visible, 4 by default; an invalid count masks all. */
   readonly visible?: number;
 
-  /** The mask character. Defaults to `•`. */
+  /** The mask character, `•` by default. */
   readonly mask?: string;
 
-  /** Which end stays visible — `end` shows the suffix, `start` the prefix. Defaults to `end`. */
-  readonly side?: 'start' | 'end';
+  /** The end that stays visible, the last characters by default. */
+  readonly side?: InlineSide;
 }
 
-/**
- * Masks all but the last (or first) `visible` characters — for rendering partial secrets / PII (`"4242…4242"` →
- * `"••••••••••••4242"`). When the text is no longer than `visible`, every character is masked.
- * Nonfinite, fractional and negative visibility counts also mask every character.
- */
+/** Masks all but `visible` characters; a text no longer than that is masked whole. */
 export function maskString(text: string, options?: MaskOptions): string {
   const requestedVisible = options?.visible ?? 4;
   const visible = Number.isInteger(requestedVisible) && requestedVisible >= 0 ? requestedVisible : 0;
   const maskChar = options?.mask ?? '•';
-  const side = options?.side ?? 'end';
+  const side = options?.side ?? Align.End;
 
   if (text.length <= visible) return maskChar.repeat(text.length);
 
   const masked = maskChar.repeat(text.length - visible);
-  return side === 'start' ? text.slice(0, visible) + masked : masked + text.slice(text.length - visible);
+  return side === Align.Start ? text.slice(0, visible) + masked : masked + text.slice(text.length - visible);
 }

@@ -2,7 +2,8 @@
 
 - A hold requests a screen lock only while its document is visible.
 - Hiding the document releases a held lock; returning to visibility attempts reacquisition.
-- A request completed after hiding or disposal is immediately released.
+- A request completed after hiding or disposal is immediately released; a page that hid and came back meanwhile asks
+  again once it settles.
 - A platform `release` event clears the held state.
 - Disposing a hold removes visibility and release listeners and stops reacquisition.
 - `WakeLockHandle.subscribeRelease` returns its own listener disposer.

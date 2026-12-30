@@ -1,53 +1,52 @@
 import type { OrientationLockResult } from './models/OrientationLockResult';
 import type { OrientationLockFailure } from './models/OrientationLockFailure';
 
+import { DomExceptionName } from '../dom/enums/DomExceptionName';
 import { toError } from '../errors';
+import { readMember } from '../errors/ErrorLike';
 
-import { getScreen, isFunction, readMember } from './ScreenEnvironment';
+import { getScreen, isFunction } from './ScreenEnvironment';
+import { OrientationLockFailureCode } from './enums/OrientationLockFailureCode';
+import { ScreenFailureCode } from './enums/ScreenFailureCode';
 import type { ScreenRequestResult } from './ScreenOutcome';
 
-/** The concrete orientations the platform reports — what `getOrientation` can return. */
+/** Defines an orientation the platform reports, spelled as `screen.orientation.type` spells it. */
 export const ScreenOrientationType = {
-  /** Upright, the device's natural portrait. */
+  /** Refers to upright, natural portrait. */
   PortraitPrimary: 'portrait-primary',
-  /** Upside-down portrait. */
+  /** Refers to upside-down portrait. */
   PortraitSecondary: 'portrait-secondary',
-  /** Rotated a quarter turn from natural portrait. */
+  /** Refers to a quarter turn from natural portrait. */
   LandscapePrimary: 'landscape-primary',
-  /** Rotated the other quarter turn. */
+  /** Refers to the other quarter turn. */
   LandscapeSecondary: 'landscape-secondary',
 } as const;
 
-/** One of the {@link ScreenOrientationType} values. */
 export type ScreenOrientationType = (typeof ScreenOrientationType)[keyof typeof ScreenOrientationType];
 
-/** The lock targets the platform accepts — the four concrete orientations plus four relative ones. */
+/** Defines a lock target the platform accepts: four orientations and four relative ones. */
 export const ScreenOrientationLock = {
-  /** Any orientation — effectively releases a lock while keeping one nominally set. */
+  /** Refers to any orientation. */
   Any: 'any',
-  /** The device's own natural orientation, whichever that is. */
+  /** Refers to the device's natural orientation. */
   Natural: 'natural',
-  /** Either portrait orientation, letting the device flip between them. */
+  /** Refers to either portrait orientation. */
   Portrait: 'portrait',
-  /** Either landscape orientation. */
+  /** Refers to either landscape orientation. */
   Landscape: 'landscape',
-  /** Upright portrait only. */
+  /** Refers to upright portrait only. */
   PortraitPrimary: 'portrait-primary',
-  /** Upside-down portrait only. */
+  /** Refers to upside-down portrait only. */
   PortraitSecondary: 'portrait-secondary',
-  /** One landscape direction only. */
+  /** Refers to one landscape direction only. */
   LandscapePrimary: 'landscape-primary',
-  /** The other landscape direction only. */
+  /** Refers to the other landscape direction only. */
   LandscapeSecondary: 'landscape-secondary',
 } as const;
 
-/** One of the {@link ScreenOrientationLock} values. */
 export type ScreenOrientationLock = (typeof ScreenOrientationLock)[keyof typeof ScreenOrientationLock];
 export type { OrientationLockFailure } from './models/OrientationLockFailure';
 export type { OrientationLockResult } from './models/OrientationLockResult';
-
-/** Every outcome of an {@link OrientationLockResult}: `ok`, or the failure's `code`. */
-export type OrientationLockStatus = 'ok' | OrientationLockFailure['code'];
 
 /** `ScreenOrientation.lock`, as the platform exposes it. */
 type OrientationLockCall = (this: unknown, orientation: string) => Promise<void>;
@@ -71,42 +70,31 @@ function isOrientationType(value: unknown): value is ScreenOrientationType {
   return typeof value === 'string' && KnownOrientationTypes.includes(value);
 }
 
-/** Sorts a rejected `lock()` into the vocabulary — see this file's header on why fullscreen gets its own leg. */
+/** Sorts a rejected `lock()` into a failure code. */
 function classifyOrientationRejection(cause: unknown): OrientationLockFailure {
   const error = toError(cause);
 
-  // Checked before the name: browsers disagree on the type here (`SecurityError`, `NotSupportedError`, a bare
-  // `DOMException`) but all of them say "fullscreen" in the message.
-  if (FullscreenRequirementPattern.test(error.message)) return { code: 'requires-fullscreen', error };
-  if (error.name === 'SecurityError') return { code: 'requires-fullscreen', error };
-  // The device cannot lock at all — desktop Chromium's answer. `unsupported` carries no error by contract.
-  if (error.name === 'NotSupportedError') return { code: 'unsupported' };
-  if (error.name === 'NotAllowedError') return { code: 'denied', error };
+  // The message first: browsers disagree on the error name here, but all say "fullscreen".
+  if (FullscreenRequirementPattern.test(error.message))
+    return { code: OrientationLockFailureCode.RequiresFullscreen, error };
+  if (error.name === DomExceptionName.Security) return { code: OrientationLockFailureCode.RequiresFullscreen, error };
+  // Desktop Chromium: the device cannot lock at all.
+  if (error.name === DomExceptionName.NotSupported) return { code: ScreenFailureCode.Unsupported };
+  if (error.name === DomExceptionName.NotAllowed) return { code: ScreenFailureCode.Denied, error };
 
-  return { code: 'failed', error };
+  return { code: ScreenFailureCode.Failed, error };
 }
 
-/**
- * The current device orientation, or `null` when it cannot be determined — SSR, or a browser without
- * `screen.orientation` (iOS before 16.4).
- *
- * A point-in-time read; `useOrientation` is the reactive form. An unrecognized value from the platform reads as
- * `null` rather than being passed through, so the return type is honest.
- *
- * @returns The current {@link ScreenOrientationType}, or `null`.
- */
+/** Returns the current orientation; `null` under SSR, without the API (iOS before 16.4) or when unknown. */
 export function getOrientation(): ScreenOrientationType | null {
   const type = readMember(getScreenOrientation(), 'type');
   return isOrientationType(type) ? type : null;
 }
 
 /**
- * The current orientation angle in degrees (`0`, `90`, `180`, `270`), or `null` when unavailable.
+ * Returns the angle in degrees from the device's natural orientation, or `null`.
  *
- * Relative to the device's natural orientation, so `0` is portrait on a phone and landscape on many tablets —
- * never infer a shape from the angle alone. Pair it with {@link getOrientation}.
- *
- * @returns The angle, or `null`.
+ * @remarks `0` is portrait on a phone and landscape on many tablets, so read the shape from `getOrientation`.
  */
 export function getOrientationAngle(): number | null {
   const angle = readMember(getScreenOrientation(), 'angle');
@@ -114,34 +102,24 @@ export function getOrientationAngle(): number | null {
 }
 
 /**
- * Whether orientation locking is present at all.
+ * Checks whether `screen.orientation.lock` exists; `false` under SSR, on desktop Safari and on iOS.
  *
- * `true` says the method exists, not that it will succeed — a lock outside fullscreen still fails on the devices
- * that have it. `false` under SSR, on desktop Safari, and on iOS.
- *
- * @returns `true` when a lock could be attempted.
+ * @remarks The method existing says nothing about success: phones still refuse a lock outside fullscreen.
  */
 export function isOrientationLockSupported(): boolean {
   return isFunction(readMember(getScreenOrientation(), 'lock'));
 }
 
 /**
- * Asks the device to hold `orientation`.
+ * Asks the device to hold `orientation`; never rejects. Enter fullscreen first, which mobile browsers require.
  *
- * ENTER FULLSCREEN FIRST. Mobile browsers require it, and a call from a normal page resolves to
- * `requires-fullscreen` — a distinct status precisely because it is fixable, unlike `unsupported`. Desktop
- * browsers and Safari resolve to `unsupported` no matter what you do.
- *
- * Never throws, never rejects.
- *
- * @param orientation The lock target — a concrete orientation, or a relative one like `natural`.
- * @returns `ok` once the device honours the lock, or the classified failure.
+ * @param orientation The lock target.
  */
 export async function lockOrientation(orientation: ScreenOrientationLock): Promise<OrientationLockResult> {
   const screenOrientation = getScreenOrientation();
 
   const lock = readMember(screenOrientation, 'lock') as OrientationLockCall | undefined;
-  if (!isFunction(lock) || lock === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (!isFunction(lock) || lock === undefined) return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   try {
     await lock.call(screenOrientation, orientation);
@@ -151,40 +129,23 @@ export async function lockOrientation(orientation: ScreenOrientationLock): Promi
   }
 }
 
-/**
- * Releases any orientation lock, letting the device rotate freely again.
- *
- * Synchronous, unlike {@link lockOrientation} — the platform's `unlock()` returns nothing and takes effect
- * immediately. Safe to call when no lock is held. Resolves to `unsupported` rather than `ok` where the API is
- * absent, so "nothing to unlock" and "cannot unlock" stay distinguishable.
- *
- * Never throws.
- *
- * @returns `ok` when the lock was released, `unsupported` where the API is absent, `failed` on a throw.
- */
+/** Releases any lock; reports `unsupported` without the API, `failed` on a throw, and never throws. */
 export function unlockOrientation(): ScreenRequestResult {
   const screenOrientation = getScreenOrientation();
 
   const unlock = readMember(screenOrientation, 'unlock') as OrientationUnlockCall | undefined;
-  if (!isFunction(unlock) || unlock === undefined) return { ok: false, failure: { code: 'unsupported' } };
+  if (!isFunction(unlock) || unlock === undefined)
+    return { ok: false, failure: { code: ScreenFailureCode.Unsupported } };
 
   try {
     unlock.call(screenOrientation);
     return { ok: true, value: undefined };
   } catch (error) {
-    // `unlock()` has no fullscreen precondition, so the widened leg cannot apply here — a throw is a plain failure.
-    return { ok: false, failure: { code: 'failed', error: toError(error) } };
+    return { ok: false, failure: { code: ScreenFailureCode.Failed, error: toError(error) } };
   }
 }
 
-/**
- * Subscribes `listener` to orientation changes, returning an unsubscribe.
- *
- * Returns a no-op unsubscribe where the API is absent, so a caller never branches on the environment.
- *
- * @param listener Invoked after every orientation change.
- * @returns A function that removes the listener.
- */
+/** Subscribes `listener` to orientation changes and returns the unsubscribe; a no-op without the API. */
 export function onOrientationChange(listener: () => void): () => void {
   const screenOrientation = getScreenOrientation();
 

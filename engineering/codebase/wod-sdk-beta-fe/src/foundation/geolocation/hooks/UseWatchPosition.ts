@@ -2,21 +2,19 @@ import { onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter, type
 
 import { onClientReady } from '../../dom';
 
-import { applyPositionResult, IdleGeolocationReading, type GeolocationReading } from '../models/GeolocationReading';
+import {
+  applyPositionResult,
+  GeolocationState,
+  IdleGeolocationReading,
+  type GeolocationReading,
+} from '../models/GeolocationReading';
 import type { PositionRequestOptions } from '../PositionMapping';
 import { watchPosition } from '../WatchPosition';
 
 /**
- * Tracks the device's position for as long as the scope lives, clearing the watch when it is disposed.
+ * Watches the position while the scope lives; idle under SSR and until the watch starts.
  *
- * Starts once the client is ready: on mount inside a component, at once in a bare `effectScope`. Every fix and every
- * failure arrives through the same {@link GeolocationReading} shape `useGeolocation` exposes, minus the manual
- * `request`; the last successful fix survives a later failure, so a map keeps its pin when the signal drops.
- *
- * Inherits the slice's never-throws contract.
- *
- * @param options Accuracy / timeout / cache-age tuning. Changing any of the three values restarts the watch.
- * @returns The current reading. Holds {@link IdleGeolocationReading} during SSR and until the watch starts.
+ * @param options Accuracy, timeout and cache age; a changed value restarts the watch.
  */
 export function useWatchPosition(
   options?: MaybeRefOrGetter<PositionRequestOptions | undefined>,
@@ -32,7 +30,7 @@ export function useWatchPosition(
 
   function start(): void {
     stop();
-    reading.value = { ...reading.value, status: 'locating' };
+    reading.value = { ...reading.value, status: GeolocationState.Locating };
 
     const resolved = toValue(options);
     dispose = watchPosition(
@@ -41,18 +39,20 @@ export function useWatchPosition(
       },
       {
         enableHighAccuracy: resolved?.enableHighAccuracy,
-        timeout: resolved?.timeout,
-        maximumAge: resolved?.maximumAge,
+        timeoutMs: resolved?.timeoutMs,
+        maximumAgeMs: resolved?.maximumAgeMs,
       },
     );
   }
 
   onClientReady(start);
-  // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` is absent. Three
-  // separate getters rather than one returning a tuple — Vue compares each source with `Object.is`, so an
-  // options object of a fresh identity carrying the same three values does not restart the watch.
+  // Three getters, not one tuple: a new options object with the same values must not restart the watch.
   watch(
-    [() => toValue(options)?.enableHighAccuracy, () => toValue(options)?.timeout, () => toValue(options)?.maximumAge],
+    [
+      () => toValue(options)?.enableHighAccuracy,
+      () => toValue(options)?.timeoutMs,
+      () => toValue(options)?.maximumAgeMs,
+    ],
     start,
   );
   onScopeDispose(stop);

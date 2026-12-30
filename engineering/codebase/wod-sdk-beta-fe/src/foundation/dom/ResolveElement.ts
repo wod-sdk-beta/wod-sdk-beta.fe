@@ -1,11 +1,15 @@
+/** `Node.ELEMENT_NODE`, as a number so a server needs no `Node`. */
 const ElementNode = 1;
+
+/** `Node.TEXT_NODE`. */
 const TextNode = 3;
 
+/** Checks for an element without `instanceof`, which a server cannot answer. */
 function isHtmlElement(value: unknown): value is HTMLElement {
   return typeof value === 'object' && value !== null && (value as Node).nodeType === ElementNode && 'style' in value;
 }
 
-/** Vue opens every fragment with an empty text node; any other node is not an anchor to walk from. */
+/** Checks for a fragment's start anchor, the empty text node Vue opens it with. */
 function isFragmentAnchor(value: unknown): value is Node {
   return (
     typeof value === 'object' &&
@@ -15,12 +19,7 @@ function isFragmentAnchor(value: unknown): value is Node {
   );
 }
 
-/**
- * The first element a fragment renders, walking from its start anchor.
- *
- * Comments and whitespace are stepped over; the fragment's end anchor — an empty text node — ends the walk, so an
- * element-less fragment never borrows a sibling that belongs to someone else.
- */
+/** Returns a fragment's first element, stopping at its end anchor so no sibling is borrowed. */
 function firstElementFrom(anchor: Node): HTMLElement | null {
   let node = anchor.nextSibling;
   while (node) {
@@ -32,12 +31,9 @@ function firstElementFrom(anchor: Node): HTMLElement | null {
 }
 
 /**
- * The root DOM element behind a template-ref value: an element, a node, or a component instance's `$el`.
+ * Returns the root element behind a template ref: an element, a node or a component's `$el`.
  *
- * A component that renders a fragment — several roots, or a template opening with a comment in a development
- * build — has a `$el` that is the fragment's empty start anchor, not an element. Anchoring, focus return and
- * roving focus need the element it renders, which follows that anchor. Reads `nodeType` rather than
- * `instanceof HTMLElement`, so it is safe on the server, where `HTMLElement` is not a global.
+ * @remarks A fragment component's `$el` is its start anchor, so the element after it is taken.
  */
 export function resolveElement(value: unknown): HTMLElement | null {
   if (isHtmlElement(value)) return value;

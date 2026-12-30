@@ -31,7 +31,7 @@ Instances share a frozen prototype. Call methods on their receiver (`value.add(o
 | `toSafeInteger()`                               | Exact conversion within ±9007199254740991, retaining signed zero                          |
 | `toApproximateNumber()`                         | Explicit binary64 approximation; overflow and nonzero underflow fail                      |
 
-Arithmetic and comparison return house `Result` values. Comparison/equality use normalized digits and exponent order, so every accepted numeric magnitude can be compared without the arithmetic expansion budget. Rounding supports AwayFromZero, TowardZero, Ceiling, Floor, HalfAwayFromZero, HalfTowardZero, HalfEven, HalfCeiling and HalfFloor. Half modes differ only at exact ties. For example, HalfEven with zero decimal places maps 2.5 to 2, 3.5 to 4, and -2.5 to -2. Division by signed or unsigned zero fails.
+Arithmetic and comparison return house `Result` values. Comparison/equality use normalized digits and exponent order, so every accepted numeric magnitude can be compared without the arithmetic expansion budget. Rounding takes a `NumberRounding`: `awayFromZero`, `towardZero`, `ceiling`, `floor`, `halfAwayFromZero`, `halfTowardZero`, `halfEven`, `halfCeiling` or `halfFloor`. Half modes differ only at exact ties. For example, `halfEven` with zero decimal places maps 2.5 to 2, 3.5 to 4, and -2.5 to -2. Division by signed or unsigned zero fails.
 
 Arithmetic results use canonical decimal/exponent spelling; they do not retain operand scale or spelling. Every arithmetic zero becomes `0`. Parsed `-0.00` retains that spelling until arithmetic; it compares equal to zero. Negating `-0.00` produces `0.00`. `toBigInt` has no negative zero.
 
@@ -39,7 +39,7 @@ No implicit arithmetic is supported: default/numeric primitive coercion throws T
 
 ## Failure and resource policy
 
-`NumberFailure.code` is InvalidSyntax, ResourceLimit, DivisionByZero, InvalidRounding, NonInteger or UnsafeConversion. Messages do not echo numeric input. Invalid structural operands are programmer errors and throw TypeError.
+`NumberFailure.code` is a `NumberFailureCode`: `invalidSyntax`, `resourceLimit`, `divisionByZero`, `invalidRounding`, `nonInteger` or `unsafeConversion`. Messages do not echo numeric input. Invalid structural operands are programmer errors and throw TypeError.
 
 `NumberLimits` declares implementation work budgets:
 
@@ -47,7 +47,7 @@ No implicit arithmetic is supported: default/numeric primitive coercion throws T
 - 32,768 decimal places for the arithmetic working interval and combined coefficient digits. Nonzero operands outside that interval fail before reaching the arithmetic library. The operation can still fail if its output token exceeds the token budget.
 - Explicit division/rounding precision from 0 through 4,096 decimal places.
 
-These are allocation/work limits, not .NET scalar restrictions. Parsing and encoding do not require int64, decimal, binary64 or arithmetic-engine range. All .NET int64 and decimal endpoints fit exactly. Huge exponents round-trip as tokens; requesting a costly arithmetic operation or expanded integer may return ResourceLimit. No backend field range is inferred: a field codec can separately enforce the declared scalar contract.
+These are allocation/work limits, not .NET scalar restrictions. Parsing and encoding do not require int64, decimal, binary64 or arithmetic-engine range. All .NET int64 and decimal endpoints fit exactly. Huge exponents round-trip as tokens; requesting a costly arithmetic operation or expanded integer may return `resourceLimit`. No backend field range is inferred: a field codec can separately enforce the declared scalar contract.
 
 The supported arithmetic is finite decimal addition, subtraction, multiplication, explicit rounded division, decimal-place rounding, truncating remainder and comparison. This API makes no claim about exact transcendental math, arbitrary symbolic math or unlimited resource use. It intentionally provides no ambiguous default-precision division or `toNumberExact` based on decimal text round-tripping.
 

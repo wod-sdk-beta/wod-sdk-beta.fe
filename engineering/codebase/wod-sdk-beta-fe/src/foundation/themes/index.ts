@@ -1,16 +1,4 @@
-/* ---------------------------------------------------------------------------
- * @wod-sdk-beta/fe — themes (foundation module).
- *
- * A theme ENGINE: derive proven light/dark token sets from an OKLCH seed, apply
- * a curated theme by name, validate any theme for WCAG AA, and emit the scoped
- * CSS / JSON manifest an app (or Claude) uses to "use theme X".
- *
- * Import: `import { THEMES, getTheme, generateTheme } from '@wod-sdk-beta/fe/themes'`
- * Apply : add `theme-{id}` to a root element; toggle `.dark` for dark mode.
- *         The matching stylesheet ships at `@wod-sdk-beta/fe/themes.css`.
- *
- * Foundation layer — no upward imports (ESLint enforces).
- * ------------------------------------------------------------------------- */
+/* The theme engine: OKLCH seeds to validated light and dark token sets, curated themes and their CSS. */
 
 // Color engine
 export { Oklch } from './Oklch';
@@ -32,9 +20,9 @@ export type { SemanticToken, TokenSet, RadiusScale, ToneFamilyName, ToneSlots } 
 export { SemanticTokens, SurfaceTokens, ToneFamilies, applyToneSlots } from './Tokens';
 
 // Theme + seed shapes
-export type { Theme, ThemeAmbient, ThemeGlass, ThemeGlassTokens, ThemeMeta, ThemeSeed } from './Theme';
+export type { Theme, ThemeAmbient, ThemeGlass, ThemeGlassTokens, ThemeMeta, ThemeRadius, ThemeSeed } from './Theme';
 // Const-object enums + a type of the same name (value + type export).
-export { ThemeStatus, ThemeRadius, NeutralTemp, AccentMode, SurfaceFinish } from './Theme';
+export { ThemeStatus, NeutralTemp, AccentMode, SurfaceFinish } from './Theme';
 
 // Generator
 export { generateTheme } from './Generate';

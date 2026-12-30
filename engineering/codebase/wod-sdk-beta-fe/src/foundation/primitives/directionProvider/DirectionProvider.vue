@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Direction } from './DirectionContext';
 
+/** Defines the props of `DirectionProvider`. */
 export interface DirectionProviderProps {
   readonly dir: Direction;
 }
@@ -9,11 +10,7 @@ export interface DirectionProviderProps {
 <script setup lang="ts">
 import { provideDirection } from './DirectionContext';
 
-/**
- * Renders no element of its own — the slot passes straight through — while providing reading direction to
- * descendants. Components that mirror in RTL (Tabs arrow keys, Slider, Carousel, etc.) read this via
- * `useDirection()`.
- */
+/** Provides the reading direction to its subtree and renders no element of its own. */
 defineOptions({ name: 'DirectionProvider' });
 
 const props = defineProps<DirectionProviderProps>();

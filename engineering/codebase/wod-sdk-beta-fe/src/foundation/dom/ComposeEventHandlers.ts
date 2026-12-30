@@ -1,8 +1,8 @@
 /**
- * Chain two event handlers. The first handler runs, then the second — unless
- * the first called `event.preventDefault()`, in which case the second is skipped.
- * Use when overriding a default handler from a parent while still allowing
- * the consumer to provide their own.
+ * Chains the caller's handler before the component's own, which `preventDefault` skips.
+ *
+ * @param theirHandler The consumer's handler, run first.
+ * @param ourHandler The component's handler, skipped once the event is prevented.
  */
 export function composeEventHandlers<E extends Event>(
   theirHandler: ((event: E) => void) | undefined,

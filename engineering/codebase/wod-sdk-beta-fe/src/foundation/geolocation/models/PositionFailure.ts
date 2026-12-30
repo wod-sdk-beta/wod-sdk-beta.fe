@@ -1,6 +1,6 @@
 import type { PositionFailureCode } from '../PositionFailureCode';
 
-/** Expected reasons the operation could not produce its requested value. */
+/** Defines a failed position request: its code, and the platform error where there is one. */
 export type PositionFailure =
   | { readonly code: typeof PositionFailureCode.Denied }
   | { readonly code: typeof PositionFailureCode.Unavailable }

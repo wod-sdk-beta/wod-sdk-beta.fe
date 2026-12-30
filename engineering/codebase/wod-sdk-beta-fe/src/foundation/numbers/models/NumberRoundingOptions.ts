@@ -1,5 +1,5 @@
 import type { NumberRounding } from '../enums/NumberRounding';
-/** Precision is decimal places after the decimal point, never significant digits. */
+/** Defines a precision in decimal places, never significant digits, and a rounding direction. */
 export interface NumberRoundingOptions {
   readonly decimalPlaces: number;
   readonly rounding: NumberRounding;

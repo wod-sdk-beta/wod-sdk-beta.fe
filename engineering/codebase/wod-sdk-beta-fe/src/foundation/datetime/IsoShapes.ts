@@ -1,29 +1,27 @@
-// The one reader for ISO-8601 text, shared by every parser in this slice. Private: absent from `index.ts`.
-//
-// `parseIsoDate` (a local `Date`) and the `parsePlain*` family in TemporalExtensions (Temporal values) used to
-// each carry their own shape check, and the two disagreed on the same text. Both now ask the readers below
-// "is this text a real day / a real clock time?", then build their own type from the answer. The answer is
-// STRICT, because each place the old parsers differed was the lenient side turning one value into another:
-//  - a leap second `12:00:60` was clamped to `12:00:59` by Temporal's string parser;
-//  - `T24:00` rolled into midnight of the NEXT day through `new Date(text)`;
-//  - `10:30.5` (a fraction straight after the minutes) was left to the engine's `Date` parser: V8 refused it, so no
-//    change there, but the shape check now refuses it on any engine.
-// No whitespace handling lives here: a reader sees the text as given, and a caller that wants a trim does it first.
+// The one strict reader of ISO-8601 text; every parser of this folder asks it, and none trims.
 
 import { daysInMonth } from './Internals';
 
+/** `YYYY-MM-DD`. */
 const DatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `HH:MM`, with optional seconds and a fraction. */
 const TimePattern = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?$/;
+
+/** A date, `T`, a time and an optional offset. */
 const DateTimePattern = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(Z|[+-]\d{2}:?\d{2})?$/;
 
-/** The calendar fields of a real day: `month` is 1-12, `day` is 1 to the month's length. */
+/** Defines the calendar fields of a real day. */
 export interface IsoDateFields {
+  /** The year. */
   readonly year: number;
+  /** The month, 1 to 12. */
   readonly month: number;
+  /** The day, 1 to the length of the month. */
   readonly day: number;
 }
 
-/** Reads `YYYY-MM-DD`; `null` for any other shape and for a day the calendar does not have (`2026-02-30`). */
+/** Reads `YYYY-MM-DD`; `null` for another shape or a day the calendar lacks, as `2026-02-30`. */
 export function readIsoDate(text: string): IsoDateFields | null {
   const match = DatePattern.exec(text);
   if (match === null) return null;
@@ -35,16 +33,17 @@ export function readIsoDate(text: string): IsoDateFields | null {
   return { year, month, day };
 }
 
-/** Whether `text` is `HH:MM`, `HH:MM:SS` or `HH:MM:SS.f` (1-9 digits) with hour 0-23 and minute and second 0-59. */
-export function isIsoTime(text: string): boolean {
+/** Checks for `HH:MM[:SS[.f]]` in range; `24:00` and a leap second are not times. */
+function isIsoTime(text: string): boolean {
   const match = TimePattern.exec(text);
   if (match === null) return false;
   return Number(match[1]) <= 23 && Number(match[2]) <= 59 && (match[3] === undefined || Number(match[3]) <= 59);
 }
 
 /**
- * Whether `text` is `YYYY-MM-DDTHH:MM[:SS[.f]]`, followed by an offset (`Z`, `±HH:MM`, `±HHMM`) only when
- * `allowOffset` is set. The date half and the time half are each read by the strict readers above.
+ * Checks for `YYYY-MM-DDTHH:MM[:SS[.f]]` that names a real day and time.
+ *
+ * @param allowOffset Whether `Z`, `±HH:MM` or `±HHMM` may follow.
  */
 export function isIsoDateTime(text: string, allowOffset: boolean): boolean {
   const match = DateTimePattern.exec(text);

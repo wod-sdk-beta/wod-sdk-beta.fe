@@ -1,34 +1,39 @@
 // styles capability: explicitly owned helpers and contracts.
 
 export { cn } from './Cn';
-export { tv, type VariantProps } from './Tv';
-export { CssExtensions, SizePreset, AbsolutePositionPreset } from './extensions/CssExtensions';
+export { useRootAttrs, type RootAttrs } from './hooks/UseRootAttrs';
+export { tv, type AssertExact, type VariantProps } from './Tv';
+export { CssExtensions } from './extensions/CssExtensions';
+export { AbsolutePositionPreset } from './enums/AbsolutePositionPreset';
 export type { SizeValue, AbsoluteInsetOverrides, AbsolutePosition } from './extensions/CssExtensions';
-export { ColorTone } from './extensions/ColorExtensions';
-export { surfaceVariants, SurfaceVariant } from './SurfaceStyles';
-export type {
-  SurfaceVariants,
-  SurfaceTone,
-  SurfaceRadius,
-  SurfacePadding,
-  SurfaceElevation,
-  SurfaceAmbient,
-} from './SurfaceStyles';
-export { FloatingCorner, FloatingCornerClass } from './FloatingCornerClass';
-export { Layer, layerStyle, type LayerName } from './constants/Layers';
+export type { ColorTone } from './enums/ColorTone';
+export { surfaceVariants } from './SurfaceStyles';
+export { SurfaceVariant } from './enums/SurfaceVariant';
+export type { SurfaceVariants, SurfaceRadius, SurfacePadding, SurfaceElevation, SurfaceAmbient } from './SurfaceStyles';
+export { FloatingCornerClass } from './FloatingCornerClass';
+export { FloatingCorner } from './enums/FloatingCorner';
+export { Layer } from './constants/Layers';
+export { Gap, GapClass } from './constants/Gap';
+export { PopMotion } from './constants/Motion';
 export { CoarseHitArea } from './constants/HitAreas';
 export { FocusRing } from './constants/FocusRings';
-export { Tone, Size, Radius, Padding } from './enums/StyleTokens';
-export type { Elevation } from './enums/StyleTokens';
-export { Tones, ToneFamily } from './constants/Tones';
+export { Tone } from './enums/Tone';
+export { Size, type ControlSize, type CompactSize } from './enums/Size';
+export { Radius } from './enums/Radius';
+export { Padding } from './enums/Padding';
+export type { Elevation } from './enums/Elevation';
+export { MarkToneClass, Tones, ToneFamily } from './constants/Tones';
 export { Severity } from './enums/Severity';
+export { MarkTone } from './enums/MarkTone';
 export { Density } from './enums/Density';
+export { ColorMode, ColorModePreference } from './enums/ColorMode';
 export { Orientation } from './enums/Orientation';
-export { Align } from './enums/Align';
+export { Axis } from './enums/Axis';
+export { Shape } from './enums/Shape';
+export { FontWeight } from './enums/FontWeight';
+export { Align, type InlineSide } from './enums/Align';
 export { Side } from './enums/Side';
 export { CornerPosition } from './enums/CornerPosition';
 export { OverlayPosition } from './enums/OverlayPosition';
-export { ProgressTone } from './enums/ProgressTone';
-export { StatusTone } from './enums/StatusTone';
 export { SurfaceStyle } from './enums/SurfaceStyle';
 export { SurfaceBlur } from './enums/SurfaceBlur';

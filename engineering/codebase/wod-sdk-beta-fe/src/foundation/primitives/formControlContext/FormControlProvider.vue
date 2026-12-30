@@ -1,4 +1,7 @@
 <script lang="ts">
+import type { FormControlChromeKind } from './FormControlContext';
+
+/** Defines the props of `FormControlProvider`. */
 export interface FormControlProviderProps {
   /** The id override for the auto-generated id (also used as control's `id`). */
   readonly id?: string;
@@ -10,21 +13,14 @@ export interface FormControlProviderProps {
   readonly isReadOnly?: boolean;
 }
 
-type ChromeCounts = Record<'label' | 'helper' | 'error', number>;
+type ChromeCounts = Record<FormControlChromeKind, number>;
 </script>
 
 <script setup lang="ts">
 import { provide, shallowRef, useId } from 'vue';
-import { FormControlKey, type FormControlChromeKind, type FormControlContextValue } from './FormControlContext';
+import { FormControlKey, type FormControlContextValue } from './FormControlContext';
 
-/**
- * Renders no element of its own — the slot passes straight through — while wiring
- * Label ↔ control ↔ HelperText/ErrorMessage via stable IDs and shared state flags.
- * Used by `Field` (L4), bound or not — atoms (Input, Label,
- * etc.) read via `useFormControl()` to get the right `id`/`for`/`aria-describedby`.
- * Chrome nodes self-register on mount, so `labelledBy`/`describedBy` only ever
- * reference ids that exist in the DOM.
- */
+/** Wires a control to its label, helper and error through stable ids, and renders no element of its own. */
 defineOptions({ name: 'FormControlProvider' });
 
 const props = withDefaults(defineProps<FormControlProviderProps>(), {
@@ -39,9 +35,7 @@ defineSlots<{
   default(): unknown;
 }>();
 
-// Vue 3.5's own `useId` — SSR-stable and hydration-safe, the same guarantee
-// React's `useId` gave. The React package wrapped it in `hooks/useId` only to
-// add a debug prefix.
+// Stable across the server render and hydration.
 const generatedId = useId();
 
 const chrome = shallowRef<ChromeCounts>({ label: 0, helper: 0, error: 0 });
@@ -55,8 +49,7 @@ function registerChrome(kind: FormControlChromeKind): () => void {
 
 const id = (): string => props.id ?? generatedId;
 
-// Getters, so every field re-reads on access exactly like the React context
-// object that was rebuilt each render.
+// Getters, so every field is re-read on access.
 const context: FormControlContextValue = {
   get id() {
     return id();

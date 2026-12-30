@@ -1,43 +1,31 @@
 import { isObjectLike, readMember } from './ErrorLike';
 import { toError } from './ToError';
 
-/**
- * Provides the default cap on how many links a `cause` walk yields. Bounds both a pathological chain
- * and the size of anything built from one (a log payload, a rendered detail list); 8 covers every real
- * wrap depth seen in practice with room to spare.
- */
+/** The default number of links a `cause` walk yields. */
 export const DefaultMaxCauseDepth = 8;
 
-/** Resolves a caller-supplied cap — at least 1 link (the head is always returned), never `NaN` / `Infinity`. */
+/** Resolves a caller-supplied cap to a finite number of at least 1. */
 function resolveCap(maxDepth: number): number {
   return Number.isFinite(maxDepth) ? Math.max(1, Math.trunc(maxDepth)) : DefaultMaxCauseDepth;
 }
 
-/**
- * Reads the underlying failure a value wraps — the standard ES2022 `cause`, as thrown
- * (`new Error(msg, { cause })`). Returns the raw value, not an `Error`: a `cause` can be anything,
- * and normalizing it here would hide what was actually attached. `undefined` when there is none.
- *
- * Never throws — a `cause` getter that throws reads as absent.
- */
+/** Returns the raw `cause` a value wraps, or `undefined`; never throws. */
 export function getErrorCause(error: unknown): unknown {
-  return isObjectLike(error) ? readMember(error, 'cause') : undefined;
+  return readMember(error, 'cause');
 }
 
 /**
- * Walks the `cause` chain from an error down to its root, normalizing each link with `toError`, and
- * returns the links head-first. Always non-empty — the head normalizes even from `undefined`.
+ * Walks the `cause` chain from the head down, normalizing each link; never empty and never throws.
  *
- * Terminates on every input. Links are tracked by identity, so a self-referencing (`error.cause ===
- * error`) or mutually-referencing chain stops at the repeat instead of hanging, and `maxDepth` caps
- * the rest. Truncation is silent: the tail simply has no further links.
+ * @param error The caught value.
+ * @param maxDepth The most links returned.
+ * @remarks Links are tracked by identity, so a circular chain stops at the repeat.
  */
-export function flattenErrorChain(error: unknown, maxDepth: number = DefaultMaxCauseDepth): Error[] {
+export function flattenErrorChain(error: unknown, maxDepth: number = DefaultMaxCauseDepth): Array<Error> {
   try {
     const cap = resolveCap(maxDepth);
-    const chain: Error[] = [];
-    // Identity set over the RAW links, not the normalized ones: `toError` mints a fresh `Error` for
-    // every non-`Error` link, so normalized identity would never repeat and never detect a cycle.
+    const chain: Array<Error> = [];
+    // Raw links: `toError` makes a new `Error` for a non-Error, so normalized identity never repeats.
     const seen = new Set<unknown>();
     let current: unknown = error;
 
@@ -49,7 +37,6 @@ export function flattenErrorChain(error: unknown, maxDepth: number = DefaultMaxC
       chain.push(toError(current));
 
       const cause = getErrorCause(current);
-      // A primitive link can carry no `cause`, so the walk always reaches this exit.
       if (cause === undefined || cause === null) break;
       current = cause;
     }

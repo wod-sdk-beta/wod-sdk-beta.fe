@@ -1,46 +1,47 @@
 import type { ApiFailure } from './ApiFailure';
+import { HttpMethod } from './HttpMethod';
+import { HttpStatus } from './HttpStatus';
 
-/**
- * Configures the antiforgery token a cookie-authenticated client echoes on unsafe requests — the browser half of
- * the backend SDK's SPA antiforgery, which issues the token in a readable cookie on every safe request.
- */
+/** Defines the antiforgery token a cookie-authenticated client echoes on unsafe requests. */
 export interface ApiAntiforgeryOptions {
-  /** The readable cookie the server issues the token in. Default `XSRF-TOKEN`. */
+  /** The readable cookie the server issues the token in; `XSRF-TOKEN` by default. */
   readonly cookieName?: string;
-  /** The request header the token is echoed in. Default `X-XSRF-TOKEN`. */
+  /** The header the token is echoed in; `X-XSRF-TOKEN` by default. */
   readonly headerName?: string;
-  /**
-   * Supplies the token directly instead of reading `cookieName` — for a backend that hands it out in a payload
-   * (a BFF session's `csrfToken`) rather than a readable cookie. Read per unsafe request; `null` sends no header.
-   */
+  /** Supplies the token instead of the cookie, such as a BFF `csrfToken`; `null` sends no header. */
   readonly getToken?: () => string | null;
-  /**
-   * A safe path whose response reissues the token. A write rejected for a stale token — one issued before a
-   * sign-in or sign-out — reads it once, then retries with the fresh token. Omitted, a rejection is returned.
-   */
+  /** A safe path that reissues the token; a write rejected for a stale one reads it and retries once. */
   readonly refreshPath?: string;
-  /** Recognizes the server's antiforgery rejection; default: a 400 whose problem `code` names it. */
+  /** Recognizes the server's rejection; by default a 400 whose problem `code` names it. */
   readonly isRejection?: (failure: ApiFailure) => boolean;
 }
 
-/** Holds the defaults the backend SDK's SPA antiforgery uses. */
+/** The defaults of the backend SDK's SPA antiforgery. */
 export const AntiforgeryDefaults = {
+  /** The cookie of the token. */
   cookieName: 'XSRF-TOKEN',
+  /** The header of the token. */
   headerName: 'X-XSRF-TOKEN',
+  /** The problem `code` of a rejected token. */
   rejectionCode: 'AntiforgeryValidationFailed',
 } as const;
 
-/** Holds the request methods that carry an antiforgery token. */
-const UnsafeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** The methods that carry the token. */
+const UnsafeMethods: ReadonlySet<string> = new Set([
+  HttpMethod.Post,
+  HttpMethod.Put,
+  HttpMethod.Patch,
+  HttpMethod.Delete,
+]);
 
 /** Extends requests with the antiforgery token echo. */
 export const AntiforgeryExtensions = {
-  /** Whether a request method changes state and must echo the token. */
+  /** Checks whether a method changes state and must echo the token. */
   isUnsafe(method: string | undefined): boolean {
-    return UnsafeMethods.has((method ?? 'GET').toUpperCase());
+    return UnsafeMethods.has((method ?? HttpMethod.Get).toUpperCase());
   },
 
-  /** Reads the current token from the readable cookie; `null` without a document or before the server issued one. */
+  /** Reads the token from its cookie; `null` without a document or before one is issued. */
   readToken(cookieName: string = AntiforgeryDefaults.cookieName): string | null {
     if (typeof document === 'undefined') return null;
     for (const part of document.cookie.split(';')) {
@@ -56,8 +57,8 @@ export const AntiforgeryExtensions = {
     return null;
   },
 
-  /** Recognizes the backend SDK's antiforgery rejection: a 400 whose problem `code` names it. */
+  /** Recognizes the backend SDK's rejection: a 400 whose problem `code` names it. */
   isRejection(failure: ApiFailure): boolean {
-    return failure.status === 400 && failure.problem?.['code'] === AntiforgeryDefaults.rejectionCode;
+    return failure.status === HttpStatus.BadRequest && failure.problem?.['code'] === AntiforgeryDefaults.rejectionCode;
   },
 } as const;

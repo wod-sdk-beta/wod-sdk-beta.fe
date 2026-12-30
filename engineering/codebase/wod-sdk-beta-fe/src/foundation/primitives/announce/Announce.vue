@@ -11,6 +11,7 @@ export const Politeness = {
 
 export type Politeness = (typeof Politeness)[keyof typeof Politeness];
 
+/** Defines the props of `Announce`. */
 export interface AnnounceProps extends /* @vue-ignore */ HTMLAttributes {
   /** The live-region urgency — `polite` → `role="status"`, `assertive` → `role="alert"`. Default `polite`. */
   readonly politeness?: Politeness;
@@ -18,14 +19,10 @@ export interface AnnounceProps extends /* @vue-ignore */ HTMLAttributes {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { cn } from '../../styles/Cn';
+import { useAttrs } from 'vue';
+import { useRootAttrs } from '../../styles/hooks/UseRootAttrs';
 
-/**
- * Renders a visually-hidden ARIA live region wrapping the slot, so screen readers announce its content
- * whenever it changes. Pair with a stable mount + swappable content for
- * lightweight transient announcements (status updates, toast messages, etc.).
- */
+/** A visually hidden live region that announces its slot whenever it changes. */
 defineOptions({ name: 'Announce', inheritAttrs: false });
 
 const props = withDefaults(defineProps<{ politeness?: Politeness }>(), {
@@ -51,18 +48,13 @@ const visuallyHiddenStyle = {
   border: '0',
 } as const;
 
-const classes = computed(() =>
-  cn(
+const { classes, rest } = useRootAttrs(
+  () => [
     'absolute h-px w-px overflow-hidden whitespace-nowrap border-0 p-0',
     'm-[-1px] [clip:rect(0_0_0_0)] [clip-path:inset(50%)]',
-    attrs.class as string | undefined,
-  ),
+  ],
+  ['style'],
 );
-
-const rest = computed(() => {
-  const { class: _class, style: _style, ...others } = attrs;
-  return others;
-});
 </script>
 
 <template>

@@ -1,7 +1,4 @@
-// Generic, domain-agnostic client-side persistence seam. A `StorageBroker` is the sole surface the
-// persistence hooks touch, so a component tree can swap `localStorage` for an in-memory map (tests) or a
-// no-op (SSR) without any hook change. JSON is the wire format; every method is failure-tolerant — a quota,
-// serialization, or parse error degrades to a miss, never a throw.
+// The persistence seam of the storage hooks; every method is failure-tolerant and never throws.
 
 /** Defines a JSON key/value persistence seam the storage hooks read and write through. */
 export interface StorageBroker {
@@ -14,20 +11,39 @@ export interface StorageBroker {
   /** Removes any value stored under `key`; reports false when storage is unavailable. */
   remove(key: string): boolean;
 
-  /**
-   * Calls `onChange` when another document changes `key` (written, removed or the whole store cleared); returns the
-   * unsubscribe. Optional: a broker that cannot see outside writes omits it, and the hooks then sync nothing.
-   */
+  /** Reports another document's change of `key` and returns the unsubscribe; optional. */
   subscribe?(key: string, onChange: () => void): () => void;
 }
 
-/** Names a Web Storage area on `window`: `localStorage` outlives the tab, `sessionStorage` ends with it. */
-type WebStorageArea = 'localStorage' | 'sessionStorage';
+/** Defines how a Web Storage broker turns a value into the stored string and back. */
+interface StorageCodec {
+  /** `undefined` refuses the write. */
+  encode(value: unknown): string | undefined;
+  decode(raw: string): unknown;
+}
+
+/** @internal */
+const JsonCodec: StorageCodec = { encode: (value) => JSON.stringify(value), decode: (raw) => JSON.parse(raw) };
+
+/** @internal */
+const TextCodec: StorageCodec = {
+  encode: (value) => (typeof value === 'string' ? value : undefined),
+  decode: (raw) => raw,
+};
+
+/** Defines a Web Storage area by its `window` property. */
+const WebStorageArea = {
+  /** Refers to the store that outlives the tab. */
+  Local: 'localStorage',
+  /** Refers to the store that ends with the tab. */
+  Session: 'sessionStorage',
+} as const;
+
+type WebStorageArea = (typeof WebStorageArea)[keyof typeof WebStorageArea];
 
 /** Resolves the ambient storage `area`, or null when unavailable — SSR, private mode, security exception. */
 function resolveWebStorage(area: WebStorageArea): Storage | null {
-  // `typeof window === 'undefined'` guards SSR; the try/catch guards a storage getter that throws
-  // (Safari private mode, sandboxed iframes, blocked site data) rather than merely being absent.
+  // Guards SSR, and a storage getter that throws, as in private mode or a sandboxed iframe.
   if (typeof window === 'undefined') return null;
 
   try {
@@ -37,8 +53,8 @@ function resolveWebStorage(area: WebStorageArea): Storage | null {
   }
 }
 
-/** Builds a JSON broker over one Web Storage area, resolved per call and never cached: a blocked store is a miss. */
-function webStorageBroker(area: WebStorageArea, shared: boolean): StorageBroker {
+/** Builds a broker over one Web Storage area, resolved per call and never cached: a blocked store is a miss. */
+function webStorageBroker(area: WebStorageArea, shared: boolean, codec: StorageCodec = JsonCodec): StorageBroker {
   return {
     read<T>(key: string): T | null {
       const store = resolveWebStorage(area);
@@ -46,7 +62,7 @@ function webStorageBroker(area: WebStorageArea, shared: boolean): StorageBroker 
 
       try {
         const raw = store.getItem(key);
-        return raw === null ? null : (JSON.parse(raw) as T);
+        return raw === null ? null : (codec.decode(raw) as T);
       } catch {
         return null;
       }
@@ -57,7 +73,7 @@ function webStorageBroker(area: WebStorageArea, shared: boolean): StorageBroker 
       if (store === null) return false;
 
       try {
-        const serialized = JSON.stringify(value);
+        const serialized = codec.encode(value);
         if (serialized === undefined) return false;
         store.setItem(key, serialized);
         return true;
@@ -97,23 +113,17 @@ function webStorageBroker(area: WebStorageArea, shared: boolean): StorageBroker 
   };
 }
 
-/**
- * The production broker — persists through the browser's `localStorage` as JSON, SSR-safe and failure-tolerant.
- * A read that is absent, malformed, or blocked returns null; a write that exceeds quota or fails to serialize is
- * swallowed. Never throws, so a caller never has to guard the storage call. `subscribe` reports another tab's write
- * through the window `storage` event.
- */
-export const localStorageStorageBroker: StorageBroker = webStorageBroker('localStorage', true);
+/** Persists to `localStorage` as JSON and reports other tabs' writes. */
+export const localStorageBroker: StorageBroker = webStorageBroker(WebStorageArea.Local, true);
 
-/**
- * The tab-scoped broker — the {@link localStorageStorageBroker} contract over the browser's `sessionStorage`: the value
- * lives as long as the tab, survives its reloads, and is never shared with another tab, so nothing syncs across tabs.
- * SSR-safe and failure-tolerant the same way; never throws.
- */
-export const sessionStorageStorageBroker: StorageBroker = webStorageBroker('sessionStorage', false);
+/** The {@link localStorageBroker} contract over `sessionStorage`, which no other tab shares. */
+export const sessionStorageBroker: StorageBroker = webStorageBroker(WebStorageArea.Session, false);
+
+/** {@link localStorageBroker} without the JSON: a string is stored bare, and a write of anything else is refused. */
+export const textStorageBroker: StorageBroker = webStorageBroker(WebStorageArea.Local, true, TextCodec);
 
 /** Builds an isolated in-memory `StorageBroker` backed by a `Map` — the test double: no cross-tab sync, no DOM. */
-export function memoryStorageBroker(): StorageBroker {
+export function memoryBroker(): StorageBroker {
   const store = new Map<string, string>();
 
   return {

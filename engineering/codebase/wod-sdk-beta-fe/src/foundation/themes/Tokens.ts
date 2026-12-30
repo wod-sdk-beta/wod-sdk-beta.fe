@@ -1,18 +1,9 @@
-/* ---------------------------------------------------------------------------
- * The semantic token contract.
- *
- * Mirrors EXACTLY the semantic `--color-*` tokens declared in `src/index.css`
- * (the `@theme` block + its `.dark { }` overrides). A theme supplies a value
- * for every key in both light and dark modes; the CSS emitter writes them back
- * as `--color-{key}` under `.theme-{id}` / `.dark.theme-{id}`.
- *
- * Keep this in lock-step with `index.css`: add a semantic token there → add the
- * matching key here (and the generator will need to produce it).
- * ------------------------------------------------------------------------- */
+/* The semantic token contract, one key per `--color-*` property of `index.css`. */
 
 /** The six tone families that each carry base / -foreground / -soft / -soft-foreground. */
 export const ToneFamilies = ['primary', 'accent', 'destructive', 'info', 'success', 'warning'] as const;
 
+/** Defines the name of a tone family. */
 export type ToneFamilyName = (typeof ToneFamilies)[number];
 
 /** Surface + chrome tokens (everything that isn't one of the tone families). */
@@ -41,12 +32,7 @@ type ToneSlotSuffix = '' | '-foreground' | '-soft' | '-soft-foreground';
 /** A single tone family expanded to its four token keys, e.g. `primary | primary-foreground | …`. */
 type ToneFamilyTokens<F extends string> = F extends string ? `${F}${ToneSlotSuffix}` : never;
 
-/**
- * Every semantic token key (the part after `--color-`).
- *
- * = surface/chrome tokens ∪ (each tone family × {base,-foreground,-soft,-soft-foreground}).
- * 16 surface + 6×4 tone = 40 keys total.
- */
+/** Every semantic token key: the surface ones and four per tone family. */
 export type SemanticToken = (typeof SurfaceTokens)[number] | ToneFamilyTokens<ToneFamilyName>;
 
 /** A complete set of color values — one CSS color string per semantic token. */
@@ -54,27 +40,23 @@ export type TokenSet = Record<SemanticToken, string>;
 
 /** Optional radius scale a theme may carry (maps to `--radius-{md,lg,xl}`). */
 export interface RadiusScale {
-  md: string;
-  lg: string;
-  xl: string;
+  readonly md: string;
+  readonly lg: string;
+  readonly xl: string;
 }
 
 /** The four slots of one tone family. */
 export interface ToneSlots {
-  base: string;
-  foreground: string;
-  soft: string;
-  softForeground: string;
+  readonly base: string;
+  readonly foreground: string;
+  readonly soft: string;
+  readonly softForeground: string;
 }
 
-/**
- * The full, ordered list of every semantic token key — derived from the same
- * constants the type is built from, so it can never drift from `SemanticToken`.
- * Used by the validator/emitter to iterate exhaustively.
- */
+/** Every token key in order, built from the constants of the type. */
 export const SemanticTokens: ReadonlyArray<SemanticToken> = [
   ...SurfaceTokens,
-  ...ToneFamilies.flatMap((f) => [f, `${f}-foreground`, `${f}-soft`, `${f}-soft-foreground`] as SemanticToken[]),
+  ...ToneFamilies.flatMap((f) => [f, `${f}-foreground`, `${f}-soft`, `${f}-soft-foreground`] as Array<SemanticToken>),
 ];
 
 /** Write a tone family's four slots into a partial token set under the family's keys. */

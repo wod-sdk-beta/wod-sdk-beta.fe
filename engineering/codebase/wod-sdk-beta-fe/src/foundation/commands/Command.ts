@@ -1,14 +1,4 @@
-// The command contract — the pure, framework-free vocabulary of the commands vector. A `Command` is one
-// invocable action (`file.save`, `nav.settings`) carrying everything a palette, menu, or keybinding layer needs
-// to present and run it: identity, label, extra search terms, an optional chord, and an availability predicate.
-//
-// Two deliberate type choices keep the command payload independent of presentation:
-// - `icon` is `unknown`. Naming a Vue icon component type here would drag presentation into foundation; the
-//   render site knows its own icon library and casts (`command.icon as Component`).
-// - `context` is `unknown` rather than a generic parameter. Making `Command<TContext>` generic would force the
-//   registry, the search, and every composable generic too, for a payload that only the app's own `run` reads back.
-//
-// Registry mechanics (register / run / subscribe) live in `CommandRegistry.ts`; this file stays a vocabulary.
+// The framework-free command contract; `icon` and `context` stay `unknown` to keep presentation out.
 
 import type { Result } from '../results';
 
@@ -32,34 +22,24 @@ export interface Command {
   /** Extra search terms that don't belong in the title (`['theme', 'appearance']` for "Toggle dark mode"). */
   readonly keywords?: ReadonlyArray<string>;
 
-  /**
-   * Optional chord string in `foundation/shortcuts` syntax (`'mod+k'`) — bound by `useCommandShortcuts`,
-   * rendered by `commandShortcutLabel`.
-   */
+  /** The chord in `foundation/shortcuts` syntax, such as `mod+k`. */
   readonly shortcut?: string;
 
   /** Optional icon slot, intentionally untyped — the render site casts it to its icon component type. */
   readonly icon?: unknown;
 
-  /**
-   * Availability predicate re-evaluated on every read. Must be cheap and side-effect free (`available()` calls it
-   * per command).
-   */
+  /** Reports availability on every read; keep it cheap and free of side effects. */
   readonly when?: () => boolean;
 
   /** Hard off-switch — `false` hides the command from `available()` regardless of `when`. Defaults to `true`. */
-  readonly enabled?: boolean;
+  readonly isEnabled?: boolean;
 
   /** Expected failures return Result; total handlers may return void. Programmer exceptions remain exceptional. */
   readonly run: (context?: CommandContext) => void | Result | Promise<void | Result>;
 }
 
-/**
- * Reports whether a command may run right now — `enabled !== false` **and** `when()` (when present) passing.
- * Exported so a surface holding a plain array (not a registry) applies the same rule the registry does.
- * Programmer exceptions from a broken predicate propagate; registry execution reports them before rejecting.
- */
+/** Reports whether a command may run now: `isEnabled` is not false and `when` passes. */
 export function isCommandAvailable(command: Command): boolean {
-  if (command.enabled === false) return false;
+  if (command.isEnabled === false) return false;
   return command.when === undefined || command.when();
 }

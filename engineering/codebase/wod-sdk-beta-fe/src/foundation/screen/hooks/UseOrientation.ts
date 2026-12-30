@@ -13,7 +13,7 @@ import {
 import type { OrientationLockResult, ScreenOrientationLock, ScreenOrientationType } from '../ScreenOrientation';
 import type { ScreenRequestResult } from '../ScreenOutcome';
 
-/** What {@link useOrientation} returns. */
+/** Defines what `useOrientation` returns. */
 export interface OrientationControls {
   /** The current device orientation, or `null` under SSR and where `screen.orientation` is absent. */
   readonly orientation: Readonly<ShallowRef<ScreenOrientationType | null>>;
@@ -22,7 +22,7 @@ export interface OrientationControls {
   readonly angle: Readonly<ShallowRef<number | null>>;
 
   /** Whether locking is present. `false` under SSR, on desktop, and on Safari — hide the control when `false`. */
-  readonly supported: Readonly<ShallowRef<boolean>>;
+  readonly isSupported: Readonly<ShallowRef<boolean>>;
 
   /** Asks the device to hold an orientation. Enter fullscreen first. Resolves to the result; never throws. */
   readonly lock: (orientation: ScreenOrientationLock) => Promise<OrientationLockResult>;
@@ -31,21 +31,11 @@ export interface OrientationControls {
   readonly unlock: () => ScreenRequestResult;
 }
 
-/**
- * Tracks the device orientation and exposes the lock actions.
- *
- * Use the reported orientation to adapt a layout only where a CSS media query genuinely cannot — the query is
- * cheaper and needs no JavaScript. The real reason to reach for this composable is `lock` / `unlock`, which have
- * no CSS equivalent.
- *
- * Inherits the module's never-throws contract.
- *
- * @returns The current orientation and angle plus the `lock` / `unlock` actions.
- */
+/** Tracks the device orientation and exposes the lock actions; prefer a CSS media query for layout. */
 export function useOrientation(): OrientationControls {
   const orientation = shallowRef<ScreenOrientationType | null>(null);
   const angle = shallowRef<number | null>(null);
-  const supported = shallowRef(false);
+  const isSupported = shallowRef(false);
 
   let unsubscribe: (() => void) | undefined;
 
@@ -53,7 +43,7 @@ export function useOrientation(): OrientationControls {
     const sync = (): void => {
       orientation.value = getOrientation();
       angle.value = getOrientationAngle();
-      supported.value = isOrientationLockSupported();
+      isSupported.value = isOrientationLockSupported();
     };
     sync();
     unsubscribe = onOrientationChange(sync);
@@ -67,5 +57,5 @@ export function useOrientation(): OrientationControls {
   const lock = (target: ScreenOrientationLock): Promise<OrientationLockResult> => lockOrientation(target);
   const unlock = (): ScreenRequestResult => unlockOrientation();
 
-  return { orientation, angle, supported, lock, unlock };
+  return { orientation, angle, isSupported, lock, unlock };
 }

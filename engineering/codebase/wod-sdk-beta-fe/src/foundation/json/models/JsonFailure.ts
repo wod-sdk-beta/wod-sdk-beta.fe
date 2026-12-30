@@ -1,5 +1,5 @@
 import type { JsonFailureCode } from '../JsonFailureCode';
-/** A safe diagnostic; does not echo potentially sensitive JSON input. */
+/** Defines a codec failure; the message never echoes the input. */
 export interface JsonFailure {
   readonly code: JsonFailureCode;
   readonly message: string;

@@ -1,28 +1,31 @@
 import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { useEventListener } from './UseEventListener';
 
-/** The attribute that marks an element while its content scrolls; the `scrollbar-auto-hide` styles read it. */
+/** Marks an element while it scrolls, which the `scrollbar-auto-hide` styles read. */
 export const ScrollingAttribute = 'data-scrolling';
 
-/** The pause after the last scroll event before an element counts as idle again, in milliseconds. */
+/** The quiet time after which an element is idle again (ms). */
 export const ScrollIdleDelay = 800;
 
+/** An element that may not be there yet. */
 type Target = HTMLElement | null | undefined;
 
 /**
- * Marks `target` with `data-scrolling` while it scrolls and removes the mark `ScrollIdleDelay` after the last
- * scroll event — the signal a `scrollbar-auto-hide` element needs to show its thumb on touch devices, where no
- * pointer hovers it. The attribute is written on the element itself, so a scroll never re-renders the component
- * that owns it. `isEnabled` gates the whole behaviour: while it is `false` nothing is marked, and turning it off
- * clears a mark already set.
+ * Marks an element while it scrolls, without a re-render, so a touch device can show its scrollbar.
+ *
+ * @param isEnabled Turning it off clears the mark.
  */
 export function useScrollActivity(target: MaybeRefOrGetter<Target>, isEnabled: MaybeRefOrGetter<boolean> = true): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The element that holds the mark, which `target` may have left since. */
+  let marked: HTMLElement | undefined;
 
+  /** Removes the mark and its timer. */
   function clear(): void {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    toValue(target)?.removeAttribute(ScrollingAttribute);
+    marked?.removeAttribute(ScrollingAttribute);
+    marked = undefined;
   }
 
   useEventListener(
@@ -30,6 +33,8 @@ export function useScrollActivity(target: MaybeRefOrGetter<Target>, isEnabled: M
     () => {
       const element = toValue(target);
       if (!element || !toValue(isEnabled)) return;
+      if (marked !== element) clear();
+      marked = element;
       element.setAttribute(ScrollingAttribute, '');
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(clear, ScrollIdleDelay);

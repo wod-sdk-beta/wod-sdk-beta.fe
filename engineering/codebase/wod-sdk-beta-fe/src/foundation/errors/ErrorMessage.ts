@@ -1,12 +1,9 @@
-import { isObjectLike, readMember } from './ErrorLike';
+import { readMember } from './ErrorLike';
 
-/** Provides the message shown when a caught value carries nothing readable. Also the floor for a blank fallback. */
+/** The message shown when a caught value carries nothing readable, or the fallback is blank. */
 export const DefaultErrorMessage = 'Something went wrong';
 
-/**
- * Accepts a candidate only if it is text worth showing — trimmed, non-blank, and not the
- * `'[object Object]'` tag an upstream `String(object)` may already have baked into a message.
- */
+/** Returns trimmed text worth showing; blank and `'[object Object]'` are not. */
 function usableMessage(candidate: unknown): string | undefined {
   if (typeof candidate !== 'string') return undefined;
   const trimmed = candidate.trim();
@@ -15,26 +12,16 @@ function usableMessage(candidate: unknown): string | undefined {
 }
 
 /**
- * Extracts the message a UI can show for a caught value — the string itself, or its `message` member.
+ * Returns the message a UI can show for a caught value, else `fallback`; never throws.
  *
- * Narrower than `toError` on purpose. `toError` is total and must produce *some* `Error`, so it
- * stringifies whatever it gets; this returns UI copy, so a value with no message (a bare number, `{}`,
- * a JSON blob, `null`) yields `fallback` rather than rendering machine noise into a toast. Guaranteed
- * never to return `''` or `'[object Object]'` — a blank `fallback` degrades to {@link DefaultErrorMessage}.
- *
- * Never throws: a `message` getter that throws reads as absent.
+ * @remarks Unlike `toError` it never stringifies: a value with no message yields the fallback.
  */
 export function getErrorMessage(value: unknown, fallback: string = DefaultErrorMessage): string {
   try {
     const direct = usableMessage(value);
     if (direct !== undefined) return direct;
 
-    if (isObjectLike(value)) {
-      const message = usableMessage(readMember(value, 'message'));
-      if (message !== undefined) return message;
-    }
-
-    return usableMessage(fallback) ?? DefaultErrorMessage;
+    return usableMessage(readMember(value, 'message')) ?? usableMessage(fallback) ?? DefaultErrorMessage;
   } catch {
     return DefaultErrorMessage;
   }

@@ -1,11 +1,11 @@
 <script lang="ts">
 import type { Messages } from './LocaleContext';
 
-/** Props for `LocaleProvider`. */
+/** Defines the props of `LocaleProvider`. */
 export interface LocaleProviderProps {
-  /** BCP-47 locale. Defaults to `en-US` on both server and client. */
+  /** The BCP 47 locale; `en-US` by default, on the server and the client. */
   readonly locale?: string;
-  /** Consumer message overrides — a dictionary or a `(key, vars) => string` callback. */
+  /** The app's message overrides. */
   readonly messages?: Messages;
 }
 </script>
@@ -14,10 +14,7 @@ export interface LocaleProviderProps {
 import { toRef } from 'vue';
 import { provideLocale } from './LocaleContext';
 
-/**
- * Renders no element of its own — the slot passes straight through — while providing the active locale and its
- * message overrides to every descendant SDK component.
- */
+/** Provides the locale and its messages to the components inside; renders no element of its own. */
 defineOptions({ name: 'LocaleProvider' });
 
 const props = defineProps<LocaleProviderProps>();

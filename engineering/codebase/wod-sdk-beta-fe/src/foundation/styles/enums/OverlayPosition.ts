@@ -1,7 +1,4 @@
-/* Shared overlay-anchor vocabulary — the four corners plus top/bottom center
- * (toastHost / undoBar; Fab / BackToTop / SpeedDial). */
-
-/** Defines the anchor position of a floating overlay — the four corners plus top/bottom center. */
+/** Defines where a toast stack or bar anchors: physical corners and edge centres, the same in right-to-left. */
 export const OverlayPosition = {
   /** Refers to the top-right corner. */
   TopRight: 'top-right',

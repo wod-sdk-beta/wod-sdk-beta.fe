@@ -1,22 +1,3 @@
-// Device class — which of phone / tablet / desktop this device is, and which DECLARED layout serves it.
-//
-// Read entirely through media features on the shared `useMediaQuery` (`min-width` through `useBreakpointUp`,
-// `max-height`, `pointer`), so every part is reactive: rotating a phone or docking a keyboard re-classifies the
-// device without a reload. No user agent, and no `window.innerWidth` — see `DeviceClass.ts` for the rule.
-//
-// The composable never sees a pixel width: it learns which side of `md` and `lg` the viewport is on, and which side
-// of the short-height line. Each threshold's own value stands for its band when handed to the pure
-// `detectDeviceClass`, which compares only against those thresholds and so answers exactly as it would for the real
-// size. The rule therefore lives in one place.
-//
-// PROVIDER IS A COMPOSABLE, NOT A COMPONENT: `provideDeviceTargets` is one call in the app root's setup, with no
-// slot wrapper and no SFC to keep in step with `check-sfc`. It also owns the one `data-device-class` write on
-// `<html>`, for CSS that wants to key off the served class — a document-level side effect that belongs to the one
-// root, never to the consumers that read the class. The attribute is absent on the server and until mount.
-//
-// SSR: reads as `'desktop'` until mounted — the wide base the unattributed CSS serves — and corrects on hydration,
-// the way `usePointerType` reads `'none'`.
-
 import {
   computed,
   inject,
@@ -42,48 +23,49 @@ import {
   ShortHeightQuery,
   type DeviceScale,
 } from '../DeviceClass';
+import { Breakpoint } from '../enums/Breakpoint';
 import { DeviceClass } from '../enums/DeviceClass';
 import { PointerType } from '../enums/PointerType';
 
-/** The attribute `provideDeviceTargets` keeps on `<html>`: the effective class, once mounted. */
+/** The attribute `provideDeviceTargets` keeps on `<html>` with the effective class. */
 export const DeviceClassAttribute = 'data-device-class';
 
-/** What {@link useDeviceClass} takes. */
+/** Defines the options of `useDeviceClass`. */
 export interface DeviceClassOptions {
-  /** The app's breakpoints. Required, and must hold `md` and `lg`: the library has no scale of its own. */
+  /** The app's breakpoints, holding `md` and `lg`. */
   readonly scale: MaybeRefOrGetter<DeviceScale>;
 
-  /** The classes the product declares it serves. Omitted or empty: the effective class is the detected one. */
-  readonly targets?: MaybeRefOrGetter<readonly DeviceClass[] | undefined>;
+  /** The classes the product serves; omitted or empty keeps the detected one. */
+  readonly targets?: MaybeRefOrGetter<ReadonlyArray<DeviceClass> | undefined>;
 }
 
-/** What {@link useDeviceClass} returns. */
+/** Defines what `useDeviceClass` returns. */
 export interface DeviceClassState {
-  /** What the device is, by viewport and pointer. `'desktop'` under SSR and until mounted. */
+  /** What the device is; `desktop` under SSR and until mounted. */
   readonly detected: ComputedRef<DeviceClass>;
 
-  /** The declared class that serves the device — `detected` when no targets are declared. Lay out by this. */
+  /** The declared class that serves the device; lay out by this one. */
   readonly effective: ComputedRef<DeviceClass>;
 
-  /** Whether the viewport is shorter than 500px: a landscape phone, or a keyboard open over a form. */
+  /** Whether the viewport is shorter than 500px. */
   readonly isShortHeight: ComputedRef<boolean>;
 
-  /** Whether the primary pointer is a finger. Size hit targets by this, not by the class. */
+  /** Whether the primary pointer is a finger; size hit targets by this, not by the class. */
   readonly isCoarsePointer: ComputedRef<boolean>;
 }
 
-/** The injection key `provideDeviceTargets` fills and a no-options {@link useDeviceClass} reads. */
+/** The injection key `provideDeviceTargets` fills and `useDeviceClass()` reads. */
 export const DeviceClassKey: InjectionKey<DeviceClassState> = Symbol('wod.deviceClass');
 
 function createDeviceClass(options: DeviceClassOptions): DeviceClassState {
   const scale = computed(() => toValue(options.scale));
   const targets = computed(() => toValue(options.targets));
-  const atLeastMd = useBreakpointUp(scale, 'md');
-  const atLeastLg = useBreakpointUp(scale, 'lg');
+  const atLeastMd = useBreakpointUp(scale, Breakpoint.Md);
+  const atLeastLg = useBreakpointUp(scale, Breakpoint.Lg);
   const shortHeight = useMediaQuery(ShortHeightQuery);
   const pointer = usePointerType();
 
-  // The server has no media features, and the first client render must match it: hold the wide base until mounted.
+  // The server has no media features and the first render must match it.
   const mounted = shallowRef(false);
   onClientReady(() => {
     mounted.value = true;
@@ -111,20 +93,10 @@ function createDeviceClass(options: DeviceClassOptions): DeviceClassState {
 }
 
 /**
- * Reports the device class and the declared class that serves it. Pass `{ scale }` (and optionally `targets`) for
- * a standalone reading; pass nothing to read the app's, which `provideDeviceTargets` supplied once at the root and
- * every caller shares — one set of media-query subscriptions, however many components ask.
+ * Reports the device class and the declared class that serves it.
  *
- * Options win outright: a call with `{ scale }` inside a provider does not inherit the provider's targets.
- *
- * Reactive: rotating the device or docking a keyboard changes the result without a reload. Under SSR it reads
- * `'desktop'` and corrects on hydration.
- *
- * Throws when called with no options below no `provideDeviceTargets`: there is no default scale to fall back on,
- * and a silent guess would disagree with the app's CSS.
- *
- * @param options The app's scale, and the classes it serves. Omit to read the app-level state.
- * @returns The detected and effective classes, plus the two inputs they were read from.
+ * @param options The app's scale and targets; omit to read what `provideDeviceTargets` supplied.
+ * @remarks Throws without options and without a provider: the library has no default scale.
  */
 export function useDeviceClass(options?: DeviceClassOptions): DeviceClassState {
   if (options) return createDeviceClass(options);
@@ -139,20 +111,14 @@ export function useDeviceClass(options?: DeviceClassOptions): DeviceClassState {
 }
 
 /**
- * Declares the classes the product serves, once, for the app root, and shares the reading with every
- * `useDeviceClass()` below it. Also keeps `data-device-class="phone|tablet|desktop"` (the effective class) on
- * `<html>` while mounted, for CSS that keys off it; the previous value is restored on unmount. Call it once per
- * document: a second provider fights the first over the attribute.
+ * Declares the served classes once for the app and keeps `data-device-class` on `<html>` while mounted.
  *
- * The attribute is absent on the server and until mount, so write attribute selectors as overrides of an
- * unattributed base layout.
- *
- * @param targets The classes the product declares in its design spec; omitted or empty serves the detected class.
+ * @param targets The classes the product serves; empty serves the detected class.
  * @param scale The app's breakpoints, holding `md` and `lg`.
- * @returns The same state `useDeviceClass()` returns below this component.
+ * @remarks Call it once per document: a second provider fights the first over the attribute.
  */
 export function provideDeviceTargets(
-  targets: MaybeRefOrGetter<readonly DeviceClass[] | undefined>,
+  targets: MaybeRefOrGetter<ReadonlyArray<DeviceClass> | undefined>,
   scale: MaybeRefOrGetter<DeviceScale>,
 ): DeviceClassState {
   const state = createDeviceClass({ scale, targets });

@@ -1,4 +1,4 @@
-/** Represents an advisory finding a successful write returns beside its data, such as an insecure destination. */
+/** Defines an advisory finding a successful write returns beside its data. */
 export interface ApiWarning {
   /** The field path the finding concerns, such as `rules[0].content.url`. */
   readonly property: string;
@@ -10,7 +10,7 @@ export interface ApiWarning {
   readonly severity: string;
 }
 
-/** Represents a decoded success together with the advisory warnings its envelope carried. */
+/** Defines a decoded success with the advisory warnings of its envelope. */
 export interface ApiWarned<T> {
   /** The decoded data. */
   readonly data: T;

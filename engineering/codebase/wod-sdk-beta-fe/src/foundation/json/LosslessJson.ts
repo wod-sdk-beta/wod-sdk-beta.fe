@@ -1,4 +1,4 @@
-import { ExactNumber } from '../numbers';
+import { ExactNumber, NumberFailureCode } from '../numbers';
 import { ResultExtensions, type Result } from '../results';
 import type { JsonFailure } from './models/JsonFailure';
 import type { LosslessJsonValue } from './models/LosslessJsonValue';
@@ -7,6 +7,7 @@ import { JsonLimits } from './JsonLimits';
 import { JsonOperationError, rejectJson, rewriteJsonKeys, jsonStringLength } from './JsonText';
 import { parseJson, stringifyJson } from './adapters/losslessJson/JsonAdapter';
 
+/** Runs a codec step and returns its expected failures as a result. */
 function boundary<T>(operation: () => T, parsing = false): Result<T, JsonFailure> {
   try {
     return ResultExtensions.ok(operation());
@@ -18,14 +19,15 @@ function boundary<T>(operation: () => T, parsing = false): Result<T, JsonFailure
   }
 }
 
+/** Defines the options of `LosslessJson.stringify`. */
 export interface JsonStringifyOptions {
-  /** Indentation width, clamped to 0–10; defaults to compact output. */
+  /** The indent width, clamped to 0 to 10; compact by default. */
   readonly space?: number;
-  /** Sort own string keys at every object level; array order and numeric token spelling remain unchanged. */
+  /** Sorts object keys at every level; array order and number spelling are kept. */
   readonly sortKeys?: boolean;
 }
 
-/** Lossless numeric JSON codec with explicit unsupported-value and resource failures. */
+/** Reads and writes JSON without passing a number through a JavaScript `number` (LosslessJson.spec.md). */
 export const LosslessJson = Object.freeze({
   parse(text: string): Result<LosslessJsonValue, JsonFailure> {
     return boundary(() => {
@@ -42,7 +44,9 @@ export const LosslessJson = Object.freeze({
         const value = ExactNumber.parse(token);
         if (!value.ok)
           rejectJson(
-            value.failure.code === 'ResourceLimit' ? JsonFailureCode.ResourceLimit : JsonFailureCode.InvalidSyntax,
+            value.failure.code === NumberFailureCode.ResourceLimit
+              ? JsonFailureCode.ResourceLimit
+              : JsonFailureCode.InvalidSyntax,
             'The JSON numeric token is invalid or exceeds its resource budget.',
           );
         return value.value;
@@ -124,7 +128,7 @@ export const LosslessJson = Object.freeze({
           rejectJson(JsonFailureCode.UnsupportedValue, 'Enumerable symbol keys cannot be serialized.');
         active.add(item);
         spend(2);
-        const result: unknown[] | Record<string, unknown> = array ? [] : Object.create(null);
+        const result: Array<unknown> | Record<string, unknown> = array ? [] : Object.create(null);
         if (array && item.length > JsonLimits.maxTokens)
           rejectJson(JsonFailureCode.ResourceLimit, 'The JSON array is too large.');
         const properties = array ? Array.from({ length: item.length }, (_, index) => String(index)) : Object.keys(item);
@@ -153,7 +157,7 @@ export const LosslessJson = Object.freeze({
       };
       const normalized = prepare(value, 0);
       const encoded = stringifyJson(normalized, indent);
-      // Restore only JSON key tokens; string values and exact numeric tokens are untouched.
+      // Only key tokens are restored; strings and number tokens are left as written.
       const output = rewriteJsonKeys(encoded, (key) => {
         const original = keys.get(key);
         if (original === undefined) throw new Error('JSON serializer key invariant failed.');

@@ -1,4 +1,4 @@
-export { type ScreenRequestResult, type ScreenFailure, type ScreenStatus } from './ScreenOutcome';
+export { ScreenStatus, type ScreenRequestResult, type ScreenFailure } from './ScreenOutcome';
 
 export {
   enterFullscreen,
@@ -15,12 +15,12 @@ export {
   requestWakeLock,
   holdWakeLock,
   WakeLockKind,
+  WakeLockStatus,
   IdleWakeLockState,
   type WakeLockHandle,
   type WakeLockHold,
   type WakeLockHoldOptions,
   type WakeLockState,
-  type WakeLockStatus,
 } from './WakeLock';
 export { useWakeLock } from './hooks/UseWakeLock';
 
@@ -35,7 +35,6 @@ export {
   ScreenOrientationLock,
   type OrientationLockFailure,
   type OrientationLockResult,
-  type OrientationLockStatus,
 } from './ScreenOrientation';
 export { useOrientation, type OrientationControls } from './hooks/UseOrientation';
 

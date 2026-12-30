@@ -13,53 +13,43 @@ import { getCurrentPosition } from '../GetCurrentPosition';
 import {
   applyPositionResult,
   IdleGeolocationReading,
+  GeolocationState,
   type GeolocationReading,
-  type GeolocationState,
 } from '../models/GeolocationReading';
+import { PositionFailureCode } from '../PositionFailureCode';
 import type { PositionRequestOptions, PositionReadResult } from '../PositionMapping';
 
-/**
- * What {@link useGeolocation} returns — the reactive form of a {@link GeolocationReading} plus the action that
- * refreshes it.
- */
+/** Defines what `useGeolocation` returns: the reading plus the request that refreshes it. */
 export interface GeolocationControls {
-  /** The lifecycle state — drive the whole UI off this one switch. */
+  /** The lifecycle state, the one switch for the UI. */
   readonly status: ComputedRef<GeolocationState>;
 
-  /**
-   * The most recent successful fix, or `null` before the first one. Deliberately NOT cleared by a later
-   * failure — check `status.value === 'ok'` when only a currently-valid reading will do.
-   */
+  /** The last successful fix, kept through a later failure; `null` before the first. */
   readonly position: ComputedRef<Position | null>;
 
-  /** The error behind a `failed` status, or `null` for every other status. Never stale. */
+  /** The error behind `failed`, else `null`. */
   readonly error: ComputedRef<Error | null>;
 
-  /** Convenience for `status === 'locating'` — the flag a button's `disabled` / spinner wants. */
-  readonly locating: ComputedRef<boolean>;
+  /** Whether a request is in flight, for a button's disabled or spinner state. */
+  readonly isLocating: ComputedRef<boolean>;
 
   /**
-   * Requests a fix, writing the outcome to this composable's state and also resolving to it. Never throws,
-   * never rejects. Call it from a user gesture — it is what raises the permission prompt.
+   * Requests a fix into the state and returns it; never rejects. Call it in a user gesture.
    *
-   * @param overrides Options for this call only, replacing the composable-level ones. Omit to use those.
+   * @param overrides Options for this call only, replacing the composable's.
    */
   readonly request: (overrides?: PositionRequestOptions) => Promise<PositionReadResult>;
 }
 
 /**
- * Exposes the device's position as reactive state, with a `request()` that fetches it on demand.
+ * Exposes the position as reactive state with an on-demand `request`; nothing is asked on mount.
  *
- * Requests nothing on mount — see the header for why that is deliberate. Inherits the slice's never-throws
- * contract: `request` resolves to a {@link PositionReadResult}, never rejects.
- *
- * @param options Default tuning for every `request()` call. A ref or getter is read at call time, so the value
- *   in effect is always the current one.
+ * @param options The options of each request, read at call time.
  */
 export function useGeolocation(options?: MaybeRefOrGetter<PositionRequestOptions | undefined>): GeolocationControls {
   const reading: ShallowRef<GeolocationReading> = shallowRef(IdleGeolocationReading);
 
-  /** Monotonic request token — only the newest request may write state. See the header. */
+  /** Only the newest request may write the state. */
   let latestRequest = 0;
   let disposed = false;
   onScopeDispose(() => {
@@ -68,11 +58,11 @@ export function useGeolocation(options?: MaybeRefOrGetter<PositionRequestOptions
   });
 
   const request = async (overrides?: PositionRequestOptions): Promise<PositionReadResult> => {
-    if (disposed) return { ok: false, failure: { code: 'unsupported' } };
+    if (disposed) return { ok: false, failure: { code: PositionFailureCode.Unsupported } };
     latestRequest += 1;
     const token = latestRequest;
 
-    reading.value = { ...reading.value, status: 'locating' };
+    reading.value = { ...reading.value, status: GeolocationState.Locating };
 
     const result = await getCurrentPosition(overrides ?? toValue(options));
 
@@ -84,7 +74,7 @@ export function useGeolocation(options?: MaybeRefOrGetter<PositionRequestOptions
     status: computed(() => reading.value.status),
     position: computed(() => reading.value.position),
     error: computed(() => reading.value.error),
-    locating: computed(() => reading.value.status === 'locating'),
+    isLocating: computed(() => reading.value.status === GeolocationState.Locating),
     request,
   };
 }

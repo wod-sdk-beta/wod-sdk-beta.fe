@@ -4,15 +4,9 @@ import { onClientReady } from '../../dom';
 import { subscribeToPermissionChange, type PermissionQueryName, type PermissionQueryState } from '../Permissions';
 
 /**
- * Follows a permission's state reactively, updating when the user grants or revokes it — including from
- * the browser's own site settings or another tab.
+ * Follows a permission's state; `null` under SSR and until the first answer.
  *
- * Holds `null` while the first query is in flight (and during SSR), then a {@link PermissionQueryState}.
- * Changing `name` resets to `null` and re-queries. Never throws.
- *
- * @param name The permission to follow — `'notifications'`, `'geolocation'`, `'camera'`, … A ref or getter
- *   re-queries when it changes.
- * @returns The current state, or `null` before the first answer.
+ * @param name The permission; a change queries again.
  */
 export function usePermissionState(
   name: MaybeRefOrGetter<PermissionQueryName>,
@@ -28,8 +22,7 @@ export function usePermissionState(
 
   function start(): void {
     stop();
-    // A new `name` invalidates the previous answer immediately — showing the old permission's state under the
-    // new name's label would be simply wrong, where `null` is merely uninformative.
+    // A new name makes the previous answer wrong.
     state.value = null;
     unsubscribe = subscribeToPermissionChange(toValue(name), (next) => {
       state.value = next;
@@ -37,7 +30,7 @@ export function usePermissionState(
   }
 
   onClientReady(start);
-  // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` is absent.
+  // Not immediate, which would run on the server.
   watch(() => toValue(name), start);
   onScopeDispose(stop);
 

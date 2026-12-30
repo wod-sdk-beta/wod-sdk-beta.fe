@@ -6,19 +6,10 @@ import { holdWakeLock, IdleWakeLockState } from '../WakeLock';
 import type { WakeLockHold, WakeLockKind, WakeLockState } from '../WakeLock';
 
 /**
- * Holds a screen wake lock for as long as `active` resolves to `true`, re-acquiring it after every visibility
- * change.
+ * Holds a screen wake lock while `active` is true, taking it again after each return to the page.
  *
- * Drive it from whatever state means "the user is watching": a running timer, a playing video, an open recipe.
- * Flipping `active` to `false` releases; so does disposing the scope. The lock is re-acquired automatically when
- * the page returns to visible, which is the behaviour a raw `navigator.wakeLock.request` does not give you.
- *
- * Holds a defined `idle` state under SSR and on browsers without the API — check `status === 'unsupported'`
- * before offering a "keep screen awake" control.
- *
- * @param active Whether the lock should be held. A ref or getter is how it flips.
- * @param type The kind of lock. Defaults to `screen`. Changing it re-acquires.
- * @returns The current {@link WakeLockState}.
+ * @param active Whether the lock should be held.
+ * @param type The kind of lock; a change requests it again.
  */
 export function useWakeLock(
   active: MaybeRefOrGetter<boolean>,
@@ -31,7 +22,7 @@ export function useWakeLock(
   function release(): void {
     hold?.release();
     hold = null;
-    // The shared constant is load-bearing: a stable identity means an already-idle state does not wake watchers.
+    // One shared object, so an already idle state wakes no watcher.
     state.value = IdleWakeLockState;
   }
 
@@ -47,8 +38,7 @@ export function useWakeLock(
   }
 
   onClientReady(apply);
-  // Non-immediate on purpose: an immediate watcher runs on the server, where `navigator` and `document` are
-  // absent. Two getters, so Vue compares each with `Object.is` and only a genuine change re-acquires.
+  // Not immediate, which would run on the server. Two getters, so only a real change re-runs.
   watch([() => toValue(active), () => toValue(type)], apply);
   onScopeDispose(release);
 

@@ -1,37 +1,58 @@
 import { ExactNumber, NumberFailureCode, NumberLimits, NumberRounding, type NumberFailure } from '../numbers';
 import { ResultExtensions, type Result } from '../results';
-import { intlOptionsKey, memoIntl } from './IntlCache';
+import { CurrencyDisplay } from './enums/CurrencyDisplay';
+import type { CurrencySign } from './enums/CurrencySign';
+import { NumberStyle } from './enums/NumberStyle';
+import { SignDisplay } from './enums/SignDisplay';
+import { memoIntl } from './IntlCache';
+import { numberFormatOf } from './IntlFormatters';
 
+/** Defines how an exact number is written. */
 export interface ExactNumberFormatOptions {
-  readonly style?: 'decimal' | 'currency' | 'percent';
+  /** The style; `decimal` by default. */
+  readonly style?: NumberStyle;
   /** Required for currency style; its minor units supply the default minimum fraction digits. */
   readonly currency?: string;
-  readonly currencyDisplay?: 'symbol' | 'code' | 'narrowSymbol';
-  readonly currencySign?: 'standard' | 'accounting';
+  /** How the currency is named. */
+  readonly currencyDisplay?: CurrencyDisplay;
+  /** How a negative sum is signed. */
+  readonly currencySign?: CurrencySign;
+  /** Groups the integer digits; on by default. */
   readonly useGrouping?: boolean;
+  /** Pads the fraction to at least this many digits. */
   readonly minimumFractionDigits?: number;
-  /** Rounding occurs only when this display precision is explicitly supplied. */
+  /** Rounds to at most this many digits; without it nothing is rounded. */
   readonly maximumFractionDigits?: number;
+  /** The rounding direction; half-even by default. */
   readonly rounding?: NumberRounding;
-  readonly signDisplay?: 'auto' | 'always' | 'exceptZero' | 'never';
+  /** When the sign shows. */
+  readonly signDisplay?: SignDisplay;
 }
+
+/** Defines how exact money is written. */
 export type ExactCurrencyFormatOptions = Omit<ExactNumberFormatOptions, 'style' | 'currency'>;
+
+/** Defines how an exact percentage is written. */
 export type ExactPercentFormatOptions = Omit<
   ExactNumberFormatOptions,
   'style' | 'currency' | 'currencyDisplay' | 'currencySign'
 >;
 
+/** The digits of a number on each side of the decimal mark. */
 interface DecimalText {
   readonly integer: string;
   readonly fraction: string;
 }
+/** A locale's digits and decimal mark. */
 interface LocaleDigits {
   readonly digits: ReadonlyArray<string>;
   readonly decimal: string;
 }
 
+/** Splits a JSON numeric token into sign, integer, fraction and exponent. */
 const NumericToken = /^(-?)(0|[1-9]\d*)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
 
+/** The failure of a number too long to display. */
 function resourceFailure(): Result<never, NumberFailure> {
   return ResultExtensions.fail({
     code: NumberFailureCode.ResourceLimit,
@@ -39,11 +60,7 @@ function resourceFailure(): Result<never, NumberFailure> {
   });
 }
 
-function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
-  return memoIntl(`n|${locale}|${intlOptionsKey(options)}`, () => new Intl.NumberFormat(locale, options));
-}
-
-/** Expands a bounded exact token without converting any digit through binary64. */
+/** Expands a token into digits without passing any through a native number. */
 function expand(value: ExactNumber): Result<DecimalText, NumberFailure> {
   const match = NumericToken.exec(value.toString());
   if (!match) throw new Error('Exact number token invariant failed.');
@@ -58,7 +75,7 @@ function expand(value: ExactNumber): Result<DecimalText, NumberFailure> {
   return ResultExtensions.ok({ integer, fraction });
 }
 
-/** Percent scales the numeric token before display rounding, without arithmetic-engine expansion. */
+/** Scales by a hundred on the exponent, before rounding. */
 function percentValue(value: ExactNumber): Result<ExactNumber, NumberFailure> {
   const match = NumericToken.exec(value.toString());
   if (!match) throw new Error('Exact number token invariant failed.');
@@ -67,9 +84,10 @@ function percentValue(value: ExactNumber): Result<ExactNumber, NumberFailure> {
   );
 }
 
+/** Reads a locale's digits and decimal mark from `Intl`. */
 function localeDigits(locale: string): LocaleDigits {
   return memoIntl(`exact-digits|${locale}`, () => {
-    const formatter = numberFormat(locale, { useGrouping: false });
+    const formatter = numberFormatOf(locale, { useGrouping: false });
     return {
       digits: Array.from({ length: 10 }, (_, digit) =>
         formatter
@@ -83,16 +101,18 @@ function localeDigits(locale: string): LocaleDigits {
   });
 }
 
+/** Rewrites ASCII digits as the locale's. */
 function localizeDigits(value: string, digits: ReadonlyArray<string>): string {
   return [...value].map((digit) => digits[Number(digit)]!).join('');
 }
 
+/** Throws a `RangeError` for a digit count outside the budget. */
 function assertDigitOption(name: string, value: number | undefined): void {
   if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > NumberLimits.maxDecimalPlaces))
     throw new RangeError(`${name} must be an integer from 0 to ${NumberLimits.maxDecimalPlaces}.`);
 }
 
-/** Formats exact decimal, money and percent values; only an explicit maximum requests rounding. */
+/** Writes an exact number, money or percentage; only `maximumFractionDigits` rounds. */
 export function formatExactNumber(
   value: ExactNumber,
   locale: string,
@@ -107,21 +127,21 @@ export function formatExactNumber(
     options.minimumFractionDigits > options.maximumFractionDigits
   )
     throw new RangeError('minimumFractionDigits cannot exceed maximumFractionDigits.');
-  if (options.currencyDisplay !== undefined && !['symbol', 'code', 'narrowSymbol'].includes(options.currencyDisplay))
+  if (options.currencyDisplay !== undefined && !Object.values(CurrencyDisplay).includes(options.currencyDisplay))
     throw new RangeError('Exact currency display supports symbol, code or narrowSymbol.');
 
-  const style = options.style ?? 'decimal';
+  const style = options.style ?? NumberStyle.Decimal;
   const displayOptions: Intl.NumberFormatOptions = {
     style,
-    ...(style === 'currency'
+    ...(style === NumberStyle.Currency
       ? { currency: options.currency, currencyDisplay: options.currencyDisplay, currencySign: options.currencySign }
       : {}),
   };
-  const defaults = numberFormat(locale, displayOptions).resolvedOptions();
+  const defaults = numberFormatOf(locale, displayOptions).resolvedOptions();
   const minimumFractionDigits =
     options.minimumFractionDigits ??
     Math.min(defaults.minimumFractionDigits ?? 0, options.maximumFractionDigits ?? Infinity);
-  const scaled = style === 'percent' ? percentValue(value) : ResultExtensions.ok(value);
+  const scaled = style === NumberStyle.Percent ? percentValue(value) : ResultExtensions.ok(value);
   if (!scaled.ok) return scaled;
   const rounded =
     options.maximumFractionDigits === undefined
@@ -135,20 +155,20 @@ export function formatExactNumber(
   if (!expanded.ok) return expanded;
   const fraction = expanded.value.fraction.padEnd(minimumFractionDigits, '0');
   if (expanded.value.integer.length + fraction.length > NumberLimits.maxArithmeticPlaces) return resourceFailure();
-  const integer = numberFormat(locale, { useGrouping: options.useGrouping ?? true }).format(
+  const integer = numberFormatOf(locale, { useGrouping: options.useGrouping ?? true }).format(
     BigInt(expanded.value.integer),
   );
   const digits = localeDigits(locale);
   const numeric = integer + (fraction === '' ? '' : digits.decimal + localizeDigits(fraction, digits.digits));
-  // Intl owns prefix/suffix ordering, accounting parentheses, percent symbols and bidi literals.
+  // `Intl` places the signs, parentheses, percent symbol and bidi marks around a sample.
   const sign = value.toString().startsWith('-') ? -1 : 1;
   const sample = sign * (rounded.value.isZero() ? 0 : 1);
-  const parts = numberFormat(locale, {
+  const parts = numberFormatOf(locale, {
     ...displayOptions,
     useGrouping: false,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-    signDisplay: options.signDisplay ?? 'auto',
+    signDisplay: options.signDisplay ?? SignDisplay.Auto,
   }).formatToParts(sample);
   let inserted = false;
   return ResultExtensions.ok(
@@ -165,21 +185,21 @@ export function formatExactNumber(
   );
 }
 
-/** Formats exact money without implicitly rounding to the currency's minor unit. */
+/** Writes exact money, without rounding to the currency's minor unit. */
 export function formatExactCurrency(
   value: ExactNumber,
   locale: string,
   currency: string,
   options: ExactCurrencyFormatOptions = {},
 ): Result<string, NumberFailure> {
-  return formatExactNumber(value, locale, { ...options, style: 'currency', currency });
+  return formatExactNumber(value, locale, { ...options, style: NumberStyle.Currency, currency });
 }
 
-/** Scales an exact ratio by 100 before applying the caller's optional display precision. */
+/** Writes an exact ratio as a percentage, scaled by 100 before any rounding. */
 export function formatExactPercent(
   value: ExactNumber,
   locale: string,
   options: ExactPercentFormatOptions = {},
 ): Result<string, NumberFailure> {
-  return formatExactNumber(value, locale, { ...options, style: 'percent' });
+  return formatExactNumber(value, locale, { ...options, style: NumberStyle.Percent });
 }

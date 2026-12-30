@@ -2,21 +2,22 @@ import { JsonLimits } from './JsonLimits';
 import { JsonFailureCode } from './JsonFailureCode';
 import type { JsonFailure } from './models/JsonFailure';
 
-/** Internal control-flow error translated only at the codec boundary. */
+/** @internal Carries a failure up to the codec boundary. */
 export class JsonOperationError extends Error {
   constructor(readonly failure: JsonFailure) {
     super(failure.message);
   }
 }
+/** @internal Throws the failure the codec boundary translates. */
 export function rejectJson(code: JsonFailureCode, message: string): never {
   throw new JsonOperationError({ code, message });
 }
 
-/** Lexical resource/key pass only. The vendor remains responsible for the complete JSON grammar. */
+/** @internal Checks the budgets and rewrites object keys lexically; the vendor parses the grammar. */
 export function rewriteJsonKeys(text: string, key: (value: string, seen: Set<string>) => string): string {
   if (text.length > JsonLimits.maxCharacters) rejectJson(JsonFailureCode.ResourceLimit, 'The JSON text is too large.');
   const stack: Array<Set<string> | null> = [];
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   let start = 0,
     tokens = 0;
   for (let i = 0; i < text.length; i++) {
@@ -55,7 +56,7 @@ export function rewriteJsonKeys(text: string, key: (value: string, seen: Set<str
   return chunks.join('');
 }
 
-/** Counts JSON string escaping without allocating the escaped representation. */
+/** @internal Counts a string as JSON would escape it, without building it. */
 export function jsonStringLength(text: string, remaining: number): number {
   if (text.length + 2 > remaining) rejectJson(JsonFailureCode.ResourceLimit, 'The JSON string budget was exceeded.');
   let size = 2;

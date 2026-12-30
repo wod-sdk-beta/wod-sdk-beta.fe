@@ -3,30 +3,50 @@ import {
   computed,
   getCurrentInstance,
   onBeforeUpdate,
+  onScopeDispose,
+  onUpdated,
   shallowRef,
   toHandlerKey,
+  type ComponentInternalInstance,
   type ComputedRef,
 } from 'vue';
 
+/** @internal What to read again after a parent updates, one set per parent instance. */
+const rereadsByParent = new WeakMap<ComponentInternalInstance, Set<() => void>>();
+
+/** Gives `parent` its one `updated` hook and returns the set that hook runs. */
+function hookParent(parent: ComponentInternalInstance): Set<() => void> {
+  const rereads = new Set<() => void>();
+  rereadsByParent.set(parent, rereads);
+  onUpdated(() => rereads.forEach((reread) => reread()), parent);
+  return rereads;
+}
+
 /**
- * Whether the parent bound a listener for a declared emit — `useHasListener('rowClick')` is true while the parent
- * writes `@row-click` (also `.once`), a `v-on` object or an `onRowClick` key, so a component can offer its clickable
- * affordance only then.
+ * Returns whether the parent listens to a declared emit, so an affordance can show only then.
  *
- * Must be called during `setup()`. A declared emit never reaches `useAttrs()`, so the vnode props are the one place the
- * binding shows. `instance.vnode` is replaced on every parent render, which a computed alone would never see; the
- * version bump before each update re-reads it.
+ * @param event The emit name, such as `rowClick`; call in `setup()`.
  */
 export function useHasListener(event: string): ComputedRef<boolean> {
   const instance = getCurrentInstance();
   const camel = camelize(event);
-  /* `v-on="{ 'row-click': fn }"` keeps the event as written (`onRow-click`); `@row-click` compiles to `onRowClick`. */
+  // `v-on="{ 'row-click': fn }"` keeps `onRow-click`; `@row-click` compiles to `onRowClick`.
   const names = [camel, camel.replace(/\B([A-Z])/g, '-$1').toLowerCase()];
   const keys = names.flatMap((name) => [toHandlerKey(name), `${toHandlerKey(name)}Once`]);
+  // The vnode is replaced on every parent render, which a computed alone would not see.
   const version = shallowRef(0);
-  onBeforeUpdate(() => {
+  const reread = (): void => {
     version.value += 1;
-  });
+  };
+  onBeforeUpdate(reread);
+  // A change of the listener alone updates no child, so the parent's update asks again too.
+  const parent = instance?.parent;
+  if (parent) {
+    // Vue never removes an injected hook: the parent keeps one, and each child leaves its set on unmount.
+    const rereads = rereadsByParent.get(parent) ?? hookParent(parent);
+    rereads.add(reread);
+    onScopeDispose(() => rereads.delete(reread));
+  }
   return computed(() => {
     void version.value;
     const props = instance?.vnode.props;

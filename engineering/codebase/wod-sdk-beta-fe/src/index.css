@@ -191,9 +191,6 @@
   /* Indeterminate progress animation — keyframes defined below */
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
 
-  /* Skeleton shimmer — a light band sweeping across a placeholder; keyframes defined below */
-  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
-
   /* Skeleton sweep — a band moving across a placeholder's own background, so wrapping text bars sweep too */
   --animate-skeleton-sweep: skeleton-sweep 1.6s ease-in-out infinite;
 
@@ -224,23 +221,20 @@
   --animate-sheet-out: sheet-out var(--duration-fast) var(--ease-in);
 
   /* ---------- Layers (z-index) ----------
-   * Semantic stacking tiers. TS const lives in `src/utils/Layers.ts`.
+   * Semantic stacking tiers. TS const lives in `src/foundation/styles/constants/Layers.ts`.
    * Tailwind v4 auto-generates `z-{name}` utilities from these.
    * Gaps of 10 leave room to insert future tiers.
+   * `popover` equals `modal`: both are portalled to the body, so the one opened last paints on top.
    */
-  --z-index-hide: -1;
-  --z-index-base: 0;
   --z-index-raised: 10;
   --z-index-docked: 20;
   --z-index-sticky: 30;
   --z-index-banner: 40;
-  --z-index-dropdown: 50;
   --z-index-overlay: 60;
   --z-index-modal: 70;
-  --z-index-popover: 80;
+  --z-index-popover: 70;
   --z-index-toast: 90;
   --z-index-tooltip: 100;
-  --z-index-debug: 9999;
 }
 
 /* ---------------------------------------------------------------------------
@@ -643,8 +637,8 @@ body {
  *   --glass-bottom-shadow  bottom-bar shadow cast up over the page, as `shadow-(--glass-bottom-shadow)`; default none
  *   --glass-menu-shadow    menu shadow, as `shadow-(--glass-menu-shadow)`; default Tailwind's `shadow-lg`
  * The blur and saturation are the blur axis's `--blur` and `--blur-saturate`, above.
- * The `glass` and `glass-outline` surface variants read --glass-fill and add `surface-blur`; the `glass-side` and
- * `glass-menu` variants paint the two styles with `surface-blur`, the menu one with its edge and shadow.
+ * The `glass` and `glassOutline` surface variants read --glass-fill and add `surface-blur`; the `glassSide` and
+ * `glassMenu` variants paint the two styles with `surface-blur`, the menu one with its edge and shadow.
  * Names: `SurfaceStyle` in `foundation/styles`.
  * ------------------------------------------------------------------------- */
 
@@ -908,12 +902,6 @@ body {
   }
 }
 
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
-}
-
 /* Pairs with a background three times the placeholder's width: the band enters on the left and leaves on the right. */
 @keyframes skeleton-sweep {
   from {
@@ -936,10 +924,10 @@ body {
 @keyframes gradient-shift {
   0%,
   100% {
-    background-position: 0% 50%;
+    background-position: 0% 0%;
   }
   50% {
-    background-position: 100% 50%;
+    background-position: 100% 100%;
   }
 }
 

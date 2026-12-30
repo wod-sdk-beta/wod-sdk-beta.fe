@@ -215,6 +215,7 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Ability to hide `DataTable`'s select-all and share column widths across grouped tables | feature | Wheelhouse catalog groups |
 | Ability to draw several series in `Sparkline` | feature | Wheelhouse product cards stack dev and prod weekly bars locally (`WeeklyBars`) |
 | Ability to refresh a view's data when its tab returns after being hidden for a set time | feature | SCFD console, developer 2026-12-08: a flag per query turns it on and sets the hidden time; a polling interval while visible is part of the same design |
+| Fix every optional peer installing in a consumer | fix | GitHub Packages drops `peerDependenciesMeta` from its metadata, so pnpm installs every optional peer (`@microsoft/signalr` and 16 packages since `0.0.120`) |
 
 ## Vectors
 

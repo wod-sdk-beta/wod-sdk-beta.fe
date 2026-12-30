@@ -260,7 +260,7 @@ MIT
 
 ## Public runtime support matrix
 
-The manifest has **82 export keys**: 75 JavaScript entries and seven asset/metadata entries; the matrix below has one row for each. Public paths below are relative to `@wod-sdk-beta/fe`; `.` means the package root. The package gate imports/types **70 JavaScript entries without optional adapter peers**, then all **75 with the selected peers installed**, in Node without DOM globals. Those are import/declaration checks: they do not invoke every browser operation or prove component server rendering. The final release artifact must rerun `check:package` after source changes.
+The manifest has **83 export keys**: 76 JavaScript entries and seven asset/metadata entries; the matrix below has one row for each. Public paths below are relative to `@wod-sdk-beta/fe`; `.` means the package root. The package gate imports/types **71 JavaScript entries without optional adapter peers**, then all **76 with the selected peers installed**, in Node without DOM globals. Those are import/declaration checks: they do not invoke every browser operation or prove component server rendering. The final release artifact must rerun `check:package` after source changes.
 
 Verified baseline: Node **20.10.0**, Vue **3.5.41**, TypeScript **5.9.3**, ES2022 ESM build output, and Chromium **151.0.7922.34** with Playwright **1.62.1**. Chromium normal/forced-colors checks pass **30 tests across six project files**. Firefox and WebKit behavior is unverified; **no broader browser minimum is verified**. ES2022 is a compilation target, not evidence of browser API/CSS availability. Peer ranges describe install compatibility, not an assertion that every allowed version was tested. Optional adapters' tested versions appear above.
 
@@ -311,6 +311,7 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./foundation/net`             | import only                                                                        | EventSource/WebSocket for connections; timers, online events and caller polling transport |
 | `./foundation/net/signalr`     | import only                                                                        | @microsoft/signalr peer; a hub server, WebSocket or fetch and timers once connected       |
 | `./foundation/oauth`           | import only                                                                        | Mounted DOM + Google Identity script/network; CSP and provider configuration              |
+| `./foundation/system`          | fixtures: `tests/unit/foundation/system/UseSystemStatus.ssr.test.ts`              | Fetch and AbortSignal; a backend that answers the status route                            |
 | `./flags`                      | fixtures: `tests/unit/providers/Providers.ssr.test.ts` (registered cases only)     | Caller-owned provider/flag source                                                         |
 | `./domain/color`               | import only                                                                        | No browser API for color math                                                             |
 | `./domain/emoji`               | import only                                                                        | No browser API for emoji data/search                                                      |

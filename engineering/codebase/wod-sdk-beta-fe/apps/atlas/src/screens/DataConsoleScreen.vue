@@ -45,7 +45,7 @@ const Columns = [
   {
     key: 'price',
     header: 'Price / month',
-    align: 'right' as const,
+    align: 'end' as const,
     isSortable: true,
     accessor: (row: Listing) => row.price,
     cell: (row: Listing) => `$${row.price.toLocaleString()}`,
@@ -115,7 +115,7 @@ function setStatus(next: Listing['status']): void {
         v-model:selection="selection"
         :columns="Columns"
         :data="pageRows"
-        :row-key="(row: Listing) => row.id"
+        :get-key="(row: Listing) => row.id"
         selection-mode="multiple"
         density="compact"
         has-sticky-header
@@ -126,7 +126,7 @@ function setStatus(next: Listing['status']): void {
 
     <footer class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
       <span>{{ filtered.length }} listings</span>
-      <Pagination v-model:page="page" :total="pageCount" />
+      <Pagination v-model:page="page" :page-count="pageCount" />
     </footer>
   </div>
 </template>

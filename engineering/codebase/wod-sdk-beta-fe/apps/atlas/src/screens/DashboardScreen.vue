@@ -52,7 +52,7 @@ const Columns = [
   {
     key: 'minutes',
     header: 'Minutes',
-    align: 'right' as const,
+    align: 'end' as const,
     isSortable: true,
     accessor: (row: Deployment) => row.minutes,
   },
@@ -135,7 +135,7 @@ function choosePeriod(value: unknown): void {
           <Sparkline
             :data="series.deploys"
             variant="bar"
-            tone="brand"
+            tone="primary"
             :width="320"
             :height="64"
             aria-label="Deploys per period"
@@ -149,7 +149,7 @@ function choosePeriod(value: unknown): void {
             tone="success"
             :width="320"
             :height="64"
-            has-last
+            show-last
             aria-label="Lead time per period"
           />
         </section>
@@ -163,7 +163,7 @@ function choosePeriod(value: unknown): void {
 
       <section class="rounded-lg border border-border bg-card p-4" aria-label="Recent deployments">
         <p class="mb-3 text-sm font-medium">Recent deployments</p>
-        <DataTable :columns="Columns" :data="Deployments" :row-key="(row: Deployment) => row.id" is-hoverable />
+        <DataTable :columns="Columns" :data="Deployments" :get-key="(row: Deployment) => row.id" is-hoverable />
       </section>
     </div>
   </div>

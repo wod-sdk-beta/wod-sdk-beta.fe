@@ -82,9 +82,9 @@ const SURFACE_VARIANTS = [
   'surface',
   'outline',
   'glass',
-  'glass-outline',
-  'glass-side',
-  'glass-menu',
+  'glassOutline',
+  'glassSide',
+  'glassMenu',
   'elevated',
   'flat',
   'subtle',
@@ -352,7 +352,7 @@ const FLEX_CASES = [
       </Demo>
 
       <Demo name="MasonryLayout" note="uneven cards flow down 3 balanced columns (fewer below 7rem each)">
-        <MasonryLayout :columns="3" min-column-width="7rem" gap="0.5rem">
+        <MasonryLayout :columns="3" min-column-width="7rem" gap="2">
           <div
             v-for="(height, index) in MASONRY_HEIGHTS"
             :key="index"
@@ -421,8 +421,8 @@ const FLEX_CASES = [
         <BoxLayout as="section" class="rounded-md bg-muted p-2 text-xs">renders as &lt;section&gt;</BoxLayout>
       </Demo>
 
-      <Demo name="Section" note="py scale">
-        <Section py="sm" class="bg-muted">
+      <Demo name="Section" note="paddingY scale">
+        <Section padding-y="sm" class="bg-muted">
           <span class="text-xs">section body</span>
         </Section>
       </Demo>
@@ -459,7 +459,7 @@ const FLEX_CASES = [
       <Demo name="AnchorLayout" note="position axis, always-visible">
         <div class="relative h-24 rounded-md bg-muted">
           <AnchorLayout
-            v-for="p in ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center']"
+            v-for="p in ['top-start', 'top-end', 'bottom-start', 'bottom-end', 'center']"
             :key="p"
             :position="p as never"
             :as-child="false"

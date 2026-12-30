@@ -21,11 +21,9 @@ const {
   Popover,
   PopoverTrigger,
   PopoverContent,
-  PopoverArrow,
   HoverCard,
   HoverCardTrigger,
   HoverCardContent,
-  HoverCardArrow,
   ActionSheet,
   ActionSheetAction,
   ActionSheetCancel,
@@ -76,11 +74,9 @@ const covered = [
   'Popover',
   'PopoverTrigger',
   'PopoverContent',
-  'PopoverArrow',
   'HoverCard',
   'HoverCardTrigger',
   'HoverCardContent',
-  'HoverCardArrow',
   'ActionSheet',
   'ActionSheetAction',
   'ActionSheetCancel',
@@ -94,12 +90,6 @@ const covered = [
   'ModalBody',
   'ModalFooter',
   'ModalClose',
-  'DialogHeader',
-  'DialogTitle',
-  'DialogDescription',
-  'DialogBody',
-  'DialogFooter',
-  'DialogClose',
   'DrawerHeader',
   'DrawerTitle',
   'DrawerDescription',
@@ -111,7 +101,7 @@ const covered = [
 /* Every overlay opens from a trigger — a permanently-open panel proves the
    markup renders but never that the open/close path works, which is the part a
    port breaks. Drawer sides get one button each. */
-const drawerSide = ref<'left' | 'right' | 'top' | 'bottom'>('right');
+const drawerSide = ref<overlays.DrawerSide>('end');
 const drawerOpen = ref(false);
 const alertOpen = ref(false);
 const sheetOpen = ref(false);
@@ -146,7 +136,7 @@ function slowReconcile(confirm: string): Promise<{ ok: true } | { ok: false; fai
   });
 }
 
-function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
+function openDrawer(side: overlays.DrawerSide) {
   drawerSide.value = side;
   drawerOpen.value = true;
 }
@@ -180,7 +170,7 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         </Modal>
       </Demo>
 
-      <Demo name="AlertModal" note="role=alertdialog — Escape should NOT dismiss by default">
+      <Demo name="AlertModal" note="role=alertdialog — Escape dismisses it, a click outside does not">
         <Button variant="outline" tone="danger" size="sm" @click="alertOpen = true"> Open alert modal </Button>
         <AlertModal v-model:open="alertOpen">
           <AlertModalContent>
@@ -200,10 +190,10 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         </AlertModal>
       </Demo>
 
-      <Demo name="Drawer" note="side axis: left / right / top / bottom">
+      <Demo name="Drawer" note="side axis: start / end / top / bottom">
         <div class="flex flex-wrap gap-2">
           <Button
-            v-for="s in ['left', 'right', 'top', 'bottom'] as const"
+            v-for="s in ['start', 'end', 'top', 'bottom'] as const"
             :key="s"
             variant="outline"
             size="sm"
@@ -214,22 +204,21 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         </div>
         <Drawer v-model:open="drawerOpen" :side="drawerSide">
           <DrawerContent size="md">
-            <ModalHeader>
-              <ModalTitle>Drawer — {{ drawerSide }}</ModalTitle>
-            </ModalHeader>
-            <ModalBody><p class="text-sm">Body content.</p></ModalBody>
+            <DrawerHeader>
+              <DrawerTitle>Drawer — {{ drawerSide }}</DrawerTitle>
+            </DrawerHeader>
+            <DrawerBody><p class="text-sm">Body content.</p></DrawerBody>
           </DrawerContent>
         </Drawer>
       </Demo>
 
-      <Demo name="Popover" note="placement + arrow — click the trigger">
+      <Demo name="Popover" note="placement — click the trigger">
         <div class="flex flex-wrap gap-2">
           <Popover v-for="p in ['top', 'right', 'bottom', 'left'] as const" :key="p" :placement="p">
-            <PopoverTrigger>
+            <PopoverTrigger as-child>
               <Button variant="soft" size="sm">{{ p }}</Button>
             </PopoverTrigger>
             <PopoverContent>
-              <PopoverArrow />
               <div class="p-2 text-xs">Popover placed {{ p }}</div>
             </PopoverContent>
           </Popover>
@@ -291,12 +280,11 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
       </Demo>
 
       <Demo name="HoverCard" note="hover the trigger for ~700ms">
-        <HoverCard :open-delay="150">
+        <HoverCard :open-delay-ms="150">
           <HoverCardTrigger>
             <span class="cursor-default text-sm underline decoration-dotted">@wod-hq</span>
           </HoverCardTrigger>
           <HoverCardContent>
-            <HoverCardArrow />
             <div class="w-48 p-2 text-xs">The WoD ecosystem account.</div>
           </HoverCardContent>
         </HoverCard>
@@ -307,7 +295,7 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         <ActionSheet v-model:open="sheetOpen" title="Photo" description="Choose an action">
           <ActionSheetAction>Save to library</ActionSheetAction>
           <ActionSheetAction>Share</ActionSheetAction>
-          <ActionSheetAction is-destructive>Delete</ActionSheetAction>
+          <ActionSheetAction tone="danger">Delete</ActionSheetAction>
           <ActionSheetCancel>Cancel</ActionSheetCancel>
         </ActionSheet>
       </Demo>
@@ -332,32 +320,24 @@ function openDrawer(side: 'left' | 'right' | 'top' | 'bottom') {
         </Button>
       </Demo>
 
-      <!-- The 6 shared chrome SFCs (`OverlayHeader/Title/Description/Body/Footer/CloseButton`)
-           are NOT exported under those names — each overlay re-exports them under its own
-           prefix, so `ModalTitle`, `DialogTitle` and `DrawerTitle` are
-           all the same component. They inject the overlay-chrome context and throw outside
-           a Modal / Drawer, so they are only shown in-place above. -->
-      <Demo name="Modal* / Dialog* / Drawer* aliases" note="one SFC per part, three export names">
+      <Demo name="Modal* / Drawer* parts" note="one SFC per part, two export names; they work inside a panel only">
         <table class="w-full text-left text-[11px]">
           <thead>
             <tr class="text-subtle-foreground">
               <th class="py-1">shared SFC</th>
               <th>Modal</th>
-              <th>Dialog</th>
               <th>Drawer</th>
             </tr>
           </thead>
           <tbody class="font-mono">
             <tr v-for="p in ['Header', 'Title', 'Description', 'Body', 'Footer']" :key="p">
-              <td class="py-0.5">AnchorLayout{{ p }}</td>
+              <td class="py-0.5">Overlay{{ p }}</td>
               <td>Modal{{ p }}</td>
-              <td>Dialog{{ p }}</td>
               <td>Drawer{{ p }}</td>
             </tr>
             <tr>
               <td class="py-0.5">OverlayCloseButton</td>
               <td>ModalClose</td>
-              <td>DialogClose</td>
               <td>DrawerClose</td>
             </tr>
           </tbody>

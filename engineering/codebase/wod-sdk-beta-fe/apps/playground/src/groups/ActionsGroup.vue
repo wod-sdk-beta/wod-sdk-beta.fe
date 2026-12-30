@@ -14,7 +14,6 @@ const {
   ButtonGroup,
   FabButton,
   CopyButton,
-  DisclosureButton,
   Toolbar,
   ToolbarButton,
   ToolbarSeparator,
@@ -35,7 +34,6 @@ const covered = [
   'OptionTileGroupField',
   'FabButton',
   'CopyButton',
-  'DisclosureButton',
   'Toolbar',
   'ToolbarButton',
   'ToolbarSeparator',
@@ -56,14 +54,14 @@ const BUTTON_VARIANTS = [
   'reveal',
   'link',
   'glass',
-  'glass-surface',
+  'glassSurface',
 ] as const;
 const BUTTON_TONES = ['primary', 'neutral', 'danger', 'success', 'warning'] as const;
 const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
 
 const ALIGNMENTS = [
   { value: 'left', label: 'Left' },
-  { value: 'center', label: 'CenterLayout' },
+  { value: 'center', label: 'Center' },
   { value: 'right', label: 'Right' },
 ] as const;
 
@@ -116,7 +114,7 @@ const tile = ref('b');
             <ArrowUpRight :size="15" />
           </Button>
           <Button
-            variant="glass-surface"
+            variant="glassSurface"
             shape="square"
             size="sm"
             aria-label="Open the original"
@@ -135,16 +133,16 @@ const tile = ref('b');
           >
             <Share2 :size="16" />
           </Button>
-          <Button variant="glass-surface" is-unavailable unavailable-label="Sign in to export">Export</Button>
+          <Button variant="glassSurface" is-unavailable unavailable-label="Sign in to export">Export</Button>
         </div>
       </Demo>
 
       <Demo name="Button" note="states: loading / disabled / skeleton / fullWidth / multiline">
         <div class="flex flex-wrap items-center gap-2">
           <Button is-loading>Loading</Button>
-          <Button is-loading loading-text="Saving…">Save</Button>
+          <Button is-loading loading-label="Saving…">Save</Button>
           <Button is-disabled>Disabled</Button>
-          <Button is-skeleton>SkeletonState</Button>
+          <Button is-skeleton>Skeleton</Button>
           <Button variant="outline" tone="danger">
             <template #leading><Trash2 :size="14" /></template>
             Delete
@@ -157,15 +155,15 @@ const tile = ref('b');
         </div>
       </Demo>
 
-      <Demo name="LinkItem" note="variant × size">
+      <Demo name="LinkItem" note="tone × size">
         <Matrix
-          row-axis="variant"
+          row-axis="tone"
           col-axis="size"
           :rows="['default', 'subtle', 'muted', 'inherit']"
           :cols="['sm', 'md', 'lg']"
         >
           <template #default="{ row, col }">
-            <LinkItem href="#" :variant="row as never" :size="col as never">link</LinkItem>
+            <LinkItem href="#" :tone="row as never" :size="col as never">link</LinkItem>
           </template>
         </Matrix>
       </Demo>
@@ -192,7 +190,7 @@ const tile = ref('b');
         <Matrix
           row-axis="variant"
           col-axis="tone"
-          :rows="['ghost', 'soft', 'outline', 'solid', 'glass', 'glass-surface']"
+          :rows="['ghost', 'soft', 'outline', 'solid', 'glass', 'glassSurface']"
           :cols="BUTTON_TONES"
         >
           <template #default="{ row, col }">
@@ -202,7 +200,7 @@ const tile = ref('b');
           </template>
         </Matrix>
         <div class="mt-2 flex items-center gap-2">
-          <ToggleInput v-model:is-pressed="pressed">Controlled</ToggleInput>
+          <ToggleInput v-model="pressed">Controlled</ToggleInput>
           <span class="text-xs text-subtle-foreground">pressed = {{ pressed }}</span>
         </div>
       </Demo>
@@ -264,13 +262,13 @@ const tile = ref('b');
         <p class="mt-2 text-xs text-subtle-foreground">value = {{ align }}</p>
       </Demo>
 
-      <Demo name="OptionTilePicker / OptionTileGroupField" note="icon-only tiles; `selected` is consumer-owned">
+      <Demo name="OptionTilePicker / OptionTileGroupField" note="icon-only tiles; `isSelected` is consumer-owned">
         <OptionTileGroupField label="Row density">
           <OptionTilePicker
             v-for="o in ['a', 'b', 'c'] as const"
             :key="o"
             :label="`Option ${o}`"
-            :selected="tile === o"
+            :is-selected="tile === o"
             @select="() => (tile = o)"
           >
             <Star :size="14" />
@@ -283,29 +281,22 @@ const tile = ref('b');
         <div class="flex items-center gap-3">
           <CopyButton text="copied text" aria-label="Copy" />
           <CopyButton text="with label" aria-label="Copy with label">
-            <template #default="{ copied }">
+            <template #default="{ isCopied }">
               <span class="flex items-center gap-1 text-xs">
-                <Check v-if="copied" :size="12" /><Copy v-else :size="12" />
-                {{ copied ? 'Copied' : 'Copy' }}
+                <Check v-if="isCopied" :size="12" /><Copy v-else :size="12" />
+                {{ isCopied ? 'Copied' : 'Copy' }}
               </span>
             </template>
           </CopyButton>
         </div>
       </Demo>
 
-      <Demo name="DisclosureButton" note="click toggles the chevron">
-        <div class="space-y-2">
-          <DisclosureButton>Details (chevron right)</DisclosureButton>
-          <DisclosureButton chevron-side="left">Chevron left</DisclosureButton>
-        </div>
-      </Demo>
-
       <Demo name="Toolbar">
-        <Toolbar class="rounded-md border border-border p-1">
-          <ToolbarButton><Pencil :size="14" /></ToolbarButton>
-          <ToolbarButton><Star :size="14" /></ToolbarButton>
+        <Toolbar aria-label="Item" class="rounded-md border border-border p-1">
+          <ToolbarButton aria-label="Edit"><Pencil :size="14" /></ToolbarButton>
+          <ToolbarButton aria-label="Star"><Star :size="14" /></ToolbarButton>
           <ToolbarSeparator />
-          <ToolbarButton><Trash2 :size="14" /></ToolbarButton>
+          <ToolbarButton aria-label="Delete"><Trash2 :size="14" /></ToolbarButton>
           <ToolbarLink href="#">Help</ToolbarLink>
         </Toolbar>
       </Demo>
@@ -313,7 +304,7 @@ const tile = ref('b');
       <Demo name="FabButton" note="variant × size — positioned absolute inside the frame">
         <div class="relative h-32 rounded-md bg-muted">
           <FabButton
-            v-for="(v, i) in ['primary', 'secondary', 'destructive']"
+            v-for="(v, i) in ['primary', 'secondary', 'danger']"
             :key="v"
             :variant="v as never"
             :position="(['bottom-end', 'bottom-start', 'bottom-center'] as const)[i]"

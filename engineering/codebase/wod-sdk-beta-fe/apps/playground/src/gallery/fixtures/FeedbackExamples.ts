@@ -14,12 +14,12 @@ import {
   LoadingOverlay,
   LoadingState,
   ErrorBoundary,
+  FailureAlert,
   MeterBar,
   PresenceIndicator,
   ProgressBar,
   ProgressCircleIndicator,
   ProgressStepsIndicator,
-  ReportAction,
   SkeletonState,
   SkeletonStateGroup,
   SkeletonStateSlot,
@@ -34,6 +34,7 @@ import {
   TypingIndicator,
   UndoBar,
 } from '../../../../../src/presentation/feedback';
+import { AppErrorFactory } from '../../../../../src/foundation/results';
 import { smokeCase, type SmokeCase } from './Example';
 
 /**
@@ -66,6 +67,8 @@ export const feedbackExamples: readonly SmokeCase[] = [
 
   smokeCase('Alert', Alert, {}, { slot: true }),
 
+  smokeCase('FailureAlert', FailureAlert, { failure: AppErrorFactory.unavailable() }),
+
   smokeCase('Banner', Banner, {}, { slot: true }),
 
   smokeCase('Toast', Toast, {}, { slot: true }),
@@ -78,7 +81,7 @@ export const feedbackExamples: readonly SmokeCase[] = [
 
   smokeCase('ErrorBoundary', ErrorBoundary, {}, { slot: true }),
 
-  smokeCase('ProgressStepsIndicator', ProgressStepsIndicator, { steps: ['Plan', 'Build'], current: 0 }),
+  smokeCase('ProgressStepsIndicator', ProgressStepsIndicator, { steps: ['Plan', 'Build'], currentStep: 0 }),
 
   smokeCase('StatusIndicator', StatusIndicator, {}),
 
@@ -88,7 +91,6 @@ export const feedbackExamples: readonly SmokeCase[] = [
 
   smokeCase('ToastHost', ToastHost, {}),
 
-  smokeCase('ReportAction', ReportAction, { send: () => Promise.resolve({ id: 'FB-1' }) }),
 
   smokeCase('FeedbackToastHost', FeedbackToastHost, {}),
 

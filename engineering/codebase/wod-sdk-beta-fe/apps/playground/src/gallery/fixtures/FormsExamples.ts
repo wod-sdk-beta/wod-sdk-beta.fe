@@ -21,6 +21,7 @@ import {
   CheckboxField,
   CheckboxGroup,
   ChoiceCard,
+  ChoicePicker,
   CodeEditor,
   ColorArea,
   ColorInput,
@@ -30,11 +31,8 @@ import {
   ColorWheelInput,
   ComboboxPicker,
   ComboboxPickerContent,
-  ComboboxPickerEmpty,
-  ComboboxPickerGroup,
   ComboboxPickerInput,
   ComboboxPickerItem,
-  ComboboxPickerSeparator,
   CronInput,
   CurrencyInput,
   DateInput,
@@ -54,7 +52,6 @@ import {
   FilePicker,
   FileUploadPicker,
   FontPicker,
-  FormField,
   GradientPicker,
   IconPicker,
   JsonEditor,
@@ -120,13 +117,14 @@ import {
   CascaderPicker,
   ImageCropEditor,
   ImageEditor,
+  PointInput,
   MentionInput,
 } from '../../../../../src/presentation/forms';
 import { ExactNumber } from '../../../../../src/foundation/numbers';
 const exactNumberExample = ExactNumber.parse('9223372036854775807.125');
 import { h, type Component, type VNode } from 'vue';
 import { Star } from 'lucide-vue-next';
-import { memoryStorageBroker } from '../../../../../src/foundation/storage';
+import { memoryBroker } from '../../../../../src/foundation/storage';
 import { smokeCase, type SmokeCase } from './Example';
 
 /* DataGridEditor is generic over its row. `PropsOf` instantiates that type parameter at its
@@ -152,8 +150,7 @@ const inSortableItem = (node: VNode): VNode => inSortable(h(SortableGroupItem, {
    controlled-and-closed, so every part below it would render nothing. */
 const inListbox = (node: VNode): VNode => h(ListboxPicker as Component, null, () => node);
 
-/* SelectPicker declares a required `default` slot, so its children go in as a slots object — the
-   bare-function children form does not satisfy that. Every root below declares one too. */
+/* The pickers below are generic or take named slots, so their children go in as a slots object. */
 const inSelect = (node: VNode): VNode => h(SelectPicker, { defaultOpen: true }, { default: () => node });
 const inSelectTrigger = (node: VNode): VNode => inSelect(h(SelectPickerTrigger, null, () => node));
 const inSelectContent = (node: VNode): VNode => inSelect(h(SelectPickerContent, null, () => node));
@@ -229,14 +226,14 @@ export const formsExamples: readonly SmokeCase[] = [
 
   smokeCase('TransferPicker', TransferPicker, {
     options: [
-      { key: 'read', label: 'Read' },
-      { key: 'write', label: 'Write' },
+      { value: 'read', label: 'Read' },
+      { value: 'write', label: 'Write' },
     ],
     defaultValue: ['read'],
   }),
 
   smokeCase('TreeSelectPicker', TreeSelectPicker, {
-    nodes: [{ value: 'docs', label: 'Docs', children: [{ value: 'guide', label: 'Guide' }] }],
+    options: [{ value: 'docs', label: 'Docs', children: [{ value: 'guide', label: 'Guide' }] }],
     defaultValue: 'guide',
   }),
 
@@ -253,7 +250,7 @@ export const formsExamples: readonly SmokeCase[] = [
 
   smokeCase('ImageCropEditor', ImageCropEditor, {
     src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
-    aspectRatio: 1,
+    ratio: 1,
   }),
 
   smokeCase('MentionInput', MentionInput, {
@@ -264,8 +261,6 @@ export const formsExamples: readonly SmokeCase[] = [
   smokeCase('TimezonePicker', TimezonePicker, { defaultValue: 'Asia/Tashkent', timeZones: ['UTC', 'Asia/Tashkent'] }),
 
   smokeCase('Field', Field, {}, { slot: true }),
-
-  smokeCase('FormField', FormField, {}, { slot: true }),
 
   smokeCase('CheckboxField', CheckboxField, {}),
 
@@ -278,13 +273,22 @@ export const formsExamples: readonly SmokeCase[] = [
   smokeCase('RowsField', RowsField, {
     label: 'Smoke checks',
     columns: [
-      { key: 'service', label: 'Service' },
-      { key: 'path', label: 'Path' },
+      { key: 'service', header: 'Service' },
+      { key: 'path', header: 'Path' },
     ],
     rows: [{ key: 'r0', index: 0 }],
   }),
 
   smokeCase('CheckboxGroup', CheckboxGroup, {}, { slot: true }),
+
+  smokeCase('ChoicePicker', ChoicePicker, {
+    choices: [
+      { value: 'day', label: 'Every day' },
+      { value: 'week', label: 'Every week', note: 'Mondays' },
+    ],
+    modelValue: 'week',
+    label: 'Repeat',
+  }),
 
   smokeCase('RadioGroup', RadioGroup, {}, { slot: true }),
 
@@ -323,7 +327,7 @@ export const formsExamples: readonly SmokeCase[] = [
   smokeCase(
     'SelectPickerItem',
     SelectPickerItem,
-    { itemKey: 'one', label: 'One' },
+    { value: 'one', label: 'One' },
     { slot: true, wrap: inSelectContent },
   ),
 
@@ -352,12 +356,6 @@ export const formsExamples: readonly SmokeCase[] = [
 
   smokeCase('ComboboxPickerItem', ComboboxPickerItem, { value: 'one' }, { slot: true, wrap: inComboboxContent }),
 
-  smokeCase('ComboboxPickerGroup', ComboboxPickerGroup, {}, { slot: true, wrap: inComboboxContent }),
-
-  smokeCase('ComboboxPickerSeparator', ComboboxPickerSeparator, {}, { wrap: inComboboxContent }),
-
-  smokeCase('ComboboxPickerEmpty', ComboboxPickerEmpty, {}, { slot: true, wrap: inComboboxContent }),
-
   smokeCase('CalendarPicker', CalendarPicker, {}),
 
   smokeCase('DateInput', DateInput, {}),
@@ -385,6 +383,8 @@ export const formsExamples: readonly SmokeCase[] = [
   smokeCase('ColorSwatchPicker', ColorSwatchPicker, { colors: ['#ff0000', '#00ff00'] }),
 
   smokeCase('ColorPicker', ColorPicker, {}),
+
+  smokeCase('PointInput', PointInput, {}),
 
   smokeCase('TagsInput', TagsInput, {}),
 
@@ -436,9 +436,9 @@ export const formsExamples: readonly SmokeCase[] = [
 
   smokeCase('PhoneInput', PhoneInput, {}),
 
-  smokeCase('EmojiPicker', EmojiPicker, { storage: memoryStorageBroker() }),
+  smokeCase('EmojiPicker', EmojiPicker, { storage: memoryBroker() }),
 
-  smokeCase('EmojiPickerPopover', EmojiPickerPopover, { storage: memoryStorageBroker() }),
+  smokeCase('EmojiPickerPopover', EmojiPickerPopover, { storage: memoryBroker() }),
 
   smokeCase('EmojiSizePicker', EmojiSizePicker, { glyph: '\u{1F600}' }),
 
@@ -463,20 +463,20 @@ export const formsExamples: readonly SmokeCase[] = [
     defaultValue: ['conference', 'fair'],
     isMultiple: true,
     label: 'Format',
-    hintOpenDelay: 400,
-    hintFadeDuration: 150,
+    hintOpenDelayMs: 400,
+    hintFadeDurationMs: 150,
   }),
 
   smokeCase('CountryPicker', CountryPicker, { defaultValue: 'UZ', preferred: ['UZ', 'KZ', 'KG'] }),
 
-  smokeCase('OptionTilePicker', OptionTilePicker, { selected: false, label: 'Option' }, { slot: true }),
+  smokeCase('OptionTilePicker', OptionTilePicker, { isSelected: false, label: 'Option' }, { slot: true }),
 
   smokeCase('OptionTileGroupField', OptionTileGroupField, { label: 'Tiles' }, { slot: true }),
 
   smokeCase('DataGridEditor', DataGridEditor, {
     columns: [{ key: 'name', header: 'Name', accessor: (row) => (row as GridRow).name }],
     rows: gridRows,
-    rowKey: (row) => (row as GridRow).id,
+    getKey: (row) => (row as GridRow).id,
   }),
 
   smokeCase('NodeEditor', NodeEditor, { nodes: [{ id: 'n1', x: 0, y: 0 }] }),

@@ -68,14 +68,12 @@ const {
   TimelineTitle,
   TimelineDescription,
   DescriptionGroup,
-  InfoRow,
   SectionHeading,
   NotificationIndicator,
   BadgeOverlay,
   MarqueeGroup,
   GradientText,
   TypewriterText,
-  CountUpText,
   AnimatedNumberText,
   TreeViewer,
   TreeViewerItem,
@@ -91,8 +89,6 @@ const {
   MediaCard,
   MetaInlineText,
   MetaInlineItem,
-  ActivityTimeline,
-  ActivityItem,
   OverflowGroup,
   KanbanBoard,
   KanbanColumn,
@@ -189,14 +185,12 @@ const covered = [
   'TimelineTitle',
   'TimelineDescription',
   'DescriptionGroup',
-  'InfoRow',
   'SectionHeading',
   'NotificationIndicator',
   'BadgeOverlay',
   'MarqueeGroup',
   'GradientText',
   'TypewriterText',
-  'CountUpText',
   'AnimatedNumberText',
   'TreeViewer',
   'TreeViewerItem',
@@ -210,13 +204,11 @@ const covered = [
   'CarouselDots',
   'MediaCard',
   'MetaInlineItem',
-  'ActivityTimeline',
-  'ActivityItem',
   'Tooltip',
 ];
 
-const BADGE_VARIANTS = ['neutral', 'brand', 'success', 'warning', 'danger', 'info', 'outline'] as const;
-const TEXT_COLORS = ['default', 'muted', 'subtle', 'brand', 'success', 'warning', 'danger', 'info'] as const;
+const BADGE_VARIANTS = ['neutral', 'primary', 'success', 'warning', 'danger', 'info', 'outline'] as const;
+const TEXT_TONES = ['default', 'muted', 'subtle', 'primary', 'success', 'warning', 'danger', 'info'] as const;
 const AVATAR_SIZES = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'] as const;
 const AVATAR_TONES = ['none', 'neutral', 'primary', 'danger', 'success', 'warning'] as const;
 
@@ -249,7 +241,7 @@ const ROW_COLUMNS = [
   {
     key: 'commits',
     header: 'Commits',
-    align: 'right' as const,
+    align: 'end' as const,
     isSortable: true,
     accessor: (row: DemoRow) => row.commits,
   },
@@ -387,10 +379,10 @@ const mediaIndex = ref(0);
       </div>
     </Demo>
 
-    <Demo name="Text" note="size × color">
-      <Matrix row-axis="size" col-axis="color" :rows="['xs', 'sm', 'md', 'lg', 'xl']" :cols="TEXT_COLORS">
+    <Demo name="Text" note="size × tone">
+      <Matrix row-axis="size" col-axis="tone" :rows="['xs', 'sm', 'md', 'lg', 'xl']" :cols="TEXT_TONES">
         <template #default="{ row, col }">
-          <Text :size="row as never" :color="col as never">Sample</Text>
+          <Text :size="row as never" :tone="col as never">Sample</Text>
         </template>
       </Matrix>
     </Demo>
@@ -415,12 +407,12 @@ const mediaIndex = ref(0);
 
       <Demo name="OverflowGroup" note="first 3 tags, the rest counted in one marker; custom marker below">
         <div class="flex flex-col gap-2">
-          <OverflowGroup :items="STACK_TAGS" :max="3">
+          <OverflowGroup :items="STACK_TAGS" :max-visible="3">
             <template #default="{ item }">
               <span class="rounded-full border border-border px-2 py-0.5 text-xs">{{ item }}</span>
             </template>
           </OverflowGroup>
-          <OverflowGroup :items="STACK_TAGS" :max="1">
+          <OverflowGroup :items="STACK_TAGS" :max-visible="1">
             <template #default="{ item }">
               <span class="rounded-full border border-border px-2 py-0.5 text-xs">{{ item }}</span>
             </template>
@@ -444,18 +436,22 @@ const mediaIndex = ref(0);
 
       <Demo name="Tag" note="variant axis + closable">
         <div class="flex flex-wrap gap-2">
-          <Tag v-for="v in ['neutral', 'brand', 'success', 'warning', 'danger', 'info']" :key="v" :variant="v as never">
+          <Tag
+            v-for="v in ['neutral', 'primary', 'success', 'warning', 'danger', 'info']"
+            :key="v"
+            :variant="v as never"
+          >
             {{ v }}
           </Tag>
-          <Tag variant="brand" @close="() => {}">closable</Tag>
+          <Tag variant="primary" @close="() => {}">closable</Tag>
         </div>
       </Demo>
 
-      <Demo name="Avatar" note="shape / ring / bgStyle / loading / image src">
+      <Demo name="Avatar" note="shape / ringTone / background / loading / image src">
         <div class="flex flex-wrap items-center gap-2">
           <Avatar name="Ada Lovelace" shape="square" />
-          <Avatar name="Grace Hopper" ring="primary" />
-          <Avatar name="Alan Turing" bg-style="gradient" />
+          <Avatar name="Grace Hopper" ring-tone="primary" />
+          <Avatar name="Alan Turing" background="gradient" />
           <Avatar is-loading />
           <Avatar fallback="42" />
           <Avatar src="https://example.invalid/nope.png" name="Broken Src" />
@@ -463,7 +459,7 @@ const mediaIndex = ref(0);
       </Demo>
 
       <Demo name="AvatarGroup" note="max 3 — overflow becomes a +N pill">
-        <AvatarGroup :max="3">
+        <AvatarGroup :max-visible="3">
           <Avatar name="Ada Lovelace" />
           <Avatar name="Grace Hopper" />
           <Avatar name="Alan Turing" />
@@ -472,17 +468,15 @@ const mediaIndex = ref(0);
         </AvatarGroup>
       </Demo>
 
-      <!-- `canHideZero` defaults to TRUE, so a zero count renders nothing at all
-           unless it is explicitly switched off. -->
       <Demo name="CountBadge" note="max clamp → 99+; zero hidden by default">
         <div class="flex items-center gap-3">
           <CountBadge :value="3" />
           <CountBadge :value="128" :max="99" />
           <span class="text-[10px] text-subtle-foreground">0 (default):</span>
           <CountBadge :value="0" />
-          <span class="text-[10px] text-subtle-foreground">0 (:can-hide-zero="false"):</span>
-          <CountBadge :value="0" :can-hide-zero="false" />
-          <CountBadge :value="7" variant="brand" />
+          <span class="text-[10px] text-subtle-foreground">0 (show-zero):</span>
+          <CountBadge :value="0" show-zero />
+          <CountBadge :value="7" variant="primary" />
           <CountBadge :value="7" variant="outline" />
         </div>
       </Demo>
@@ -539,7 +533,7 @@ const mediaIndex = ref(0);
         <Matrix
           row-axis="tone"
           col-axis="size"
-          :rows="['success', 'warning', 'destructive', 'info', 'neutral']"
+          :rows="['success', 'warning', 'danger', 'info', 'neutral']"
           :cols="['xs', 'sm', 'md']"
         >
           <template #default="{ row, col }">
@@ -587,15 +581,15 @@ const mediaIndex = ref(0);
         </div>
       </Demo>
 
-      <Demo name="ListGroup" note="marker × spacing">
+      <Demo name="ListGroup" note="marker × density">
         <Matrix
           row-axis="marker"
-          col-axis="spacing"
+          col-axis="density"
           :rows="['none', 'disc', 'decimal', 'check']"
-          :cols="['tight', 'normal', 'loose']"
+          :cols="['compact', 'comfortable', 'spacious']"
         >
           <template #default="{ row, col }">
-            <ListGroup :marker="row as never" :spacing="col as never">
+            <ListGroup :marker="row as never" :density="col as never">
               <ListGroupItem>one</ListGroupItem>
               <ListGroupItem>two</ListGroupItem>
             </ListGroup>
@@ -606,7 +600,7 @@ const mediaIndex = ref(0);
       <Demo name="Table" note="density axis, striped + hoverable">
         <div class="space-y-3">
           <Table
-            v-for="d in ['compact', 'cozy', 'comfortable', 'roomy']"
+            v-for="d in ['compact', 'comfortable', 'spacious']"
             :key="d"
             :density="d as never"
             is-striped
@@ -637,10 +631,10 @@ const mediaIndex = ref(0);
           v-model:selection="selectedRows"
           :columns="ROW_COLUMNS"
           :data="ROWS"
-          :row-key="(row: DemoRow) => row.name"
+          :get-key="(row: DemoRow) => row.name"
           selection-mode="multiple"
           has-sticky-header
-          container-class-name="max-h-48"
+          container-class="max-h-48"
           is-hoverable
         >
           <template #expanded="{ row }">
@@ -673,7 +667,7 @@ const mediaIndex = ref(0);
       </Demo>
 
       <Demo name="AccordionGroup" note="single collapsible — click a trigger">
-        <AccordionGroup type="single" default-value="a" is-collapsible>
+        <AccordionGroup default-value="a" is-collapsible>
           <AccordionGroupItem value="a">
             <AccordionGroupTrigger>First section</AccordionGroupTrigger>
             <AccordionGroupContent><p class="text-sm">First body.</p></AccordionGroupContent>
@@ -703,7 +697,7 @@ const mediaIndex = ref(0);
           row-axis="variant"
           col-axis="tone"
           :rows="['line', 'area', 'bar', 'dot']"
-          :cols="['brand', 'success', 'warning', 'danger', 'muted']"
+          :cols="['primary', 'success', 'warning', 'danger', 'neutral']"
         >
           <template #default="{ row, col }">
             <Sparkline :data="SPARK" :variant="row as never" :tone="col as never" :width="60" :height="20" />
@@ -711,12 +705,12 @@ const mediaIndex = ref(0);
         </Matrix>
       </Demo>
 
-      <Demo name="Timeline" note="status axis on the item markers">
+      <Demo name="Timeline" note="tone axis on the item markers">
         <Timeline>
           <TimelineItem
-            v-for="s in ['default', 'primary', 'success', 'warning', 'destructive', 'info']"
+            v-for="s in ['neutral', 'primary', 'success', 'warning', 'danger', 'info']"
             :key="s"
-            :status="s as never"
+            :tone="s as never"
           >
             <TimelineTitle>{{ s }} event</TimelineTitle>
             <TimelineDescription>Happened at 10:0{{ s.length }}</TimelineDescription>
@@ -738,29 +732,22 @@ const mediaIndex = ref(0);
         </div>
       </Demo>
 
-      <Demo name="InfoRow" note="inline + stacked">
-        <div class="space-y-2">
-          <InfoRow label="Status" value="Active" />
-          <InfoRow label="Region" value="eu-central-1" layout="stacked" />
-        </div>
-      </Demo>
-
       <Demo name="NotificationIndicator / BadgeOverlay" note="corner positions">
         <div class="flex flex-wrap items-center gap-6">
           <BadgeOverlay
-            v-for="p in ['top-right', 'top-left', 'bottom-right', 'bottom-left']"
+            v-for="p in ['top-end', 'top-start', 'bottom-end', 'bottom-start']"
             :key="p"
             :position="p as never"
           >
             <Avatar name="Ada Lovelace" />
-            <template #badge><NotificationIndicator tone="destructive" /></template>
+            <template #badge><NotificationIndicator tone="danger" /></template>
           </BadgeOverlay>
           <NotificationIndicator
-            v-for="t in ['destructive', 'success', 'warning', 'info', 'primary', 'neutral']"
+            v-for="t in ['danger', 'success', 'warning', 'info', 'primary', 'neutral']"
             :key="t"
             :tone="t as never"
           />
-          <NotificationIndicator tone="destructive" has-pulse />
+          <NotificationIndicator tone="danger" has-pulse />
         </div>
       </Demo>
 
@@ -771,9 +758,9 @@ const mediaIndex = ref(0);
         </div>
       </Demo>
 
-      <Demo name="CountUpText / AnimatedNumberText" note="should tick up on mount">
+      <Demo name="AnimatedNumberText" note="the first number should tick up on view">
         <div class="flex items-center gap-6 text-2xl font-semibold tabular-nums">
-          <CountUpText :to="1284" />
+          <AnimatedNumberText :value="1284" :from="0" :duration-ms="1500" can-trigger-on-view />
           <AnimatedNumberText :value="42" />
         </div>
       </Demo>
@@ -796,7 +783,7 @@ const mediaIndex = ref(0);
       </Demo>
 
       <Demo name="Carousel" note="prev / next / dots">
-        <Carousel :slides-count="3">
+        <Carousel :slide-count="3">
           <CarouselViewport>
             <CarouselSlides>
               <CarouselSlide v-for="n in 3" :key="n">
@@ -825,7 +812,7 @@ const mediaIndex = ref(0);
         >
           <MediaCard href="#media-card">
             <template #media>
-              <Carousel v-model:index="mediaIndex" :slides-count="MEDIA_PHOTOS.length" can-loop>
+              <Carousel v-model:index="mediaIndex" :slide-count="MEDIA_PHOTOS.length" can-loop>
                 <CarouselViewport class="size-full rounded-none" v-bind="{ tabindex: -1 }">
                   <CarouselSlides class="size-full">
                     <CarouselSlide v-for="src in MEDIA_PHOTOS" :key="src">
@@ -882,12 +869,26 @@ const mediaIndex = ref(0);
         </div>
       </Demo>
 
-      <Demo name="ActivityTimeline">
-        <ActivityTimeline>
-          <ActivityItem title="Pushed 3 commits" timestamp="2h ago" />
-          <ActivityItem title="Opened a PR" timestamp="4h ago" />
-          <ActivityItem title="Closed an issue" timestamp="1d ago" />
-        </ActivityTimeline>
+      <Demo name="Timeline activity" note="avatar, timestamp, preview, actions">
+        <Timeline is-compact>
+          <TimelineItem>
+            <template #avatar><Avatar name="Ada Lovelace" size="sm" /></template>
+            Ada Lovelace pushed 3 commits
+            <template #timestamp>2h ago</template>
+          </TimelineItem>
+          <TimelineItem>
+            <template #avatar><Avatar name="Grace Hopper" size="sm" /></template>
+            Grace Hopper opened a PR
+            <template #timestamp>4h ago</template>
+            <template #preview>Sticky scroll follows a growing bubble.</template>
+            <template #actions><span>Reply</span><span>Like</span></template>
+          </TimelineItem>
+          <TimelineItem>
+            <template #avatar><Avatar name="Alan Turing" size="sm" /></template>
+            Alan Turing closed an issue
+            <template #timestamp>1d ago</template>
+          </TimelineItem>
+        </Timeline>
       </Demo>
 
       <Demo name="Tooltip" note="hover the target">

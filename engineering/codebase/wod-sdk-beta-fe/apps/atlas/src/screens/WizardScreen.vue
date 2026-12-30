@@ -84,7 +84,7 @@ function restart(): void {
           </Field>
         </WizardFormStep>
         <WizardFormStep id="plan" label="Plan">
-          <RadioGroup v-model="form.plan" legend="Choose a plan">
+          <RadioGroup v-model="form.plan" label="Choose a plan">
             <ChoiceCard
               v-for="plan in Plans"
               :key="plan.value"

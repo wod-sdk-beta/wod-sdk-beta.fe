@@ -155,7 +155,7 @@ function localBlock(spec: LayoutSpec, b: Builder): string[] {
         `<${b.use('Breadcrumb')} :items="[{ label: 'Home', href: '#' }, { label: 'Records', href: '#records' }, { label: 'Detail' }]" />`,
       ];
     case 'steps':
-      return [`<${b.use('ProgressStepsIndicator')} :steps="['Account', 'Details', 'Review']" :current="1" />`];
+      return [`<${b.use('ProgressStepsIndicator')} :steps="['Account', 'Details', 'Review']" :current-step="1" />`];
     default:
       return [];
   }
@@ -168,7 +168,7 @@ function contentBlock(spec: LayoutSpec, b: Builder): string[] {
         "const columns = [{ key: 'name', header: 'Name', isSortable: true, accessor: (row: Row) => row.name }];",
       );
       b.state.add("const rows: Row[] = [{ id: '1', name: 'First record' }];");
-      return [`<${b.use('DataTable')} :columns="columns" :data="rows" :row-key="(row: Row) => row.id" is-hoverable />`];
+      return [`<${b.use('DataTable')} :columns="columns" :data="rows" :get-key="(row: Row) => row.id" is-hoverable />`];
     case 'list':
     case 'feed':
       return [
@@ -286,7 +286,7 @@ function panelBlock(spec: LayoutSpec, role: PanelRole | null, side: 'left' | 'ri
     const flag = side === 'left' ? 'isLeadingOpen' : 'isTrailingOpen';
     b.state.add(`const ${flag} = ref(false);`);
     return [
-      `<${b.use('Drawer')} v-model:open="${flag}" side="${side}">`,
+      `<${b.use('Drawer')} v-model:open="${flag}" side="${side === 'left' ? 'start' : 'end'}">`,
       `  <${b.use('DrawerContent')} aria-label="${label}" class="w-80 p-4">`,
       ...indent(body, 2),
       '  </DrawerContent>',

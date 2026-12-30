@@ -83,8 +83,8 @@ const Island = 'rounded-xl border border-border bg-popover text-popover-foregrou
         <span id="canvas-opacity" class="text-xs font-medium text-muted-foreground">Opacity {{ shape.opacity }}%</span>
         <SliderInput
           :model-value="shape.opacity"
-          min="10"
-          max="100"
+          :min="10"
+          :max="100"
           aria-labelledby="canvas-opacity"
           @update:model-value="(value: number) => (shape.opacity = value)"
         />

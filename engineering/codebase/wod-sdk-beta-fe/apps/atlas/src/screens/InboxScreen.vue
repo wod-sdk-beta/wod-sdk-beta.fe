@@ -116,7 +116,7 @@ function preview(entry: Conversation): string {
             <span class="min-w-0 flex-1">
               <span class="flex items-center justify-between gap-2">
                 <span class="truncate text-sm font-medium">{{ entry.customer }}</span>
-                <CountBadge :value="entry.unread" can-hide-zero variant="brand" />
+                <CountBadge :value="entry.unread" variant="primary" />
               </span>
               <span class="block truncate text-xs text-muted-foreground">{{ preview(entry) }}</span>
             </span>
@@ -153,7 +153,7 @@ function preview(entry: Conversation): string {
         <p class="font-semibold">{{ open.customer }}</p>
         <p class="text-xs text-muted-foreground">{{ open.company }}</p>
       </div>
-      <DescriptionGroup :items="details" layout="stacked" density="sm" />
+      <DescriptionGroup :items="details" layout="stacked" density="compact" />
       <div class="flex flex-wrap gap-1">
         <Tag v-for="tag in open.tags" :key="tag">{{ tag }}</Tag>
       </div>

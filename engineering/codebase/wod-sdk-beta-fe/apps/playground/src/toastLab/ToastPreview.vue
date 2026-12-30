@@ -158,9 +158,9 @@ const toastOptions = computed<ToastHostProps>(() => ({
   motion: settings.motion,
   groupMotion: settings.groupMotion,
   timer: ToastTimerChoices[settings.timer].timer,
-  max: 3,
-  priorityDurations: PriorityDurations,
-  moveDuration: 200 / settings.speed,
+  maxVisible: 3,
+  priorityDurationsMs: PriorityDurations,
+  moveDurationMs: 200 / settings.speed,
   surface: settings.surface,
   hotkey: settings.hotkey ? 'F8' : false,
 }));
@@ -828,7 +828,7 @@ onUnmounted(() => {
     <AppFrame
       variant="glass"
       class="bg-background font-sans text-foreground"
-      :crumbs="crumbs"
+      :trail="crumbs"
       :account="account"
       :version="isConsole ? '0.2.2-local' : undefined"
       collapse-storage-key="toast-lab.sidebar"
@@ -902,7 +902,7 @@ onUnmounted(() => {
         </SidebarMenu>
       </template>
 
-      <template #bar-end>
+      <template #barEnd>
         <ToggleGroup
           v-if="isConsole && activeTab === 'posts'"
           variant="segmented"
@@ -931,7 +931,7 @@ onUnmounted(() => {
         />
       </template>
 
-      <template #phone-nav>
+      <template #phoneNav>
         <nav :class="BottomNavClasses" aria-label="Preview navigation">
           <Button variant="ghost" :aria-current="page === 'source' ? 'page' : undefined" @click="showSource()">
             {{ section }}

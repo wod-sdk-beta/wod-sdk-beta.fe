@@ -13,7 +13,7 @@ defineProps<{
     <header class="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
       <h3 class="text-sm font-medium">{{ label }}</h3>
       <CopyButton :text="text" :aria-label="`Copy ${label}`" size="sm" variant="soft">
-        <template #default="{ copied }">{{ copied ? 'Copied' : 'Copy' }}</template>
+        <template #default="{ isCopied }">{{ isCopied ? 'Copied' : 'Copy' }}</template>
       </CopyButton>
     </header>
     <pre class="max-h-96 overflow-auto p-3 text-xs leading-relaxed"><code>{{ text }}</code></pre>

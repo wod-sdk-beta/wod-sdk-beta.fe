@@ -82,12 +82,12 @@ const digest = ref(false);
         </div>
         <ProgressBar :value="64" label="Storage used" />
         <div class="flex flex-wrap items-center gap-2">
-          <InertPill variant="brand">Brand</InertPill>
+          <InertPill variant="primary">Primary</InertPill>
           <InertPill variant="success">Success</InertPill>
           <InertPill variant="warning">Warning</InertPill>
           <InertPill variant="danger">Danger</InertPill>
           <InertPill variant="info">Info</InertPill>
-          <Tag variant="brand">design</Tag>
+          <Tag variant="primary">design</Tag>
           <Tag>ui</Tag>
         </div>
       </Card>

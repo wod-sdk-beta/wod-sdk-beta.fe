@@ -110,7 +110,7 @@ export const layoutExamples: readonly SmokeCase[] = [
     AppFrame,
     {
       version: '0.4.2',
-      crumbs: [{ label: 'Operations', href: '/operations' }, { label: 'Release 42' }],
+      trail: [{ label: 'Operations', href: '/operations' }, { label: 'Release 42' }],
       account: { name: 'Dana Operator', showAppearance: false },
     },
     { slot: true },
@@ -162,5 +162,5 @@ export const layoutExamples: readonly SmokeCase[] = [
   // No slot probe: rows render only once the client measures a viewport.
   smokeCase('VirtualScrollArea', VirtualScrollArea, { items: ['First', 'Second'], itemSize: 24 }),
 
-  smokeCase('MasonryLayout', MasonryLayout, { columns: 2, gap: '0.5rem' }, { slot: true }),
+  smokeCase('MasonryLayout', MasonryLayout, { columns: 2, gap: '2' }, { slot: true }),
 ];

@@ -31,7 +31,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
   HoverCard,
-  HoverCardArrow,
   HoverCardContent,
   HoverCardTrigger,
   Modal,
@@ -44,7 +43,6 @@ import {
   ModalTitle,
   ModalTrigger,
   Popover,
-  PopoverArrow,
   PopoverContent,
   PopoverTrigger,
 } from '../../../../../src/presentation/overlays';
@@ -59,13 +57,7 @@ const inCommandPaletteContent = (node: VNode): VNode =>
 const inCommandPaletteList = (node: VNode): VNode =>
   inCommandPaletteContent(h(CommandPaletteModalList, null, () => node));
 
-/*
- * Wrappers for the compound parts. Each root is opened via its UNCONTROLLED path (`defaultOpen`),
- * never by passing `open` — which is also the regression guard for the port's `boolean` cast
- * bug: Vue coerces an absent `boolean` prop to `false` unless the declaration owns an explicit
- * `undefined` default, and a root that got that wrong reads as controlled-and-closed, so every
- * part below would render nothing and these cases would fail.
- */
+// The compound parts open through `defaultOpen`: a root whose absent `open` read as `false` would show none of them.
 const inOpenModal = (node: VNode): VNode => h(Modal, { defaultOpen: true }, () => h(ModalContent, null, () => node));
 
 const inOpenDrawer = (node: VNode): VNode => h(Drawer, { defaultOpen: true }, () => h(DrawerContent, null, () => node));
@@ -78,13 +70,7 @@ const inOpenActionSheet = (node: VNode): VNode => h(ActionSheet, { defaultOpen: 
 const inPopover = (node: VNode): VNode => h(Popover, { defaultOpen: true }, () => node);
 const inHoverCard = (node: VNode): VNode => h(HoverCard, { defaultOpen: true }, () => node);
 
-/**
- * Every component `@wod-sdk-beta/fe/presentation/overlays` exports, as smoke cases.
- *
- * The deprecated `Dialog*` aliases are deliberately absent: they re-export the very same SFCs
- * as `Modal*`, so mounting them again asserts nothing the `Modal*` rows do not. That the
- * aliases still resolve is pinned once, by identity, in `Overlays.aliases.dom.test.ts`.
- */
+/** Contains every component `@wod-sdk-beta/fe/presentation/overlays` exports, as smoke cases. */
 export const overlaysExamples: readonly SmokeCase[] = [
   smokeCase('BackdropOverlay', BackdropOverlay, {}, { slot: true }),
 
@@ -179,15 +165,6 @@ export const overlaysExamples: readonly SmokeCase[] = [
 
   smokeCase('PopoverContent', PopoverContent, {}, { slot: true, wrap: inPopover }),
 
-  smokeCase(
-    'PopoverArrow',
-    PopoverArrow,
-    {},
-    {
-      wrap: (node) => inPopover(h(PopoverContent, null, () => node)),
-    },
-  ),
-
   smokeCase('ConfirmPopover', ConfirmPopover, { title: 'Delete this code?', defaultOpen: true }, { slot: true }),
 
   smokeCase(
@@ -215,15 +192,6 @@ export const overlaysExamples: readonly SmokeCase[] = [
   smokeCase('HoverCardTrigger', HoverCardTrigger, {}, { slot: true, wrap: inHoverCard }),
 
   smokeCase('HoverCardContent', HoverCardContent, {}, { slot: true, wrap: inHoverCard }),
-
-  smokeCase(
-    'HoverCardArrow',
-    HoverCardArrow,
-    {},
-    {
-      wrap: (node) => inHoverCard(h(HoverCardContent, null, () => node)),
-    },
-  ),
 
   // Opened via the uncontrolled path so the slot is actually rendered — these two roots host
   // their content directly rather than through a `*Content` part.

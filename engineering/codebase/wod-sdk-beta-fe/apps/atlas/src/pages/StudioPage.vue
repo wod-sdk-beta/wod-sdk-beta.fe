@@ -94,7 +94,7 @@ const modeOptions = { light: 'Light', dark: 'Dark' };
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <CopyButton :text="shareLink" aria-label="Copy studio link" variant="soft" size="sm">
-          <template #default="{ copied }">{{ copied ? 'Link copied' : 'Copy link' }}</template>
+          <template #default="{ isCopied }">{{ isCopied ? 'Link copied' : 'Copy link' }}</template>
         </CopyButton>
         <Button size="sm" variant="outline" @click="reset">Reset</Button>
         <Button size="sm" :is-disabled="isApplied" @click="applyGeneratedSeed(seed)">
@@ -132,8 +132,8 @@ const modeOptions = { light: 'Light', dark: 'Dark' };
             </div>
             <SliderInput
               :model-value="seed.primaryHue"
-              min="0"
-              max="359"
+              :min="0"
+              :max="359"
               aria-labelledby="studio-hue-label"
               @update:model-value="setHue"
             />

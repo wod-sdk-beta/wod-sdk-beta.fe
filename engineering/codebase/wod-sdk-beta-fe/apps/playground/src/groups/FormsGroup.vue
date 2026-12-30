@@ -58,6 +58,7 @@ const {
   ListboxPickerItem,
   ListboxPickerGroup,
   ListboxPickerSeparator,
+  ListboxPickerEmpty,
   SelectPicker,
   SelectPickerTrigger,
   SelectPickerValue,
@@ -71,8 +72,6 @@ const {
   ComboboxPickerInput,
   ComboboxPickerContent,
   ComboboxPickerItem,
-  ComboboxPickerGroup,
-  ComboboxPickerEmpty,
   ChoiceCard,
   MaskedInput,
   CalendarPicker,
@@ -151,6 +150,7 @@ const covered = [
   'ListboxPickerItem',
   'ListboxPickerGroup',
   'ListboxPickerSeparator',
+  'ListboxPickerEmpty',
   'SelectPicker',
   'SelectPickerTrigger',
   'SelectPickerValue',
@@ -164,8 +164,6 @@ const covered = [
   'ComboboxPickerInput',
   'ComboboxPickerContent',
   'ComboboxPickerItem',
-  'ComboboxPickerGroup',
-  'ComboboxPickerEmpty',
   'ChoiceCard',
   'MaskedInput',
   'CalendarPicker',
@@ -207,7 +205,7 @@ const covered = [
   'EditableInputCancel',
 ];
 
-/** Nine options — enough to overflow a `max-visible-tags=3` trigger and show the `+N` block. */
+/** Nine options — enough to overflow a `max-visible=3` trigger and show the `+N` block. */
 const GREEK = [
   { value: 'a', label: 'Alpha' },
   { value: 'b', label: 'Beta' },
@@ -233,7 +231,7 @@ const FRUIT_GROUPS = [
 ] as const;
 
 const INPUT_SIZES = ['xs', 'sm', 'md', 'lg'] as const;
-const CHECKBOX_VARIANTS = ['solid', 'soft', 'outline', 'ghost', 'glass', 'glass-surface'] as const;
+const CHECKBOX_VARIANTS = ['solid', 'soft', 'outline', 'ghost', 'glass', 'glassSurface'] as const;
 const TONES = ['primary', 'neutral', 'danger', 'success', 'warning'] as const;
 const BORDERS = ['none', 'xs', 'sm', 'md', 'lg', 'xl'] as const;
 
@@ -258,6 +256,7 @@ const tags = ref(['vue', 'tailwind']);
 const selected = ref<string | null>('b');
 const multi = ref<string[]>(['a']);
 const multiMany = ref<string[]>(GREEK.map((o) => o.value));
+const letter = ref<string | null>(null);
 const combo = ref<string | null>(null);
 const comboQuery = ref('');
 const plan = ref('pro');
@@ -313,14 +312,8 @@ const {
   },
 });
 
-/* Rows register their label only while the panel is mounted, so a preselected value shows its
-   raw key ("a") until the first open. `get-option-label` is the closed-trigger resolver. */
-function greekLabel(value: string): string | null {
-  return GREEK.find((o) => o.value === value)?.label ?? null;
-}
-
 /* Filtering is the consumer's job — `ComboboxPicker` registers whatever rows are rendered. Groups
-   left empty by the query drop out, so `ComboboxPickerEmpty` can gate on the group count. */
+   left empty by the query drop out, so `ListboxPickerEmpty` can gate on the group count. */
 const comboGroups = computed(() => {
   const q = comboQuery.value.trim().toLowerCase();
   return FRUIT_GROUPS.map((g) => ({
@@ -340,12 +333,12 @@ const meetingLength = ref<Temporal.Duration | null>(Temporal.Duration.from({ min
 const signature = ref<string | null>(null);
 /** The permissions the transfer demo moves between its lists. */
 const PERMISSIONS = [
-  { key: 'codes.read', label: 'Read codes', description: 'List and open QR codes' },
-  { key: 'codes.write', label: 'Edit codes' },
-  { key: 'codes.delete', label: 'Delete codes' },
-  { key: 'stats.read', label: 'View statistics' },
-  { key: 'billing.manage', label: 'Manage billing', isDisabled: true },
-  { key: 'team.invite', label: 'Invite members' },
+  { value: 'codes.read', label: 'Read codes', description: 'List and open QR codes' },
+  { value: 'codes.write', label: 'Edit codes' },
+  { value: 'codes.delete', label: 'Delete codes' },
+  { value: 'stats.read', label: 'View statistics' },
+  { value: 'billing.manage', label: 'Manage billing', isDisabled: true },
+  { value: 'team.invite', label: 'Invite members' },
 ];
 const granted = ref<ReadonlyArray<string>>(['codes.read']);
 /** The folder tree the tree-select demo picks from. */
@@ -428,7 +421,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
     <Demo name="TextInput" note="size × state — invalid must be visibly different">
       <Matrix row-axis="size" col-axis="state" :rows="INPUT_SIZES" :cols="['default', 'invalid']">
         <template #default="{ row, col }">
-          <TextInput :size="row as never" :state="col as never" placeholder="placeholder" class="w-40" />
+          <TextInput :size="row as never" :is-invalid="col === 'invalid'" placeholder="placeholder" class="w-40" />
         </template>
       </Matrix>
     </Demo>
@@ -457,7 +450,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
           <TelInput placeholder="TelInput" />
           <UrlInput placeholder="UrlInput" />
           <NumberInput v-model="num" />
-          <PasswordInput placeholder="PasswordInput" has-toggle />
+          <PasswordInput placeholder="PasswordInput" show-toggle />
           <SearchInput placeholder="SearchInput" is-clearable />
           <TextAreaInput :rows="3" placeholder="TextAreaInput" />
         </div>
@@ -474,13 +467,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
           <Field label="Read-only number" is-read-only><NumberInput :default-value="42" /></Field>
           <Field label="Read-only tags" is-read-only><TagsInput :default-value="['vue', 'tailwind']" /></Field>
           <Field label="Read-only select" is-read-only>
-            <SelectPicker default-value="b">
-              <SelectPickerTrigger><SelectPickerValue placeholder="Pick one" /></SelectPickerTrigger>
-              <SelectPickerContent>
-                <SelectPickerItem :item-key="'a'" label="Alpha" />
-                <SelectPickerItem :item-key="'b'" label="Beta" />
-              </SelectPickerContent>
-            </SelectPicker>
+            <SelectPicker default-value="b" :options="GREEK" placeholder="Pick one" />
           </Field>
           <Field label="Read-only date" is-read-only>
             <DatePicker :default-value="Temporal.PlainDate.from('2026-10-21')" />
@@ -534,7 +521,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
             <TextInput placeholder="you@example.com" />
           </Field>
           <Field label="Email" error="That address is already taken.">
-            <TextInput state="invalid" placeholder="you@example.com" />
+            <TextInput is-invalid placeholder="you@example.com" />
           </Field>
           <Field label="Disabled" is-disabled>
             <TextInput is-disabled placeholder="disabled" />
@@ -561,9 +548,9 @@ const stamp = ref<Temporal.PlainDateTime | null>(
 
       <Demo name="KnobInput" note="drag to rotate">
         <div class="flex items-center gap-4">
-          <KnobInput v-model="knob" />
-          <KnobInput :model-value="80" tone="success" />
-          <KnobInput :model-value="15" tone="danger" />
+          <KnobInput v-model="knob" :max="100" :step="1" />
+          <KnobInput :model-value="80" :max="100" :step="1" tone="success" />
+          <KnobInput :model-value="15" :max="100" :step="1" tone="danger" />
           <span class="text-xs text-subtle-foreground">{{ knob }}</span>
         </div>
       </Demo>
@@ -631,7 +618,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
 
       <Demo name="TreeSelectPicker" note="branches expand, leaves pick · the trigger shows the full path">
         <div class="flex flex-col items-start gap-2">
-          <TreeSelectPicker v-model="folder" :nodes="FOLDERS" is-path-shown aria-label="Folder" class="w-64" />
+          <TreeSelectPicker v-model="folder" :options="FOLDERS" show-path aria-label="Folder" class="w-64" />
           <p class="text-xs text-subtle-foreground">folder = {{ folder ?? 'null' }}</p>
         </div>
       </Demo>
@@ -645,7 +632,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
 
       <Demo name="ImageCropEditor" note="drag the box or a corner · arrows move, Alt+arrows resize · square ratio">
         <div class="flex w-full flex-col items-start gap-2">
-          <ImageCropEditor ref="cropEditor" v-model="cropArea" :src="CROP_PHOTO" :aspect-ratio="1" max-height="14rem" />
+          <ImageCropEditor ref="cropEditor" v-model="cropArea" :src="CROP_PHOTO" :ratio="1" max-height="14rem" />
           <div class="flex items-center gap-2">
             <Button size="sm" variant="soft" @click="croppedPreview = cropEditor?.toDataURL() ?? null">Crop</Button>
             <img
@@ -713,11 +700,11 @@ const stamp = ref<Temporal.PlainDateTime | null>(
 
       <Demo name="CheckboxGroup / RadioGroup" note="horizontal + vertical">
         <div class="space-y-3">
-          <CheckboxGroup v-model="checkboxes" legend="Toppings">
+          <CheckboxGroup v-model="checkboxes" label="Toppings">
             <CheckboxField value="a" label="Cheese" />
             <CheckboxField value="b" label="Basil" />
           </CheckboxGroup>
-          <RadioGroup v-model="radioValue" legend="Plan" name="pg-plan" orientation="horizontal">
+          <RadioGroup v-model="radioValue" label="Plan" name="pg-plan" orientation="horizontal">
             <RadioField value="one" label="Free" />
             <RadioField value="two" label="Pro" />
           </RadioGroup>
@@ -750,7 +737,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
 
       <Demo name="CharacterCountCallout / PasswordStrengthCallout">
         <div class="space-y-3">
-          <CharacterCountCallout :value="42" :max="120" is-max-shown />
+          <CharacterCountCallout :value="42" :max="120" show-max />
           <CharacterCountCallout :value="130" :max="120" />
           <PasswordStrengthCallout value="hunter2" :score="1" />
           <PasswordStrengthCallout value="c0rrect-h0rse-battery" :score="4" />
@@ -776,70 +763,41 @@ const stamp = ref<Temporal.PlainDateTime | null>(
         </ListboxPicker>
       </Demo>
 
-      <!-- The trigger shows the RAW KEY until the content has mounted once: `SelectPickerValue`
-           resolves label → item registry → captured label → cache → `getOptionLabel` →
-           `serializeKey`. With a preset value and a never-opened menu only the last step
-           can fire, so pass `getOptionLabel` (or `options`) to label a closed trigger. -->
-      <Demo name="SelectPicker" note="preset value, menu never opened — shows the raw key 'b'">
-        <SelectPicker v-model="selected">
-          <SelectPickerTrigger><SelectPickerValue placeholder="Pick one" /></SelectPickerTrigger>
-          <SelectPickerContent>
-            <SelectPickerItem :item-key="'a'" label="Alpha" />
-            <SelectPickerItem :item-key="'b'" label="Beta" />
-            <SelectPickerItem :item-key="'c'" label="Gamma" is-disabled />
-          </SelectPickerContent>
-        </SelectPicker>
+      <Demo name="SelectPicker" note="the options draw the control and its rows">
+        <SelectPicker v-model="selected" :options="GREEK" placeholder="Pick one" aria-label="Letter" is-searchable />
         <p class="mt-1 text-xs text-subtle-foreground">value = {{ selected }}</p>
+      </Demo>
 
-        <p class="mt-3 mb-1 text-xs text-subtle-foreground">same, with `getOptionLabel`:</p>
-        <SelectPicker
-          v-model="selected"
-          :get-option-label="(k) => ({ a: 'Alpha', b: 'Beta', c: 'Gamma' })[k as string] ?? null"
-        >
-          <SelectPickerTrigger><SelectPickerValue placeholder="Pick one" /></SelectPickerTrigger>
+      <Demo name="SelectPicker" note="rows of its own: a group, a separator and a richer row">
+        <SelectPicker v-model="selected">
+          <SelectPickerTrigger aria-label="Letter"><SelectPickerValue placeholder="Pick one" /></SelectPickerTrigger>
           <SelectPickerContent>
-            <SelectPickerItem :item-key="'a'" label="Alpha" />
-            <SelectPickerItem :item-key="'b'" label="Beta" />
+            <SelectPickerItem value="a" label="Alpha" />
+            <ListboxPickerSeparator />
+            <ListboxPickerGroup label="Others">
+              <SelectPickerItem value="b" label="Beta">Beta <small>(second)</small></SelectPickerItem>
+              <SelectPickerItem value="c" label="Gamma" is-disabled />
+            </ListboxPickerGroup>
           </SelectPickerContent>
         </SelectPicker>
       </Demo>
 
       <Demo name="SelectPicker" note="size axis on the trigger">
         <div class="space-y-2">
-          <SelectPicker v-for="s in INPUT_SIZES" :key="s">
-            <SelectPickerTrigger :size="s"><SelectPickerValue :placeholder="`size ${s}`" /></SelectPickerTrigger>
-            <SelectPickerContent><SelectPickerItem :item-key="'x'" label="Item" /></SelectPickerContent>
-          </SelectPicker>
+          <SelectPicker v-for="s in INPUT_SIZES" :key="s" :options="GREEK" :size="s" :placeholder="`size ${s}`" />
         </div>
       </Demo>
 
-      <!-- `label` is not optional decoration: the pill registry cannot capture a slot, so a
-           row with only slot content registers under its raw `value` and the trigger shows
-           "a" instead of "Alpha". The slot still renders the row. -->
       <Demo name="MultiSelectPicker" note="selected values render as tags in the trigger">
-        <MultiSelectPicker v-model="multi" :get-option-label="greekLabel">
-          <MultiSelectPickerTrigger />
-          <MultiSelectPickerContent>
-            <MultiSelectPickerItem v-for="o in GREEK" :key="o.value" :value="o.value" :label="o.label">
-              {{ o.label }}
-            </MultiSelectPickerItem>
-          </MultiSelectPickerContent>
-        </MultiSelectPicker>
+        <MultiSelectPicker v-model="multi" :options="GREEK" aria-label="Letters" />
         <p class="mt-1 text-xs text-subtle-foreground">{{ multi }}</p>
       </Demo>
 
-      <Demo name="MultiSelectPicker" note="9 selected, max-visible-tags=3 — the rest collapse to +N">
-        <MultiSelectPicker v-model="multiMany" :get-option-label="greekLabel">
-          <MultiSelectPickerTrigger :max-visible-tags="3" />
-          <MultiSelectPickerContent>
-            <MultiSelectPickerItem v-for="o in GREEK" :key="o.value" :value="o.value" :label="o.label">
-              {{ o.label }}
-            </MultiSelectPickerItem>
-          </MultiSelectPickerContent>
-        </MultiSelectPicker>
-        <p class="mt-2 mb-1 text-xs text-subtle-foreground">uncapped — every pill, trigger wraps:</p>
-        <MultiSelectPicker v-model="multiMany" :get-option-label="greekLabel">
-          <MultiSelectPickerTrigger />
+      <Demo name="MultiSelectPicker" note="9 selected, max-visible=3 — the rest collapse to +N">
+        <MultiSelectPicker v-model="multiMany" :options="GREEK" :max-visible="3" aria-label="Letters" />
+        <p class="mt-2 mb-1 text-xs text-subtle-foreground">uncapped, with rows of its own: the trigger wraps</p>
+        <MultiSelectPicker v-model="multiMany">
+          <MultiSelectPickerTrigger aria-label="Letters" />
           <MultiSelectPickerContent>
             <MultiSelectPickerItem v-for="o in GREEK" :key="o.value" :value="o.value" :label="o.label">
               {{ o.label }}
@@ -848,20 +806,20 @@ const stamp = ref<Temporal.PlainDateTime | null>(
         </MultiSelectPicker>
       </Demo>
 
-      <!-- Filtering is the CONSUMER's job — `ComboboxPicker` is a registry over whatever rows are
-           rendered, and `ComboboxPickerEmpty` has no gate of its own. Rendering every row plus an
-           always-on Empty gives blank options under a permanent "No matches.". `label` feeds
-           the fill-on-select registry; the row text is the default slot. -->
-      <Demo name="ComboboxPicker / ComboboxPickerGroup" note="type to filter — 'an' keeps Banana">
+      <Demo name="ComboboxPicker" note="type to filter, pick one, or empty the box">
+        <ComboboxPicker v-model="letter" :options="GREEK" placeholder="Search letters…" aria-label="Letter" />
+        <p class="mt-1 text-xs text-subtle-foreground">value = {{ letter ?? '—' }}</p>
+      </Demo>
+
+      <!-- With rows of its own the caller filters them; the text is `v-model:input-value`. -->
+      <Demo name="ComboboxPicker / ListboxPickerGroup" note="type to filter — 'an' keeps Banana">
         <ComboboxPicker v-model="combo" v-model:input-value="comboQuery">
           <ComboboxPickerInput placeholder="Search fruit…" />
           <ComboboxPickerContent>
-            <ComboboxPickerGroup v-for="group in comboGroups" :key="group.label" :label="group.label">
-              <ComboboxPickerItem v-for="f in group.items" :key="f" :value="f" :label="f">
-                {{ f }}
-              </ComboboxPickerItem>
-            </ComboboxPickerGroup>
-            <ComboboxPickerEmpty v-if="comboGroups.length === 0">No matches.</ComboboxPickerEmpty>
+            <ListboxPickerGroup v-for="group in comboGroups" :key="group.label" :label="group.label">
+              <ComboboxPickerItem v-for="f in group.items" :key="f" :value="f" />
+            </ListboxPickerGroup>
+            <ListboxPickerEmpty v-if="comboGroups.length === 0">No matches.</ListboxPickerEmpty>
           </ComboboxPickerContent>
         </ComboboxPicker>
         <p class="mt-1 text-xs text-subtle-foreground">value = {{ combo || '—' }}</p>
@@ -943,7 +901,7 @@ const stamp = ref<Temporal.PlainDateTime | null>(
       <!-- Bare-mounted, `ChoiceCard` renders an empty outline: it has no default slot, so the
            auto-gallery's child text is dropped and `label` is what fills the card. -->
       <Demo name="ChoiceCard" note="radio as a card — label / description / icon">
-        <RadioGroup v-model="plan" legend="Plan" name="pg-choice">
+        <RadioGroup v-model="plan" label="Plan" name="pg-choice">
           <div class="space-y-2">
             <ChoiceCard
               v-for="p in PLANS"
@@ -1016,8 +974,8 @@ const stamp = ref<Temporal.PlainDateTime | null>(
           :options="pillKindOptions"
           is-multiple
           label="Kind"
-          :hint-open-delay="400"
-          :hint-fade-duration="150"
+          :hint-open-delay-ms="400"
+          :hint-fade-duration-ms="150"
         />
         <forms.PillSelect v-model="pillCity" :options="pillCityOptions" label="City" placeholder="Any city" />
         <p class="w-full text-xs text-subtle-foreground">kinds = {{ pillKinds }} · city = {{ pillCity }}</p>

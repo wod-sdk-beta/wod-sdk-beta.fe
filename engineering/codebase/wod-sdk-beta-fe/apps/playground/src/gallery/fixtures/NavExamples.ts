@@ -77,7 +77,7 @@ const inNavigationMenuItem = (node: VNode): VNode =>
 export const navExamples: readonly SmokeCase[] = [
   smokeCase('Breadcrumb', Breadcrumb, { items: [{ label: 'Home', href: '/' }, { label: 'Settings' }] }),
 
-  smokeCase('Pagination', Pagination, { total: 100, page: 1 }),
+  smokeCase('Pagination', Pagination, { pageCount: 100, page: 1 }),
 
   smokeCase('NavItem', NavItem, {}, { slot: true }),
 

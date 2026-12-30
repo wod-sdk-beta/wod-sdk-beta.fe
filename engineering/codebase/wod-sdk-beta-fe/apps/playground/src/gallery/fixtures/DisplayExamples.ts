@@ -17,8 +17,6 @@ import {
   AccordionGroupContent,
   AccordionGroupItem,
   AccordionGroupTrigger,
-  ActivityTimeline,
-  ActivityItem,
   AnimatedNumberText,
   AnnotationBadge,
   AudioPlayer,
@@ -50,13 +48,11 @@ import {
   CollapsibleGroup,
   CollapsibleGroupContent,
   CollapsibleGroupTrigger,
-  Comment,
   CommentThreadGroup,
+  CommentThreadGroupItem,
   ConfettiOverlay,
   CountBadge,
-  CountUpText,
   DataTable,
-  DaySeparator,
   DescriptionGroup,
   DiffViewer,
   DotsGlyph,
@@ -73,7 +69,6 @@ import {
   HighlightText,
   HorizontalBarsGlyph,
   ImagePreview,
-  InfoRow,
   KbdText,
   KeyboardShortcutText,
   ListGroup,
@@ -82,6 +77,7 @@ import {
   MarqueeGroup,
   MediaCard,
   MessageGroup,
+  MessageGroupSeparator,
   MetaInlineItem,
   MetaInlineText,
   MetricBadge,
@@ -98,7 +94,6 @@ import {
   Sparkline,
   StatCard,
   Status,
-  StepCard,
   Table,
   TableBody,
   TableCaption,
@@ -130,7 +125,7 @@ import {
   KanbanBoard,
   KanbanColumn,
   KanbanCard,
-  VersionBadge,
+  VersionPill,
 } from '../../../../../src/presentation/display';
 import { createFeedbackBus } from '../../../../../src/feedback';
 import { h, type VNode } from 'vue';
@@ -188,7 +183,7 @@ const inCarouselViewport = (node: VNode): VNode => inCarousel(h(CarouselViewport
  * here before a consumer finds it.
  */
 export const displayExamples: readonly SmokeCase[] = [
-  smokeCase('VersionBadge', VersionBadge, { version: '0.4.2' }),
+  smokeCase('VersionPill', VersionPill, { version: '0.4.2' }),
 
   smokeCase('Heading', Heading, {}, { slot: true }),
 
@@ -196,7 +191,7 @@ export const displayExamples: readonly SmokeCase[] = [
 
   smokeCase('TruncatedText', TruncatedText, { lines: 2 }, { slot: true }),
 
-  smokeCase('OverflowGroup', OverflowGroup, { items: ['vue', 'tailwind', 'pnpm'], max: 2 }, { slot: true }),
+  smokeCase('OverflowGroup', OverflowGroup, { items: ['vue', 'tailwind', 'pnpm'], maxVisible: 2 }, { slot: true }),
 
   smokeCase('KanbanBoard', KanbanBoard, {}, { slot: true }),
 
@@ -260,8 +255,6 @@ export const displayExamples: readonly SmokeCase[] = [
   smokeCase('KeyboardShortcutText', KeyboardShortcutText, { keys: ['Meta', 'K'] }),
 
   smokeCase('DescriptionGroup', DescriptionGroup, { items: [{ label: 'Plan', value: 'Pro' }] }),
-
-  smokeCase('InfoRow', InfoRow, {}),
 
   smokeCase('MetricBadge', MetricBadge, { label: 'CPU', value: '42%' }),
 
@@ -364,7 +357,7 @@ export const displayExamples: readonly SmokeCase[] = [
 
   smokeCase('CarouselDot', CarouselDot, { slideIndex: 0 }, { wrap: inCarousel }),
 
-  smokeCase('DiffViewer', DiffViewer, { left: 'one', right: 'two' }),
+  smokeCase('DiffViewer', DiffViewer, { before: 'one', after: 'two' }),
 
   smokeCase('Sparkline', Sparkline, { data: [1, 4, 2, 8] }),
 
@@ -374,7 +367,7 @@ export const displayExamples: readonly SmokeCase[] = [
 
   smokeCase('DotsGlyph', DotsGlyph, {}),
 
-  smokeCase('DotsIndicator', DotsIndicator, { count: 10, index: 2, visibleCount: 5 }),
+  smokeCase('DotsIndicator', DotsIndicator, { count: 10, index: 2, maxVisible: 5 }),
 
   smokeCase('VerticalBarsGlyph', VerticalBarsGlyph, {}),
 
@@ -386,7 +379,7 @@ export const displayExamples: readonly SmokeCase[] = [
     from: Temporal.PlainDate.from('2026-06-01'),
     to: Temporal.PlainDate.from('2026-11-28'),
     today: Temporal.PlainDate.from('2026-11-28'),
-    selected: Temporal.PlainDate.from('2026-11-24'),
+    modelValue: Temporal.PlainDate.from('2026-11-24'),
     cells: [
       { date: Temporal.PlainDate.from('2026-11-23'), tone: 'success', level: 2, label: 'Mon, Nov 23: 3 done' },
       {
@@ -423,8 +416,6 @@ export const displayExamples: readonly SmokeCase[] = [
 
   smokeCase('GradientText', GradientText, {}, { slot: true }),
 
-  smokeCase('CountUpText', CountUpText, { to: 100 }),
-
   smokeCase('AnimatedNumberText', AnimatedNumberText, { value: 42 }),
 
   smokeCase('ScrollRevealGroup', ScrollRevealGroup, {}, { slot: true }),
@@ -443,25 +434,19 @@ export const displayExamples: readonly SmokeCase[] = [
 
   smokeCase('MessageGroup', MessageGroup, {}, { slot: true }),
 
-  smokeCase('DaySeparator', DaySeparator, { label: 'Today' }),
+  smokeCase('MessageGroupSeparator', MessageGroupSeparator, { label: 'Today' }),
 
   smokeCase('ThreadView', ThreadView, {}, { slot: true }),
 
   smokeCase('CommentThreadGroup', CommentThreadGroup, {}, { slot: true }),
 
-  smokeCase('Comment', Comment, { author: 'Ada' }, { slot: true }),
-
-  smokeCase('ActivityTimeline', ActivityTimeline, {}, { slot: true }),
-
-  smokeCase('ActivityItem', ActivityItem, {}, { slot: true }),
+  smokeCase('CommentThreadGroupItem', CommentThreadGroupItem, { author: 'Ada' }, { slot: true }),
 
   smokeCase('FeatureCard', FeatureCard, { title: 'Fast' }, { slot: true }),
 
   smokeCase('MediaCard', MediaCard, { href: '/posts/1', ratio: 4 / 5 }, { slot: true }),
 
-  smokeCase('StepCard', StepCard, { step: 1, title: 'Install' }, { slot: true }),
-
-  smokeCase('PricingCard', PricingCard, { name: 'Pro', price: '$9', features: ['Unlimited seats'] }, { slot: true }),
+  smokeCase('PricingCard', PricingCard, { title: 'Pro', price: '$9', features: ['Unlimited seats'] }, { slot: true }),
 
   smokeCase('LabelText', LabelText, {}, { slot: true }),
 

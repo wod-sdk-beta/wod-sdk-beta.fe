@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
   <AppFrame
     version="0.4.2"
     :running-version="runningVersion"
-    :crumbs="Crumbs"
+    :trail="Crumbs"
     :apps="hasSuite ? Apps : undefined"
     current-app="console"
     app-subtitle="Suite"
@@ -182,7 +182,7 @@ onBeforeUnmount(() => {
       </SidebarMenu>
     </template>
 
-    <template #bar-end>
+    <template #barEnd>
       <ToggleGroup
         :model-value="theme"
         variant="segmented"
@@ -205,7 +205,7 @@ onBeforeUnmount(() => {
       </Button>
     </template>
 
-    <template v-if="hasPhoneNav" #phone-nav>
+    <template v-if="hasPhoneNav" #phoneNav>
       <BottomNavMenu :is-fixed="false" variant="glass">
         <BottomNavMenuItem href="#/shell" is-active>Overview</BottomNavMenuItem>
         <BottomNavMenuItem href="#/shell">Deploys</BottomNavMenuItem>

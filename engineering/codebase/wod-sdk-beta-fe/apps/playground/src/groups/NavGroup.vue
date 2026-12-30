@@ -137,29 +137,29 @@ const menuAnchor = ref<HTMLElement | null>(null);
 
       <Demo name="Pagination" note="page 4 of 12 — siblings 1, first/last visible">
         <div class="space-y-2">
-          <Pagination v-model:page="page" :total="12" />
-          <Pagination :page="page" :total="12" :siblings="2" :show-first-last="false" />
+          <Pagination v-model:page="page" :page-count="12" />
+          <Pagination :page="page" :page-count="12" :siblings="2" :show-first-last="false" />
           <p class="text-xs text-subtle-foreground">page = {{ page }}</p>
         </div>
       </Demo>
 
-      <Demo name="NavItem" note="size axis + active state + icon/trailing slots">
+      <Demo name="NavItem" note="size axis + active state + icon + trailing slot · the pill below">
         <div class="w-56 space-y-1">
-          <NavItem v-for="s in ['sm', 'md', 'lg']" :key="s" :size="s as never">
-            <template #icon><Home :size="14" /></template>
+          <NavItem v-for="s in ['sm', 'md', 'lg']" :key="s" :size="s as never" :icon="Home">
             Dashboard ({{ s }})
           </NavItem>
-          <NavItem is-active>
-            <template #icon><Inbox :size="14" /></template>
+          <NavItem is-active :icon="Inbox">
             Active item
             <template #trailing>
               <span class="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground"> 12 </span>
             </template>
           </NavItem>
-          <NavItem>
-            <template #icon><Settings :size="14" /></template>
-            Settings
-          </NavItem>
+          <NavItem :icon="Settings">Settings</NavItem>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <NavItem variant="pill" size="sm" href="#all" is-active>All</NavItem>
+          <NavItem variant="pill" size="sm" href="#open" :icon="Inbox">Open</NavItem>
+          <NavItem variant="pill" size="sm" href="#closed">Closed</NavItem>
         </div>
       </Demo>
 
@@ -176,7 +176,7 @@ const menuAnchor = ref<HTMLElement | null>(null);
             <MenuItem href="https://example.com/help" target="_blank">Help (new tab)</MenuItem>
           </MenuGroup>
           <MenuSeparator />
-          <MenuItem state="destructive">Delete workspace</MenuItem>
+          <MenuItem tone="danger">Delete workspace</MenuItem>
           <MenuItem is-disabled>Disabled item</MenuItem>
         </Menu>
       </Demo>
@@ -202,7 +202,7 @@ const menuAnchor = ref<HTMLElement | null>(null);
               <MenuRadioItem value="date">Date modified</MenuRadioItem>
             </MenuRadioGroup>
             <MenuSeparator />
-            <MenuItem state="destructive">Delete</MenuItem>
+            <MenuItem tone="danger">Delete</MenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <p class="mt-1 text-xs text-subtle-foreground">
@@ -302,26 +302,19 @@ const menuAnchor = ref<HTMLElement | null>(null);
           <div :class="isRail ? 'w-14' : 'w-56'" class="rounded-md border border-border p-2 transition-[width]">
             <SidebarMenu :is-collapsed="isRail">
               <SidebarMenuSection label="Workspace">
-                <SidebarMenuItem href="#home" is-active>
-                  <template #icon><Home class="size-4" /></template>
-                  Home
-                </SidebarMenuItem>
-                <SidebarMenuItem href="#inbox">
-                  <template #icon><Inbox class="size-4" /></template>
+                <template #actions><Button size="xs" variant="ghost">Edit</Button></template>
+                <SidebarMenuItem href="#home" is-active :icon="Home">Home</SidebarMenuItem>
+                <SidebarMenuItem href="#inbox" :icon="Inbox">
                   <template #trailing><CountBadge :value="12" /></template>
                   Inbox
                 </SidebarMenuItem>
-                <SidebarMenuGroup label="Projects" default-open>
-                  <template #icon><FolderKanban class="size-4" /></template>
+                <SidebarMenuGroup label="Projects" :icon="FolderKanban" default-open>
                   <SidebarMenuItem href="#atlas">Atlas</SidebarMenuItem>
                   <SidebarMenuItem href="#beacon">Beacon</SidebarMenuItem>
                 </SidebarMenuGroup>
               </SidebarMenuSection>
               <SidebarMenuSection label="Account">
-                <SidebarMenuItem href="#settings">
-                  <template #icon><Settings class="size-4" /></template>
-                  Settings
-                </SidebarMenuItem>
+                <SidebarMenuItem href="#settings" :icon="Settings">Settings</SidebarMenuItem>
               </SidebarMenuSection>
             </SidebarMenu>
           </div>
@@ -334,19 +327,12 @@ const menuAnchor = ref<HTMLElement | null>(null);
       <Demo name="BottomNavMenu" note="in flow here (is-fixed=false) · Inbox carries a badge">
         <div class="overflow-hidden rounded-md border border-border">
           <BottomNavMenu :is-fixed="false">
-            <BottomNavMenuItem href="#home" is-active>
-              <template #icon><Home class="size-5" /></template>
-              Home
-            </BottomNavMenuItem>
-            <BottomNavMenuItem href="#inbox">
-              <template #icon><Inbox class="size-5" /></template>
+            <BottomNavMenuItem href="#home" is-active :icon="Home">Home</BottomNavMenuItem>
+            <BottomNavMenuItem href="#inbox" :icon="Inbox">
               <template #badge><CountBadge :value="3" /></template>
               Inbox
             </BottomNavMenuItem>
-            <BottomNavMenuItem href="#settings">
-              <template #icon><Settings class="size-5" /></template>
-              Settings
-            </BottomNavMenuItem>
+            <BottomNavMenuItem href="#settings" :icon="Settings">Settings</BottomNavMenuItem>
           </BottomNavMenu>
         </div>
       </Demo>

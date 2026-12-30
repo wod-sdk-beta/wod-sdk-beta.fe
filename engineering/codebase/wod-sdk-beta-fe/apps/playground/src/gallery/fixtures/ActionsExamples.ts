@@ -1,14 +1,19 @@
 import { provideGoogleIdentity } from '../../../../../src/foundation/oauth';
-import { defineComponent, h } from 'vue';
+import { Align } from '../../../../../src/foundation/styles';
+import { LoadMoreState, type LoadMore } from '../../../../../src/foundation/virtualization';
+import { defineComponent, h, shallowRef } from 'vue';
 import {
   BackToTopButton,
   Button,
   ButtonGroup,
   CopyButton,
-  DisclosureButton,
   FabButton,
   GoogleSignInButton,
+  KnobButton,
+  LoadMoreButton,
+  NewItemsButton,
   RefreshButton,
+  ReportButton,
   SpeedDialGroup,
   SpeedDialGroupAction,
   SpeedDialGroupTrigger,
@@ -18,6 +23,18 @@ import {
   ToolbarSeparator,
 } from '../../../../../src/presentation/actions';
 import { smokeCase, type SmokeCase } from './Example';
+
+/** The `useLoadMore` handle of a list that waits at its gate, with two live items held back. */
+const gatedLoader = {
+  items: shallowRef([1, 2, 3]),
+  state: shallowRef(LoadMoreState.Gated),
+  lastAdded: shallowRef(0),
+  total: shallowRef(9),
+  isLoadingNext: shallowRef(false),
+  pendingCount: shallowRef(2),
+  showMore: () => Promise.resolve(),
+  showPending: () => Promise.resolve(),
+} as unknown as LoadMore<unknown, unknown, unknown>;
 
 /**
  * Every component `@wod-sdk-beta/fe/presentation/actions` exports, as smoke cases.
@@ -35,9 +52,15 @@ export const actionsExamples: readonly SmokeCase[] = [
 
   smokeCase('CopyButton', CopyButton, { text: 'copied', 'aria-label': 'Copy' }, { slot: true }),
 
-  smokeCase('DisclosureButton', DisclosureButton, {}, { slot: true }),
-
   smokeCase('RefreshButton', RefreshButton, { isRefreshing: false }),
+
+  smokeCase('KnobButton', KnobButton, { knobSide: Align.Start }, { slot: true }),
+
+  smokeCase('LoadMoreButton', LoadMoreButton, { loader: gatedLoader }),
+
+  smokeCase('NewItemsButton', NewItemsButton, { loader: gatedLoader }),
+
+  smokeCase('ReportButton', ReportButton, { send: () => Promise.resolve({ id: 'FB-1' }) }),
 
   smokeCase('BackToTopButton', BackToTopButton, {}),
 

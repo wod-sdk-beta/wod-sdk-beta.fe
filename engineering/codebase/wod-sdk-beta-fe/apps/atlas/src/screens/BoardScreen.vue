@@ -65,7 +65,7 @@ const board = ref<Column[]>([
   },
 ]);
 
-const LabelTag = { bug: 'danger', feature: 'brand', chore: 'neutral' } as const;
+const LabelTag = { bug: 'danger', feature: 'primary', chore: 'neutral' } as const;
 
 const query = shallowRef('');
 const scope = shallowRef<'all' | 'mine' | 'blocked'>('all');

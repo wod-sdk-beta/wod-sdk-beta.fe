@@ -2,11 +2,11 @@ import {
   AccentMode,
   NeutralTemp,
   SurfaceFinish,
-  ThemeRadius,
   ThemeSeeds,
   type Theme,
   type ThemeSeed,
 } from '@wod-sdk-beta/fe/foundation/themes';
+import { Radius } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The id the studio's theme is generated under; its CSS is scoped to `.theme-atlas-generated`. */
 export const GeneratedThemeId = 'atlas-generated';
@@ -19,7 +19,7 @@ export const DefaultSeed: ThemeSeed = {
   neutralTemp: NeutralTemp.Neutral,
   accentMode: AccentMode.Complementary,
   surface: SurfaceFinish.Crisp,
-  radius: ThemeRadius.Md,
+  radius: Radius.Md,
 };
 
 /** The studio's option labels per seed axis; the keys are the engine's own enum values. */
@@ -36,7 +36,7 @@ export const SeedOptions = {
     [AccentMode.Mono]: 'Mono',
   },
   surface: { [SurfaceFinish.Soft]: 'Soft', [SurfaceFinish.Crisp]: 'Crisp' },
-  radius: { [ThemeRadius.Sm]: 'Small', [ThemeRadius.Md]: 'Medium', [ThemeRadius.Lg]: 'Large' },
+  radius: { [Radius.Sm]: 'Small', [Radius.Md]: 'Medium', [Radius.Lg]: 'Large' },
 } as const;
 
 type SeedAxis = keyof typeof SeedOptions;

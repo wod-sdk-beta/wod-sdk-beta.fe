@@ -73,12 +73,11 @@ const covered = [
   'LiveCursorIndicator',
   'ToastHost',
   'FeedbackToastHost',
-  'ReportAction',
 ];
 
 const SEVERITIES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
 const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
-const PROGRESS_TONES = ['brand', 'success', 'warning', 'danger', 'neutral'] as const;
+const PROGRESS_TONES = ['primary', 'success', 'warning', 'danger', 'neutral'] as const;
 
 const undoOpen = ref(false);
 const overlayOn = ref(false);
@@ -179,12 +178,12 @@ function repair(reset: () => void): void {
         </div>
       </Demo>
 
-      <Demo name="ToastHost / ReportAction" note="timer display, severity glyphs, one-click report of a failure">
+      <Demo name="ToastHost / ReportButton" note="timer display, severity glyphs, one-click report of a failure">
         <ToastReportDemo />
       </Demo>
 
       <Demo name="Spinner" note="size × tone">
-        <Matrix row-axis="size" col-axis="tone" :rows="SIZES" :cols="['default', 'brand', 'muted', 'current']">
+        <Matrix row-axis="size" col-axis="tone" :rows="SIZES" :cols="['default', 'primary', 'muted', 'current']">
           <template #default="{ row, col }">
             <Spinner :size="row as never" :tone="col as never" />
           </template>
@@ -227,10 +226,10 @@ function repair(reset: () => void): void {
         </div>
       </Demo>
 
-      <Demo name="ProgressStepsIndicator" note="horizontal + vertical, current = 1">
+      <Demo name="ProgressStepsIndicator" note="horizontal + vertical, currentStep = 1">
         <div class="space-y-4">
-          <ProgressStepsIndicator :steps="['Account', 'Profile', 'Billing', 'Done']" :current="1" />
-          <ProgressStepsIndicator :steps="['Account', 'Profile', 'Done']" :current="2" orientation="vertical" />
+          <ProgressStepsIndicator :steps="['Account', 'Profile', 'Billing', 'Done']" :current-step="1" />
+          <ProgressStepsIndicator :steps="['Account', 'Profile', 'Done']" :current-step="2" orientation="vertical" />
         </div>
       </Demo>
 
@@ -246,7 +245,7 @@ function repair(reset: () => void): void {
       <Demo name="StatusIndicator" note="tone axis + pulse">
         <div class="space-y-1">
           <StatusIndicator
-            v-for="t in ['success', 'warning', 'destructive', 'info', 'neutral']"
+            v-for="t in ['success', 'warning', 'danger', 'info', 'neutral']"
             :key="t"
             :tone="t as never"
             :label="t"
@@ -270,7 +269,7 @@ function repair(reset: () => void): void {
           <TrendIndicator :value="12.5" label="vs last week" />
           <TrendIndicator :value="-4.2" />
           <TrendIndicator :value="0" />
-          <TrendIndicator :value="-4.2" is-inverse />
+          <TrendIndicator :value="-4.2" is-lower-better />
         </div>
       </Demo>
 
@@ -305,7 +304,7 @@ function repair(reset: () => void): void {
       <Demo name="LoadingOverlay" note="inline, over the box">
         <div class="relative h-24 overflow-hidden rounded-md bg-muted">
           <div class="p-2 text-xs">content behind</div>
-          <LoadingOverlay :is-open="overlayOn" is-inline has-blur />
+          <LoadingOverlay :is-open="overlayOn" is-inline is-blurred />
         </div>
         <Button variant="ghost" size="sm" class="mt-2" @click="overlayOn = !overlayOn">
           toggle ({{ overlayOn }})
@@ -326,7 +325,7 @@ function repair(reset: () => void): void {
 
       <Demo name="NotificationCenterGroup / NotificationCenterGroupItem">
         <NotificationCenterGroup class="w-full">
-          <NotificationCenterGroupItem title="Build finished" description="2 minutes ago" @dismiss="() => {}" />
+          <NotificationCenterGroupItem title="Build finished" description="2 minutes ago" @close="() => {}" />
           <NotificationCenterGroupItem title="New comment" description="9 minutes ago" @select="() => {}" />
           <NotificationCenterGroupItem title="Deploy failed" description="1 hour ago" />
         </NotificationCenterGroup>
@@ -335,7 +334,9 @@ function repair(reset: () => void): void {
       <Demo name="OnboardingChecklistCard">
         <OnboardingChecklistCard title="Get started">
           <OnboardingChecklistCardTask label="Create an account" description="Done in 30s" is-done />
-          <OnboardingChecklistCardTask label="Install the SDK" action="Install" />
+          <OnboardingChecklistCardTask label="Install the SDK">
+            <template #actions><Button size="xs" variant="soft">Install</Button></template>
+          </OnboardingChecklistCardTask>
           <OnboardingChecklistCardTask label="Ship a page" />
         </OnboardingChecklistCard>
       </Demo>
@@ -345,7 +346,7 @@ function repair(reset: () => void): void {
         <UndoBar
           :open="undoOpen"
           message="Item deleted"
-          has-countdown
+          show-countdown
           @undo="undoOpen = false"
           @update:open="(o) => (undoOpen = o)"
         />

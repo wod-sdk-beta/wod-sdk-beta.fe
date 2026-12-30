@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the panel's props. */
-export interface AccordionGroupContentProps {}
+export interface AccordionGroupContentProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -11,6 +13,8 @@ import { useAccordionItemContext } from './AccordionGroupContext';
 
 /** Renders the panel of an `AccordionGroupItem`, mounted while its header is open. */
 defineOptions({ name: 'AccordionGroupContent', inheritAttrs: false });
+
+defineProps<AccordionGroupContentProps>();
 
 defineSlots<{
   /** The panel body; its padding is the caller's, so it collapses to nothing. */

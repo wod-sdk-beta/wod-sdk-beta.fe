@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
 import { AvatarSize } from '../avatar/Avatar.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the overlapping stack of avatars. */
-export interface AvatarGroupProps {
+export interface AvatarGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The most avatars to draw, the rest counted in a "+N" tile; rounded, at least 0. Default every one. */
   readonly maxVisible?: number;
 

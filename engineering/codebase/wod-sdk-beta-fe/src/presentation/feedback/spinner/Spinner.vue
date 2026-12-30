@@ -1,9 +1,10 @@
 <script lang="ts">
 import { useRootAttrs, type Size } from '../../../foundation/styles';
 import type { SpinnerTone } from './Spinner.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the spinning circle. */
-export interface SpinnerProps {
+export interface SpinnerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The diameter step. */
   readonly size?: Size;
   /** The color tone. */

@@ -3,9 +3,10 @@ import { dataAttr, HtmlElement, resolveElement } from '../../../foundation/dom';
 import { Icon, type IconAdapter } from '../../../foundation/icons';
 import { FocusRing, useRootAttrs } from '../../../foundation/styles';
 import { NavExtensions } from '../NavExtensions';
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one destination of the bottom navigation bar. */
-export interface BottomNavMenuItemProps {
+export interface BottomNavMenuItemProps extends /* @vue-ignore */ NativeAnchorAttributes {
   /** Whether this is the current place, marked `aria-current="page"` and tinted. */
   readonly isActive?: boolean;
 

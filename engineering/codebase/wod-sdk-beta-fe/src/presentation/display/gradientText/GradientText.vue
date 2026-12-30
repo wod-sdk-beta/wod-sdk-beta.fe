@@ -1,5 +1,6 @@
 <script lang="ts">
 import { HtmlElement } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the gradient sweep direction. */
 export const GradientTextDirection = {
@@ -24,7 +25,7 @@ export const GradientTextDirection = {
 export type GradientTextDirection = (typeof GradientTextDirection)[keyof typeof GradientTextDirection];
 
 /** Defines props for the gradient text. */
-export interface GradientTextProps {
+export interface GradientTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The first color stop. Default `var(--color-primary)`. */
   readonly from?: string;
 

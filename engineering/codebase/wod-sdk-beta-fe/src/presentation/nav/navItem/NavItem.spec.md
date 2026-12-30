@@ -19,6 +19,9 @@ Public import: `import { NavItem, NavItemVariant } from '@wod-sdk-beta/fe/presen
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeAnchorAttributes` -- anchor attributes such as `target`,
+`rel` and `download` reach the `<a>`.
+
 | Prop       | Type             | Required | Default     | Meaning                                               |
 | ---------- | ---------------- | -------- | ----------- | ----------------------------------------------------- |
 | `asChild`  | `boolean`        | no       | `false`     | Renders the slotted router link in place of an `<a>`. |

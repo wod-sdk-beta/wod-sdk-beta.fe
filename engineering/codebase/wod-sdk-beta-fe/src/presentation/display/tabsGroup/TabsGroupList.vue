@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the list's props. */
-export interface TabsGroupListProps {}
+export interface TabsGroupListProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +14,8 @@ import { useTabsContext } from './TabsGroupContext';
 
 /** Renders the tablist strip, with arrow-key moves between its tabs. */
 defineOptions({ name: 'TabsGroupList', inheritAttrs: false });
+
+defineProps<TabsGroupListProps>();
 
 defineSlots<{
   /** The `TabsGroupTab` children. */

@@ -2,6 +2,7 @@
 import { inject, type InjectionKey, type Ref } from 'vue';
 import { Orientation } from '../../../foundation/styles';
 import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the size limits a `ResizablePanel` gives its group, in percent. */
 export interface PanelInfo {
@@ -67,7 +68,7 @@ export function useResizableContext(): ResizableContextValue {
 }
 
 /** Defines props for a `ResizablePanelsLayout`. */
-export interface ResizablePanelsLayoutProps {
+export interface ResizablePanelsLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The split axis: panes side by side, or stacked. Default `horizontal`. */
   readonly orientation?: Orientation;
   /** The share of each pane before any resize, in percent; omitted, the panes are equal. */

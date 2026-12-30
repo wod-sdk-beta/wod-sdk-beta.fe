@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Density } from '../../../foundation/styles';
 import { DescriptionGroupLayout, DescriptionLayoutClass, DescriptionRowGapClass } from './DescriptionGroup.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one label and value pair. */
 export interface DescriptionGroupItem {
@@ -12,7 +13,7 @@ export interface DescriptionGroupItem {
 }
 
 /** Defines props for a list of label and value pairs. */
-export interface DescriptionGroupProps {
+export interface DescriptionGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The rows, in order. */
   readonly items: ReadonlyArray<DescriptionGroupItem>;
 

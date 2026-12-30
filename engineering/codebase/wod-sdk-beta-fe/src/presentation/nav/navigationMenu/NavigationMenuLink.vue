@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a plain navigation link; it declares none, and anchor attributes reach the `<a>`. */
-export type NavigationMenuLinkProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface NavigationMenuLinkProps extends /* @vue-ignore */ NativeAnchorAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +16,8 @@ import { navigationMenuEntryVariants } from './NavigationMenu.variants';
 
 /** Renders a plain link: in the strip it joins the roving tab stop, in a panel it has its own. */
 defineOptions({ name: 'NavigationMenuLink', inheritAttrs: false });
+
+defineProps<NavigationMenuLinkProps>();
 
 /** The link content. */
 defineSlots<{ default(): unknown }>();

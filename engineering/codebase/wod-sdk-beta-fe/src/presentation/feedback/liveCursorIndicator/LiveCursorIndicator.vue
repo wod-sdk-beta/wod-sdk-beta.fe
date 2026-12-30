@@ -1,11 +1,12 @@
 <script lang="ts">
 import { useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Where the name label sits beside the pointer, in px. */
 const DefaultLabelOffset = { x: 12, y: 16 } as const;
 
 /** Defines props for a remote user's cursor. */
-export interface LiveCursorIndicatorProps {
+export interface LiveCursorIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The pointer's distance from the parent's left edge, in px. */
   readonly x: number;
 

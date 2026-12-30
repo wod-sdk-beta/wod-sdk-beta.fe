@@ -5,9 +5,10 @@ import { ToastSurface } from '../toast/ToastSurface';
 import { ToastGroupMotion } from './ToastGroupMotion';
 import { ToastMotion } from './ToastMotion';
 import { ToastTimer } from './ToastTimer';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the toast viewport. */
-export interface ToastHostProps {
+export interface ToastHostProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The corner or centered edge the stack grows from. Defaults to top-right. */
   readonly position?: OverlayPosition;
 

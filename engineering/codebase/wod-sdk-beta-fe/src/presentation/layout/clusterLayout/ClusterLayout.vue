@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Align, Gap } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ClusterLayout`. */
-export interface ClusterLayoutProps {
+export interface ClusterLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The gap between children. Default `Gap.Step4`. */
   readonly gap?: Gap;
 

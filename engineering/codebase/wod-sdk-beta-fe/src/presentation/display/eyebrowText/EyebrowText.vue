@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { HeadingLevel } from '../heading/Heading.variants';
 import { EyebrowTextTone } from './EyebrowText.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `EyebrowText`. */
-export interface EyebrowTextProps {
+export interface EyebrowTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The outline level, 1 to 6. Default 3. */
   readonly level?: HeadingLevel;
 

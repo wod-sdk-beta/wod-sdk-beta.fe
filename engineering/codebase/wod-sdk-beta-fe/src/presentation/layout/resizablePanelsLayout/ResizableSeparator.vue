@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
 import { Key, type InlineKeys } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ResizableSeparator`. */
-export interface ResizableSeparatorProps {
+export interface ResizableSeparatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the separator is inert: no drag, keys or reset. Default `false`. */
   readonly isDisabled?: boolean;
 }

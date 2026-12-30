@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { ControlSize, Shape, Tone } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Tag`. */
-export interface TagProps {
+export interface TagProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The tone of the fill. Default `neutral`. */
   readonly variant?: Tone;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { HTMLAttributes } from 'vue';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `LegendText`: the attributes of a `<legend>`. */
-export type LegendTextProps = HTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface LegendTextProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +13,8 @@ import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders a `<legend>` styled as `LabelText`, naming the group of controls a `FieldsetLayout` wraps. */
 defineOptions({ name: 'LegendText', inheritAttrs: false });
+
+defineProps<LegendTextProps>();
 
 defineSlots<{
   /** The group's name. */

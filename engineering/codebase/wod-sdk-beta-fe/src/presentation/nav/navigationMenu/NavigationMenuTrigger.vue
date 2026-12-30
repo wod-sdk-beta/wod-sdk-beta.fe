@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the button that opens an item's panel; it declares none. */
-export type NavigationMenuTriggerProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface NavigationMenuTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {}
 
 /** @internal Selects the controls of a panel that can take focus. */
 const PanelControlSelector = 'a[href],button:not(:disabled),[tabindex="0"]';
@@ -19,6 +22,8 @@ import { useNavigationMenuContext, useNavigationMenuItemContext } from './Naviga
 
 /** Renders the button that expands an item's panel, and anchors the panel's position. */
 defineOptions({ name: 'NavigationMenuTrigger', inheritAttrs: false });
+
+defineProps<NavigationMenuTriggerProps>();
 
 /** The trigger label. */
 defineSlots<{ default(): unknown }>();

@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
 import { Severity, Size, type CompactSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `MetricBadge`. */
-export interface MetricBadgeProps {
+export interface MetricBadgeProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The uppercase mini-label after the icon; the `label` slot is the rich override. */
   readonly label: string | number;
 

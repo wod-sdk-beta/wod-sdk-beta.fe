@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { Density } from '../../../foundation/styles';
 import { ListGroupMarker, listVariants } from './ListGroup.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a list. */
-export interface ListGroupProps {
+export interface ListGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the list renders as `<ol>` in place of `<ul>`. */
   readonly isOrdered?: boolean;
 

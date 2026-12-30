@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the link that opens a card's subject from anywhere on the card. */
-export interface CardLinkProps {
+export interface CardLinkProps extends /* @vue-ignore */ NativeAnchorAttributes {
   /** The address the card opens. Omit it with `asChild` to merge onto a router link instead. */
   readonly href?: string;
 

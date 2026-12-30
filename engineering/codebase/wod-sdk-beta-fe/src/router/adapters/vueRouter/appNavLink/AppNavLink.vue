@@ -2,9 +2,10 @@
 import type { RouteLocationRaw } from 'vue-router';
 
 import type { LazyRoute } from '../RouteConfig';
+import type { NativeAnchorAttributes } from '../../../../presentation/forms/NativeElementAttributes';
 
 /** Defines the props for {@link AppNavLink}; `aria-current` is left to `NavItem`. */
-export interface AppNavLinkProps {
+export interface AppNavLinkProps extends /* @vue-ignore */ NativeAnchorAttributes {
   /** The destination — a path, or a full `RouteLocationRaw` (named route, params, query). */
   readonly to: RouteLocationRaw;
 

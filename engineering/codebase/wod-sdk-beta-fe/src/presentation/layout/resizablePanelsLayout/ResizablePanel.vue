@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ResizablePanel`; sizes are percentages of the group. */
-export interface ResizablePanelProps {
+export interface ResizablePanelProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The share the pane takes before any resize, and the weight a reset restores. Default 100. */
   readonly defaultSize?: number;
 

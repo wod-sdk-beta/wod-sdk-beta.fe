@@ -3,9 +3,10 @@ import type { HTMLAttributes } from 'vue';
 import { Placement } from '../../../foundation/primitives';
 import type { SurfaceVariant } from '../../../foundation/styles';
 import type { AccountMenuLocale, AccountMenuOrganization, AccountMenuVersion } from './AccountMenuEntries';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the avatar menu that ends an app's top bar. */
-export interface AccountMenuProps {
+export interface AccountMenuProps extends /* @vue-ignore */ Omit<NativeButtonAttributes, 'disabled'> {
   /** The signed-in person's display name. Omitted, the trigger shows a person glyph and the header hides. */
   readonly name?: string;
 

@@ -2,9 +2,10 @@
 import { AriaAttribute } from '../../../foundation/dom';
 import { useRootAttrs } from '../../../foundation/styles';
 import { BottomNavSurfaceClass, NavbarVariant } from '../../layout/navbar/Navbar.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the mobile bottom navigation bar. */
-export interface BottomNavMenuProps {
+export interface BottomNavMenuProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the bar pins to the bottom of the viewport. Default `true`; `false` keeps it in flow. */
   readonly isFixed?: boolean;
 

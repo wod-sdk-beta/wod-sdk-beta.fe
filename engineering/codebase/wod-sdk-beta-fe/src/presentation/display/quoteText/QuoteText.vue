@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { HTMLAttributes } from 'vue';
+import type { NativeBlockquoteAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `QuoteText`: the attributes of a `<blockquote>`. */
-export type QuoteTextProps = HTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface QuoteTextProps extends /* @vue-ignore */ NativeBlockquoteAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -11,6 +12,8 @@ import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders a block quote with a subtle start border and italic body text. */
 defineOptions({ name: 'QuoteText', inheritAttrs: false });
+
+defineProps<QuoteTextProps>();
 
 defineSlots<{
   /** The quoted copy. */

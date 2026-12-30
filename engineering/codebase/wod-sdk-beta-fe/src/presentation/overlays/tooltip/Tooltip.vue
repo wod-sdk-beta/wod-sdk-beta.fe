@@ -1,12 +1,13 @@
 <script lang="ts">
 import { Placement } from '../../../foundation/primitives';
 import type { OpenStateProps } from '../../../foundation/state';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** @internal The hint that holds each document: it drops its body at once and says whether one was on screen. */
 const tooltipOwners = new WeakMap<Document, () => boolean>();
 
 /** Defines props for the tooltip. */
-export interface TooltipProps extends OpenStateProps {
+export interface TooltipProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The tooltip body; the `content` slot takes rich content. */
   readonly content?: string | number;
 

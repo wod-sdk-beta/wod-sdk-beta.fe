@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Gap, type SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the column-balanced masonry arrangement. */
-export interface MasonryLayoutProps {
+export interface MasonryLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The column count, or the most columns when `minColumnWidth` is set. Default 3; rounded, at least 1. */
   readonly columns?: number;
 

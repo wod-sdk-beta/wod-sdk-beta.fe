@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a page whose head holds still while its body scrolls. */
-export interface LockedHeadLayoutProps {
+export interface LockedHeadLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Extra classes on the head. */
   readonly headClass?: HTMLAttributes['class'];
 

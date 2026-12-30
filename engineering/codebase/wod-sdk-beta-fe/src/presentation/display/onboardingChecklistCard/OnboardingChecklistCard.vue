@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the checklist card. */
-export interface OnboardingChecklistCardProps {
+export interface OnboardingChecklistCardProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The card heading; the `title` slot replaces it. */
   readonly title?: string;
 

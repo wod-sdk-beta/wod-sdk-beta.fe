@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a selectable leaf. */
-export interface TreeViewerItemProps {
+export interface TreeViewerItemProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The leaf value, the key selection is tracked under. */
   readonly value: string;
 

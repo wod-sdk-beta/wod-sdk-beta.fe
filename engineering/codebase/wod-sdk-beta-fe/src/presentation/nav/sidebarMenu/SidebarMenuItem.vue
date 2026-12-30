@@ -10,9 +10,10 @@ import {
   SidebarMenuIconSize,
   SidebarMenuRowClass,
 } from './SidebarMenu.variants';
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one sidebar destination. */
-export interface SidebarMenuItemProps {
+export interface SidebarMenuItemProps extends /* @vue-ignore */ NativeAnchorAttributes {
   /** Whether this is the current place, marked `aria-current="page"` and tinted. */
   readonly isActive?: boolean;
 

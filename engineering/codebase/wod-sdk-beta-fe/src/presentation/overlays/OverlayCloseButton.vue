@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../forms/NativeElementAttributes';
+
 /** Defines props for the close button of a dialog panel. */
-export interface OverlayCloseButtonProps {
+export interface OverlayCloseButtonProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** Merges onto the single slot child instead of rendering a `<button>`. Default `false`. */
   readonly asChild?: boolean;
 }

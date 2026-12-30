@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for clamped copy with a show-more toggle. */
-export interface TruncatedTextProps {
+export interface TruncatedTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The number of lines shown while collapsed; rounded, at least 1. Default 3. */
   readonly lines?: number;
 

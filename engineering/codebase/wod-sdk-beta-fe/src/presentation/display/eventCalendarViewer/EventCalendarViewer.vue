@@ -3,9 +3,10 @@ import { Temporal } from 'temporal-polyfill';
 import { DaysPerWeek } from '../../../foundation/datetime/TimeUnits';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
 import { EventCalendarViewerView, type EventCalendarViewerEvent } from './EventCalendarViewerTypes';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the calendar viewer. */
-export interface EventCalendarViewerProps {
+export interface EventCalendarViewerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The events to show, as absolute instants. */
   readonly events: ReadonlyArray<EventCalendarViewerEvent>;
 

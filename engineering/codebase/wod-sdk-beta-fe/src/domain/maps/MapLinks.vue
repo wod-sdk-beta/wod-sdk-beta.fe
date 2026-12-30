@@ -1,11 +1,12 @@
 <script lang="ts">
 import { MapProvider } from './MapProvider';
+import type { HTMLAttributes } from 'vue';
 
 /** The side of a mark when `size` is not a positive number (px). */
 const DefaultSize = 16;
 
 /** Defines props for the row of map links that opens a place in Yandex Maps and Google Maps. */
-export interface MapLinksProps {
+export interface MapLinksProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {
   /** The place's name or address, which each map searches. */
   readonly query?: string | null;
 

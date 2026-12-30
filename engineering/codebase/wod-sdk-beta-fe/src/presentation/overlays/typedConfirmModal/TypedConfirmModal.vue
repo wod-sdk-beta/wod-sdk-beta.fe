@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { OpenStateProps } from '../../../foundation/state';
 import { Tone, type ColorTone } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the dialog that confirms a dangerous action, by its target's typed ID when `expected` is set. */
-export interface TypedConfirmModalProps extends OpenStateProps {
+export interface TypedConfirmModalProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The question the dialog asks; it names the dialog. */
   readonly title: string;
 

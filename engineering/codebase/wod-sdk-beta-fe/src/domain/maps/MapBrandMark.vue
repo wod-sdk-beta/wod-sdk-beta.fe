@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { MapProvider } from './MapProvider';
+import type { SVGAttributes } from 'vue';
 
 /** Defines props for the mark of a web map's brand. */
-export interface MapBrandMarkProps {
+export interface MapBrandMarkProps extends /* @vue-ignore */ Omit<SVGAttributes, 'class' | 'style'> {
   /** The map whose mark to draw. */
   readonly provider: MapProvider;
 

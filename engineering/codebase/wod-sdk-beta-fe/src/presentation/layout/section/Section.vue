@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Padding, Radius, SurfaceVariant, type Tone } from '../../../foundation/styles';
 import type { ContainerLayoutProps } from '../containerLayout';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Section`. */
-export interface SectionProps {
+export interface SectionProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The tint of the band, drawn as the `subtle` surface; omitted, the band has no fill and no border. */
   readonly tone?: Tone;
 

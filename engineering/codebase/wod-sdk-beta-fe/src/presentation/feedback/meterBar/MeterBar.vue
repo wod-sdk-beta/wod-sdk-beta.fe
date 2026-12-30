@@ -1,6 +1,7 @@
 <script lang="ts">
 import { NumberStyle } from '../../../foundation/i18n';
 import { cn, Size, useRootAttrs, type ControlSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The shares of `max` the zones change at when no `thresholds` are given. */
 const DefaultThresholdShares = { warn: 0.7, critical: 0.9 } as const;
@@ -9,7 +10,7 @@ const DefaultThresholdShares = { warn: 0.7, critical: 0.9 } as const;
 const WholePercent = { style: NumberStyle.Percent, maximumFractionDigits: 0 } as const;
 
 /** Defines props for the threshold meter. */
-export interface MeterBarProps {
+export interface MeterBarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The current value, from 0 to `max`. */
   readonly value: number;
 

@@ -18,6 +18,9 @@ Public import: `import { CardLink } from '@wod-sdk-beta/fe/presentation/display'
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeAnchorAttributes` -- anchor attributes such as `target`,
+`rel` and `download` reach the `<a>`.
+
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `href` | `string` | no | — | The address the card opens; ignored with `asChild`. A scheme other than http(s), `mailto:` or `tel:` renders no `href`. |

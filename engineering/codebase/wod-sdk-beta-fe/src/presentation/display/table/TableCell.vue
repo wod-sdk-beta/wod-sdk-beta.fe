@@ -1,8 +1,9 @@
 <script lang="ts">
 import { TableRole } from './TableContext';
+import type { NativeTableCellAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a body or footer cell. */
-export interface TableCellProps {
+export interface TableCellProps extends /* @vue-ignore */ NativeTableCellAttributes {
   /** The stacked label; omit it for the column's header text, `''` for none. Set it to render on the server. */
   readonly label?: string;
 }

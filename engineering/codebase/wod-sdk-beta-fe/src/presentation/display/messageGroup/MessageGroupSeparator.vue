@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the date divider of a `MessageGroup`. */
-export interface MessageGroupSeparatorProps {
+export interface MessageGroupSeparatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The label, such as `Today` or `Mar 5`, and the accessible name. Rich content goes through the `label` slot. */
   readonly label: string | number;
 }

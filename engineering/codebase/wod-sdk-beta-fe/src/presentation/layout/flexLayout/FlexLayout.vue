@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { ElementType } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `FlexLayout`. */
-export interface FlexLayoutProps {
+export interface FlexLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 }

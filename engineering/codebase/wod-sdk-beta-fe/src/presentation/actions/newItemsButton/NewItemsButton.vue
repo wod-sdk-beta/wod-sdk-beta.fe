@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { LoadMore } from '../../../foundation/virtualization';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the pill of waiting live items. */
-export interface NewItemsButtonProps {
+export interface NewItemsButtonProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The handle `useLoadMore` returned. */
   readonly loader: LoadMore<unknown, unknown, unknown>;
 

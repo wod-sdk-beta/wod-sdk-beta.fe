@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the single-choice band of menu rows. */
-export interface MenuRadioGroupProps {
+export interface MenuRadioGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The selected value, controlled. The `v-model` binding target; `null` selects nothing. */
   readonly modelValue?: string | null;
 

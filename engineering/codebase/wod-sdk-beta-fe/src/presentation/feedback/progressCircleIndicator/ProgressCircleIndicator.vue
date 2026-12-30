@@ -1,11 +1,12 @@
 <script lang="ts">
 import { Tone, useRootAttrs, type ColorTone } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The share of the ring an indeterminate indicator draws, in percent. */
 const IndeterminatePercent = 25;
 
 /** Defines props for the progress ring. */
-export interface ProgressCircleIndicatorProps {
+export interface ProgressCircleIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The current value, from 0 to `max`. Omit for indeterminate. */
   readonly value?: number;
   /** The top of the scale. Default 100. */

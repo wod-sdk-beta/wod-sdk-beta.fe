@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Tone } from '../../../foundation/styles';
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one row of a `Timeline`. */
-export interface TimelineItemProps {
+export interface TimelineItemProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The semantic tone of the node marker. Default `neutral`. */
   readonly tone?: Tone;
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { cn, CornerPosition, Size, useRootAttrs } from '../../../foundation/styles';
 import { PresenceStatus } from './PresenceStatus';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The spoken name of each status, before localization. */
 const StatusLabel: Readonly<Record<PresenceStatus, string>> = {
@@ -12,7 +13,7 @@ const StatusLabel: Readonly<Record<PresenceStatus, string>> = {
 };
 
 /** Defines props for the presence dot. */
-export interface PresenceIndicatorProps {
+export interface PresenceIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The presence state. Default `online`. */
   readonly status?: PresenceStatus;
 

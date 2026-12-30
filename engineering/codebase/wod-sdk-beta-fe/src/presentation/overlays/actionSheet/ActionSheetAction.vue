@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Tone } from '../../../foundation/styles';
 import type { MenuItemTone } from '../../nav/menu/Menu.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one action row of an `ActionSheet`. */
-export interface ActionSheetActionProps {
+export interface ActionSheetActionProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The row's tone; `danger` marks a destructive action. Default `neutral`. */
   readonly tone?: MenuItemTone;
 }

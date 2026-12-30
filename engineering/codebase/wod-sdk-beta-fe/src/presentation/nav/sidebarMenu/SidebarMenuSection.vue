@@ -1,9 +1,10 @@
 <script lang="ts">
 import { cn, useRootAttrs } from '../../../foundation/styles';
 import { SidebarMenuFadeClass, SidebarMenuMotionClass } from './SidebarMenu.variants';
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a section of sidebar destinations. */
-export interface SidebarMenuSectionProps {
+export interface SidebarMenuSectionProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The section's heading and its list's name. Omitted, the section draws no heading row and no `actions`. */
   readonly label?: string;
 }

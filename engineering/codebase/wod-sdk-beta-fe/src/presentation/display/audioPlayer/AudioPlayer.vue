@@ -1,6 +1,11 @@
 <script lang="ts">
+import type { NativeAudioAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the audio player. */
-export interface AudioPlayerProps {
+export interface AudioPlayerProps extends /* @vue-ignore */ Omit<
+  NativeAudioAttributes,
+  'autoplay' | 'onEnded' | 'onPause' | 'onPlay'
+> {
   /** The audio source URL. */
   readonly src: string;
 

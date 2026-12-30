@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Align, type InlineSide } from '../../../foundation/styles';
+import type { NativeOrderedListAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the vertical rail of events. */
-export interface TimelineProps {
+export interface TimelineProps extends /* @vue-ignore */ NativeOrderedListAttributes {
   /** The side the rail sits on, mirrored in right-to-left. Default `start`. */
   readonly side?: InlineSide;
 

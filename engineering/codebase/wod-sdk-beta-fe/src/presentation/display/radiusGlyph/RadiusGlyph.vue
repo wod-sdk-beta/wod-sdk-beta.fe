@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeSvgAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `RadiusGlyph`. */
-export interface RadiusGlyphProps {
+export interface RadiusGlyphProps extends /* @vue-ignore */ NativeSvgAttributes {
   /** The filled inner disc's radius as a fraction of the outer track (`0..1`). */
   readonly extent: number;
 

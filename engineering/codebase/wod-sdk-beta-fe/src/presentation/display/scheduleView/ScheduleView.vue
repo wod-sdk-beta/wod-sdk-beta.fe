@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Temporal } from 'temporal-polyfill';
 import { MinutesPerDay, MinutesPerHour } from '../../../foundation/datetime/TimeUnits';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one row of the schedule. */
 export interface ScheduleResource {
@@ -36,7 +37,7 @@ export interface ScheduleBooking {
 }
 
 /** Defines props for the one-day schedule. */
-export interface ScheduleViewProps {
+export interface ScheduleViewProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The rows of the schedule. */
   readonly resources: ReadonlyArray<ScheduleResource>;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { cn, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the password strength meter. */
-export interface PasswordStrengthCalloutProps {
+export interface PasswordStrengthCalloutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The password to measure. */
   readonly value: string;
 

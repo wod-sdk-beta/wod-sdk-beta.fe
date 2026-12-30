@@ -2,9 +2,10 @@
 import { HtmlElement, type ElementType } from '../../../foundation/dom';
 import type { FontWeight, Size, SizeValue } from '../../../foundation/styles';
 import type { TextAlign, TextTone } from './Text.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Text`. */
-export interface TextProps {
+export interface TextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element to render. Default `p`. */
   readonly as?: ElementType;
   /** The font size step. Default `md`. */

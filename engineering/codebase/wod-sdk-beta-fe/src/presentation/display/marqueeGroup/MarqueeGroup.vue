@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Gap } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the MarqueeGroup scroll direction. */
 export const MarqueeGroupDirection = {
@@ -16,7 +17,7 @@ export const MarqueeGroupDirection = {
 export type MarqueeGroupDirection = (typeof MarqueeGroupDirection)[keyof typeof MarqueeGroupDirection];
 
 /** Defines props for the marquee. */
-export interface MarqueeGroupProps {
+export interface MarqueeGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The scroll direction. Default `left`. */
   readonly direction?: MarqueeGroupDirection;
 

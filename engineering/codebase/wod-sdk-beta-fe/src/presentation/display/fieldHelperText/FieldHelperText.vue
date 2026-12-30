@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `FieldHelperText`. */
-export interface FieldHelperTextProps {
+export interface FieldHelperTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The node's own id; it detaches the hint from the control's `aria-describedby`. */
   readonly id?: string;
 }

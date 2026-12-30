@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../../../presentation/forms/NativeElementAttributes';
+
 /** Defines the props for {@link NotFound}. */
-export interface NotFoundProps {
+export interface NotFoundProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The path the "back to start" link points at. Default `/`. */
   readonly homePath?: string;
 }

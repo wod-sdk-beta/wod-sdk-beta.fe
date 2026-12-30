@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the disclosure toggle. */
-export interface CollapsibleGroupTriggerProps {
+export interface CollapsibleGroupTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** Whether the slot child renders as the trigger in place of a `<button>`, with its attributes merged in. */
   readonly asChild?: boolean;
 }

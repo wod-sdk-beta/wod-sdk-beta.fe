@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a row that shows the first items and counts the rest. */
-export interface OverflowGroupProps<T> {
+export interface OverflowGroupProps<T> extends /* @vue-ignore */ NativeElementAttributes {
   /** Every item; the first `maxVisible` render and the rest collapse into the overflow marker. */
   readonly items: ReadonlyArray<T>;
 

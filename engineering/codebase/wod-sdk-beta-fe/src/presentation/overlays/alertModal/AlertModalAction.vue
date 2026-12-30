@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the confirming button of an `AlertModal`. */
-export type AlertModalActionProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface AlertModalActionProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +16,8 @@ import { AlertModalActionClass } from './AlertModal.variants';
 
 /** Renders the confirming button of an `AlertModal`; it fires `select`, then closes the dialog. */
 defineOptions({ name: 'AlertModalAction', inheritAttrs: false });
+
+defineProps<AlertModalActionProps>();
 
 /** The button label. */
 defineSlots<{ default(): unknown }>();

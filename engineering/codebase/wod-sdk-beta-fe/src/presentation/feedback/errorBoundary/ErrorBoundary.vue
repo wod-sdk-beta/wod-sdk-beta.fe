@@ -1,8 +1,9 @@
 <script lang="ts">
 import { FocusRing, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the subtree error boundary. */
-export interface ErrorBoundaryProps {
+export interface ErrorBoundaryProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Values that clear a caught error when any of them changes — a route id, a record id, a retry count. */
   readonly resetKeys?: ReadonlyArray<unknown>;
 

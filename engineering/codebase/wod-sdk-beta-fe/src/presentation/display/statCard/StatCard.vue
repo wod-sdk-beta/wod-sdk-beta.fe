@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the trend readout: the sign picks the arrow, the sign and `isLowerBetter` the colour. */
 export interface StatCardTrend {
@@ -14,7 +15,7 @@ export interface StatCardTrend {
 }
 
 /** Defines props for the KPI tile. */
-export interface StatCardProps {
+export interface StatCardProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'onClick'> {
   /** The label above the value. Rich content goes through the `label` slot. */
   readonly label: string | number;
 

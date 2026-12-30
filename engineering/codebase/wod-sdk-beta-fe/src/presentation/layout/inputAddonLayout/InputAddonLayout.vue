@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the addons welded to an input. */
-export interface InputAddonLayoutProps {
+export interface InputAddonLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The text before the input, such as `https://`; the `leading` slot replaces it. */
   readonly leading?: string | number;
 

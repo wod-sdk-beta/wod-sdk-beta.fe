@@ -10,9 +10,10 @@ import {
   SidebarMenuMotionClass,
   SidebarMenuRowClass,
 } from './SidebarMenu.variants';
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a collapsible group of sidebar destinations. */
-export interface SidebarMenuGroupProps {
+export interface SidebarMenuGroupProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The group's name on its toggle and on the nested list. */
   readonly label: string;
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { MarkTone } from '../../../foundation/styles';
+import type { NativeSvgAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the Sparkline render style. */
 export const SparklineVariant = {
@@ -34,7 +35,7 @@ export interface SparklineThreshold {
 }
 
 /** Defines props for the sparkline. */
-export interface SparklineProps {
+export interface SparklineProps extends /* @vue-ignore */ Omit<NativeSvgAttributes, 'points'> {
   /** The series to plot, evenly spaced in order. Ignored when `points` is set. */
   readonly data?: ReadonlyArray<number>;
 

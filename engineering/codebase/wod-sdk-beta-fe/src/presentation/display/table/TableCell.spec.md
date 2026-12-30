@@ -16,6 +16,9 @@ Public import: `import { TableCell } from '@wod-sdk-beta/fe/presentation/display
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeTableCellAttributes` -- `colspan`, `rowspan` and `headers`,
+with the [element set](../../forms/NativeElementAttributes.spec.md).
+
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `label` | `string` | no | — | The stacked label; omit it for the column's header text, `''` for none. |

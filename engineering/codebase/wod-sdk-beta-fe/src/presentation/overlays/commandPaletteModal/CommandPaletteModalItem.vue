@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one command of a `CommandPaletteModal`. */
-export interface CommandPaletteModalItemProps {
+export interface CommandPaletteModalItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The item's value. */
   readonly value: string;
 

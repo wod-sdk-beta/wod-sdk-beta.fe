@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one trigger of a menu bar; it declares none. */
-export type MenubarTriggerProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface MenubarTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -14,6 +17,8 @@ import { useMenubarContext, useMenubarMenuContext } from './MenubarContext';
 
 /** Renders one `role="menuitem"` button in the bar, and anchors its menu. */
 defineOptions({ name: 'MenubarTrigger', inheritAttrs: false });
+
+defineProps<MenubarTriggerProps>();
 
 /** The trigger label. */
 defineSlots<{ default(): unknown }>();

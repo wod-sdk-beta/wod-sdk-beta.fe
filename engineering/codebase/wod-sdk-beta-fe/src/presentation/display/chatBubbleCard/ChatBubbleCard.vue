@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Align, type InlineSide } from '../../../foundation/styles';
 import { ChatStatus, ChatStatusIcon, ChatStatusIconClass, ChatTone, ChatToneClass } from './ChatBubbleCard.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one chat message bubble. */
-export interface ChatBubbleCardProps {
+export interface ChatBubbleCardProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The side of the conversation: `start` is them, `end` is me. */
   readonly side?: InlineSide;
 

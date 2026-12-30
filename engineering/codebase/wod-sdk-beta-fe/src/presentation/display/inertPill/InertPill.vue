@@ -2,9 +2,10 @@
 import type { IconAdapter } from '../../../foundation/icons';
 import { Shape, Size, type SurfaceBlur } from '../../../foundation/styles';
 import { InertPillBorderStyle, InertPillVariant } from './InertPill.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `InertPill`. */
-export interface InertPillProps {
+export interface InertPillProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The color treatment. Default `neutral`. */
   readonly variant?: InertPillVariant;
   /** The size step. Default `md`. */

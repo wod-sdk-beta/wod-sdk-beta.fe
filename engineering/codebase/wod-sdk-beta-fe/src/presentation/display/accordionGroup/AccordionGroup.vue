@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the disclosure group. */
-export interface AccordionGroupProps {
+export interface AccordionGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether several panels may be open at once, which makes the model a list. Default `false`. */
   readonly isMultiple?: boolean;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { TableRole, TableSection } from './TableContext';
+import type { NativeTableHeaderCellAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a header cell. */
-export interface TableHeaderCellProps {
+export interface TableHeaderCellProps extends /* @vue-ignore */ NativeTableHeaderCellAttributes {
   /** A row header's stacked label; omit it for the column's header text, `''` for none. Ignored in the head. */
   readonly label?: string;
 }

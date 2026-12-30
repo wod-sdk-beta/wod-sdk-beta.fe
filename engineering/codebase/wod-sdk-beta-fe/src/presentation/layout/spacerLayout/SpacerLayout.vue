@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation, type SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `SpacerLayout`. */
-export interface SpacerLayoutProps {
+export interface SpacerLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** A fixed size, a CSS length or a pixel number; omitted, the spacer takes the free space of its flex parent. */
   readonly size?: SizeValue;
 

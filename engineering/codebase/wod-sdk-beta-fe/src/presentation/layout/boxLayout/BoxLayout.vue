@@ -1,8 +1,9 @@
 <script lang="ts">
 import { HtmlElement, type ElementType } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `BoxLayout`. */
-export interface BoxLayoutProps {
+export interface BoxLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 }

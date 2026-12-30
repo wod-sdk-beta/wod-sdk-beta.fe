@@ -3,9 +3,10 @@ import { Check } from 'lucide-vue-next';
 
 import { cn, Orientation, useRootAttrs } from '../../../foundation/styles';
 import { StepStatus } from '../../display/stepperGroup/StepperGroupContext';
+import type { NativeOrderedListAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the step progress indicator. */
-export interface ProgressStepsIndicatorProps {
+export interface ProgressStepsIndicatorProps extends /* @vue-ignore */ NativeOrderedListAttributes {
   /** The step labels in order. */
   readonly steps: ReadonlyArray<string>;
 

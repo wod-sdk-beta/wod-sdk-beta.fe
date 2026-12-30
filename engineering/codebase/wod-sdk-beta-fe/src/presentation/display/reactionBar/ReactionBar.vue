@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines one reaction of a `ReactionBar`. */
 export interface Reaction {
   /** The stable id, typically the emoji or its shortcode. */
@@ -18,7 +20,7 @@ export interface Reaction {
 }
 
 /** Defines props for the row of reaction pills. */
-export interface ReactionBarProps {
+export interface ReactionBarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The reactions, one pill each. */
   readonly reactions: ReadonlyArray<Reaction>;
 

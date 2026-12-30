@@ -8,9 +8,10 @@ import {
   type HeatmapCalendarGridCell,
   type HeatmapCalendarGridHint,
 } from './HeatmapCalendarGridTypes';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the per-day activity calendar. */
-export interface HeatmapCalendarGridProps {
+export interface HeatmapCalendarGridProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The days that carry activity; a range day without one draws empty, named by its date. */
   readonly cells: ReadonlyArray<HeatmapCalendarGridCell>;
   /** The first day drawn. Defaults to the day after the same date a year before `to`. */

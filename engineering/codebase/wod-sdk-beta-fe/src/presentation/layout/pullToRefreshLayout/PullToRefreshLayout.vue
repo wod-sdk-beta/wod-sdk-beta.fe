@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a pull-to-refresh wrapper. */
-export interface PullToRefreshLayoutProps {
+export interface PullToRefreshLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Refreshes the content; the indicator stays until the returned promise settles. */
   readonly onRefresh: () => Promise<void> | void;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a list row. */
-export interface ListGroupItemProps {
+export interface ListGroupItemProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** Forces the check marker on or off for this row; omitted, the list's `marker="check"` decides. */
   readonly showCheckMarker?: boolean;
 

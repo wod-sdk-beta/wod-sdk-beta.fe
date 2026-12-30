@@ -4,6 +4,7 @@ import { SelectionMode, SelectionStatus, SortDirection, type SelectionKey } from
 import { Align, CssExtensions, Size, type Density, type SizeValue } from '../../../foundation/styles';
 import type { Breakpoint } from '../../../foundation/device';
 import type { TablePhoneLayout } from '../table';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the column a table is sorted by, and which way. */
 export interface DataTableSort {
@@ -45,7 +46,7 @@ export interface DataTableColumn<T> {
 }
 
 /** Defines props for a table drawn from column descriptions. */
-export interface DataTableProps<T> {
+export interface DataTableProps<T> extends /* @vue-ignore */ NativeElementAttributes {
   /** The columns, in order. */
   readonly columns: ReadonlyArray<DataTableColumn<T>>;
 

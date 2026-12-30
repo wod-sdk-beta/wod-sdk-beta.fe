@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { MenuItemTone } from './Menu.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the row that opens a submenu. */
-export interface MenuSubTriggerProps {
+export interface MenuSubTriggerProps extends /* @vue-ignore */ Omit<NativeButtonAttributes, 'disabled'> {
   /** The tone of the row. Default `neutral`. */
   readonly tone?: MenuItemTone;
 

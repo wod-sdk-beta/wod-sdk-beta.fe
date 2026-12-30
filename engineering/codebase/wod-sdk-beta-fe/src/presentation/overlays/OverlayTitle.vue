@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../forms/NativeElementAttributes';
+
 /** Defines props for the title of a dialog panel. */
-export type OverlayTitleProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface OverlayTitleProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +13,8 @@ import { useOverlayChromeContext, useOverlayPartId } from './OverlayChrome';
 
 /** Renders the title that names the enclosing dialog. */
 defineOptions({ name: 'OverlayTitle', inheritAttrs: false });
+
+defineProps<OverlayTitleProps>();
 
 /** The title text. */
 defineSlots<{ default(): unknown }>();

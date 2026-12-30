@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one pagination dot. */
-export interface CarouselDotProps {
+export interface CarouselDotProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The slide this dot jumps to. */
   readonly slideIndex: number;
 }

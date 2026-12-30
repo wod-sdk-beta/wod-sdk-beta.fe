@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { ReportReceipt, ReportSend } from '../../../reporting';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines where a one-click report stands. */
 export const ReportState = {
@@ -16,7 +17,7 @@ export const ReportState = {
 export type ReportState = (typeof ReportState)[keyof typeof ReportState];
 
 /** Defines props for the one-click report button. */
-export interface ReportButtonProps {
+export interface ReportButtonProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Sends the report — a captured incident's `send`. A different function resets the button to idle. */
   readonly send: ReportSend;
 

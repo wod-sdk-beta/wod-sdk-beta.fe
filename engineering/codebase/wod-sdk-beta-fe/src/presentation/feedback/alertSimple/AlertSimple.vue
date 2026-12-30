@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Severity, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the atomic alert. */
-export interface AlertSimpleProps {
+export interface AlertSimpleProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic severity palette. Default `info`. */
   readonly severity?: Severity;
 }

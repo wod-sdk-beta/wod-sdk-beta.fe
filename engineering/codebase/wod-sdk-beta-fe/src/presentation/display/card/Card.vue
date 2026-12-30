@@ -9,9 +9,10 @@ import {
   type SurfaceRadius,
   type Tone,
 } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the card, spelled out because the SFC compiler cannot read the surface variant types. */
-export interface CardProps {
+export interface CardProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The optional ambient surface treatment. */
   readonly ambient?: SurfaceAmbient;
   /** The visual recipe, such as `surface`, `outline` or `glass`. Default `surface`. */

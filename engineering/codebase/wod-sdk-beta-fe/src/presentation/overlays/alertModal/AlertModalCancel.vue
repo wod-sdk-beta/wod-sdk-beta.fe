@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the dismissing button of an `AlertModal`. */
-export type AlertModalCancelProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface AlertModalCancelProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +15,8 @@ import { AlertModalCancelClass } from './AlertModal.variants';
 
 /** Renders the dismissing button of an `AlertModal`; it closes the dialog without an action. */
 defineOptions({ name: 'AlertModalCancel', inheritAttrs: false });
+
+defineProps<AlertModalCancelProps>();
 
 /** The button label. */
 defineSlots<{ default(): unknown }>();

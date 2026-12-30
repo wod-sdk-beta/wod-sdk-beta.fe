@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Severity, Size, type CompactSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Status`. */
-export interface StatusProps {
+export interface StatusProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic tone of the dot. Default `success`. */
   readonly tone?: Severity;
 

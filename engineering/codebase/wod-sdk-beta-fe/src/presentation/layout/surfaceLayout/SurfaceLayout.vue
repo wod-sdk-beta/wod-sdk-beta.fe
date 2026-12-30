@@ -1,9 +1,10 @@
 <script lang="ts">
 import { HtmlElement, type ElementType } from '../../../foundation/dom';
 import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `SurfaceLayout`, spelled out because the SFC compiler cannot read the `tv` variant types. */
-export interface SurfaceLayoutProps {
+export interface SurfaceLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
   /** Whether the styles merge onto the single child instead of a wrapper. Default `false`. */

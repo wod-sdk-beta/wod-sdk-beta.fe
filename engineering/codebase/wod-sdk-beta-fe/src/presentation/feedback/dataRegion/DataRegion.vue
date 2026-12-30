@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Size, useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation } from '../skeletonState/SkeletonState.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** A failure the region settled on: a message, or anything carrying one — an `AppError`, an `ApiFailure`. */
 export type DataRegionError = string | { readonly message: string };
@@ -20,7 +21,7 @@ export const DataRegionState = {
 export type DataRegionState = (typeof DataRegionState)[keyof typeof DataRegionState];
 
 /** Defines props for a data region. */
-export interface DataRegionProps {
+export interface DataRegionProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The first load: nothing to show yet, so the content renders as skeletons — `useAppQuery().isFirstLoad`. */
   readonly isFirstLoad?: boolean;
   /** A fetch while data shows — the content stays, with no skeleton. Pair with `useAppQuery().isRefreshing`. */

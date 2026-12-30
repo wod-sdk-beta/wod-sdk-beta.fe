@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one checklist row. */
-export interface OnboardingChecklistCardTaskProps {
+export interface OnboardingChecklistCardTaskProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The task label; the `label` slot replaces it. */
   readonly label?: string;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { HTMLAttributes } from 'vue';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `MarkText`: the attributes of a `<mark>`. */
-export type MarkTextProps = HTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface MarkTextProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -11,6 +12,8 @@ import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders a semantic `<mark>` tint over text, such as a search match or a mention. */
 defineOptions({ name: 'MarkText', inheritAttrs: false });
+
+defineProps<MarkTextProps>();
 
 defineSlots<{
   /** The highlighted text. */

@@ -13,9 +13,10 @@ import {
 import type { ContainerLayoutProps } from '../containerLayout';
 import { NavbarElement, NavbarSurfaceClass, NavbarVariant, navbarVariants } from './Navbar.variants';
 import { bannerHostKey, navbarContextKey } from './NavbarContext';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a header band or a side rail. */
-export interface NavbarProps {
+export interface NavbarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element. Default `header`; `div` inside an `AppShellHeader`, which already is the banner. */
   readonly as?: NavbarElement;
 

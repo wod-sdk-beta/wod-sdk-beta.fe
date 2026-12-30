@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the list of a `CommandPaletteModal`. */
-export type CommandPaletteModalListProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface CommandPaletteModalListProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +13,8 @@ import { useCommandPaletteContext } from './CommandPaletteModalContext';
 
 /** Renders the scrolling list of items the search field drives. */
 defineOptions({ name: 'CommandPaletteModalList', inheritAttrs: false });
+
+defineProps<CommandPaletteModalListProps>();
 
 /** The groups and the items. */
 defineSlots<{ default(): unknown }>();

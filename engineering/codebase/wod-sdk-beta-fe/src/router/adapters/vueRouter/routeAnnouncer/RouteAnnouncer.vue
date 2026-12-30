@@ -1,8 +1,9 @@
 <script lang="ts">
 import { focusTarget } from '../../../../foundation/dom';
+import type { NativeElementAttributes } from '../../../../presentation/forms/NativeElementAttributes';
 
 /** Defines the props for {@link RouteAnnouncer}. */
-export interface RouteAnnouncerProps {
+export interface RouteAnnouncerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the very first mount resets focus and announces the route too. Default `false`. */
   readonly canAnnounceInitial?: boolean;
 }

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for an expandable branch. */
-export interface TreeViewerGroupProps {
+export interface TreeViewerGroupProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The branch value, the key its expansion is tracked under. */
   readonly value: string;
 

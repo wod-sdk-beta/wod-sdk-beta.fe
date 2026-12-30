@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Axis } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ScrollArea`. */
-export interface ScrollAreaProps {
+export interface ScrollAreaProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The scroll axis. Default `vertical`. */
   readonly axis?: Axis;
 

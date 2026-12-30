@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the disclosure pane. */
-export interface CollapsibleGroupContentProps {
+export interface CollapsibleGroupContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the closed pane stays mounted. */
   readonly isForceMounted?: boolean;
 }

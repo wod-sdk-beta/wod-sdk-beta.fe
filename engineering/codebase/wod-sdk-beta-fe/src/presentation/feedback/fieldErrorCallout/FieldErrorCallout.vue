@@ -1,8 +1,9 @@
 <script lang="ts">
 import { useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a control's error copy. */
-export interface FieldErrorCalloutProps {
+export interface FieldErrorCalloutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The node's own id; an explicit one detaches it from the context's `errorId` and `aria-describedby`. */
   readonly id?: string;
 

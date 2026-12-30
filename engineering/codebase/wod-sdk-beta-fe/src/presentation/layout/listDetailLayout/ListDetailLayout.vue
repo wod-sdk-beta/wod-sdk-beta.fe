@@ -5,6 +5,7 @@ import { cn, CssExtensions, useRootAttrs, type SizeValue } from '../../../founda
 import { HiddenBelowClass, HiddenFromClass } from '../BreakpointStyles';
 import { BackButtonClass, SideBySideClass } from './ListDetailLayout.variants';
 import { useListDetailFocus } from './UseListDetailFocus';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** @internal Defines the two panes, by the names their `data-*` attributes carry. */
 const ListDetailPane = {
@@ -15,7 +16,7 @@ const ListDetailPane = {
 } as const;
 
 /** Defines props for a master-detail page. */
-export interface ListDetailLayoutProps {
+export interface ListDetailLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether a detail is open. Below `breakpoint` it replaces the list; drive it from the route so back works. */
   readonly isDetailOpen?: boolean;
 

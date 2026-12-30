@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Temporal } from 'temporal-polyfill';
 import { addDays } from '../../../foundation/datetime/TemporalExtensions';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one task of the chart, a span of whole days. */
 export interface GanttTimelineTask {
@@ -45,7 +46,7 @@ export interface GanttTimelineMilestone {
 }
 
 /** Defines props for the Gantt chart. */
-export interface GanttTimelineProps {
+export interface GanttTimelineProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The tasks, one per row. */
   readonly tasks: ReadonlyArray<GanttTimelineTask>;
 

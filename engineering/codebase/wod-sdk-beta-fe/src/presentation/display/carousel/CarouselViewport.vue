@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the clipping frame; `aria-label` stays a fallthrough attribute. */
-export interface CarouselViewportProps {
+export interface CarouselViewportProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Lets a horizontal touch or pen swipe step one slide, unless a slide owns such drags. Default `true`. */
   readonly canSwipe?: boolean;
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { HTMLAttributes } from 'vue';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `KbdText`: the attributes of a `<kbd>`. */
-export type KbdTextProps = HTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface KbdTextProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +13,8 @@ import { KbdTextClass } from './KbdText.variants';
 
 /** Renders one keyboard key as a `<kbd>`; chain several for a shortcut. */
 defineOptions({ name: 'KbdText', inheritAttrs: false });
+
+defineProps<KbdTextProps>();
 
 defineSlots<{
   /** The key's glyph. */

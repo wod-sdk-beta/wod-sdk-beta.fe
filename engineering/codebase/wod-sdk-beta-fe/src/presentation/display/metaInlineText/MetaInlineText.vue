@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Gap } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `MetaInlineText`. */
-export interface MetaInlineTextProps {
+export interface MetaInlineTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The gap between the meta items. Default `Gap.Step2`. */
   readonly gap?: Gap;
 }

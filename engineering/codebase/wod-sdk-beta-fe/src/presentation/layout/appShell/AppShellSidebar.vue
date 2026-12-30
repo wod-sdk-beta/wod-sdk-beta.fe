@@ -5,9 +5,10 @@ import { NavbarVariant, SidebarSurfaceClass } from '../navbar/Navbar.variants';
 import { PinnedRailClass, SidebarShownClass } from './AppShell.variants';
 import { useAppShell } from './AppShellContext';
 import { AppShellScroll } from './AppShellScroll';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the shell's side navigation rail. */
-export interface AppShellSidebarProps {
+export interface AppShellSidebarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The surface: the card fill, the theme's sidebar glass (menu glass in the drawer) or none. Default `solid`. */
   readonly variant?: NavbarVariant;
 

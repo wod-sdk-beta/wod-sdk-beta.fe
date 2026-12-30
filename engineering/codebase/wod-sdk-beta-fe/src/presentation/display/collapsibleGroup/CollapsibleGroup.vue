@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the disclosure root. */
-export interface CollapsibleGroupProps {
+export interface CollapsibleGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The open state, controlled; the `v-model:open` binding target. */
   readonly open?: boolean;
 

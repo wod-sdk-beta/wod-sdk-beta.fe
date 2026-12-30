@@ -2,9 +2,10 @@
 import { Placement } from '../../../foundation/primitives';
 import { Tone, type ColorTone } from '../../../foundation/styles';
 import type { OpenStateProps } from '../../../foundation/state';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the popover that confirms one action beside its trigger. */
-export interface ConfirmPopoverProps extends OpenStateProps {
+export interface ConfirmPopoverProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The question the popover asks; it names the panel. */
   readonly title: string;
 

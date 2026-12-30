@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the image-first card whose text sits on a faded glass panel over the media. */
-export interface MediaCardProps {
+export interface MediaCardProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The card's width divided by its height, held at any column width. Default `4 / 5`. */
   readonly ratio?: number;
 

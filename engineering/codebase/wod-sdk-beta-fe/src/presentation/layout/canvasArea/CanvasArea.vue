@@ -2,9 +2,10 @@
 import { CanvasBounds } from './CanvasBounds';
 import type { CanvasControls, CanvasViewport, FitZoom } from './CanvasModels';
 import { CanvasWheel } from './CanvasWheel';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `CanvasArea`. */
-export interface CanvasAreaProps {
+export interface CanvasAreaProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The controlled viewport. Pair it with `update:viewport`; omit it and the area keeps its own. */
   readonly viewport?: CanvasViewport;
   /** Where an uncontrolled area opens: a zoom factor, or `FitZoom` to show all content once measured. Default `1`. */

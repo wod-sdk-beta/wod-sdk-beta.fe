@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { ImgHTMLAttributes } from 'vue';
+import type { NativeImageAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the props of the image, which are the `<img>` attributes; the error fallback is a slot. */
-export type ImagePreviewProps = ImgHTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface ImagePreviewProps extends /* @vue-ignore */ NativeImageAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +13,8 @@ import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders an `<img>` that swaps to the `fallback` slot when the source fails to load. */
 defineOptions({ name: 'ImagePreview', inheritAttrs: false });
+
+defineProps<ImagePreviewProps>();
 
 defineSlots<{
   /** The element rendered when the image fails to load. */

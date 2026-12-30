@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { MenuItemTone } from './Menu.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the activatable menu row. */
-export interface MenuItemProps {
+export interface MenuItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The tone of the row. Default `neutral`. */
   readonly tone?: MenuItemTone;
 

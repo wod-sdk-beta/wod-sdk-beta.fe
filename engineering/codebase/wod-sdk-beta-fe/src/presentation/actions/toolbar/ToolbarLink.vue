@@ -1,8 +1,9 @@
 <script lang="ts">
-import type { AnchorHTMLAttributes } from 'vue';
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one toolbar link: the anchor's own attributes. */
-export type ToolbarLinkProps = /* @vue-ignore */ Omit<AnchorHTMLAttributes, 'children'>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface ToolbarLinkProps extends /* @vue-ignore */ NativeAnchorAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +13,8 @@ import { ToolbarClass } from './Toolbar.variants';
 
 /** Renders one anchor inside a toolbar, taking its turn in the group's roving tab stop. */
 defineOptions({ name: 'ToolbarLink', inheritAttrs: false });
+
+defineProps<ToolbarLinkProps>();
 
 defineSlots<{
   /** The anchor's own label. */

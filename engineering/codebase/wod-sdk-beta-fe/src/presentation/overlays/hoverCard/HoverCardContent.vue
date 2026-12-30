@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the panel of a `HoverCard`; it declares none. */
-export type HoverCardContentProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface HoverCardContentProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +16,8 @@ import { HoverCardContentClass } from './HoverCardContent.variants';
 
 /** Renders the card against its trigger; it stays open while the pointer is over it. */
 defineOptions({ name: 'HoverCardContent', inheritAttrs: false });
+
+defineProps<HoverCardContentProps>();
 
 /** The card content. */
 defineSlots<{ default(): unknown }>();

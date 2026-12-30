@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the menu rule; it declares none. */
-export type MenuSeparatorProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface MenuSeparatorProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +13,8 @@ import { menuSeparatorVariants } from './Menu.variants';
 
 /** Renders the hairline rule between menu sections. */
 defineOptions({ name: 'MenuSeparator', inheritAttrs: false });
+
+defineProps<MenuSeparatorProps>();
 
 const el = useTemplateRef<HTMLDivElement>('el');
 const { classes, rest } = useRootAttrs(() => menuSeparatorVariants());

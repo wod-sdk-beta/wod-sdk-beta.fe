@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one disclosure panel. */
-export interface AccordionGroupItemProps {
+export interface AccordionGroupItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The identity of this panel within the group's open set. */
   readonly value: string;
 

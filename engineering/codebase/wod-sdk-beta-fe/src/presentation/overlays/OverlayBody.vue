@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../forms/NativeElementAttributes';
+
 /** Defines props for the body of a dialog panel. */
-export type OverlayBodyProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface OverlayBodyProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -9,6 +12,8 @@ import { useRootAttrs } from '../../foundation/styles';
 
 /** Renders the content of a dialog panel, the part that scrolls when the panel is full. */
 defineOptions({ name: 'OverlayBody', inheritAttrs: false });
+
+defineProps<OverlayBodyProps>();
 
 /** The body content. */
 defineSlots<{ default(): unknown }>();

@@ -1,9 +1,10 @@
 <script lang="ts">
 import { FloatingCorner, Gap } from '../../../foundation/styles';
 import { SpeedDialGroupDirection } from './SpeedDialGroupContext';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the speed dial. */
-export interface SpeedDialGroupProps {
+export interface SpeedDialGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The viewport anchor, named by the writing direction. Default `bottom-end`. */
   readonly position?: FloatingCorner;
 

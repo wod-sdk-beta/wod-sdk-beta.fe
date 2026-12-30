@@ -1,9 +1,10 @@
 <script lang="ts">
 import { AiBrandMarkVariant } from './AiBrandMarkVariant';
 import type { AiBrand } from './AiBrands';
+import type { HTMLAttributes } from 'vue';
 
 /** Defines props for the mark of an AI brand. */
-export interface AiBrandMarkProps {
+export interface AiBrandMarkProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {
   /** The brand to draw, over `provider` and `model`; `null` draws the neutral pill. */
   readonly brand?: AiBrand | null;
 

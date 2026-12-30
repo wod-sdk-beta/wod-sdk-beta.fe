@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { GoogleButtonOptions } from '../../../foundation/oauth';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the props for {@link GoogleSignInButton}. */
-export interface GoogleSignInButtonProps {
+export interface GoogleSignInButtonProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The button surface. Default `outline`. */
   readonly theme?: GoogleButtonOptions['theme'];
 

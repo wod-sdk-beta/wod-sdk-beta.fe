@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
 import type { Severity } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one notification row of the notification center. */
-export interface NotificationCenterGroupItemProps {
+export interface NotificationCenterGroupItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic severity; supplies a leading glyph when no icon is provided. */
   readonly severity?: Severity;
 

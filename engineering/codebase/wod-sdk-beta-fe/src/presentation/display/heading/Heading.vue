@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { Align, FontWeight, SizeValue } from '../../../foundation/styles';
 import type { HeadingLevel, HeadingSize } from './Heading.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Heading`. */
-export interface HeadingProps {
+export interface HeadingProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The outline level, 1 to 6; the visual size is set apart, through `size`. Default 2. */
   readonly level?: HeadingLevel;
   /** The visual size step. Default `lg`. */

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for an `AspectRatioLayout`. */
-export interface AspectRatioLayoutProps {
+export interface AspectRatioLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The width over the height. Default 1, a square. */
   readonly ratio?: number;
 }

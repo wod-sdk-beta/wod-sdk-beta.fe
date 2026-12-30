@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Size, useRootAttrs } from '../../../foundation/styles';
 import { SpinnerTone } from '../spinner/Spinner.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the centered loading state. */
-export interface LoadingStateProps {
+export interface LoadingStateProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The heading copy. Default `"Loading…"`. Rich content → the `title` slot. */
   readonly title?: string;
 

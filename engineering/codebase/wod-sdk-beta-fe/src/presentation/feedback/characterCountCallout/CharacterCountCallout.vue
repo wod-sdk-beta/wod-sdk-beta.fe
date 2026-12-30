@@ -1,11 +1,12 @@
 <script lang="ts">
 import { useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The share of the budget, from the end, in which the remaining count is spoken. */
 const SpokenShare = 0.1;
 
 /** Defines props for the character count. */
-export interface CharacterCountCalloutProps {
+export interface CharacterCountCalloutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The current length. */
   readonly value: number;
 

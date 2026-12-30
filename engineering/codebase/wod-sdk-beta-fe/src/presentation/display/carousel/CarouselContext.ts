@@ -1,5 +1,6 @@
 import { inject, type InjectionKey } from 'vue';
 import type { CarouselControls, CarouselNavVariant } from './Carousel.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines what `Carousel` shares with its parts; every state member is a live getter, so never destructure. */
 export interface CarouselContextValue {
@@ -39,7 +40,7 @@ export function useCarouselContext(): CarouselContextValue {
 }
 
 /** Defines the props `CarouselPrev` and `CarouselNext` share. */
-export interface CarouselNavButtonProps {
+export interface CarouselNavButtonProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The arrow's surface; `glass` reads over a photo. Default `surface`. */
   readonly variant?: CarouselNavVariant;
 }

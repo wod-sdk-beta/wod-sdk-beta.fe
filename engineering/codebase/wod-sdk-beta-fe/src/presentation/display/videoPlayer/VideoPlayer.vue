@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeVideoAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines the kind of a video text track. */
 export const VideoTrackKind = {
   /** Refers to translation subtitles. */
@@ -25,7 +27,7 @@ export interface VideoTrack {
 }
 
 /** Defines props for the video player. */
-export interface VideoPlayerProps {
+export interface VideoPlayerProps extends /* @vue-ignore */ Omit<NativeVideoAttributes, 'autoplay'> {
   /** The video source URL. */
   readonly src: string;
 

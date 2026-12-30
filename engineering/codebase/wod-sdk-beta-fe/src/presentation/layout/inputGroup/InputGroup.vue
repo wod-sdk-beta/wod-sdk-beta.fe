@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `InputGroup`. */
-export interface InputGroupProps {
+export interface InputGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The layout axis. Default `horizontal`. */
   readonly orientation?: Orientation;
 }

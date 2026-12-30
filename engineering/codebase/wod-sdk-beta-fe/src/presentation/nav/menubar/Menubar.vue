@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the application menu bar. */
-export interface MenubarProps {
+export interface MenubarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The id of the currently-open menu, or `null` if none. Controlled. */
   readonly modelValue?: string | null;
 

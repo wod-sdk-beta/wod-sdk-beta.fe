@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one board card. */
-export interface KanbanCardProps {
+export interface KanbanCardProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The card's identity in `move` requests. */
   readonly itemKey: string;
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { HtmlElement } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the ScrollRevealGroup enter-viewport animation. */
 export const ScrollRevealGroupEffect = {
@@ -20,7 +21,7 @@ export const ScrollRevealGroupEffect = {
 export type ScrollRevealGroupEffect = (typeof ScrollRevealGroupEffect)[keyof typeof ScrollRevealGroupEffect];
 
 /** Defines props for the scroll reveal group. */
-export interface ScrollRevealGroupProps {
+export interface ScrollRevealGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The enter animation. Default `fade`. */
   readonly effect?: ScrollRevealGroupEffect;
 

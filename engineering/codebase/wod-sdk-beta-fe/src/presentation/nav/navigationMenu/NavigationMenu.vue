@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the site navigation bar. */
-export interface NavigationMenuProps {
+export interface NavigationMenuProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value of the item whose panel is open, or `null` if none. Controlled. */
   readonly modelValue?: string | null;
 

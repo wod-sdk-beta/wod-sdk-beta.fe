@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { SkeletonStateAnimation } from './SkeletonState.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a loading region. */
-export interface SkeletonStateGroupProps {
+export interface SkeletonStateGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the region is loading; every `SkeletonStateSlot` inside follows it. */
   readonly isLoading: boolean;
   /** The one announcement for the region while it loads. Default `Loading…`. */

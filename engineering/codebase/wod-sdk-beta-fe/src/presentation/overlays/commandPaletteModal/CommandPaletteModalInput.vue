@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeInputAttributes } from '../../forms/NativeControlAttributes';
+
 /** Defines props for the search field of a `CommandPaletteModal`; its attributes reach the `<input>`. */
-export type CommandPaletteModalInputProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface CommandPaletteModalInputProps extends /* @vue-ignore */ NativeInputAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -14,6 +17,8 @@ import { useCommandPaletteContext, type CommandItemEntry } from './CommandPalett
 
 /** Renders the palette's search field, which filters the items and moves the highlight between them. */
 defineOptions({ name: 'CommandPaletteModalInput', inheritAttrs: false });
+
+defineProps<CommandPaletteModalInputProps>();
 
 const attrs = useAttrs();
 const locale = useLocale();

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { CornerPosition } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `BadgeOverlay`. */
-export interface BadgeOverlayProps {
+export interface BadgeOverlayProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The corner the badge sits on, mirrored in right-to-left. Default `top-end`. */
   readonly position?: CornerPosition;
 

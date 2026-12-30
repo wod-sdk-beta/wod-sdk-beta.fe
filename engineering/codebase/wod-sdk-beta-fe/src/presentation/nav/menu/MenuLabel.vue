@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the menu heading; it declares none. */
-export type MenuLabelProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface MenuLabelProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +13,8 @@ import { menuLabelVariants } from './Menu.variants';
 
 /** Renders a standalone heading row inside a menu — no `role`, purely visual. */
 defineOptions({ name: 'MenuLabel', inheritAttrs: false });
+
+defineProps<MenuLabelProps>();
 
 /** The heading text. */
 defineSlots<{ default(): unknown }>();

@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Gap, type Align } from '../../../foundation/styles';
 import { InlineLayoutAlign } from './InlineLayout.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `InlineLayout`. */
-export interface InlineLayoutProps {
+export interface InlineLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The gap between children. Default `Gap.Step2`. */
   readonly gap?: Gap;
 

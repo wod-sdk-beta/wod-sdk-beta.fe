@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeSvgAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `FrameGlyph`. */
-export interface FrameGlyphProps {
+export interface FrameGlyphProps extends /* @vue-ignore */ NativeSvgAttributes {
   /** The outer frame's corner radius (`0` = square). */
   readonly frameRx: number;
 

@@ -5,6 +5,7 @@ import type { IconAdapter } from '../../../foundation/icons';
 import { cn, Padding, Radius, useRootAttrs, type SurfaceVariant } from '../../../foundation/styles';
 import { HiddenBelowClass } from '../../layout/BreakpointStyles';
 import { ChevronClass, HeadingClass, TriggerClass, TriggerTextClass } from './AppSwitcherMenu.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines which group of an `AppSwitcherMenu` a destination joins. */
 export const AppSwitcherKind = {
@@ -38,7 +39,9 @@ export interface AppSwitcherItem {
 }
 
 /** Defines props for the control that names the current app and opens the others. */
-export interface AppSwitcherMenuProps<T extends AppSwitcherItem = AppSwitcherItem> {
+export interface AppSwitcherMenuProps<
+  T extends AppSwitcherItem = AppSwitcherItem,
+> extends /* @vue-ignore */ NativeButtonAttributes {
   /** Every destination, in display order; each group keeps this order. */
   readonly items: ReadonlyArray<T>;
 

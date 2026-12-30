@@ -1,8 +1,9 @@
 <script lang="ts">
 import { InertPillVariant } from '../inertPill/InertPill.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `CountBadge`. */
-export interface CountBadgeProps {
+export interface CountBadgeProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The count. */
   readonly value: number;
 

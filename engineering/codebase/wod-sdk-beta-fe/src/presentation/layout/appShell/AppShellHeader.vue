@@ -6,6 +6,7 @@ import { bannerHostKey } from '../navbar/NavbarContext';
 import { HeaderHeightClass, HeaderHeightLength } from './AppShell.variants';
 import { appShellContextKey } from './AppShellContext';
 import { AppShellScroll } from './AppShellScroll';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the height of an `AppShellHeader`. */
 export const AppShellHeaderHeight = {
@@ -22,7 +23,7 @@ export const AppShellHeaderHeight = {
 export type AppShellHeaderHeight = (typeof AppShellHeaderHeight)[keyof typeof AppShellHeaderHeight];
 
 /** Defines props for the shell's top bar. */
-export interface AppShellHeaderProps {
+export interface AppShellHeaderProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The bar height. Default `md`; `auto` lets wrapped content grow the bar. */
   readonly height?: AppShellHeaderHeight;
 

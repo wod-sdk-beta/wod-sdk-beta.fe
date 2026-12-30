@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
 import { SkeletonStateShape, type SkeletonStateAnimation } from './SkeletonState.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a paragraph placeholder. */
-export interface SkeletonStateTextProps {
+export interface SkeletonStateTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The number of lines. Default `3`. */
   readonly lines?: number;
   /** The last line's width, so the block reads as a paragraph; a number is px. Default `60%`. */

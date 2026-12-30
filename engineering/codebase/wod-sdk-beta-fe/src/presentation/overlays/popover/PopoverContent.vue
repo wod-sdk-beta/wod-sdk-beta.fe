@@ -7,9 +7,10 @@ import {
   type SurfaceRadius,
   type Tone,
 } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the panel of a `Popover`. */
-export interface PopoverContentProps {
+export interface PopoverContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Draws no surface: no fill, border, shadow, padding or width. Default `false`. */
   readonly isBare?: boolean;
 

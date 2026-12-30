@@ -16,6 +16,7 @@ Public import: `import { FieldsetLayout } from '@wod-sdk-beta/fe/presentation/la
 - The controls of its `LegendText` are the exception, as with a native `<legend>`: they stay open unless a fieldset
   further out is disabled.
 - A control of your own reads the lock with `useFormLock()` from `foundation/primitives`.
+- The root sets no margin of its own, so a parent's spacing (`space-y-*`, `gap`) applies.
 
 ## Props
 

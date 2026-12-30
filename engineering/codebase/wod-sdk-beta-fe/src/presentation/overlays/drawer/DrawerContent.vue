@@ -10,9 +10,10 @@ import {
 } from '../../../foundation/styles';
 import { OverlaySize } from '../OverlaySize';
 import type { DrawerSnap } from './DrawerSnap';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the panel of a `Drawer`. */
-export interface DrawerContentProps {
+export interface DrawerContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Shows the backdrop behind the panel. Default `true`. */
   readonly showBackdrop?: boolean;
 

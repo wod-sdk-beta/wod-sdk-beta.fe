@@ -2,9 +2,10 @@
 import { CssExtensions, Padding, useRootAttrs, type SizeValue } from '../../../foundation/styles';
 import type { ContainerLayoutSize } from '../containerLayout/ContainerLayout.variants';
 import { ContentWidthClass, GutterClass } from './AppShell.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the content of the shell's main region. */
-export interface AppShellContentProps {
+export interface AppShellContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The padding around the content. Default `lg`. */
   readonly gutter?: Extract<Padding, typeof Padding.None | typeof Padding.Sm | typeof Padding.Md | typeof Padding.Lg>;
 

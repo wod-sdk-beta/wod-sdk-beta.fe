@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Represents one photo of the collage. */
 export interface PhotoPreviewItem {
   /** The stable identity, kept when a protected preview URL arrives after the render. */
@@ -12,7 +14,7 @@ export interface PhotoPreviewItem {
 }
 
 /** Defines props for the photo collage. */
-export interface PhotoPreviewGridProps {
+export interface PhotoPreviewGridProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The photos in reading order; only the first `PhotoPreviewLimit` show. */
   readonly images: ReadonlyArray<PhotoPreviewItem>;
 

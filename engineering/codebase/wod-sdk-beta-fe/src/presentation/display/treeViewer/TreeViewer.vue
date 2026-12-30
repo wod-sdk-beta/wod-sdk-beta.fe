@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the tree root. */
-export interface TreeViewerProps {
+export interface TreeViewerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The controlled selected leaf value. */
   readonly modelValue?: string | null;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { AnnotationTone } from './AnnotationBadge.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `AnnotationBadge`. */
-export interface AnnotationBadgeProps {
+export interface AnnotationBadgeProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The number shown in the pin; the `index` slot is the rich override. */
   readonly index?: number | string;
 

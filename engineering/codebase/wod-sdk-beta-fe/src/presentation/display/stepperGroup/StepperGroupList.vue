@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the list's props. */
-export interface StepperGroupListProps {}
+export interface StepperGroupListProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +15,8 @@ import { useStepperContext } from './StepperGroupContext';
 
 /** Renders the step strip, with arrow-key moves between its steps. */
 defineOptions({ name: 'StepperGroupList', inheritAttrs: false });
+
+defineProps<StepperGroupListProps>();
 
 defineSlots<{
   /** The `StepperGroupStep` children. */

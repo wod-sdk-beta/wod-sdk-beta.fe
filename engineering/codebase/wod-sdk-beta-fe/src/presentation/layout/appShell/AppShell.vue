@@ -2,9 +2,10 @@
 import { Breakpoint, TailwindBreakpoints, useMediaQuery } from '../../../foundation/device';
 import { CssExtensions, Orientation, useRootAttrs, type SizeValue } from '../../../foundation/styles';
 import { AppShellScroll } from './AppShellScroll';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the top-level page frame. */
-export interface AppShellProps {
+export interface AppShellProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The sidebar column width: a CSS length, or a number of pixels. Default `240px`. */
   readonly sidebarWidth?: SizeValue;
 

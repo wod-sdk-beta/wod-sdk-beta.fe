@@ -3,9 +3,10 @@ import { ScrollRegionAttribute, useScrollActivity } from '../../../foundation/do
 import { useRootAttrs } from '../../../foundation/styles';
 import { appShellContextKey } from './AppShellContext';
 import { AppShellScroll } from './AppShellScroll';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the shell's primary column. */
-export interface AppShellMainProps {
+export interface AppShellMainProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Fades the idle scrollbar thumb, its track kept, where the region scrolls. Default `false`. */
   readonly hasAutoHideScrollbar?: boolean;
 }

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the element that opens a `HoverCard`. */
-export interface HoverCardTriggerProps {
+export interface HoverCardTriggerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Merges onto the single slot child instead of rendering a `<span>`. Default `true`. */
   readonly asChild?: boolean;
 }

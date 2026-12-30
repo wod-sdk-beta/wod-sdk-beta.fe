@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one pricing tier. */
-export interface PricingCardProps {
+export interface PricingCardProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The tier name, such as "Pro". Rich content goes through the `title` slot. */
   readonly title: string | number;
 

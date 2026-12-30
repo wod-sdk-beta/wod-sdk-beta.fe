@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Severity, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the two-line status indicator. */
-export interface StatusIndicatorProps {
+export interface StatusIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic status tone. Default `success`. */
   readonly tone?: Severity;
 

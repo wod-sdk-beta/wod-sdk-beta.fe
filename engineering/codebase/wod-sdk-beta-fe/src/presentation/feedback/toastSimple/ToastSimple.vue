@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Padding, Radius, Severity, surfaceVariants, SurfaceVariant, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the atomic toast card. */
-export interface ToastSimpleProps {
+export interface ToastSimpleProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic severity palette. Default `neutral`. */
   readonly severity?: Severity;
 }

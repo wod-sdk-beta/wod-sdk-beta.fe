@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `KeyboardShortcutText`. */
-export interface KeyboardShortcutTextProps {
+export interface KeyboardShortcutTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The keys in order, such as `['Ctrl', 'K']`. */
   readonly keys: ReadonlyArray<string>;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { HtmlElement } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the typewriter text. */
-export interface TypewriterTextProps {
+export interface TypewriterTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The phrase, or the phrases to cycle through. */
   readonly text: string | ReadonlyArray<string>;
 

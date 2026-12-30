@@ -11,6 +11,7 @@ import {
   avatarVariants,
   type AvatarVariants,
 } from './Avatar.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** @internal Picks the hue of a name, the same one for the same name. */
 function pickHue(name: string): number {
@@ -36,7 +37,7 @@ function getInitials(name: string): string {
 }
 
 /** Defines props for the avatar. */
-export interface AvatarProps {
+export interface AvatarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The silhouette. */
   readonly shape?: Extract<Shape, typeof Shape.Circle | typeof Shape.Square>;
 

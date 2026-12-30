@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, Tone, useRootAttrs, type ColorTone } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the first-load screen. */
-export interface SplashScreenProps {
+export interface SplashScreenProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The mount state. Default `true`; closing fades the screen out before it unmounts. */
   readonly isOpen?: boolean;
 

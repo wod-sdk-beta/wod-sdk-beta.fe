@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one step. */
-export interface StepperGroupStepProps {
+export interface StepperGroupStepProps extends /* @vue-ignore */ Omit<NativeButtonAttributes, 'disabled'> {
   /** The value this step selects, which pairs it with the panel of the same value. */
   readonly value: string;
 

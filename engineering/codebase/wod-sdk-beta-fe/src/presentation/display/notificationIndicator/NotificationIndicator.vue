@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, Tone, type CompactSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `NotificationIndicator`. */
-export interface NotificationIndicatorProps {
+export interface NotificationIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The color tone. Default `danger`. */
   readonly tone?: Tone;
 

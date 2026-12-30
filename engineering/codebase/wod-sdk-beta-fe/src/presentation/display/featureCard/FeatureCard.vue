@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the marketing feature tile. */
-export interface FeatureCardProps {
+export interface FeatureCardProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The feature title. Rich content goes through the `title` slot. */
   readonly title: string | number;
 

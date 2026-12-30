@@ -11,9 +11,10 @@ import {
 import { OverlaySize } from '../OverlaySize';
 import { ModalHeight } from './ModalHeight';
 import { ModalPhoneLayout } from './ModalPhoneLayout';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the panel of a `Modal`. */
-export interface ModalContentProps {
+export interface ModalContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Shows the backdrop behind the panel. Default `true`. */
   readonly showBackdrop?: boolean;
 

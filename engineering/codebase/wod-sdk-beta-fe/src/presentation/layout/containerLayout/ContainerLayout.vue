@@ -1,9 +1,10 @@
 <script lang="ts">
 import { HtmlElement, type ElementType } from '../../../foundation/dom';
 import type { ContainerLayoutSize } from './ContainerLayout.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ContainerLayout`. */
-export interface ContainerLayoutProps {
+export interface ContainerLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 

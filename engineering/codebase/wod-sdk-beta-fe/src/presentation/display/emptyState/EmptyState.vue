@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for an `EmptyState`. */
-export interface EmptyStateProps {
+export interface EmptyStateProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The empty collection's copy; the `title` slot is the rich override. */
   readonly title: string | number;
 

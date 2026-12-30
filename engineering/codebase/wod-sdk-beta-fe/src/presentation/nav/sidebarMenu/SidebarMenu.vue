@@ -1,9 +1,10 @@
 <script lang="ts">
 import { AriaAttribute, dataAttr } from '../../../foundation/dom';
 import { useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the vertical app sidebar menu. */
-export interface SidebarMenuProps {
+export interface SidebarMenuProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether the menu shows as an icon rail; its labels stay for assistive technology. Default `false`. */
   readonly isCollapsed?: boolean;
 }

@@ -3,9 +3,10 @@ import type { HTMLAttributes } from 'vue';
 import { Density, Radius } from '../../../foundation/styles';
 import { Breakpoint } from '../../../foundation/device';
 import { TablePhoneLayout, TableRole } from './TableContext';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the table root. */
-export interface TableProps {
+export interface TableProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Whether every second body row is shaded. Default `false`. */
   readonly isStriped?: boolean;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { HtmlElement } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the animated number. */
-export interface AnimatedNumberTextProps {
+export interface AnimatedNumberTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The target value; every change tweens the display from where it currently sits. */
   readonly value: number;
 

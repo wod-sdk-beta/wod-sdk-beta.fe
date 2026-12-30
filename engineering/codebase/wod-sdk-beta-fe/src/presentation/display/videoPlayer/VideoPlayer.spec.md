@@ -34,6 +34,9 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeVideoAttributes` -- the `<video>`'s own attributes and the media
+events, less `autoplay` (`autoPlay`), with the [element set](../../forms/NativeElementAttributes.spec.md).
+
 | Prop                  | Type                        | Required | Default     | Meaning                                                                                 |
 | --------------------- | --------------------------- | -------- | ----------- | --------------------------------------------------------------------------------------- |
 | `src`                 | `string`                    | yes      | —           | The video source URL.                                                                   |

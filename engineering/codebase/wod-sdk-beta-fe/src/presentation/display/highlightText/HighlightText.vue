@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `HighlightText`. */
-export interface HighlightTextProps {
+export interface HighlightTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The text to render; a prop, since a slot's vnodes cannot be split into runs. */
   readonly text: string;
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { inject, provide, type InjectionKey } from 'vue';
 import { useOpenState, type OpenStateHandle, type OpenStateProps } from '../../../foundation/state';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines what an `ActionSheet` shares with its rows. */
 export type ActionSheetContextValue = OpenStateHandle;
@@ -15,7 +16,7 @@ export function useActionSheetContext(): ActionSheetContextValue {
 }
 
 /** Defines props for the bottom sheet of actions. */
-export interface ActionSheetProps extends OpenStateProps {
+export interface ActionSheetProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The heading above the rows; it names the sheet. The `title` slot is the rich override. */
   readonly title?: string;
 

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `DotsIndicator`. */
-export interface DotsIndicatorProps {
+export interface DotsIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The total number of items the dots stand for. */
   readonly count: number;
 

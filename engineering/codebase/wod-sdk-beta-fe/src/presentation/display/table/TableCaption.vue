@@ -1,4 +1,10 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
+/** Defines props for `TableCaption`: the attributes of its `<caption>`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface TableCaptionProps extends /* @vue-ignore */ NativeElementAttributes {}
+
 /* No props of its own: every attribute falls through. */
 </script>
 
@@ -9,6 +15,8 @@ import { CaptionClass } from './Table.variants';
 
 /** Renders the `caption` of a `Table`, placed below the grid. */
 defineOptions({ name: 'TableCaption', inheritAttrs: false });
+
+defineProps<TableCaptionProps>();
 
 /** The caption copy. */
 defineSlots<{ default(): unknown }>();

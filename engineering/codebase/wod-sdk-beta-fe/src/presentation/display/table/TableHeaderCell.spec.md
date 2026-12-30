@@ -17,6 +17,9 @@ Public import: `import { TableHeaderCell } from '@wod-sdk-beta/fe/presentation/d
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeTableHeaderCellAttributes` -- `scope`, `colspan`, `rowspan`,
+`headers` and `abbr`, with the [element set](../../forms/NativeElementAttributes.spec.md).
+
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `label` | `string` | no | — | A body or footer `th`'s stacked label; omit it for the column's header text, `''` for none. |

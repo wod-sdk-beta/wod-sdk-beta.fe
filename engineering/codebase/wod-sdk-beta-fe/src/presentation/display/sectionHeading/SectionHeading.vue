@@ -2,9 +2,10 @@
 import { Size, useRootAttrs } from '../../../foundation/styles';
 import { HeadingSize, type HeadingLevel } from '../heading/Heading.variants';
 import { TextTone } from '../text/Text.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a section's header. */
-export interface SectionHeadingProps {
+export interface SectionHeadingProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The title. The `title` slot is its rich override. */
   readonly title?: string | number;
 

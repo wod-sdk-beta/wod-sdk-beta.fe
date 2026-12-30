@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- exported name; attributes fall through. */
-export interface CommentThreadGroupProps {}
+export interface CommentThreadGroupProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +12,8 @@ import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders the root list of a comment thread; replies nest as lists through each item's `replies` slot. */
 defineOptions({ name: 'CommentThreadGroup', inheritAttrs: false });
+
+defineProps<CommentThreadGroupProps>();
 
 defineSlots<{
   /** The `CommentThreadGroupItem` rows. */

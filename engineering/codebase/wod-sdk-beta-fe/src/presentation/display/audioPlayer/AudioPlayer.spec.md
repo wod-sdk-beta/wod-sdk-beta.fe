@@ -29,6 +29,9 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeAudioAttributes` -- the `<audio>`'s own attributes and the media
+events, less `autoplay` (`autoPlay`) and the ones it emits itself, with the [element set](../../forms/NativeElementAttributes.spec.md).
+
 | Prop                  | Type                    | Required | Default     | Meaning                                                                                       |
 | --------------------- | ----------------------- | -------- | ----------- | --------------------------------------------------------------------------------------------- |
 | `src`                 | `string`                | yes      | —           | The audio source URL.                                                                         |

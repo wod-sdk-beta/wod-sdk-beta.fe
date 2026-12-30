@@ -7,9 +7,10 @@ import type {
   StackLayoutJustify,
   StackLayoutWrap,
 } from './StackLayout.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `StackLayout`. */
-export interface StackLayoutProps {
+export interface StackLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 

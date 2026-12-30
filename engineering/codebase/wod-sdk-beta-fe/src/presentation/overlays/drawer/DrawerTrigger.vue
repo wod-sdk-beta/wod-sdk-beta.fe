@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the control that opens a `Drawer`. */
-export interface DrawerTriggerProps {
+export interface DrawerTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** Merges onto the single slot child instead of rendering a `<button>`. Default `false`. */
   readonly asChild?: boolean;
 }

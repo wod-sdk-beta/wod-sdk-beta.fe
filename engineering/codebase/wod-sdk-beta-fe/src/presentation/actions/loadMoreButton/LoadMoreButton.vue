@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { LoadMore } from '../../../foundation/virtualization';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the end of a collection that loads by pages. */
-export interface LoadMoreButtonProps {
+export interface LoadMoreButtonProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The handle `useLoadMore` returned. */
   readonly loader: LoadMore<unknown, unknown, unknown>;
 

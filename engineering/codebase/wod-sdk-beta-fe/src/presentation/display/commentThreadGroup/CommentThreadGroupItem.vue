@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one comment of a `CommentThreadGroup`. */
-export interface CommentThreadGroupItemProps {
+export interface CommentThreadGroupItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The author name. Rich content goes through the `author` slot. */
   readonly author: string | number;
 

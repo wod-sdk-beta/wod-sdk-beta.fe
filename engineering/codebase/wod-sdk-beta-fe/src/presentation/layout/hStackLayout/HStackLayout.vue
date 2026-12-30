@@ -3,7 +3,8 @@ import type { StackLayoutProps } from '../stackLayout/StackLayout.vue';
 import { StackLayoutDirection } from '../stackLayout/StackLayout.variants';
 
 /** Defines props for an `HStackLayout`: a `StackLayout`'s, without its direction. */
-export type HStackLayoutProps = Omit<StackLayoutProps, 'direction'>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface HStackLayoutProps extends /* @vue-ignore */ Omit<StackLayoutProps, 'direction'> {}
 </script>
 
 <script setup lang="ts">
@@ -12,6 +13,8 @@ import { usePresetElement } from '../UsePresetElement';
 
 /** Renders a `StackLayout` laid out as a row. */
 defineOptions({ name: 'HStackLayout', inheritAttrs: false });
+
+defineProps<HStackLayoutProps>();
 
 defineSlots<{
   /** The children laid out left to right. */

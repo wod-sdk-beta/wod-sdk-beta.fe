@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one tab panel. */
-export interface TabsGroupPanelProps {
+export interface TabsGroupPanelProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value this panel belongs to, which pairs it with the tab of the same value. */
   readonly value: string;
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { cn, useRootAttrs, type ColorTone, type Size } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the linear progress bar. */
-export interface ProgressBarProps {
+export interface ProgressBarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The track thickness. Default `md`. */
   readonly size?: Exclude<Size, typeof Size.Xl>;
   /** The fill tone. Default `primary`. */

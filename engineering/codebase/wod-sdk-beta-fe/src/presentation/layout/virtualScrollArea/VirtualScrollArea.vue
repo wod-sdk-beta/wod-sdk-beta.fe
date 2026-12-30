@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the windowed scroll area. */
-export interface VirtualScrollAreaProps<T> {
+export interface VirtualScrollAreaProps<T> extends /* @vue-ignore */ NativeElementAttributes {
   /** The full item list; only the rows near the viewport render. */
   readonly items: ReadonlyArray<T>;
 

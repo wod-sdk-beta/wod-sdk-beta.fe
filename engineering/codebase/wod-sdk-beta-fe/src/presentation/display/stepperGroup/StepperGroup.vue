@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the stepper root. */
-export interface StepperGroupProps {
+export interface StepperGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The controlled active step value; the `v-model` binding target. */
   readonly modelValue?: string;
 

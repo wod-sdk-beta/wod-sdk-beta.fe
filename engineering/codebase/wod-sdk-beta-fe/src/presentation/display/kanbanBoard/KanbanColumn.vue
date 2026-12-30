@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one board column. */
-export interface KanbanColumnProps {
+export interface KanbanColumnProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The column's identity in `move` requests. */
   readonly columnKey: string;
 

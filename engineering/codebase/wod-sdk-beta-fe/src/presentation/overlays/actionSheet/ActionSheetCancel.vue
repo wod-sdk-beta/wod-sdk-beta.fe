@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the dismissing row of an `ActionSheet`. */
-export type ActionSheetCancelProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface ActionSheetCancelProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +16,8 @@ import { ActionSheetCancelClass } from './ActionSheet.variants';
 
 /** Renders the separate row that closes an `ActionSheet` without an action. */
 defineOptions({ name: 'ActionSheetCancel', inheritAttrs: false });
+
+defineProps<ActionSheetCancelProps>();
 
 /** The row label. Default `"Cancel"`, localized. */
 defineSlots<{ default?(): unknown }>();

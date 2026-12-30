@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines the DiffViewer layout mode. */
 export const DiffView = {
   /** Refers to side-by-side columns. */
@@ -20,7 +22,7 @@ const DiffSide = {
 type DiffSide = (typeof DiffSide)[keyof typeof DiffSide];
 
 /** Defines props for the diff viewer. */
-export interface DiffViewerProps {
+export interface DiffViewerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The original text. */
   readonly before: string;
 

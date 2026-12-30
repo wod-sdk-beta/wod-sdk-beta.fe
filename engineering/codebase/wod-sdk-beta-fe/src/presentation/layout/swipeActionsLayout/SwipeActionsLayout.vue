@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Align, type InlineSide } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `SwipeActionsLayout`. */
-export interface SwipeActionsLayoutProps {
+export interface SwipeActionsLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The drag distance in px past which the row snaps open. Default 60. */
   readonly threshold?: number;
 

@@ -1,12 +1,13 @@
 <script lang="ts">
 import { cn, Size, useRootAttrs, type ControlSize } from '../../../foundation/styles';
 import { TypingTone } from './TypingTone';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The bounce delay of each of the three dots. */
 const DotDelays: ReadonlyArray<string> = ['0ms', '150ms', '300ms'];
 
 /** Defines props for the "someone is typing" cue. */
-export interface TypingIndicatorProps {
+export interface TypingIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The name of who is typing, drawn as a leading label. Rich content → the `who` slot. */
   readonly who?: string;
 

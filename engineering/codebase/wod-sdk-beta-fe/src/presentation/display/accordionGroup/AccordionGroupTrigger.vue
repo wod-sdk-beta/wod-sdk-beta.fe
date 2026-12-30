@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the header's props. */
-export interface AccordionGroupTriggerProps {}
+export interface AccordionGroupTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -14,6 +16,8 @@ import { useAccordionContext, useAccordionItemContext } from './AccordionGroupCo
 
 /** Renders the clickable header of an `AccordionGroupItem`, which toggles its panel and carries the chevron. */
 defineOptions({ name: 'AccordionGroupTrigger', inheritAttrs: false });
+
+defineProps<AccordionGroupTriggerProps>();
 
 defineSlots<{
   /** The header label. */

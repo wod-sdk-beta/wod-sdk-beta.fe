@@ -11,9 +11,11 @@ import {
   type PublishedNotice,
 } from '../../../feedback';
 import { toastHost, type ToastHostProps, type ToastOptions } from '../toastHost';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the bus-fed toast viewport — `bus` plus every `ToastHost` prop. */
-export interface FeedbackToastHostProps extends /* @vue-ignore */ ToastHostProps {
+export interface FeedbackToastHostProps
+  extends /* @vue-ignore */ ToastHostProps, /* @vue-ignore */ NativeElementAttributes {
   /** The bus to render. Default: the app-wide `feedbackBus` singleton (what `notify()` publishes on). */
   readonly bus?: FeedbackBus;
 }

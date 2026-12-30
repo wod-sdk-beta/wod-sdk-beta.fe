@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the pill that names an app's version beside its logo. */
-export interface VersionPillProps {
+export interface VersionPillProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The version this tab loaded, such as `0.15.4+abc1234`; the build metadata after `+` is not shown. */
   readonly version: string;
 

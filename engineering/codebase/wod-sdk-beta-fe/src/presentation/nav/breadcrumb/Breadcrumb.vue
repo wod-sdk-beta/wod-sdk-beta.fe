@@ -1,6 +1,7 @@
 <script lang="ts">
 import { PressExtensions, UrlExtensions } from '../../../foundation/dom';
 import { cn, FocusRing, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one place on a breadcrumb's trail. */
 export interface BreadcrumbItem {
@@ -12,7 +13,7 @@ export interface BreadcrumbItem {
 }
 
 /** Defines props for the trail to the current place. */
-export interface BreadcrumbProps {
+export interface BreadcrumbProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The trail from the root to the current place, which is the last item. */
   readonly items: ReadonlyArray<BreadcrumbItem>;
 

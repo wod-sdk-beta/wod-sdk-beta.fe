@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../forms/NativeElementAttributes';
+
 /** Defines props for the footer of a dialog panel. */
-export type OverlayFooterProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface OverlayFooterProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -9,6 +12,8 @@ import { useRootAttrs } from '../../foundation/styles';
 
 /** Renders the action row of a dialog panel: stacked on a phone, at the end of the row from `sm` up. */
 defineOptions({ name: 'OverlayFooter', inheritAttrs: false });
+
+defineProps<OverlayFooterProps>();
 
 defineSlots<{
   /** The main actions. */

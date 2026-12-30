@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- exported name; every attribute falls through */
-export interface CarouselDotsProps {}
+export interface CarouselDotsProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -11,6 +13,8 @@ import CarouselDot from './CarouselDot.vue';
 
 /** Renders the pagination dot row, one dot per slide. */
 defineOptions({ name: 'CarouselDots', inheritAttrs: false });
+
+defineProps<CarouselDotsProps>();
 
 const el = useTemplateRef<HTMLDivElement>('el');
 const carousel = useCarouselContext();

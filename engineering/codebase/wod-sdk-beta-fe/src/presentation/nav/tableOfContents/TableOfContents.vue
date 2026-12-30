@@ -1,6 +1,7 @@
 <script lang="ts">
 import { PressExtensions } from '../../../foundation/dom';
 import { cn, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one heading of the outline. */
 export interface TableOfContentsItem {
@@ -15,7 +16,7 @@ export interface TableOfContentsItem {
 }
 
 /** Defines props for a page's outline. */
-export interface TableOfContentsProps {
+export interface TableOfContentsProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The outline's headings. Omitted, they are read from `source`. */
   readonly items?: ReadonlyArray<TableOfContentsItem>;
 

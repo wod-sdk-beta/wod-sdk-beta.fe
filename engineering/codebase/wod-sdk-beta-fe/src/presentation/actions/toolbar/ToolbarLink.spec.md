@@ -13,6 +13,9 @@ Internal implementation: compose through the family’s public exports in [index
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeAnchorAttributes` -- anchor attributes such as `target`,
+`rel` and `download` reach the `<a>`.
+
 No declared props.
 
 ## Emits

@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
 import { MetaInlineItemTone } from './MetaInlineItem.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one icon-led item of a meta line. */
-export interface MetaInlineItemProps {
+export interface MetaInlineItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The fuller phrase assistive technology reads in place of the visible text, such as `posted 3 days ago`. */
   readonly label?: string;
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines whether a `BackdropOverlay` takes the pointer. */
 export const BackdropOverlayPointerEvents = {
   /** Refers to a backdrop that takes the clicks on it. */
@@ -11,7 +13,7 @@ export type BackdropOverlayPointerEvents =
   (typeof BackdropOverlayPointerEvents)[keyof typeof BackdropOverlayPointerEvents];
 
 /** Defines props for the backdrop behind an overlay. */
-export interface BackdropOverlayProps {
+export interface BackdropOverlayProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The open state; closing plays the fade before the backdrop unmounts. Default `true`. */
   readonly isOpen?: boolean;
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { OpenStateProps } from '../../../foundation/state';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines one image the lightbox shows. */
 export interface LightboxImage {
@@ -20,7 +21,7 @@ export interface LightboxImage {
 }
 
 /** Defines props for the full-screen image viewer. */
-export interface LightboxModalProps extends OpenStateProps {
+export interface LightboxModalProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The images, in viewing order. */
   readonly images: ReadonlyArray<LightboxImage>;
 

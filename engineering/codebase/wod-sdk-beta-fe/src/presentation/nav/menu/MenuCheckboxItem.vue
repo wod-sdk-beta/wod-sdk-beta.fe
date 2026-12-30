@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { MenuItemTone } from './Menu.variants';
+import type { NativeTriggerAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the checkable menu row. */
-export interface MenuCheckboxItemProps {
+export interface MenuCheckboxItemProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The checked state, controlled. The `v-model` binding target. */
   readonly modelValue?: boolean;
 

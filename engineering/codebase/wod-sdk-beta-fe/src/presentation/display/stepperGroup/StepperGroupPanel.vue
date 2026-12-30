@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one step's panel. */
-export interface StepperGroupPanelProps {
+export interface StepperGroupPanelProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value this panel belongs to, which pairs it with the step of the same value. */
   readonly value: string;
 }

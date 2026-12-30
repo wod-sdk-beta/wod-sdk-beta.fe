@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Size, SurfaceBlur, useRootAttrs } from '../../../foundation/styles';
 import { SpinnerTone } from '../spinner/Spinner.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the loading scrim. */
-export interface LoadingOverlayProps {
+export interface LoadingOverlayProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The mount state. Default `true`. */
   readonly isOpen?: boolean;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the PDF viewer. */
-export interface PdfViewerProps {
+export interface PdfViewerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The PDF URL. */
   readonly src: string;
 

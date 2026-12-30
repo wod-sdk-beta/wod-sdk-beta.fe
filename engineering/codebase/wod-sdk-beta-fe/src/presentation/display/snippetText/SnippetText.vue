@@ -1,8 +1,9 @@
 <script lang="ts">
 import { CodeTextVariant } from '../codeText/CodeText.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `SnippetText`. */
-export interface SnippetTextProps {
+export interface SnippetTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The code text to show and copy. */
   readonly text: string;
 

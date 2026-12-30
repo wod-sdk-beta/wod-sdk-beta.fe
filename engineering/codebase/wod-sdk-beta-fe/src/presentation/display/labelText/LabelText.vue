@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, type CompactSize } from '../../../foundation/styles';
+import type { NativeLabelAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `LabelText`. */
-export interface LabelTextProps {
+export interface LabelTextProps extends /* @vue-ignore */ NativeLabelAttributes {
   /** Shows the `*` indicator; defaults to the surrounding `FormControl`'s `isRequired`. */
   readonly isRequired?: boolean;
 

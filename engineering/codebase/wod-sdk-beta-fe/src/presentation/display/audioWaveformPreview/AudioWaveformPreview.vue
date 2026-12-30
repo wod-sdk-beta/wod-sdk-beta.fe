@@ -1,8 +1,9 @@
 <script lang="ts">
 import { MarkTone } from '../../../foundation/styles';
+import type { NativeSvgAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the waveform. */
-export interface AudioWaveformPreviewProps {
+export interface AudioWaveformPreviewProps extends /* @vue-ignore */ NativeSvgAttributes {
   /** The per-bin amplitudes in 0..1. */
   readonly peaks: ReadonlyArray<number>;
 

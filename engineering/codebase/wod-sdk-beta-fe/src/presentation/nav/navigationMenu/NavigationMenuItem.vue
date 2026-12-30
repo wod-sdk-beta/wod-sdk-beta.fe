@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeListItemAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one item of the navigation strip. */
-export interface NavigationMenuItemProps {
+export interface NavigationMenuItemProps extends /* @vue-ignore */ NativeListItemAttributes {
   /** The stable id the open panel is tracked by. */
   readonly value: string;
 }

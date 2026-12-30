@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines the imperative surface of a `MessageGroup` template ref. */
 export interface MessageGroupHandle {
   /** Scrolls to the newest content. */
@@ -8,7 +10,7 @@ export interface MessageGroupHandle {
 }
 
 /** Defines props for the scrolling message viewport. */
-export interface MessageGroupProps {
+export interface MessageGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Keeps the newest content in view while the reader is at the bottom. Default `true`. */
   readonly canStickToBottom?: boolean;
 

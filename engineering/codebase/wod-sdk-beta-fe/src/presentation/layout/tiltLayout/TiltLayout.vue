@@ -1,8 +1,9 @@
 <script lang="ts">
 import { HtmlElement } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `TiltLayout`. */
-export interface TiltLayoutProps {
+export interface TiltLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The rotation in degrees at the edges. Default 12. */
   readonly maxAngle?: number;
 

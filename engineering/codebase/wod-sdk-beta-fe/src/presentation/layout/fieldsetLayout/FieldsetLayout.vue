@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeFieldsetAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a `FieldsetLayout`; native attributes such as `name` and `form` fall through. */
-export interface FieldsetLayoutProps {
+export interface FieldsetLayoutProps extends /* @vue-ignore */ NativeFieldsetAttributes {
   /** Locks every control inside, native or not; no control or nested fieldset unlocks itself. */
   readonly isDisabled?: boolean;
 }
@@ -21,7 +23,7 @@ defineSlots<{
   default(): unknown;
 }>();
 
-const { classes, rest } = useRootAttrs(() => 'm-0 min-w-0 border-0 p-0');
+const { classes, rest } = useRootAttrs(() => 'min-w-0 border-0 p-0');
 const el = useTemplateRef<HTMLFieldSetElement>('el');
 
 /* A native `disabled` that falls through locks as the prop does; a bare attribute arrives as `''`. */

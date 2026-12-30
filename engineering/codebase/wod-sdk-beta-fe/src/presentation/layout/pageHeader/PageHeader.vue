@@ -2,9 +2,10 @@
 import { resolveElement } from '../../../foundation/dom';
 import { useRootAttrs } from '../../../foundation/styles';
 import { HeadingSize, type HeadingLevel } from '../../display/heading/Heading.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a page's header. */
-export interface PageHeaderProps {
+export interface PageHeaderProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The page title. The `title` slot is its rich override. */
   readonly title?: string | number;
 

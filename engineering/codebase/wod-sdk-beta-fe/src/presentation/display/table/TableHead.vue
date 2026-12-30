@@ -1,9 +1,10 @@
 <script lang="ts">
 import { TableRole, TableSection } from './TableContext';
 import { TableHeadVariant } from './Table.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the header section. */
-export interface TableHeadProps {
+export interface TableHeadProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The typography treatment for the header row. Default `uppercase`. */
   readonly headVariant?: TableHeadVariant;
 }

@@ -2,9 +2,10 @@
 import { Size, useRootAttrs } from '../../../foundation/styles';
 import type { SpinnerProps } from '../spinner/Spinner.vue';
 import { SpinnerTone } from '../spinner/Spinner.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the inline spinner. */
-export interface InlineSpinnerProps {
+export interface InlineSpinnerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The spinner's diameter step. Default `sm`. */
   readonly size?: SpinnerProps['size'];
 

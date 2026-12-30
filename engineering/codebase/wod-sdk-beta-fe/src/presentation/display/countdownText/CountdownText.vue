@@ -7,6 +7,7 @@ import {
   SecondsPerMinute,
   TimeFieldWidth,
 } from '../../../foundation/datetime/TimeUnits';
+import type { NativeTimeAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines the time left until a countdown's target, split into whole units. */
 export interface CountdownParts {
@@ -27,7 +28,7 @@ export interface CountdownParts {
 }
 
 /** Defines props for the ticking countdown. */
-export interface CountdownTextProps {
+export interface CountdownTextProps extends /* @vue-ignore */ NativeTimeAttributes {
   /** The moment the countdown reaches zero — a `Temporal.Instant` or epoch milliseconds. */
   readonly to: Temporal.Instant | number;
 

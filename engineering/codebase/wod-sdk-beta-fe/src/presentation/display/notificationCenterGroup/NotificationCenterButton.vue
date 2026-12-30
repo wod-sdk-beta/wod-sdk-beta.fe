@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { FeedbackBus } from '../../../feedback';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the notification center's bell button. */
-export interface NotificationCenterButtonProps {
+export interface NotificationCenterButtonProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The bus whose unread count and pop-up pause the bell shows. */
   readonly bus: FeedbackBus;
 

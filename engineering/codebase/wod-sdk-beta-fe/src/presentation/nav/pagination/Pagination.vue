@@ -2,9 +2,10 @@
 import { NumberExtensions } from '../../../foundation/numbers';
 import { useRootAttrs } from '../../../foundation/styles';
 import { ArrowClass, CurrentPageButtonClass, PageButtonClass } from './Pagination.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the page-number row. */
-export interface PaginationProps {
+export interface PaginationProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The page count. */
   readonly pageCount: number;
 

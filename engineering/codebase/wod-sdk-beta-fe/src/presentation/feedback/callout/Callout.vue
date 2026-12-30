@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
 import { Severity, useRootAttrs } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the callout. */
-export interface CalloutProps {
+export interface CalloutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic severity palette. Default `info`. */
   readonly severity?: Severity;
 

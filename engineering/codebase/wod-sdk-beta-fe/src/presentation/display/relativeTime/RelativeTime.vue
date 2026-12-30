@@ -1,9 +1,10 @@
 <script lang="ts">
 import { MillisecondsPerDay, MillisecondsPerHour, MillisecondsPerMinute } from '../../../foundation/datetime/TimeUnits';
 import { DateNameStyle, RelativeNumeric } from '../../../foundation/i18n';
+import type { NativeTimeAttributes } from '../../forms/NativeElementAttributes';
 
 /** Represents the prop surface of `RelativeTime`. */
-export interface RelativeTimeProps {
+export interface RelativeTimeProps extends /* @vue-ignore */ NativeTimeAttributes {
   /** The instant — a `Date`, epoch milliseconds or an ISO-8601 string. */
   readonly value: Date | number | string;
 

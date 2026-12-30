@@ -2,9 +2,10 @@
 import { HtmlElement, type ElementType } from '../../../foundation/dom';
 import { Gap, type SizeValue } from '../../../foundation/styles';
 import { GridColumns, type GridResponsive } from './Grid.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `Grid`. */
-export interface GridProps {
+export interface GridProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 

@@ -8,9 +8,10 @@ import {
   SurfaceVariant,
   useRootAttrs,
 } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the undo snackbar. */
-export interface UndoBarProps {
+export interface UndoBarProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The visibility of the bar. */
   readonly open: boolean;
 

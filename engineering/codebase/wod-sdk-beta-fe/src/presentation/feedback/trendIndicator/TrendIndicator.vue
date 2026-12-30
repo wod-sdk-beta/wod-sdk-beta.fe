@@ -3,6 +3,7 @@ import { Minus, TrendingDown, TrendingUp } from 'lucide-vue-next';
 
 import type { IconAdapter } from '../../../foundation/icons';
 import { Size, useRootAttrs, type CompactSize } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines which way a delta points. */
 const TrendDirection = {
@@ -31,7 +32,7 @@ const SizeIcon: Readonly<Record<CompactSize, number>> = {
 };
 
 /** Defines props for the delta indicator. */
-export interface TrendIndicatorProps {
+export interface TrendIndicatorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The numeric delta; its sign drives the direction. */
   readonly value: number;
 

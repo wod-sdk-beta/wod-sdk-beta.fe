@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Padding, Radius } from '../../../foundation/styles';
 import { FrameLayoutSurface } from './FrameLayout.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `FrameLayout`. */
-export interface FrameLayoutProps {
+export interface FrameLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The inner spacing step. Default `lg`. */
   readonly padding?: Exclude<Padding, typeof Padding.Xs>;
 

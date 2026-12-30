@@ -3,9 +3,11 @@ import { useRootAttrs } from '../../../foundation/styles';
 import { PinnedRailClass } from './AppShell.variants';
 import { useAppShell } from './AppShellContext';
 import { AppShellScroll } from './AppShellScroll';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Represents the prop surface of `AppShellAside`: content and attributes only. */
-export type AppShellAsideProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface AppShellAsideProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +15,8 @@ import { computed, normalizeStyle, useAttrs, useTemplateRef } from 'vue';
 
 /** Renders the rail at the end of `AppShellMain`, and nothing below `asideBreakpoint`. */
 defineOptions({ name: 'AppShellAside', inheritAttrs: false });
+
+defineProps<AppShellAsideProps>();
 
 defineSlots<{
   /** The rail's content. */

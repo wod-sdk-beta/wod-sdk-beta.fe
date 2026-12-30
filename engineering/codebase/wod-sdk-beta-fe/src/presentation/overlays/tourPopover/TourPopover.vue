@@ -4,9 +4,10 @@ import type { OpenStateProps } from '../../../foundation/state';
 import { Side, Size, Tone } from '../../../foundation/styles';
 import { ButtonVariant } from '../../actions/button';
 import type { TourPopoverStep } from './TourPopoverStep';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the tour. */
-export interface TourPopoverProps extends OpenStateProps {
+export interface TourPopoverProps extends OpenStateProps, /* @vue-ignore */ NativeElementAttributes {
   /** The steps, in the order they are walked. */
   readonly steps: ReadonlyArray<TourPopoverStep>;
 

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a labelled band of menu rows. */
-export interface MenuGroupProps {
+export interface MenuGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The group heading. The `#label` slot is the rich override. */
   readonly label?: string | number;
 }

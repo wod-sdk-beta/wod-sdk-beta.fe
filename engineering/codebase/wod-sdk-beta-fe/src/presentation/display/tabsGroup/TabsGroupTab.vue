@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for one tab. */
-export interface TabsGroupTabProps {
+export interface TabsGroupTabProps extends /* @vue-ignore */ Omit<NativeButtonAttributes, 'disabled'> {
   /** The value this tab selects, which pairs it with the panel of the same value. */
   readonly value: string;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { FeedbackBus, NoticeProgress, ToastPauseUntil } from '../../../feedback';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the notification center panel. */
-export interface NotificationCenterGroupProps {
+export interface NotificationCenterGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Explicit bus to browse; omitted keeps the slot-only presentation contract. */
   readonly bus?: FeedbackBus;
 

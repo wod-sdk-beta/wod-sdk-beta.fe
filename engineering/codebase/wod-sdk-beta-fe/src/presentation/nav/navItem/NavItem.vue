@@ -5,9 +5,10 @@ import { Orientation, Size, useRootAttrs } from '../../../foundation/styles';
 import { useNavbar } from '../../layout/navbar/NavbarContext';
 import { NavExtensions } from '../NavExtensions';
 import { NavItemIconSize, NavItemVariant, navItemVariants } from './NavItem.variants';
+import type { NativeAnchorAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one destination of a sidebar, a rail or a top bar. */
-export interface NavItemProps {
+export interface NavItemProps extends /* @vue-ignore */ NativeAnchorAttributes {
   /** Renders the slotted router link in place of an `<a>`. Default `false`. */
   readonly asChild?: boolean;
 

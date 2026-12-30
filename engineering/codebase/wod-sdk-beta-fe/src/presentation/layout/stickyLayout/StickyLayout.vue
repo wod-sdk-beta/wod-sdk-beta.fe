@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Side } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the sticky region. */
-export interface StickyLayoutProps {
+export interface StickyLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The edge the region pins to. Default `top`. */
   readonly side?: Extract<Side, typeof Side.Top | typeof Side.Bottom>;
 

@@ -32,6 +32,7 @@ import {
   SidebarMotionClass,
   type AppFrameVariant,
 } from './AppFrame.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines how wide an `AppFrame` lets its page run. */
 export const AppFrameContentWidth = {
@@ -53,7 +54,7 @@ export type AppFrameSwitcher = Pick<
 >;
 
 /** Defines props for the frame every app renders its places inside. */
-export interface AppFrameProps {
+export interface AppFrameProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The version this tab loaded, shown beside the brand: `0.15.4`, `0.15.4+abc1234` or `dev`. Omitted, no badge. */
   readonly version?: string;
 

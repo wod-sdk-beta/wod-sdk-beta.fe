@@ -1,9 +1,10 @@
 <script lang="ts">
 import { AriaAttribute } from '../../../../foundation/dom';
 import type { NavigationProgressMode, NavigationProgressVariant } from '../../../NavigationProgressModes';
+import type { NativeElementAttributes } from '../../../../presentation/forms/NativeElementAttributes';
 
 /** Defines the props for {@link NavigationProgress}; `aria-label` falls through, `Loading` by default. */
-export interface NavigationProgressProps {
+export interface NavigationProgressProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The visual form — a slim top bar (default) or a pulsing heartbeat. */
   readonly variant?: NavigationProgressVariant;
 

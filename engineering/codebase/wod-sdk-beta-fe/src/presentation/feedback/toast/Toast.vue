@@ -5,6 +5,7 @@ import type { NoticeProgress } from '../../../feedback';
 import type { IconAdapter } from '../../../foundation/icons';
 import { Severity, Size, SurfaceBlur, cn, useRootAttrs } from '../../../foundation/styles';
 import { ToastSurface } from './ToastSurface';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** The most member rows an expanded group shows before its details scroll. */
 const MaxVisibleGroupRows = 3;
@@ -13,7 +14,7 @@ const MaxVisibleGroupRows = 3;
 const FallbackViewportShare = 0.55;
 
 /** Defines props for the toast card. */
-export interface ToastProps {
+export interface ToastProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The semantic severity palette. */
   readonly severity?: Severity;
 

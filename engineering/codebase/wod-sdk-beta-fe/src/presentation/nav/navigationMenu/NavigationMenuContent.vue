@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the panel of one navigation item; it declares none. */
-export type NavigationMenuContentProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface NavigationMenuContentProps extends /* @vue-ignore */ NativeElementAttributes {}
 
 /** @internal The distance between the trigger and its panel, in px. */
 const PanelOffset = 6;
@@ -22,6 +25,8 @@ import { useNavigationMenuContext, useNavigationMenuItemContext } from './Naviga
 
 /** Renders the panel of one item, anchored to its trigger. */
 defineOptions({ name: 'NavigationMenuContent', inheritAttrs: false });
+
+defineProps<NavigationMenuContentProps>();
 
 /** The panel content. */
 defineSlots<{ default(): unknown }>();

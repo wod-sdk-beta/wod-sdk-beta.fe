@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { Shape, Size } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `ColorSwatchPreview`; native attributes fall through to the rendered element. */
-export interface ColorSwatchPreviewProps {
+export interface ColorSwatchPreviewProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Any CSS color string. Default `#000000`. */
   readonly color?: string;
   /** The swatch size step. Default `md`. */

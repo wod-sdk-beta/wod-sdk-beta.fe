@@ -1,3 +1,11 @@
+<script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
+/** Defines props for `KanbanBoard`: the attributes of its `<div>`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface KanbanBoardProps extends /* @vue-ignore */ NativeElementAttributes {}
+</script>
+
 <script setup lang="ts">
 import { nextTick, provide, shallowRef, useTemplateRef } from 'vue';
 import { dataAttr } from '../../../foundation/dom';
@@ -14,6 +22,8 @@ import {
 
 /** Renders a board of columns that requests each card move; the caller owns the cards and applies it. */
 defineOptions({ name: 'KanbanBoard', inheritAttrs: false });
+
+defineProps<KanbanBoardProps>();
 
 defineSlots<{
   /** The `KanbanColumn` parts. */

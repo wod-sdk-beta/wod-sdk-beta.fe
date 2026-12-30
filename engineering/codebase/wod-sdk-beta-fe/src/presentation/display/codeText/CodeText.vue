@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { CodeTextVariant } from './CodeText.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `CodeText`. */
-export interface CodeTextProps {
+export interface CodeTextProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The rendering mode. Default `inline`. */
   readonly variant?: CodeTextVariant;
 }

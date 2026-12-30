@@ -2,9 +2,10 @@
 import { Breakpoint } from '../../../foundation/device';
 import { HtmlElement } from '../../../foundation/dom';
 import { Align, Gap, type InlineSide, type SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a `TwoColumnLayout`. */
-export interface TwoColumnLayoutProps {
+export interface TwoColumnLayoutProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The aside width from `breakpoint` up, a CSS length or a pixel number. Default `16rem`. */
   readonly asideWidth?: SizeValue;
 

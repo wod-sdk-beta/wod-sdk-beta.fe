@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an exported name; the slides come in the slot */
-export interface CarouselSlidesProps {}
+export interface CarouselSlidesProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +15,8 @@ import { useCarouselContext } from './CarouselContext';
 
 /** Renders the sliding track, wrapping each child in its own `role="group"` slide frame. */
 defineOptions({ name: 'CarouselSlides', inheritAttrs: false });
+
+defineProps<CarouselSlidesProps>();
 
 /** The slides. */
 defineSlots<{ default(): unknown }>();

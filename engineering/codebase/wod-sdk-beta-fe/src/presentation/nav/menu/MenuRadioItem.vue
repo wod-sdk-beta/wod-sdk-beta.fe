@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { MenuItemTone } from './Menu.variants';
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for one choice inside a `MenuRadioGroup`. */
-export interface MenuRadioItemProps {
+export interface MenuRadioItemProps extends /* @vue-ignore */ Omit<NativeButtonAttributes, 'disabled'> {
   /** The value this row selects. */
   readonly value: string;
 

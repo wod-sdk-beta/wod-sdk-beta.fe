@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the control that toggles a `DropdownMenu`. */
-export interface DropdownMenuTriggerProps {
+export interface DropdownMenuTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** Merge onto the single slot child (e.g. a `<Button>`) instead of rendering a `<button>`. Default `false`. */
   readonly asChild?: boolean;
 }

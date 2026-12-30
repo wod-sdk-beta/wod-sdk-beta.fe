@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
 import { TabsGroupActivationMode } from './TabsGroupContext';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the tabs root. */
-export interface TabsGroupProps {
+export interface TabsGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The controlled active tab value. */
   readonly modelValue?: string;
 

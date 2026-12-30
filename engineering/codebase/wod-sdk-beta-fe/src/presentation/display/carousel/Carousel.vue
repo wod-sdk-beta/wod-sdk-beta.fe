@@ -1,8 +1,9 @@
 <script lang="ts">
 import { CarouselControls } from './Carousel.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for the carousel. */
-export interface CarouselProps {
+export interface CarouselProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The controlled active slide index. */
   readonly index?: number;
 

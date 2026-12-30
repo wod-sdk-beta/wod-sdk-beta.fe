@@ -1,6 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the rule between two sections of a `CommandPaletteModal`. */
-export type CommandPaletteModalSeparatorProps = Record<string, never>;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface CommandPaletteModalSeparatorProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +13,8 @@ import { listboxSeparatorVariants } from '../../forms/listboxPicker/ListboxPicke
 
 /** Renders a thin rule between two sections of the palette. */
 defineOptions({ name: 'CommandPaletteModalSeparator', inheritAttrs: false });
+
+defineProps<CommandPaletteModalSeparatorProps>();
 
 const { classes, rest } = useRootAttrs(() => listboxSeparatorVariants());
 const el = useTemplateRef<HTMLDivElement>('el');

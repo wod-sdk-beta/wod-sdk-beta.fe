@@ -1,9 +1,10 @@
 <script lang="ts">
 import { useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation, SkeletonStateShape } from './SkeletonState.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a placeholder block. */
-export interface SkeletonStateProps {
+export interface SkeletonStateProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The placeholder shape. */
   readonly shape?: SkeletonStateShape;
   /** How the placeholder moves; defaults to the nearest `SkeletonStateGroup`'s, else `pulse`. */

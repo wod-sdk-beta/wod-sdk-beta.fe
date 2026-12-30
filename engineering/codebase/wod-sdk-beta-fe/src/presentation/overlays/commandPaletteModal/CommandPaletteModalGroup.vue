@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for a group of items in a `CommandPaletteModal`. */
-export interface CommandPaletteModalGroupProps {
+export interface CommandPaletteModalGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The heading, which names the group. The `label` slot is the rich override. */
   readonly label?: string | number;
 }

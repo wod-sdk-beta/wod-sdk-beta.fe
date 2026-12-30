@@ -1,9 +1,10 @@
 <script lang="ts">
 import { cn, useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation, SkeletonStateShape } from './SkeletonState.variants';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a placeholder shaped by the value it hides. */
-export interface SkeletonStateSlotProps {
+export interface SkeletonStateSlotProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Overrides the nearest `SkeletonStateGroup`'s loading flag. */
   readonly isLoading?: boolean;
   /** The placeholder's corners; its size always comes from the content. Default `text`. */

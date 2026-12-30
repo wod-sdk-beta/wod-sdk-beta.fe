@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the chrome of a thread panel. */
-export interface ThreadViewProps {
+export interface ThreadViewProps extends /* @vue-ignore */ Omit<NativeElementAttributes, 'title'> {
   /** The header title. Default `"Thread"`. Rich content goes through the `title` slot. */
   readonly title?: string | number;
 

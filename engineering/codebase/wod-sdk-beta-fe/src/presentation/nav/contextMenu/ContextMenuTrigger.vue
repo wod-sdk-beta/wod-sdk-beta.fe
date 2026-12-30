@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
+
 /** Defines props for the region a context menu opens over. */
-export interface ContextMenuTriggerProps {
+export interface ContextMenuTriggerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Merge onto the single slot child instead of rendering a `<div>`. Default `false`. */
   readonly asChild?: boolean;
 

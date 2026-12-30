@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../../forms/NativeElementAttributes';
 
 /** Defines props for a plain rule, whose axis is always stated. */
-export interface PlainDividerProps {
+export interface PlainDividerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The axis of the line itself: `vertical` stands between side-by-side content. */
   readonly orientation: Orientation;
 
@@ -13,7 +14,7 @@ export interface PlainDividerProps {
 }
 
 /** Defines props for a labelled rule, which is always horizontal. */
-export interface LabelledDividerProps {
+export interface LabelledDividerProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The text centered on the rule; the `label` slot replaces it. */
   readonly label: string | number;
 

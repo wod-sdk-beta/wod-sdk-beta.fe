@@ -1,7 +1,7 @@
 <script lang="ts">
-import type { Placement } from '@floating-ui/vue';
+import { Placement } from '../../../foundation/primitives';
 
-/** Controlled axes use their canonical Vue model names; each update event requests caller state. */
+/** Defines props for the root of a trigger-opened menu. */
 export interface DropdownMenuProps {
   /** The open state, controlled. The `v-model:open` binding target. */
   readonly open?: boolean;
@@ -9,7 +9,7 @@ export interface DropdownMenuProps {
   /** The initial open state when uncontrolled. Default `false`. */
   readonly defaultOpen?: boolean;
 
-  /** The Floating UI placement. Default `bottom-start`. */
+  /** Where the menu sits against the trigger. Default `bottom-start`. */
   readonly placement?: Placement;
 
   /** The distance between trigger and menu in px. Default 6. */
@@ -18,24 +18,22 @@ export interface DropdownMenuProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef } from 'vue';
-import { useControlled } from '../../../foundation/state';
+import { computed, provide, shallowRef, watch } from 'vue';
+import { useOpenState } from '../../../foundation/state';
+import { MenuEdge } from '../menu/MenuEdge';
 import { dropdownMenuContextKey } from './DropdownMenuContext';
 
-/**
- * Renders only its slot, owning the open state and placement of the DropdownMenu tree below.
- * React returned a bare context Provider, which has no element of its own.
- */
+/** Renders only its slot, owning the open state and placement of the DropdownMenu tree below. */
 defineOptions({ name: 'DropdownMenu', inheritAttrs: false });
 
-/** The DropdownMenu tree — `DropdownMenuTrigger` and `DropdownMenuContent`. React's `children`. */
+/** One `DropdownMenuTrigger` and one `DropdownMenuContent`. */
 defineSlots<{ default(): unknown }>();
 
-/** `open` default to `undefined` so an absent prop cannot read as an explicit `false`. */
+/* An absent `open` stays `undefined`, which selects uncontrolled mode. */
 const props = withDefaults(defineProps<DropdownMenuProps>(), {
   open: undefined,
   defaultOpen: false,
-  placement: 'bottom-start',
+  placement: Placement.BottomStart,
   offset: 6,
 });
 
@@ -44,19 +42,19 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
+const { open, setOpen } = useOpenState(props, emit);
+const openFocus = shallowRef<MenuEdge>(MenuEdge.First);
+
+/** Resets the requested row after a close, so an open without a gesture starts at the first. */
+watch(open, (isOpen) => {
+  if (!isOpen) openFocus.value = MenuEdge.First;
 });
 
 provide(dropdownMenuContextKey, {
-  open: controlled.value,
-  setOpen: controlled.setValue,
+  open,
+  setOpen,
   triggerEl: shallowRef<HTMLElement | null>(null),
-  openFocus: { current: 'first' },
+  openFocus,
   placement: computed(() => props.placement),
   offset: computed(() => props.offset),
 });

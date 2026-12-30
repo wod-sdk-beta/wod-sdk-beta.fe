@@ -18,7 +18,7 @@ Public import: `import { DropdownMenu } from '@wod-sdk-beta/fe/presentation/nav'
 |---|---|---|---|---|
 | `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
 | `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `placement` | `Placement` | no | `'bottom-start'` | The Floating UI placement. Default `bottom-start`. |
+| `placement` | `Placement` | no | `'bottom-start'` | Where the menu sits against the trigger. |
 | `offset` | `number` | no | `6` | The distance between trigger and menu in px. Default 6. |
 
 ## Emits
@@ -31,7 +31,7 @@ Public import: `import { DropdownMenu } from '@wod-sdk-beta/fe/presentation/nav'
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | One `DropdownMenuTrigger` and one `DropdownMenuContent`. |
 
 ## Exposed handle
 

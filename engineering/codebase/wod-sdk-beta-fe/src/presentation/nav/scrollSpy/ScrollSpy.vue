@@ -1,16 +1,16 @@
 <script lang="ts">
-/**
- * The prop surface of `ScrollSpy`.
- *
- * React declared `extends UseScrollSpyOptions`; that interface carries
- * `MaybeRefOrGetter` fields here (the house composable contract), which a prop
- * cannot hold, so the plain-value mirror is spelled out instead.
- */
+/** Defines props for the scroll spy: the plain-value form of `UseScrollSpyOptions`, plus the sections. */
 export interface ScrollSpyProps {
+  /** The sections' element ids, in document order. */
   readonly ids: ReadonlyArray<string>;
+
+  /** The margins around the observed area. Default `0px 0px -60% 0px`, the top 40% of it. */
   readonly rootMargin?: string;
+
+  /** The visible share of a section that counts as in view. Default `0`. */
   readonly threshold?: number | ReadonlyArray<number>;
-  /** Element to observe within. Defaults to viewport. */
+
+  /** The scrolling element observed within. Default the viewport. */
   readonly root?: Element | Document | null;
 }
 </script>
@@ -19,21 +19,18 @@ export interface ScrollSpyProps {
 import { watch } from 'vue';
 import { useScrollSpy } from './UseScrollSpy';
 
-/**
- * Renders nothing by default — hands the topmost in-view section's id to its default slot.
- * The scoped-slot variant of `useScrollSpy`; the id also leaves through `active-change`.
- */
+/** Renders its slot with the id of the topmost section in view; it draws nothing itself. */
 defineOptions({ name: 'ScrollSpy' });
 
 defineSlots<{
-  /** React's render-prop `children` — receives the currently-active section id. */
+  /** The content that follows the reader's place; `activeId` is `null` while no section is in view. */
   default?(props: { activeId: string | null }): unknown;
 }>();
 
 const props = defineProps<ScrollSpyProps>();
 
 const emit = defineEmits<{
-  /** Fires when a different section becomes the topmost in view; fires once on mount as well. */
+  /** Fires when another section becomes the topmost in view, and once on mount. */
   'active-change': [id: string | null];
 }>();
 
@@ -47,5 +44,5 @@ watch(activeId, (id) => emit('active-change', id), { immediate: true, flush: 'po
 </script>
 
 <template>
-  <slot v-bind="{ activeId }" />
+  <slot :active-id="activeId" />
 </template>

@@ -1,33 +1,19 @@
 <script lang="ts">
-/**
- * The prop surface of `CommandPaletteModalContent`.
- *
- * React declared `HTMLAttributes<HTMLDivElement>`; attributes reach `ModalContent`
- * through `useAttrs` here, which leaves no declared prop.
- */
+/** Defines props for the panel of a `CommandPaletteModal`. */
 export type CommandPaletteModalContentProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
 import { ModalContent } from '../modal';
 
-/** Renders the modal panel the palette lives in — full-bleed, no gap, no padding. */
+/** Renders the palette's panel, which its parts fill edge to edge. */
 defineOptions({ name: 'CommandPaletteModalContent', inheritAttrs: false });
 
-/** The palette parts — React's `children`. */
+/** The `CommandPaletteModalInput` and the `CommandPaletteModalList`. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
-
-const classes = computed(() => cn('w-full max-w-xl gap-0 overflow-hidden p-0', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'w-full max-w-xl gap-0 overflow-hidden p-0');
 </script>
 
 <template>

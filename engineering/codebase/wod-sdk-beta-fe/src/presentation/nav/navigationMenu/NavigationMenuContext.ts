@@ -1,9 +1,10 @@
 import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
 
-/** The root-level seam: which item's panel is open. */
+/** Defines what `NavigationMenu` shares with its items: whose panel is open. */
 export interface NavigationMenuContextValue {
-  activeId: Ref<string | null>;
-  setActiveId: (id: string | null) => void;
+  /** The value of the item whose panel is open, or `null` if none. */
+  readonly activeId: Ref<string | null>;
+  readonly setActiveId: (id: string | null) => void;
 }
 
 export const navigationMenuContextKey: InjectionKey<NavigationMenuContextValue> = Symbol('wod.navigationMenu');
@@ -14,19 +15,15 @@ export function useNavigationMenuContext(): NavigationMenuContextValue {
   return context;
 }
 
-/**
- * The per-item seam.
- *
- * React carried the trigger as a ref only and read `.current` from the content;
- * a `shallowRef` is reactive, so the anchored panel re-positions once the node
- * attaches without the extra state copy React needed.
- */
+/** Defines what `NavigationMenuItem` shares with its trigger and content. */
 export interface NavigationMenuItemContextValue {
-  value: string;
-  open: ComputedRef<boolean>;
-  triggerEl: ShallowRef<HTMLElement | null>;
-  contentId: string;
-  triggerId: string;
+  readonly value: string;
+  readonly open: ComputedRef<boolean>;
+
+  /** The trigger element — the positioning anchor and the focus-return target. */
+  readonly triggerEl: ShallowRef<HTMLElement | null>;
+  readonly contentId: string;
+  readonly triggerId: string;
 }
 
 export const navigationMenuItemContextKey: InjectionKey<NavigationMenuItemContextValue> =

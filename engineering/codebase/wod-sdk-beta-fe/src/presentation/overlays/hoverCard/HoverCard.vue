@@ -1,127 +1,112 @@
 <script lang="ts">
 import { inject, type ComputedRef, type InjectionKey } from 'vue';
-import type { Placement } from '@floating-ui/vue';
+import { Placement } from '../../../foundation/primitives';
+import type { OpenStateProps } from '../../../foundation/state';
+import { HoverChannel } from '../UseHoverIntent';
 import type { OverlayContext } from '../UseOverlayRoot';
 
-/** The value shared with `HoverCardTrigger` / `HoverCardContent`. */
+/** Defines what a `HoverCard` shares with its trigger and its panel. */
 export interface HoverCardContextValue extends OverlayContext {
-  /** Opens after `openDelay`. */
-  show: () => void;
-  /** Closes after `closeDelay`. */
-  hide: () => void;
-  /** Cancels a pending close — the pointer moved onto the card. */
-  cancelHide: () => void;
-  placement: ComputedRef<Placement>;
-  offset: ComputedRef<number>;
+  /** Records one hover channel: any of them holds the card open, and it closes once none does. */
+  readonly setHover: (channel: HoverChannel, isActive: boolean) => void;
+  readonly placement: ComputedRef<Placement>;
+  readonly offset: ComputedRef<number>;
 }
 
 export const hoverCardContextKey: InjectionKey<HoverCardContextValue> = Symbol('wod.hoverCard');
 
+/** Returns the context of the enclosing `HoverCard`. */
 export function useHoverCardContext(): HoverCardContextValue {
   const context = inject(hoverCardContextKey, null);
   if (!context) throw new Error('HoverCard.* must be used inside <HoverCard>');
   return context;
 }
 
-/** Controlled axes use their canonical Vue model names; each update event requests caller state. */
-export interface HoverCardProps {
-  /** The open state, controlled. The `v-model:open` binding target. */
-  readonly open?: boolean;
+/** Defines props for the hover card's root. */
+export interface HoverCardProps extends OpenStateProps {
+  /** The dwell before opening on hover or focus (ms). Default 700. */
+  readonly openDelayMs?: number;
 
-  /** The initial open state when uncontrolled. Default `false`. */
-  readonly defaultOpen?: boolean;
+  /** The grace before closing once the pointer and focus have left (ms). Default 300. */
+  readonly closeDelayMs?: number;
 
-  /** The hover dwell before opening, in ms. Default 700. */
-  readonly openDelay?: number;
-
-  /** The grace period before closing, in ms. Default 300. */
-  readonly closeDelay?: number;
-
-  /** The Floating UI placement. Default `bottom`. */
+  /** Where the card sits against its trigger. Default `bottom`. */
   readonly placement?: Placement;
 
-  /** The distance between anchor and card in px. Default 8. */
+  /** The distance between the trigger and the card (px). Default 8. */
   readonly offset?: number;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, provide } from 'vue';
+import { computed, provide, watch } from 'vue';
+import { useDismissableLayer } from '../../../foundation/primitives';
+import { useHoverIntent } from '../UseHoverIntent';
 import { useOverlayRoot } from '../UseOverlayRoot';
-import { useEscape } from '../../../foundation/shortcuts';
 
-/**
- * Renders only its slot, owning the open state and hover timing of the HoverCard tree below it.
- * React returned a bare context Provider, which has no element of its own.
- */
+/** Renders its slot and owns the open state and the hover timing of the card in it. */
 defineOptions({ name: 'HoverCard', inheritAttrs: false });
 
-/** The HoverCard tree — `HoverCardTrigger` and `HoverCardContent`. React's `children`. */
+/** The `HoverCardTrigger` and the `HoverCardContent`. */
 defineSlots<{ default(): unknown }>();
 
-/** `open` default to `undefined` so an absent prop cannot read as an explicit `false`. */
 const props = withDefaults(defineProps<HoverCardProps>(), {
   open: undefined,
   defaultOpen: false,
-  openDelay: 700,
-  closeDelay: 300,
-  placement: 'bottom',
+  openDelayMs: 700,
+  closeDelayMs: 300,
+  placement: Placement.Bottom,
   offset: 8,
 });
 
 const emit = defineEmits<{
-  /** Fires when the card opens or closes — the `v-model:open` half. */
+  /** Fires when the card opens or closes, for `v-model:open`. */
   'update:open': [open: boolean];
 }>();
 
 const { open, setOpen, triggerEl } = useOverlayRoot(props, emit);
 
-let openTimer: ReturnType<typeof setTimeout> | null = null;
-let closeTimer: ReturnType<typeof setTimeout> | null = null;
+const intent = useHoverIntent({
+  openDelayMs: () => props.openDelayMs,
+  closeDelayMs: () => props.closeDelayMs,
+  onOpen: () => setOpen(true),
+  onClose: () => setOpen(false),
+});
 
-function clear(): void {
-  if (openTimer) clearTimeout(openTimer);
-  if (closeTimer) clearTimeout(closeTimer);
-  openTimer = null;
-  closeTimer = null;
-}
-
-function show(): void {
-  clear();
-  openTimer = setTimeout(() => setOpen(true), props.openDelay);
-}
-
-function hide(): void {
-  clear();
-  closeTimer = setTimeout(() => setOpen(false), props.closeDelay);
-}
-
-function cancelHide(): void {
-  if (closeTimer) {
-    clearTimeout(closeTimer);
-    closeTimer = null;
+function setHover(channel: HoverChannel, isActive: boolean): void {
+  // The panel only holds a card that is open: entering one that is leaving must not bring it back.
+  if (channel === HoverChannel.Panel && isActive && !open.value) return;
+  if (intent.set(channel, isActive)) {
+    intent.cancelClose();
+    // Only the trigger opens: the panel and a channel letting go just keep an open card up.
+    if (isActive && channel !== HoverChannel.Panel) intent.scheduleOpen();
+    return;
   }
+  intent.cancelOpen();
+  intent.scheduleClose();
 }
 
-/* Clear pending timers on teardown — React's `useEffect(() => clear, …)`. */
-onScopeDispose(clear);
+/* A card that closes under the pointer sends no `pointerleave`. */
+watch(open, (isOpen) => {
+  if (!isOpen) intent.set(HoverChannel.Panel, false);
+});
 
-// WCAG 1.4.13 — hover content must be dismissible without moving the pointer.
-useEscape(
-  () => {
-    clear();
+/* WCAG 1.4.13: Escape hides the card without moving the pointer; an outside press passes through. */
+useDismissableLayer({
+  node: triggerEl,
+  isEnabled: () => open.value && !intent.isClosing.value,
+  isPassthrough: true,
+  onEscape: () => {
+    intent.reset();
     setOpen(false);
   },
-  () => open.value,
-);
+});
 
 provide(hoverCardContextKey, {
   open,
   setOpen,
   triggerEl,
-  show,
-  hide,
-  cancelHide,
+  setHover,
   placement: computed(() => props.placement),
   offset: computed(() => props.offset),
 });

@@ -1,74 +1,59 @@
 <script lang="ts">
-/** The prop surface of `HoverCardTrigger`. */
+/** Defines props for the element that opens a `HoverCard`. */
 export interface HoverCardTriggerProps {
-  /**
-   * Merge onto the single slot child instead of rendering a `<span>`. Default `true`.
-   *
-   * React declared this prop but always cloned the child regardless; honouring it
-   * gives the same default with an escape hatch when the slot is not a single element.
-   */
+  /** Merges onto the single slot child instead of rendering a `<span>`. Default `true`. */
   readonly asChild?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { resolveElement } from '../../../foundation/dom';
-import { computed, useAttrs, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
-import { OverlayExtensions } from '../OverlayExtensions';
+import { useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { PointerKind } from '../../../foundation/dom';
 import { Primitive } from '../../../foundation/primitives';
+import { HoverChannel, isHoldingFocus } from '../UseHoverIntent';
+import { useOverlayTrigger } from '../UseOverlayTrigger';
 import { useHoverCardContext } from './HoverCard.vue';
 
 /** Renders the element that opens the enclosing `HoverCard` on hover or focus, and anchors it. */
 defineOptions({ name: 'HoverCardTrigger', inheritAttrs: false });
 
-/** The trigger element — React's `children`, typed there as a single `ReactElement`. */
+/** The trigger element. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<HoverCardTriggerProps>(), { asChild: true });
 
-const attrs = useAttrs();
 const context = useHoverCardContext();
 const inner = useTemplateRef<ComponentPublicInstance>('inner');
+const el = useOverlayTrigger(context, inner);
 
-/* React composed a ref onto the cloned child to seed `ctx.triggerRef`; a post-flush watch is the equivalent. */
-watch(
-  inner,
-  (instance) => {
-    context.triggerEl.value = OverlayExtensions.toHtmlElement(instance?.$el);
-  },
-  { immediate: true, flush: 'post' },
-);
+/** The kind of pointer last seen on the trigger. */
+let lastPointer: string | undefined;
 
-/* A touch has no hover: a tap would open the card late and leave it hanging over the page, so touch pointers
-   neither open nor close it — the trigger's own tap action (a link, a button) runs as usual. */
-function onPointerEnter(event: PointerEvent): void {
-  if (event.pointerType !== 'touch') context.show();
+/** Holds or releases the card for a mouse or a pen; a touch has no hover that would end it. */
+function setPointer(event: PointerEvent, isOver: boolean): void {
+  lastPointer = event.pointerType;
+  if (event.pointerType !== PointerKind.Touch) context.setHover(HoverChannel.Pointer, isOver);
 }
 
-function onPointerLeave(event: PointerEvent): void {
-  if (event.pointerType !== 'touch') context.hide();
+/** Holds the card while the trigger has the keyboard's focus. */
+function handleFocus(event: FocusEvent): void {
+  if (isHoldingFocus(event, lastPointer)) context.setHover(HoverChannel.Focus, true);
 }
-
-/** `Primitive` renders the real element, so its `$el` is this component's root. */
-const el = computed(() => resolveElement(inner.value));
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!--
-    Handlers come after `v-bind="attrs"`, so Vue chains the caller's own first —
-    React called `trigger.props.onPointerEnter?.(e)` before its own in each clone.
-  -->
+  <!-- Own handlers follow `v-bind`, so the caller's run first. -->
   <Primitive
     ref="inner"
     as="span"
     :as-child="props.asChild"
-    v-bind="attrs"
-    @pointerenter="onPointerEnter"
-    @pointerleave="onPointerLeave"
-    @focus="context.show()"
-    @blur="context.hide()"
+    v-bind="$attrs"
+    @pointerenter="setPointer($event, true)"
+    @pointerleave="setPointer($event, false)"
+    @focus="handleFocus"
+    @blur="context.setHover(HoverChannel.Focus, false)"
   >
     <slot />
   </Primitive>

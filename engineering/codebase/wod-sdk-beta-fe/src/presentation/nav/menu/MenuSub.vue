@@ -1,5 +1,5 @@
 <script lang="ts">
-/** Defines props for a nested submenu; controlled axes use their canonical Vue model names. */
+/** Defines props for a nested submenu. */
 export interface MenuSubProps {
   /** The open state, controlled. The `v-model:open` binding target. */
   readonly open?: boolean;
@@ -12,19 +12,16 @@ export interface MenuSubProps {
 <script setup lang="ts">
 import { onScopeDispose, provide, shallowRef, watch } from 'vue';
 import { useId } from '../../../foundation/identifiers';
-import { useControlled } from '../../../foundation/state';
+import { useOpenState } from '../../../foundation/state';
 import { MenuSubKey, MenuSubOpenReason, useMenuContext } from './MenuContext';
 
-/**
- * Renders only its slot, owning the open state of one nested submenu — the `MenuSubTrigger` row and
- * the `MenuSubContent` surface below it. Opening it closes any sibling submenu of the same menu.
- */
+/** Renders only its slot, owning the open state of one nested submenu; opening it closes any open sibling. */
 defineOptions({ name: 'MenuSub', inheritAttrs: false });
 
 /** The submenu tree — one `MenuSubTrigger` and one `MenuSubContent`. */
 defineSlots<{ default(): unknown }>();
 
-/** `open` defaults to `undefined` so an absent prop cannot read as an explicit `false`. */
+/* An absent `open` stays `undefined`, which selects uncontrolled mode. */
 const props = withDefaults(defineProps<MenuSubProps>(), {
   open: undefined,
   defaultOpen: false,
@@ -44,19 +41,13 @@ const triggerEl = shallowRef<HTMLElement | null>(null);
 /** @internal How the current open started, read once by the submenu surface when it mounts. */
 const openReason: { current: MenuSubOpenReason } = { current: MenuSubOpenReason.Keyboard };
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
+const { open, setOpen: requestOpen } = useOpenState(props, emit);
 
 /** Syncs the parent menu's record of its open submenu, so opening a sibling closes this one. */
 watch(
-  controlled.value,
-  (open) => {
-    if (open) menu.trackSubmenu({ id, trigger: () => triggerEl.value, close: () => setOpen(false) });
+  open,
+  (isOpen) => {
+    if (isOpen) menu.trackSubmenu({ id, trigger: () => triggerEl.value, close: () => setOpen(false) });
     else menu.untrackSubmenu(id);
   },
   { immediate: true },
@@ -65,20 +56,12 @@ watch(
 onScopeDispose(() => menu.untrackSubmenu(id));
 
 /** Requests the next open state and records how an open started. */
-function setOpen(open: boolean, reason: MenuSubOpenReason = MenuSubOpenReason.Keyboard): void {
-  if (open) openReason.current = reason;
-  controlled.setValue(open);
+function setOpen(next: boolean, reason: MenuSubOpenReason = MenuSubOpenReason.Keyboard): void {
+  if (next) openReason.current = reason;
+  requestOpen(next);
 }
 
-provide(MenuSubKey, {
-  id,
-  open: controlled.value,
-  setOpen,
-  openReason,
-  triggerEl,
-  triggerId,
-  contentId,
-});
+provide(MenuSubKey, { id, open, setOpen, openReason, triggerEl, triggerId, contentId });
 </script>
 
 <template>

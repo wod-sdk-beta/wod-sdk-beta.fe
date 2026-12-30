@@ -1,1 +1,2 @@
-export { default as TourPopover, Placement, type TourPopoverProps, type TourPopoverStep } from './TourPopover.vue';
+export { default as TourPopover, type TourPopoverProps } from './TourPopover.vue';
+export type { TourPopoverStep } from './TourPopoverStep';

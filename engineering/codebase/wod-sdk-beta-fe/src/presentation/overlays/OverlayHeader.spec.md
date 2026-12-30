@@ -1,6 +1,6 @@
 # OverlayHeader
 
-Renders the stacked title and description region at the top of a Modal / Drawer panel.
+Renders the stacked title and description at the top of a dialog panel.
 
 Source: [OverlayHeader.vue](OverlayHeader.vue).
 
@@ -21,9 +21,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                        |
+| --------- | -------------------- | ------------------------------ |
+| `default` | `default(): unknown` | The title and the description. |
 
 ## Exposed handle
 

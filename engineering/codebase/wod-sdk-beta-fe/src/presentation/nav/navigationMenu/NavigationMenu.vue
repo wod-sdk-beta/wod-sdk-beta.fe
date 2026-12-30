@@ -1,12 +1,5 @@
 <script lang="ts">
-/**
- * The prop surface of `NavigationMenu`.
- *
- * React declared `extends Omit<HTMLAttributes<HTMLElement>, 'defaultValue'>` and
- * read `'aria-label'` off it (defaulting to `Main navigation`). A declared
- * `'aria-label'` would arrive as `props.ariaLabel` and never render, so it stays
- * a fallthrough attr — the default is applied from `useAttrs` below.
- */
+/** Defines props for the site navigation bar. */
 export interface NavigationMenuProps {
   /** The value of the item whose panel is open, or `null` if none. Controlled. */
   readonly modelValue?: string | null;
@@ -15,31 +8,26 @@ export interface NavigationMenuProps {
   readonly defaultValue?: string | null;
 }
 
-/** The accessible name used when the consumer supplies no `aria-label`. */
-const DefaultAriaLabel = 'Main navigation';
+/** @internal The accessible name used without an `aria-label` and without a translation. */
+const DefaultLabel = 'Main navigation';
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
 import { computed, provide, useAttrs, useTemplateRef } from 'vue';
 import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { useLocale } from '../../../foundation/i18n';
 import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
 import { navigationMenuContextKey } from './NavigationMenuContext';
-
-const locale = useLocale();
 
 /** Renders the top-level site navigation bar, holding one expandable panel open at a time. */
 defineOptions({ name: 'NavigationMenu', inheritAttrs: false });
 
-/** The `NavigationMenuList` tree — React's `children`. */
+/** The `NavigationMenuList` tree. */
 defineSlots<{ default(): unknown }>();
 
-/** `modelValue` defaults to `undefined` — the tri-state that separates "controlled to null" from "uncontrolled". */
-const props = withDefaults(defineProps<NavigationMenuProps>(), {
-  modelValue: undefined,
-  defaultValue: null,
-});
+/* An absent `modelValue` stays `undefined`, which selects uncontrolled mode; `null` is a real value. */
+const props = withDefaults(defineProps<NavigationMenuProps>(), { modelValue: undefined, defaultValue: null });
 
 const emit = defineEmits<{
   /** Fires when the reader opens a different item — carries its value, or `null` once all close. */
@@ -47,6 +35,7 @@ const emit = defineEmits<{
 }>();
 
 const attrs = useAttrs();
+const locale = useLocale();
 const el = useTemplateRef<HTMLElement>('el');
 
 const { value: activeId, setValue: setActiveId } = useControlled<string | null>({
@@ -57,22 +46,14 @@ const { value: activeId, setValue: setActiveId } = useControlled<string | null>(
 
 provide(navigationMenuContextKey, { activeId, setActiveId });
 
-const ariaLabel = computed(
-  () =>
-    (attrs[AriaAttribute.Label] as string | undefined) ?? locale.t('NavigationMenu.label', undefined, DefaultAriaLabel),
+const label = computed(
+  () => (attrs[AriaAttribute.Label] as string | undefined) ?? locale.t('NavigationMenu.label', undefined, DefaultLabel),
 );
-
-const classes = computed(() => cn('relative', attrs.class as string | undefined));
-
-/** Everything but `class` and `aria-label`, both re-applied above. */
-const rest = computed(() => {
-  const { class: _class, [AriaAttribute.Label]: _ariaLabel, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'relative', [AriaAttribute.Label]);
 
 defineExpose({ el });
 </script>
 
 <template>
-  <nav ref="el" :aria-label="ariaLabel" v-bind="rest" :class="classes"><slot /></nav>
+  <nav ref="el" v-bind="rest" :aria-label="label" :class="classes"><slot /></nav>
 </template>

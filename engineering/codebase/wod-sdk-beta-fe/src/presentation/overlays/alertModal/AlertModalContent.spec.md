@@ -1,7 +1,6 @@
 # AlertModalContent
 
-Renders the alert dialog's panel — `ModalContent`, opening as a bottom sheet on phones; the alert semantics live on
-the root.
+Renders the alert dialog's panel, a bottom sheet on phones.
 
 Source: [AlertModalContent.vue](AlertModalContent.vue).
 
@@ -9,7 +8,6 @@ Public import: `import { AlertModalContent } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Every `ModalContent` prop forwards unchanged; an absent prop keeps `ModalContent`'s default (the backdrop shows).
 - `phoneLayout` defaults to `sheet`: below `sm` the confirmation docks to the bottom edge, rounded on top. Pass
   `fullscreen` or `card` to change it; from `sm` up it is the centred card.
@@ -19,7 +17,19 @@ Public import: `import { AlertModalContent } from '@wod-sdk-beta/fe/presentation
 
 ## Props
 
-Props follow `AlertModalContentProps`; resolve the imported contract from the source imports.
+| Prop               | Type               | Required | Default    | Meaning                                                                               |
+| ------------------ | ------------------ | -------- | ---------- | ------------------------------------------------------------------------------------- |
+| `showBackdrop`     | `boolean`          | no       | `true`     | Shows the backdrop behind the panel.                                                  |
+| `isBlurred`        | `boolean`          | no       | `false`    | Blurs what is behind the backdrop.                                                    |
+| `size`             | `OverlaySize`      | no       | `md`       | The max-width step; a `max-w-*` class still overrides it.                             |
+| `height`           | `ModalHeight`      | no       | `auto`     | Fits the content or holds the height paired with `size`.                              |
+| `variant`          | `SurfaceVariant`   | no       | `elevated` | The visual recipe.                                                                    |
+| `tone`             | `Tone`             | no       | —          | The color tone the recipe is tinted with.                                             |
+| `radius`           | `SurfaceRadius`    | no       | `lg`       | The corner rounding.                                                                  |
+| `padding`          | `SurfacePadding`   | no       | `xl`       | The inner spacing step.                                                               |
+| `elevation`        | `SurfaceElevation` | no       | —          | The shadow depth.                                                                     |
+| `phoneLayout`      | `ModalPhoneLayout` | no       | `sheet`    | The layout below the `sm` breakpoint; from there up it is the centred card.           |
+| `canDragToDismiss` | `boolean`          | no       | `false`    | Draws a grab handle on a phone `sheet` and closes the dialog when it is dragged down. |
 
 ## Emits
 
@@ -27,9 +37,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                                 |
+| --------- | -------------------- | ------------------------------------------------------- |
+| `default` | `default(): unknown` | The panel content: the header, the body and the footer. |
 
 ## Exposed handle
 
@@ -41,4 +51,5 @@ None declared.
 - Focused test references: [Overlays.contract.dom.test.ts](../../../../tests/unit/presentation/overlays/Overlays.contract.dom.test.ts),
   [ModalPhoneLayout.dom.test.ts](../../../../tests/unit/presentation/overlays/ModalPhoneLayout.dom.test.ts),
   [ModalPhone.browser.test.ts](../../../../tests/unit/presentation/overlays/ModalPhone.browser.test.ts). Consult the named test assertions for the behavior actually covered.
+- [OverlayPanel.dom.test.ts](../../../../tests/unit/presentation/overlays/OverlayPanel.dom.test.ts) — the exposed `el` is the panel.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

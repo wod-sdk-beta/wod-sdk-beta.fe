@@ -13,9 +13,9 @@ Public import: `import { ModalTrigger } from '@wod-sdk-beta/fe/presentation/over
 
 ## Props
 
-| Prop      | Type      | Required | Default | Meaning                                                             |
-| --------- | --------- | -------- | ------- | ------------------------------------------------------------------- |
-| `asChild` | `boolean` | no       | `false` | Merge onto the single slot child instead of rendering a `<button>`. |
+| Prop      | Type      | Required | Default | Meaning                                                              |
+| --------- | --------- | -------- | ------- | -------------------------------------------------------------------- |
+| `asChild` | `boolean` | no       | `false` | Merges onto the single slot child instead of rendering a `<button>`. |
 
 ## Emits
 
@@ -23,9 +23,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning              |
+| --------- | -------------------- | -------------------- |
+| `default` | `default(): unknown` | The trigger content. |
 
 ## Exposed handle
 

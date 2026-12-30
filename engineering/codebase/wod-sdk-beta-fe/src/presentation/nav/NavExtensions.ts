@@ -1,25 +1,24 @@
-// Domain-internal helpers for `nav/`. Not exported from the group barrel —
-// the "internal" signal is absence from `index.ts`, not the file name.
+import { PointerKind, UrlExtensions } from '../../foundation/dom';
 
-/** Extends `nav/` with the DOM-node reads its triggers share. */
+/** Extends `nav/` triggers with the reads they share; absent from the group barrel. */
 export const NavExtensions = {
-  /**
-   * The DOM node behind a template ref, or `null`.
-   *
-   * The `typeof` guard is load-bearing rather than defensive. Every trigger here
-   * seeds its anchor element from a `watch(..., { immediate: true, flush: 'post' })`,
-   * and Vue runs an *immediate* watcher once during SSR — where `HTMLElement` is
-   * not a global, so a bare `value instanceof HTMLElement` throws `ReferenceError`
-   * and takes the whole server render down. Returning `null` on the server is
-   * correct as well as safe: there is no element to anchor to until hydration.
-   */
-  toHtmlElement(value: unknown): HTMLElement | null {
-    const node = value as HTMLElement | null;
-    const elementType = node?.ownerDocument?.defaultView?.HTMLElement;
-    return elementType && node instanceof elementType ? node : null;
-  },
-  /** Native and ARIA inactive controls cannot open menus or receive roving focus. */
+  /** @internal Selects a control that is inactive, natively or by ARIA. */
+  InactiveSelector: ':disabled,[aria-disabled="true"],[data-disabled]',
+
+  /** Checks for a control that may not open a menu or take roving focus; a missing one counts as disabled. */
   isDisabled(node: HTMLElement | null): boolean {
-    return !node || node.matches(':disabled,[aria-disabled="true"],[data-disabled]');
+    return !node || node.matches(NavExtensions.InactiveSelector);
+  },
+
+  /** Checks for a pointer that can rest on a trigger; a finger only enters one to tap it, and its click follows. */
+  canHover(event: PointerEvent): boolean {
+    return event.pointerType !== PointerKind.Touch;
+  },
+
+  /** Checks a link's `href`; without a usable one the key is left out, so a slotted router link keeps its own. */
+  withSafeHref(attrs: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    const { href, ...others } = attrs;
+    const safeHref = UrlExtensions.safeNavigation(href);
+    return safeHref === undefined ? others : { ...others, href: safeHref };
   },
 } as const;

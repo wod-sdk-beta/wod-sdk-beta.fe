@@ -1,7 +1,2 @@
-export {
-  default as AccountMenu,
-  type AccountMenuLocale,
-  type AccountMenuOrganization,
-  type AccountMenuProps,
-  type AccountMenuVersion,
-} from './AccountMenu.vue';
+export { default as AccountMenu, type AccountMenuProps } from './AccountMenu.vue';
+export type { AccountMenuLocale, AccountMenuOrganization, AccountMenuVersion } from './AccountMenuEntries';

@@ -8,7 +8,7 @@ Public import: `import { MenubarMenu } from '@wod-sdk-beta/fe/presentation/nav';
 
 ## Contract
 
-- Mount within the owner supplying `useMenubarContext`; a compound part is not an independent root.
+- Mount within `Menubar`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -25,7 +25,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | One `MenubarTrigger` and one `MenubarContent`. |
 
 ## Exposed handle
 

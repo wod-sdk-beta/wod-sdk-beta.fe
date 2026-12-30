@@ -1,56 +1,21 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
-import type { Placement } from '@floating-ui/vue';
+import { Placement } from '../../../foundation/primitives';
 import type { SurfaceVariant } from '../../../foundation/styles';
-
-/** Represents one interface language an `AccountMenu` offers. */
-export interface AccountMenuLocale {
-  /** The locale tag the `locale` model holds — `uz`, `ru`, `en-GB`; also the row's `lang`. */
-  readonly value: string;
-
-  /** The language's own name in its own language — `O‘zbekcha`, `Русский`, `English`. */
-  readonly label: string;
-}
-
-/** Represents one organization the signed-in person belongs to. */
-export interface AccountMenuOrganization {
-  /** The stable identity the `organization` model holds. */
-  readonly id: string;
-
-  /** The organization name, already translated. */
-  readonly label: string;
-
-  /** One muted line beside the name — the person's role there, already translated. */
-  readonly description?: string;
-}
-
-/** Represents one running service whose version the menu reports. */
-export interface AccountMenuVersion {
-  /** The service name, already translated — `Catalogue`, `API`. */
-  readonly label: string;
-
-  /** The running version — `0.1.3`, or the caller's translated placeholder while it loads. */
-  readonly version: string;
-
-  /** The commit the service was built from; the menu shows its first seven characters. */
-  readonly commit?: string;
-}
+import type { AccountMenuLocale, AccountMenuOrganization, AccountMenuVersion } from './AccountMenuEntries';
 
 /** Defines props for the avatar menu that ends an app's top bar. */
 export interface AccountMenuProps {
   /** The signed-in person's display name. Omitted, the trigger shows a person glyph and the header hides. */
   readonly name?: string;
 
-  /** Shows the signed-in name beside the avatar when there is desktop space. */
+  /** Shows the name beside the avatar on a desktop-wide screen. Default `false`. */
   readonly showName?: boolean;
 
   /** The header's second line — the email or the role. */
   readonly description?: string;
 
-  /**
-   * The avatar image — a BFF session's `person.picture` binds as is. Without it (`null` included), or when it fails,
-   * the avatar shows the name's initials, or the person glyph without a name.
-   */
+  /** The avatar image; without one, or when it fails, the initials or the person glyph show. */
   readonly avatarSrc?: string | null;
 
   /** The open state, controlled. The `v-model:open` binding target. */
@@ -59,14 +24,14 @@ export interface AccountMenuProps {
   /** The initial open state when uncontrolled. Default `false`. */
   readonly defaultOpen?: boolean;
 
-  /** The Floating UI placement. Default `bottom-end`, for a trigger at the end of the bar. */
+  /** Where the menu sits against the trigger. Default `bottom-end`, for a trigger at the end of the bar. */
   readonly placement?: Placement;
 
   /** The disabled state — the trigger cannot open the menu, and an open menu closes. */
   readonly isDisabled?: boolean;
 
-  /** The busy state — a session or sign-out in flight; blocks the trigger like `isDisabled` and marks it busy. */
-  readonly isBusy?: boolean;
+  /** The loading state — a session or sign-out in flight; blocks the trigger like `isDisabled` and marks it busy. */
+  readonly isLoading?: boolean;
 
   /** The appearance toggle — the system, light and dark rows. Default `true`; needs a `ColorModeProvider`. */
   readonly showAppearance?: boolean;
@@ -86,12 +51,7 @@ export interface AccountMenuProps {
   /** Every running service's version, in display order — the frontend first, then each backend service. */
   readonly versions?: ReadonlyArray<AccountMenuVersion>;
 
-  /**
-   * Fires when the reader picks sign out.
-   *
-   * Kept a PROP, not an emit: its presence renders the sign-out row, and Vue strips a declared emit's
-   * listener out of `useAttrs()`, so an emit could never be detected. Bind it as `@sign-out`.
-   */
+  /** Fires on sign out — bind `@sign-out`. A prop, not an emit, so its presence can render the row. */
   readonly onSignOut?: () => unknown;
 
   /** The menu's accessible name. Default `"Account"`, localized. */
@@ -127,52 +87,42 @@ export interface AccountMenuProps {
   /** The sign-out row. Default `"Sign out"`, localized. */
   readonly signOutLabel?: string;
 
-  /** The panel's surface recipe — `glass` or `glass-outline` for translucent chrome. Default the menu's own. */
+  /** The menu's surface recipe. Default the menu's own. */
   readonly variant?: SurfaceVariant;
 
-  /** The panel class — the hook for an app's own material. */
+  /** Extra classes on the menu surface. */
   readonly panelClass?: HTMLAttributes['class'];
 }
-
-/** @internal The appearance rows' values; `system` hands the mode back to the device. */
-const Appearance = {
-  System: 'system',
-  Light: 'light',
-  Dark: 'dark',
-} as const;
-
-type Appearance = (typeof Appearance)[keyof typeof Appearance];
-
-/** @internal The visible length of a commit hash. */
-const CommitLength = 7;
 </script>
 
 <script setup lang="ts">
-import { computed, inject, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
-import { Check, ChevronDown, LogOut, Monitor, Moon, Sun, UserRound } from 'lucide-vue-next';
+import { computed, inject, useTemplateRef, watch } from 'vue';
+import { ChevronDown, LogOut, Monitor, Moon, Sun, UserRound } from 'lucide-vue-next';
 import { dataAttr } from '../../../foundation/dom';
-import { Icon, type IconAdapter } from '../../../foundation/icons';
 import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
+import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
-import { ColorMode, ColorModeKey } from '../../../foundation/primitives';
-import { useControlled } from '../../../foundation/state';
-import { cn } from '../../../foundation/styles';
+import { ColorModeKey } from '../../../foundation/primitives';
+import { useOpenState } from '../../../foundation/state';
+import { cn, ColorMode, ColorModePreference, Size, Tone, useRootAttrs } from '../../../foundation/styles';
 import Avatar from '../../display/avatar/Avatar.vue';
 import DropdownMenu from '../dropdownMenu/DropdownMenu.vue';
 import DropdownMenuContent from '../dropdownMenu/DropdownMenuContent.vue';
 import DropdownMenuTrigger from '../dropdownMenu/DropdownMenuTrigger.vue';
-import MenuGroup from '../menu/MenuGroup.vue';
 import MenuItem from '../menu/MenuItem.vue';
 import MenuRadioGroup from '../menu/MenuRadioGroup.vue';
-import MenuRadioItem from '../menu/MenuRadioItem.vue';
 import MenuSeparator from '../menu/MenuSeparator.vue';
+import {
+  accountMenuChevronVariants,
+  accountMenuPanelVariants,
+  accountMenuTriggerVariants,
+} from './AccountMenu.variants';
+import AccountMenuIdentity from './AccountMenuIdentity.vue';
+import AccountMenuOption from './AccountMenuOption.vue';
+import { AccountMenuSection } from './AccountMenuSection';
+import AccountMenuVersions from './AccountMenuVersions.vue';
 
-/**
- * Renders the account menu that ends an app's top bar: an avatar trigger that opens who is signed in, the
- * organization switcher, the caller's account destinations, the colour mode, the interface language, each
- * service's version and sign out — always last.
- */
+/** Renders the avatar menu that ends an app's top bar: who is signed in, the app's preferences and sign out. */
 defineOptions({ name: 'AccountMenu', inheritAttrs: false });
 
 const slots = defineSlots<{
@@ -180,6 +130,7 @@ const slots = defineSlots<{
   items?(): unknown;
 }>();
 
+/* An absent `open` stays `undefined`, which selects uncontrolled mode. */
 const componentProps = withDefaults(defineProps<AccountMenuProps>(), {
   name: undefined,
   showName: false,
@@ -187,9 +138,9 @@ const componentProps = withDefaults(defineProps<AccountMenuProps>(), {
   avatarSrc: undefined,
   open: undefined,
   defaultOpen: false,
-  placement: 'bottom-end',
+  placement: Placement.BottomEnd,
   isDisabled: false,
-  isBusy: false,
+  isLoading: false,
   showAppearance: true,
   locales: () => [],
   locale: undefined,
@@ -201,6 +152,17 @@ const componentProps = withDefaults(defineProps<AccountMenuProps>(), {
   variant: undefined,
   panelClass: undefined,
 });
+
+const emit = defineEmits<{
+  /** Fires when the menu opens or closes — the `v-model:open` half. */
+  'update:open': [open: boolean];
+
+  /** Fires when the reader picks another interface language — the `v-model:locale` half. */
+  'update:locale': [locale: string];
+
+  /** Fires when the reader picks another organization — the `v-model:organization` half. */
+  'update:organization': [organization: string];
+}>();
 
 const props = useLocaleDefaults(componentProps, 'AccountMenu', {
   menuLabel: 'Account',
@@ -215,310 +177,199 @@ const props = useLocaleDefaults(componentProps, 'AccountMenu', {
   signOutLabel: 'Sign out',
 });
 
-const emit = defineEmits<{
-  /** Fires when the menu opens or closes — the `v-model:open` half. */
-  'update:open': [open: boolean];
-
-  /** Fires when the reader picks another interface language — the `v-model:locale` half. */
-  'update:locale': [locale: string];
-
-  /** Fires when the reader picks another organization — the `v-model:organization` half. */
-  'update:organization': [organization: string];
-}>();
-
-const attrs = useAttrs();
 const i18n = useLocale();
 const identityId = useId('account-menu-identity');
 const trigger = useTemplateRef<InstanceType<typeof DropdownMenuTrigger>>('trigger');
+const { open: isOpen, setOpen } = useOpenState(componentProps, emit);
+const { classes, rest } = useRootAttrs(() => accountMenuTriggerVariants());
 
-/* Optional: without a provider the appearance rows hide instead of throwing. */
+/* Optional: without a provider the appearance rows hide. */
 const colorMode = inject(ColorModeKey, null);
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
-
-const isOpen = controlled.value;
+const el = computed(() => trigger.value?.el ?? null);
 
 /** Whether the trigger refuses to open the menu. */
-const isBlocked = computed(() => props.isDisabled || props.isBusy);
+const isBlocked = computed(() => props.isDisabled || props.isLoading);
 
-function setOpen(open: boolean): void {
-  if (open && isBlocked.value) return;
-  controlled.setValue(open);
-}
+/** The name to show, or nothing when nobody is named. */
+const displayName = computed(() => props.name?.trim() || undefined);
 
-/* A menu open when the trigger becomes disabled or busy closes, since nothing in it may act now. */
-watch(isBlocked, (blocked) => {
-  if (blocked && isOpen.value) controlled.setValue(false);
-});
-
-const hasName = computed(() => (props.name ?? '').trim() !== '');
-
-/** The picture to show, or `undefined` for none — the avatar then falls back to initials or the glyph. */
-const pictureSrc = computed(() => {
-  const src = (props.avatarSrc ?? '').trim();
-  return src === '' ? undefined : src;
-});
+/** The picture to show, or nothing — the avatar then shows the initials or the glyph. */
+const pictureSrc = computed(() => props.avatarSrc?.trim() || undefined);
 
 const triggerName = computed(() => {
-  if (!hasName.value) return props.anonymousTriggerLabel;
-  const name = (props.name ?? '').trim();
-  return props.triggerLabel === undefined
-    ? i18n.t('AccountMenu.triggerLabel', { name }, 'Account menu for {name}')
-    : props.triggerLabel.replaceAll('{name}', name);
+  if (!displayName.value) return props.anonymousTriggerLabel;
+  if (props.triggerLabel !== undefined) return props.triggerLabel.replaceAll('{name}', displayName.value);
+  return i18n.t('AccountMenu.triggerLabel', { name: displayName.value }, 'Account menu for {name}');
 });
-
-const hasOrganizationSwitcher = computed(() => props.organizations.length > 1);
 
 /** The one organization a person belongs to, named in the header instead of a one-row switcher. */
 const soleOrganization = computed(() => (props.organizations.length === 1 ? props.organizations[0] : undefined));
 
-const hasIdentity = computed(() => hasName.value || Boolean(props.description) || soleOrganization.value !== undefined);
+const hasIdentity = computed(() => Boolean(displayName.value || props.description || soleOrganization.value));
 
-const hasAppearance = computed(() => props.showAppearance && colorMode !== null);
-const hasLanguages = computed(() => props.locales.length > 1);
-const hasVersions = computed(() => props.versions.length > 0);
-const hasSignOut = computed(() => typeof props.onSignOut === 'function');
-
-const appearances = computed((): ReadonlyArray<{ value: Appearance; label: string; icon: IconAdapter }> => [
-  { value: Appearance.System, label: props.systemModeLabel, icon: Monitor },
-  { value: Appearance.Light, label: props.lightModeLabel, icon: Sun },
-  { value: Appearance.Dark, label: props.darkModeLabel, icon: Moon },
+const appearances = computed(() => [
+  { value: ColorModePreference.System, label: props.systemModeLabel, icon: Monitor },
+  { value: ColorModePreference.Light, label: props.lightModeLabel, icon: Sun },
+  { value: ColorModePreference.Dark, label: props.darkModeLabel, icon: Moon },
 ]);
 
 /** The row the ambient mode marks: `system` while it follows the device, else the mode itself. */
-const appearance = computed<Appearance | null>(() => {
+const appearance = computed<ColorModePreference | null>(() => {
   if (!colorMode) return null;
-  if (colorMode.followsSystem) return Appearance.System;
-  return colorMode.mode === ColorMode.Dark ? Appearance.Dark : Appearance.Light;
+  if (colorMode.followsSystem) return ColorModePreference.System;
+  return colorMode.mode === ColorMode.Dark ? ColorModePreference.Dark : ColorModePreference.Light;
 });
 
-function chooseAppearance(value: string | null): void {
-  if (!colorMode) return;
-  if (value === Appearance.System) colorMode.followSystem();
-  else if (value === Appearance.Light) colorMode.setMode(ColorMode.Light);
-  else if (value === Appearance.Dark) colorMode.setMode(ColorMode.Dark);
+/** Closes a menu that is open while the trigger is blocked, since nothing in it may act then. */
+watch(
+  () => isOpen.value && isBlocked.value,
+  (mustClose) => {
+    if (mustClose) setOpen(false);
+  },
+  { immediate: true },
+);
+
+/** Returns the sections present, in display order; a function, because slots are read during render. */
+function sections(): ReadonlyArray<AccountMenuSection> {
+  const present: Record<AccountMenuSection, boolean> = {
+    [AccountMenuSection.Identity]: hasIdentity.value,
+    [AccountMenuSection.Organizations]: props.organizations.length > 1,
+    [AccountMenuSection.Items]: slots.items !== undefined,
+    [AccountMenuSection.Appearance]: props.showAppearance && colorMode !== null,
+    [AccountMenuSection.Languages]: props.locales.length > 1,
+    [AccountMenuSection.Versions]: props.versions.length > 0,
+    [AccountMenuSection.SignOut]: props.onSignOut !== undefined,
+  };
+  return Object.values(AccountMenuSection).filter((section) => present[section]);
 }
 
-function chooseLocale(value: string | null): void {
+function handleOpen(open: boolean): void {
+  if (!open || !isBlocked.value) setOpen(open);
+}
+
+function handleAppearance(value: string | null): void {
+  if (value === ColorModePreference.System) colorMode?.followSystem();
+  else if (value === ColorModePreference.Light) colorMode?.setMode(ColorMode.Light);
+  else if (value === ColorModePreference.Dark) colorMode?.setMode(ColorMode.Dark);
+}
+
+function handleLocale(value: string | null): void {
   if (value !== null && value !== props.locale) emit('update:locale', value);
 }
 
-function chooseOrganization(id: string | null): void {
+function handleOrganization(id: string | null): void {
   if (id !== null && id !== props.organization) emit('update:organization', id);
 }
-
-function signOut(): void {
-  void props.onSignOut?.();
-}
-
-function shortCommit(commit: string): string {
-  return commit.trim().slice(0, CommitLength);
-}
-
-/**
- * The sections present, in display order. Read during render, so a section that appears or a slot that is
- * added re-places every separator; a separator sits before each section but the first.
- */
-function sections(): ReadonlyArray<string> {
-  return [
-    hasIdentity.value && 'identity',
-    hasOrganizationSwitcher.value && 'organizations',
-    slots.items !== undefined && 'items',
-    hasAppearance.value && 'appearance',
-    hasLanguages.value && 'languages',
-    hasVersions.value && 'versions',
-    hasSignOut.value && 'signOut',
-  ].filter((section): section is string => typeof section === 'string');
-}
-
-function isSeparated(section: string): boolean {
-  return sections().indexOf(section) > 0;
-}
-
-const triggerClasses = computed(() =>
-  cn(
-    'group/account-menu inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-transparent',
-    'py-1 ps-1 pe-2 text-foreground transition-colors motion-reduce:transition-none',
-    'hover:border-primary/15 active:border-primary/15 hover:bg-primary-soft active:bg-primary-soft',
-    'data-[state=open]:border-primary/15 data-[state=open]:bg-primary-soft',
-    'outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60',
-    attrs.class as ClassValue,
-  ),
-);
-
-/* The panel fits a phone: never wider than the viewport, never taller than the space under a top bar, and
-   scrolling inside itself when the sections outgrow it. As the scroll box it spans the surface's inline padding
-   (`-mx-1 px-1`): a separator bleeds that padding to meet the surface edges, and inside a narrower scroll box the
-   bleed overflowed it by 4px and drew a sideways scrollbar. The width adds the padding back, so the surface keeps
-   its size. */
-const panelClasses = computed(() =>
-  cn(
-    '-mx-1 flex w-[min(18.5rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-5rem)] flex-col gap-0.5 px-1',
-    'overflow-y-auto overscroll-contain',
-    'max-lg:[&_[role^=menuitem]]:min-h-10',
-    props.panelClass as ClassValue,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** The trigger button. */
-const el = computed(() => trigger.value?.el ?? null);
 
 defineExpose({ el });
 </script>
 
 <template>
-  <DropdownMenu :open="isOpen" :placement="props.placement" @update:open="setOpen">
-    <DropdownMenuTrigger ref="trigger" as-child>
-      <button
-        type="button"
-        :aria-label="triggerName"
-        :aria-busy="props.isBusy || undefined"
-        :disabled="isBlocked"
-        :data-busy="dataAttr(props.isBusy)"
-        v-bind="rest"
-        :class="triggerClasses"
+  <DropdownMenu :open="isOpen" :placement="props.placement" @update:open="handleOpen">
+    <DropdownMenuTrigger
+      ref="trigger"
+      :aria-label="triggerName"
+      :aria-busy="props.isLoading || undefined"
+      :disabled="isBlocked"
+      :data-loading="dataAttr(props.isLoading)"
+      v-bind="rest"
+      :class="classes"
+    >
+      <Avatar
+        v-if="displayName || pictureSrc"
+        :name="displayName"
+        :src="pictureSrc"
+        alt=""
+        :size="Size.Sm"
+        :is-loading="props.isLoading"
+        data-account-menu-avatar
       >
-        <Avatar
-          v-if="hasName || pictureSrc"
-          :name="hasName ? props.name : undefined"
-          :src="pictureSrc"
-          alt=""
-          size="sm"
-          :is-loading="props.isBusy"
-          data-account-menu-avatar
-        >
-          <!-- A picture without a name that fails to load falls back to the glyph, not to empty initials. -->
-          <template v-if="!hasName" #fallback><Icon :icon="UserRound" :size="18" /></template>
-        </Avatar>
-        <span
-          v-else
-          aria-hidden="true"
-          class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
-          data-account-menu-avatar
-        >
-          <Icon :icon="UserRound" :size="18" />
-        </span>
-        <span
-          v-if="props.showName && hasName"
-          :title="props.name"
-          aria-hidden="true"
-          class="hidden max-w-40 truncate text-sm font-medium lg:block"
-          >{{ props.name }}</span
-        >
-        <Icon
-          :icon="ChevronDown"
-          :size="14"
-          class="shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]/account-menu:rotate-180 motion-reduce:transition-none"
-          data-account-menu-chevron
-        />
-      </button>
+        <!-- A picture without a name that fails to load falls back to the glyph, not to empty initials. -->
+        <template v-if="!displayName" #fallback><Icon :icon="UserRound" :size="18" /></template>
+      </Avatar>
+      <span
+        v-else
+        aria-hidden="true"
+        class="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
+        data-account-menu-avatar
+      >
+        <Icon :icon="UserRound" :size="18" />
+      </span>
+      <span
+        v-if="props.showName && displayName"
+        :title="displayName"
+        aria-hidden="true"
+        class="hidden max-w-40 truncate text-sm font-medium lg:block"
+        >{{ displayName }}</span
+      >
+      <Icon :icon="ChevronDown" :size="14" :class="accountMenuChevronVariants()" data-account-menu-chevron />
     </DropdownMenuTrigger>
     <DropdownMenuContent
       :aria-label="props.menuLabel"
       :aria-describedby="hasIdentity ? identityId : undefined"
       :variant="props.variant"
-      :class="panelClasses"
+      :class="cn(accountMenuPanelVariants(), props.panelClass)"
     >
-      <div v-if="hasIdentity" :id="identityId" class="min-w-0 px-2 py-1.5" data-account-menu-identity>
-        <p v-if="hasName" class="truncate text-sm font-semibold text-foreground">{{ props.name }}</p>
-        <p v-if="props.description" class="truncate text-xs text-muted-foreground">{{ props.description }}</p>
-        <p v-if="soleOrganization" class="truncate text-xs text-muted-foreground" data-account-menu-organization>
-          {{ soleOrganization.label
-          }}<template v-if="soleOrganization.description"> · {{ soleOrganization.description }}</template>
-        </p>
-      </div>
-
-      <template v-if="hasOrganizationSwitcher">
-        <MenuSeparator v-if="isSeparated('organizations')" />
+      <template v-for="(section, index) in sections()" :key="section">
+        <MenuSeparator v-if="index > 0" />
+        <AccountMenuIdentity
+          v-if="section === AccountMenuSection.Identity"
+          :id="identityId"
+          :name="displayName"
+          :description="props.description"
+          :organization="soleOrganization"
+        />
         <MenuRadioGroup
+          v-else-if="section === AccountMenuSection.Organizations"
           :label="props.organizationLabel"
           :model-value="props.organization ?? null"
           data-account-menu-organizations
-          @update:model-value="chooseOrganization"
+          @update:model-value="handleOrganization"
         >
-          <!-- Many memberships scroll inside their own band, so appearance and sign out stay in reach. -->
+          <!-- Many memberships scroll in their own band, so sign out stays in reach. -->
           <div class="max-h-44 overflow-y-auto overscroll-contain" data-account-menu-organization-list>
-            <MenuRadioItem v-for="entry in props.organizations" :key="entry.id" :value="entry.id">
-              <template #indicator="{ checked }"><Icon v-if="checked" :icon="Check" :size="14" /></template>
-              <span class="min-w-0 truncate">{{ entry.label }}</span>
-              <span v-if="entry.description" class="ms-auto shrink-0 text-xs text-muted-foreground">
-                {{ entry.description }}
-              </span>
-            </MenuRadioItem>
+            <AccountMenuOption
+              v-for="entry in props.organizations"
+              :key="entry.id"
+              :value="entry.id"
+              :label="entry.label"
+              :description="entry.description"
+            />
           </div>
         </MenuRadioGroup>
-      </template>
-
-      <template v-if="slots.items">
-        <MenuSeparator v-if="isSeparated('items')" />
-        <slot name="items" />
-      </template>
-
-      <template v-if="hasAppearance">
-        <MenuSeparator v-if="isSeparated('appearance')" />
+        <slot v-else-if="section === AccountMenuSection.Items" name="items" />
         <MenuRadioGroup
+          v-else-if="section === AccountMenuSection.Appearance"
           :label="props.appearanceLabel"
           :model-value="appearance"
           data-account-menu-appearance
-          @update:model-value="chooseAppearance"
+          @update:model-value="handleAppearance"
         >
-          <MenuRadioItem v-for="entry in appearances" :key="entry.value" :value="entry.value">
-            <template #indicator="{ checked }"><Icon v-if="checked" :icon="Check" :size="14" /></template>
-            <Icon :icon="entry.icon" :size="15" class="shrink-0 text-muted-foreground" />
-            {{ entry.label }}
-          </MenuRadioItem>
+          <AccountMenuOption v-for="entry in appearances" :key="entry.value" v-bind="entry" />
         </MenuRadioGroup>
-      </template>
-
-      <template v-if="hasLanguages">
-        <MenuSeparator v-if="isSeparated('languages')" />
         <MenuRadioGroup
+          v-else-if="section === AccountMenuSection.Languages"
           :label="props.languageLabel"
           :model-value="props.locale ?? null"
           data-account-menu-languages
-          @update:model-value="chooseLocale"
+          @update:model-value="handleLocale"
         >
-          <MenuRadioItem v-for="entry in props.locales" :key="entry.value" :value="entry.value" :lang="entry.value">
-            <template #indicator="{ checked }"><Icon v-if="checked" :icon="Check" :size="14" /></template>
-            {{ entry.label }}
-          </MenuRadioItem>
+          <AccountMenuOption
+            v-for="entry in props.locales"
+            :key="entry.value"
+            :value="entry.value"
+            :label="entry.label"
+            :lang="entry.value"
+          />
         </MenuRadioGroup>
-      </template>
-
-      <template v-if="hasVersions">
-        <MenuSeparator v-if="isSeparated('versions')" />
-        <MenuGroup :label="props.versionsLabel" data-account-menu-versions>
-          <div
-            v-for="(entry, index) in props.versions"
-            :key="`${index}:${entry.label}`"
-            class="flex items-baseline justify-between gap-3 px-2 py-0.5 text-xs"
-            data-account-menu-version
-          >
-            <span class="min-w-0 truncate text-muted-foreground">{{ entry.label }}</span>
-            <span class="shrink-0 font-mono tabular-nums text-foreground"
-              >{{ entry.version
-              }}<span v-if="entry.commit" class="text-muted-foreground"> · {{ shortCommit(entry.commit) }}</span></span
-            >
-          </div>
-        </MenuGroup>
-      </template>
-
-      <template v-if="hasSignOut">
-        <MenuSeparator v-if="isSeparated('signOut')" />
-        <MenuItem state="destructive" data-account-menu-sign-out @select="signOut">
-          <Icon :icon="LogOut" :size="15" class="shrink-0" />
+        <AccountMenuVersions
+          v-else-if="section === AccountMenuSection.Versions"
+          :label="props.versionsLabel"
+          :versions="props.versions"
+        />
+        <MenuItem v-else :tone="Tone.Danger" data-account-menu-sign-out @select="props.onSignOut?.()">
+          <Icon :icon="LogOut" :size="15" />
           {{ props.signOutLabel }}
         </MenuItem>
       </template>

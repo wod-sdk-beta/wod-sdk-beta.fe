@@ -1,126 +1,91 @@
 <script lang="ts">
-/**
- * The prop surface of `NavigationMenuContent`.
- *
- * React declared `extends HTMLAttributes<HTMLDivElement>` plus `children`;
- * attributes reach the panel through `useAttrs` here and `children` is the
- * default slot, which leaves no declared prop.
- */
+/** Defines props for the panel of one navigation item; it declares none. */
 export type NavigationMenuContentProps = Record<string, never>;
+
+/** @internal The distance between the trigger and its panel, in px. */
+const PanelOffset = 6;
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs, watch } from 'vue';
-import { cn, surfaceVariants } from '../../../foundation/styles';
-import { useReducedMotion } from '../../../foundation/device';
-import { AnchoredPositioner, DismissableLayer, Portal, Presence } from '../../../foundation/primitives';
+import { computed, provide, useTemplateRef, watch, type InjectionKey } from 'vue';
+import {
+  AnchoredPositioner,
+  DismissableLayer,
+  Placement,
+  Portal,
+  Presence,
+  RovingFocusKey,
+  type RovingFocusContextValue,
+} from '../../../foundation/primitives';
+import { Padding, PopMotion, Radius, SurfaceVariant, surfaceVariants, useRootAttrs } from '../../../foundation/styles';
 import { useNavigationMenuContext, useNavigationMenuItemContext } from './NavigationMenuContext';
 
-/**
- * Renders the anchored panel for one item. `Presence` clones `data-state`
- * ("open" | "closed") onto the panel div, so the pop tokens below run gated on
- * that state.
- */
+/** Renders the panel of one item, anchored to its trigger. */
 defineOptions({ name: 'NavigationMenuContent', inheritAttrs: false });
 
-/** The panel content — React's `children`. */
+/** The panel content. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
 const nav = useNavigationMenuContext();
 const item = useNavigationMenuItemContext();
-const reducedMotion = useReducedMotion();
+const layer = useTemplateRef<{ readonly el: HTMLElement | null }>('layer');
 
-/* Lifted to setup consts so the template auto-unwraps them (a plain injected object does not). */
+// The panel stands outside the strip, so a link in it keeps its own tab stop.
+provide(RovingFocusKey as InjectionKey<RovingFocusContextValue | null>, null);
+
 const isOpen = item.open;
 const anchor = computed(() => item.triggerEl.value);
+const el = computed(() => layer.value?.el ?? null);
 
-const el = shallowRef<HTMLElement | null>(null);
+const { classes, rest } = useRootAttrs(() => [
+  surfaceVariants({ variant: SurfaceVariant.Raised, radius: Radius.Md, padding: Padding.Md }),
+  'min-w-[12rem] outline-hidden',
+  PopMotion.Own,
+]);
 
-/* Keep the positioner / dismiss layer mounted while the pop-out plays — the
-   stack unmounts with this component, which would kill the exit. Opening flips
-   this true synchronously; closing defers the unmount until the panel's exit
-   animation ends (`animationend` below). Under reduced motion no animation
-   fires, so drop it on the next frame instead. */
-const mounted = shallowRef(item.open.value);
-
-watch(
-  [() => item.open.value, reducedMotion],
-  ([open, isReduced], _previous, onCleanup) => {
-    if (open) {
-      mounted.value = true;
-      return;
-    }
-    if (!isReduced) return;
-    /* `immediate: true` makes this watcher run during SSR too, where there is no
-       `requestAnimationFrame`. */
-    if (typeof requestAnimationFrame === 'undefined') return;
-    const raf = requestAnimationFrame(() => {
-      mounted.value = false;
-    });
-    onCleanup(() => cancelAnimationFrame(raf));
-  },
-  { immediate: true, flush: 'post' },
-);
-
-function handleClose(): void {
-  if (el.value?.contains(el.value.ownerDocument.activeElement)) item.triggerEl.value?.focus();
-  nav.setActiveId(null);
-}
-
-function handleOutsidePointerDown(event: PointerEvent): void {
-  if (item.triggerEl.value?.contains(event.target as Node)) return;
-  nav.setActiveId(null);
-}
-
-function handleAnimationEnd(): void {
-  /* Drop the positioner stack once the exit animation completes. */
-  if (!item.open.value) mounted.value = false;
-}
-
-function setPanel(node: unknown): void {
-  el.value = (node ?? null) as HTMLElement | null;
-}
-
-const classes = computed(() =>
-  cn(
-    /* pop (fade + slight scale) gated on data-state; motion-safe so
-       reduced-motion users get no movement. */
-    'min-w-[12rem] outline-hidden',
-    'motion-safe:data-[state=open]:animate-(--animate-pop-in)',
-    'motion-safe:data-[state=closed]:animate-(--animate-pop-out)',
-    'motion-reduce:animate-none',
-    surfaceVariants({ variant: 'raised', radius: 'md', padding: 'md' }),
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+/** Returns focus to the trigger when another item takes over, as by hover, while the panel holds it. */
+watch(isOpen, (open) => {
+  if (!open && nav.activeId.value !== null) returnFocus();
 });
+
+/** Hands focus from inside the panel back to the trigger. */
+function returnFocus(): void {
+  if (el.value?.contains(el.value.ownerDocument.activeElement)) anchor.value?.focus();
+}
+
+/** Closes on Escape, handing focus back first. */
+function handleEscape(): void {
+  if (!isOpen.value) return;
+  returnFocus();
+  nav.setActiveId(null);
+}
+
+/** Closes on a press outside; a press on the trigger is the trigger's own to handle. */
+function handleOutsidePointerDown(event: PointerEvent): void {
+  if (isOpen.value && !anchor.value?.contains(event.target as Node | null)) nav.setActiveId(null);
+}
 
 defineExpose({ el });
 </script>
 
 <template>
-  <Portal v-if="mounted">
-    <AnchoredPositioner :anchor="anchor" placement="bottom-start" :offset="6" class="z-dropdown">
-      <DismissableLayer :on-escape="handleClose" :on-outside-pointer-down="handleOutsidePointerDown">
-        <Presence :is-present="isOpen">
-          <div
-            :id="item.contentId"
-            :aria-labelledby="item.triggerId"
-            v-bind="rest"
-            :ref="setPanel"
-            :class="classes"
-            @animationend="handleAnimationEnd"
-          >
-            <slot />
-          </div>
-        </Presence>
-      </DismissableLayer>
+  <!-- `Presence` clones the panel itself, so its exit animation is the one waited for. -->
+  <Portal v-if="isOpen || layer">
+    <AnchoredPositioner :anchor="anchor" :placement="Placement.BottomStart" :offset="PanelOffset" class="z-popover">
+      <Presence :is-present="isOpen">
+        <DismissableLayer
+          :id="item.contentId"
+          ref="layer"
+          role="group"
+          :aria-labelledby="item.triggerId"
+          :on-escape="handleEscape"
+          :on-outside-pointer-down="handleOutsidePointerDown"
+          v-bind="rest"
+          :class="classes"
+        >
+          <slot />
+        </DismissableLayer>
+      </Presence>
     </AnchoredPositioner>
   </Portal>
 </template>

@@ -1,4 +1,5 @@
 <script lang="ts">
+/** Defines props for one entry of a menu bar. */
 export interface MenubarMenuProps {
   /** The stable id for this menu — used for active-menu tracking. */
   readonly value: string;
@@ -9,13 +10,10 @@ export interface MenubarMenuProps {
 import { computed, provide, shallowRef } from 'vue';
 import { menubarMenuContextKey, useMenubarContext } from './MenubarContext';
 
-/**
- * Renders only its slot, pairing one `MenubarTrigger` with its `MenubarContent`.
- * React returned a bare context Provider, which has no element of its own.
- */
+/** Renders only its slot, pairing one `MenubarTrigger` with its `MenubarContent`. */
 defineOptions({ name: 'MenubarMenu', inheritAttrs: false });
 
-/** The `MenubarTrigger` and `MenubarContent` pair — React's `children`. */
+/** One `MenubarTrigger` and one `MenubarContent`. */
 defineSlots<{ default(): unknown }>();
 
 const props = defineProps<MenubarMenuProps>();
@@ -27,8 +25,8 @@ provide(menubarMenuContextKey, {
     return props.value;
   },
   open: computed(() => bar.activeId.value === props.value),
-  setOpen: (next: boolean) => bar.setActiveId(next ? props.value : null),
-  triggerEl: shallowRef<HTMLButtonElement | null>(null),
+  setOpen: (next) => bar.setActiveId(next ? props.value : null),
+  triggerEl: shallowRef<HTMLElement | null>(null),
 });
 </script>
 

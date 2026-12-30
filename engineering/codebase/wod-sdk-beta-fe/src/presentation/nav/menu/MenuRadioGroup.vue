@@ -17,10 +17,9 @@ export interface MenuRadioGroupProps {
 
 <script setup lang="ts">
 import { computed, provide, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { useId } from '../../../foundation/identifiers';
 import { useControlled } from '../../../foundation/state';
 import { MenuRadioGroupKey } from './MenuContext';
-import { menuLabelVariants } from './Menu.variants';
+import MenuGroup from './MenuGroup.vue';
 
 /** Renders a labelled `role="group"` band whose `MenuRadioItem` rows choose exactly one value. */
 defineOptions({ name: 'MenuRadioGroup', inheritAttrs: false });
@@ -33,7 +32,7 @@ defineSlots<{
   label?(): unknown;
 }>();
 
-/* `modelValue` defaults to `undefined` so omission selects uncontrolled mode; `null` stays a real value. */
+/* An absent `modelValue` stays `undefined`, which selects uncontrolled mode; `null` is a real value. */
 const props = withDefaults(defineProps<MenuRadioGroupProps>(), {
   modelValue: undefined,
   defaultValue: null,
@@ -48,33 +47,24 @@ const emit = defineEmits<{
 
 const attrs = useAttrs();
 const slots = useSlots();
-const el = useTemplateRef<HTMLDivElement>('el');
-const labelId = useId();
+const group = useTemplateRef<InstanceType<typeof MenuGroup>>('group');
 
-const controlled = useControlled<string | null>({
+const { value, setValue } = useControlled<string | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 
-const hasLabel = computed(() => (props.label !== undefined && props.label !== '') || Boolean(slots.label));
+provide(MenuRadioGroupKey, { value, select: setValue, isDisabled: computed(() => props.isDisabled) });
 
-provide(MenuRadioGroupKey, {
-  value: controlled.value,
-  select: (value) => controlled.setValue(value),
-  isDisabled: computed(() => props.isDisabled),
-});
+const el = computed(() => group.value?.el ?? null);
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" role="group" :aria-labelledby="hasLabel ? labelId : undefined" v-bind="attrs">
-    <div v-if="hasLabel" :id="labelId" :class="menuLabelVariants()">
-      <slot name="label">{{ props.label }}</slot>
-    </div>
+  <MenuGroup ref="group" :label="props.label" v-bind="attrs">
+    <template v-if="slots.label" #label><slot name="label" /></template>
     <slot />
-  </div>
+  </MenuGroup>
 </template>

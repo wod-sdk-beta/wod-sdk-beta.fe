@@ -1,14 +1,13 @@
 <script lang="ts">
-/** Represents the prop surface of `OverlayHandle`. */
+/** Defines props for the grab handle of a bottom sheet. */
 export interface OverlayHandleProps {
-  /**
-   * Whether the handle steps between rests: a focusable separator that speaks its height. Otherwise it is drawn for
-   * the pointer only and hidden from assistive tech.
-   */
+  /** Steps between rests: a focusable separator that speaks its height; else for the pointer only. Default `false`. */
   readonly isAdjustable?: boolean;
-  /** The rest the panel sits at, from 0. */
+
+  /** The rest the panel sits at, from 0. Default 0. */
   readonly index?: number;
-  /** How many rests the panel has. */
+
+  /** The number of rests the panel has. Default 1. */
   readonly count?: number;
 }
 </script>
@@ -16,8 +15,9 @@ export interface OverlayHandleProps {
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import { useLocale } from '../../foundation/i18n';
+import { FocusRing } from '../../foundation/styles';
 
-/** Renders the grab handle at the top of a bottom-docked panel; `useSheetDrag` binds the drag, the host the keys. */
+/** Renders the grab handle at the top of a bottom sheet. */
 defineOptions({ name: 'OverlayHandle' });
 
 const props = withDefaults(defineProps<OverlayHandleProps>(), { isAdjustable: false, index: 0, count: 1 });
@@ -25,10 +25,21 @@ const props = withDefaults(defineProps<OverlayHandleProps>(), { isAdjustable: fa
 const locale = useLocale();
 const el = useTemplateRef<HTMLDivElement>('el');
 
-/** The handle's spoken position, so the rest it moves between is announced, not just an index. */
-const valueText = computed(() =>
-  locale.t('Sheet.snapPosition', { index: props.index + 1, count: props.count }, 'Height {index} of {count}'),
-);
+/** The attributes of the separator a keyboard steps; a pointer-only handle is hidden from assistive tech. */
+const semantics = computed(() => {
+  if (!props.isAdjustable) return { 'aria-hidden': 'true' as const };
+  const position = { index: props.index + 1, count: props.count };
+  return {
+    role: 'separator',
+    'aria-orientation': 'horizontal' as const,
+    'aria-valuenow': props.index,
+    'aria-valuemin': 0,
+    'aria-valuemax': props.count - 1,
+    'aria-valuetext': locale.t('OverlayHandle.snapPosition', position, 'Height {index} of {count}'),
+    'aria-label': locale.t('OverlayHandle.resize', undefined, 'Resize sheet'),
+    tabindex: 0,
+  };
+});
 
 defineExpose({ el });
 </script>
@@ -37,20 +48,9 @@ defineExpose({ el });
   <div
     ref="el"
     data-sheet-handle
-    :role="props.isAdjustable ? 'separator' : undefined"
-    :aria-orientation="props.isAdjustable ? 'horizontal' : undefined"
-    :aria-valuenow="props.isAdjustable ? props.index : undefined"
-    :aria-valuemin="props.isAdjustable ? 0 : undefined"
-    :aria-valuemax="props.isAdjustable ? props.count - 1 : undefined"
-    :aria-valuetext="props.isAdjustable ? valueText : undefined"
-    :aria-label="props.isAdjustable ? locale.t('Sheet.resize', undefined, 'Resize sheet') : undefined"
-    :aria-hidden="props.isAdjustable ? undefined : 'true'"
-    :tabindex="props.isAdjustable ? 0 : undefined"
+    v-bind="semantics"
     class="flex h-7 w-full shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
-    :class="
-      props.isAdjustable &&
-      'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-    "
+    :class="props.isAdjustable && [FocusRing.Ring, 'focus-visible:ring-inset']"
   >
     <span aria-hidden="true" class="h-1 w-10 rounded-full bg-border-strong forced-colors:bg-[CanvasText]" />
   </div>

@@ -1,64 +1,17 @@
 import { inject, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import type { MenuWalk } from './UseMenuWalk';
+import type { OpenSubmenu } from './UseOpenSubmenu';
 
-/** One registered `MenuItem` — the unit the arrow-key walk moves across. */
-export interface MenuItemEntry {
-  id: string;
-  el: HTMLElement | null;
-  disabled: boolean;
-}
+/** Defines what a menu surface shares with its rows. */
+export interface MenuContextValue
+  extends
+    Pick<MenuWalk, 'registerItem' | 'navigate' | 'focusSurface'>,
+    Pick<OpenSubmenu, 'trackSubmenu' | 'untrackSubmenu' | 'hoverItem' | 'holdSubmenu'> {
+  /** Whether the surface is open; false while its exit plays. */
+  readonly isOpen: Readonly<Ref<boolean>>;
 
-/** Defines the focus targets the arrow-key walk accepts: a relative step or an edge. */
-export type MenuFocusTarget = 1 | -1 | 'first' | 'last';
-
-/** One open submenu, as its parent menu tracks it so only one sibling submenu stays open. */
-export interface MenuSubmenuEntry {
-  readonly id: string;
-
-  /** The submenu's trigger row, which keeps the submenu open while it holds focus or the pointer. */
-  readonly trigger: () => HTMLElement | null;
-
-  /** Closes the submenu without moving focus. */
+  /** Closes the whole menu tree after a selection. */
   readonly close: () => void;
-}
-
-/**
- * The seam between `Menu` and its `MenuItem` / `MenuGroup` / `MenuLabel` /
- * `MenuSeparator` children.
- *
- * React attached these as `Menu.Item` / `.Group` / … over a `createContext`. An
- * SFC's generated default export cannot carry statics cleanly, so they ship as
- * sibling components and share state through provide/inject instead.
- */
-export interface MenuContextValue {
-  registerItem: (entry: MenuItemEntry) => void;
-  unregisterItem: (id: string) => void;
-
-  /** The live registry — a plain array, read imperatively, exactly as React's `useRef` list was. */
-  items: Array<MenuItemEntry>;
-
-  /** Closes the menu after a selection. A submenu closes its whole menu tree. */
-  close: () => void;
-
-  /** Moves focus from the item `fromId` across the enabled items in document order, wrapping at the edges. */
-  moveFocus: (fromId: string, target: MenuFocusTarget) => void;
-
-  /** Applies the shared Arrow/Home/End walk for one item's keydown; returns whether the key was consumed. */
-  navigate: (fromId: string, event: KeyboardEvent) => boolean;
-
-  /** Returns focus to the menu surface, so no row stays highlighted after the pointer leaves it. */
-  focusSurface: () => void;
-
-  /** Records the pointer entering a row; `ownerSubmenuId` names the submenu that row opens, if any. */
-  hoverItem: (ownerSubmenuId: string | null) => void;
-
-  /** Tracks a submenu that just opened, closing any other open sibling submenu. */
-  trackSubmenu: (entry: MenuSubmenuEntry) => void;
-
-  /** Stops tracking a submenu that closed. */
-  untrackSubmenu: (id: string) => void;
-
-  /** Cancels a pending hover close — the pointer reached the open submenu. */
-  holdSubmenu: () => void;
 }
 
 export const MenuKey: InjectionKey<MenuContextValue> = Symbol('wod.menu');
@@ -71,21 +24,16 @@ export function useMenuContext(): MenuContextValue {
   return context;
 }
 
-/**
- * The seam every `Menu` in one nested tree shares — the root menu and each submenu surface below it.
- *
- * The root `Menu` provides it; a submenu's `Menu` reads it, so a selection or a Tab anywhere closes the
- * whole tree and an outside pointerdown can tell a sibling surface from the page.
- */
+/** Defines what a root menu shares with every submenu surface below it. */
 export interface MenuTreeContextValue {
   /** Closes the root menu, which unmounts every submenu below it. */
-  closeTree: () => void;
+  readonly closeTree: () => void;
 
   /** Whether a node sits inside the root anchor or any mounted surface of the tree. */
-  contains: (node: Node | null) => boolean;
+  readonly contains: (node: Node | null) => boolean;
 
   /** Registers one surface of the tree; returns the unregister. */
-  registerSurface: (surface: () => HTMLElement | null) => () => void;
+  readonly registerSurface: (surface: () => HTMLElement | null) => () => void;
 }
 
 export const MenuTreeKey: InjectionKey<MenuTreeContextValue> = Symbol('wod.menuTree');
@@ -100,7 +48,7 @@ export const MenuSubOpenReason = {
 
 export type MenuSubOpenReason = (typeof MenuSubOpenReason)[keyof typeof MenuSubOpenReason];
 
-/** The value `MenuSub` shares with its `MenuSubTrigger` and `MenuSubContent`. */
+/** Defines what `MenuSub` shares with its `MenuSubTrigger` and `MenuSubContent`. */
 export interface MenuSubContextValue {
   readonly id: string;
 
@@ -110,7 +58,7 @@ export interface MenuSubContextValue {
   /** Requests the next open state; `reason` records how an open started. */
   readonly setOpen: (open: boolean, reason?: MenuSubOpenReason) => void;
 
-  /** How the current open started. A plain box — a one-shot signal between two handlers, never rendered. */
+  /** How the current open started; a plain box, since nothing renders it. */
   readonly openReason: { current: MenuSubOpenReason };
 
   /** The trigger row — the positioning anchor and the focus-return target. */
@@ -123,7 +71,7 @@ export interface MenuSubContextValue {
   readonly contentId: string;
 }
 
-/** `null` is provided below every `Menu`, so a menu nested without `MenuSub` stays a root menu. */
+/** Carries the enclosing `MenuSub`; every `Menu` resets it, so a menu nested without one stays a root. */
 export const MenuSubKey: InjectionKey<MenuSubContextValue | null> = Symbol('wod.menuSub');
 
 export function useMenuSubContext(): MenuSubContextValue {
@@ -132,10 +80,10 @@ export function useMenuSubContext(): MenuSubContextValue {
   return context;
 }
 
-/** The value `MenuRadioGroup` shares with its `MenuRadioItem` rows. */
+/** Defines what `MenuRadioGroup` shares with its `MenuRadioItem` rows. */
 export interface MenuRadioGroupContextValue {
   /** The selected value, or `null` when none is selected. */
-  readonly value: Ref<string | null>;
+  readonly value: Readonly<Ref<string | null>>;
 
   /** Requests a selection. */
   readonly select: (value: string) => void;

@@ -10,6 +10,7 @@ Public import: `import { Menubar } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- The inline arrow keys walk the enabled triggers, mirrored in right-to-left; while a menu is open it moves with focus.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -29,16 +30,16 @@ Public import: `import { Menubar } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 | Slot      | Signature            | Meaning                     |
 | --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `MenubarMenu` entries. |
 
 ## Exposed handle
 
-`{ el: HTMLElement | null }` targets the inner Card or RovingFocusGroup DOM root, not its component instance. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
+`{ el: HTMLElement | null }` is the bar element. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
 
 ## Verification
 
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [LiveValues.dom.test.ts](../../../../tests/unit/presentation/nav/LiveValues.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [LiveValues.dom.test.ts](../../../../tests/unit/presentation/nav/LiveValues.dom.test.ts) · [InteractionSafety.dom.test.ts](../../../../tests/unit/presentation/nav/InteractionSafety.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Interaction guarantees

@@ -19,10 +19,9 @@ Public import: `import { MenuRadioItem } from '@wod-sdk-beta/fe/presentation/nav
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `value` | `string` | yes | — | The value this row selects. |
-| `state` | `MenuItemState` | no | `undefined` | The visual state of the row. |
+| `tone` | `MenuItemTone` | no | `'neutral'` | The tone of the row; a disabled row is dimmed on top of the tone. |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state; falls back to the group's. |
 | `canCloseOnSelect` | `boolean` | no | `true` | Closes the whole menu tree after a pick; `false` keeps it open. |
-| `closeOnSelect` | `boolean` | no | —      | Deprecated — use `canCloseOnSelect`; removed next release.      |
 
 ## Emits
 
@@ -35,7 +34,7 @@ Public import: `import { MenuRadioItem } from '@wod-sdk-beta/fe/presentation/nav
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default(): unknown` | The row label. |
-| `indicator` | `indicator?(props: { checked: boolean }): unknown` | The selection mark override, drawn in the fixed leading column. |
+| `indicator` | `indicator?(props: { isChecked: boolean }): unknown` | The selection mark override, drawn in the fixed leading column. |
 
 ## Exposed handle
 

@@ -1,14 +1,13 @@
-// Folder-internal helpers for `nav/menu`. Not exported from the barrel — the "internal" signal is
-// absence from `index.ts`, not the file name.
+import { PointerKind } from '../../../foundation/dom';
 
-/** Extends menu rows with the pointer, focus and direction reads every row kind shares. */
+/** Extends menu rows with the pointer and focus reads every row kind shares. */
 export const MenuExtensions = {
-  /** @internal The pointer type that moves the row highlight; touch and pen only activate. */
-  MousePointerType: 'mouse',
+  /** @internal Selects the rows a walk may land on. */
+  EnabledRowSelector: '[role^="menuitem"]:not([disabled]):not([aria-disabled="true"])',
 
-  /** Whether a pointer event came from a mouse, the one pointer whose movement moves the highlight. */
+  /** Checks for a mouse, the one pointer whose movement moves the highlight. */
   isMousePointer(event: PointerEvent): boolean {
-    return event.pointerType === MenuExtensions.MousePointerType;
+    return event.pointerType === PointerKind.Mouse;
   },
 
   /** Focuses a row unless it already holds focus, without scrolling the page. */
@@ -18,8 +17,8 @@ export const MenuExtensions = {
     row.focus({ preventScroll: true });
   },
 
-  /** Whether a node lays out right to left, read from its computed `direction`. */
-  isRightToLeft(node: HTMLElement | null): boolean {
-    return node?.ownerDocument.defaultView?.getComputedStyle(node).direction === 'rtl';
+  /** Focuses the first enabled row of a surface. */
+  focusFirstRow(surface: HTMLElement | null): void {
+    surface?.querySelector<HTMLElement>(MenuExtensions.EnabledRowSelector)?.focus();
   },
 } as const;

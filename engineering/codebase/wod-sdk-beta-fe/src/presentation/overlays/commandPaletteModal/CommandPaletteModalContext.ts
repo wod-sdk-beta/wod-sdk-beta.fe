@@ -1,57 +1,51 @@
 import { inject, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import type { OpenStateHandle } from '../../../foundation/state';
 
-/** One registered `CommandPaletteModalItem` — the unit the filter and the arrow walk move across. */
+/** Defines one registered item of the palette. */
 export interface CommandItemEntry {
-  id: string;
-  value: string;
-  searchText: string;
-  disabled: boolean;
-  select: () => void;
-  closeOnSelect: boolean;
+  /** The id of the item's element. */
+  readonly id: string;
+  readonly value: string;
+
+  /** The text the filter reads. */
+  readonly searchText: string;
+  readonly isDisabled: boolean;
+
+  /** Reports the pick, then closes the palette unless the item keeps it open. */
+  readonly select: () => void;
 }
 
-/**
- * The seam between `CommandPaletteModal` and its parts.
- *
- * React carried the registry as a mutable `useRef` array plus a `registryVersion`
- * counter, because a ref mutation cannot re-render. A `shallowRef` holding a
- * replaced array is reactive on its own, so the counter is gone — readers watch
- * `items` directly.
- */
-export interface CommandPaletteModalContextValue {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
+/** Defines what a `CommandPaletteModal` shares with its parts. */
+export interface CommandPaletteModalContextValue extends OpenStateHandle {
+  /** The search text. Writable: an assignment routes through `setInputValue`. */
+  readonly inputValue: Ref<string>;
+  readonly setInputValue: (input: string) => void;
 
-  /** The resolved search text. Writable — an assignment routes through `setInputValue`. */
-  inputValue: Ref<string>;
-  setInputValue: (input: string) => void;
+  /** The id of the highlighted item, the field's `aria-activedescendant`. */
+  readonly activeId: Readonly<ShallowRef<string | null>>;
+  readonly setActiveId: (id: string | null) => void;
 
-  /** The `aria-activedescendant` target — the id of the highlighted option. */
-  activeId: ShallowRef<string | null>;
-  setActiveId: (id: string | null) => void;
+  /** The items mounted in the palette, in the order they registered. */
+  readonly items: Readonly<ShallowRef<ReadonlyArray<CommandItemEntry>>>;
+  readonly registerItem: (entry: CommandItemEntry) => void;
+  readonly unregisterItem: (id: string) => void;
 
-  /** The live item registry. */
-  items: ShallowRef<ReadonlyArray<CommandItemEntry>>;
-  registerItem: (entry: CommandItemEntry) => void;
-  unregisterItem: (id: string) => void;
-
-  /** The match predicate. Reads the root's live `filter` prop. */
-  filter: (searchText: string, search: string) => boolean;
-
-  inputId: string;
-  listboxId: string;
-  inputEl: ShallowRef<HTMLInputElement | null>;
+  /** Checks whether the current search keeps an item; an empty search keeps every one. */
+  readonly isMatch: (searchText: string) => boolean;
+  readonly inputId: string;
+  readonly listboxId: string;
 }
 
 export const commandPaletteContextKey: InjectionKey<CommandPaletteModalContextValue> = Symbol('wod.commandPalette');
 
+/** Returns the context of the enclosing `CommandPaletteModal`. */
 export function useCommandPaletteContext(): CommandPaletteModalContextValue {
   const context = inject(commandPaletteContextKey, null);
   if (!context) throw new Error('CommandPaletteModal.* must be used inside <CommandPaletteModal>');
   return context;
 }
 
-/** The default match predicate — case-insensitive substring. */
-export const defaultFilter = (searchText: string, search: string): boolean =>
-  searchText.toLowerCase().includes(search.toLowerCase());
+/** Checks for the search text anywhere in an item's text, whatever the case. */
+export function defaultFilter(searchText: string, search: string): boolean {
+  return searchText.toLowerCase().includes(search.toLowerCase());
+}

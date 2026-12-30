@@ -1,58 +1,39 @@
 <script lang="ts">
-/**
- * The prop surface of `NavigationMenuLink`.
- *
- * React declared `extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'>`;
- * attributes reach the root through `useAttrs` here and `children` is the default
- * slot, which leaves no declared prop.
- */
+/** Defines props for a plain navigation link; it declares none, and anchor attributes reach the `<a>`. */
 export type NavigationMenuLinkProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, shallowRef } from 'vue';
+import { resolveElement } from '../../../foundation/dom';
 import { useRovingFocusItem } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import { NavExtensions } from '../NavExtensions';
+import { navigationMenuEntryVariants } from './NavigationMenu.variants';
 
-/** Renders a plain link that joins the strip's roving tab stop. */
+/** Renders a plain link: in the strip it joins the roving tab stop, in a panel it has its own. */
 defineOptions({ name: 'NavigationMenuLink', inheritAttrs: false });
 
-/** The link content — React's `children`. */
+/** The link content. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
+const el = shallowRef<HTMLElement | null>(null);
 
-// Reactive object: read its members, never destructure them.
+// A reactive object: read its members, never destructure them.
 const roving = useRovingFocusItem();
 
-const el = shallowRef<HTMLAnchorElement | null>(null);
+const { classes, rest } = useRootAttrs(() => navigationMenuEntryVariants({ kind: 'link' }));
+const link = computed(() => NavExtensions.withSafeHref(rest.value));
 
+/** Hands the link to the roving group and to `defineExpose`. */
 function setRef(node: unknown): void {
-  el.value = (node ?? null) as HTMLAnchorElement | null;
+  el.value = resolveElement(node);
   roving.ref(node);
 }
 
-function handleFocus(): void {
-  roving.onFocus();
-}
-
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented) return;
-  roving.onKeydown(event);
+  if (!event.defaultPrevented) roving.onKeydown(event);
 }
-
-const classes = computed(() =>
-  cn(
-    'inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted active:bg-muted hover:underline-offset-2 active:underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -61,10 +42,10 @@ defineExpose({ el });
   <a
     :tabindex="roving.tabindex"
     :data-roving-focus-item="true"
-    v-bind="rest"
+    v-bind="link"
     :ref="setRef"
     :class="classes"
-    @focus="handleFocus"
+    @focus="roving.onFocus"
     @keydown="handleKeydown"
   >
     <slot />

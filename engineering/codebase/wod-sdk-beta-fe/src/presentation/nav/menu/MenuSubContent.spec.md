@@ -9,7 +9,7 @@ Public import: `import { MenuSubContent } from '@wod-sdk-beta/fe/presentation/na
 ## Contract
 
 - Mount within `MenuSub`, after its `MenuSubTrigger`. The surface is a `Menu`, so every menu row kind works inside it, including further submenus.
-- The surface mounts only while open; a closed submenu keeps no positioner, focus scope or dismiss layer.
+- The surface mounts on open and unmounts after its exit animation; a closed submenu keeps no positioner, focus scope or dismiss layer.
 - The surface owns its `id` and `aria-labelledby` (the trigger row); other attributes and `class` reach the surface.
 - It opens on the trigger's inline-end side (`right-start`, or `left-start` right to left) and flips to stay in view.
 
@@ -18,11 +18,11 @@ Public import: `import { MenuSubContent } from '@wod-sdk-beta/fe/presentation/na
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `offset` | `number` | no | `2` | The distance between the trigger row and the surface in px. |
-| `variant` | `SurfaceVariant` | no | `undefined` | The visual recipe. Default `surface`. |
-| `tone` | `SurfaceTone` | no | `undefined` | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | `undefined` | The corner rounding. Default `md`. |
-| `padding` | `SurfacePadding` | no | `undefined` | The inner spacing step. Default `xs`. |
-| `elevation` | `SurfaceElevation` | no | `undefined` | The shadow depth. |
+| `variant` | `SurfaceVariant` | no | `raised` | The visual recipe. |
+| `tone` | `Tone` | no | — | The color tone the recipe is tinted with. |
+| `radius` | `SurfaceRadius` | no | `md` | The corner rounding. |
+| `padding` | `SurfacePadding` | no | `xs` | The inner spacing step. |
+| `elevation` | `SurfaceElevation` | no | the recipe's own | The shadow depth. |
 
 ## Emits
 

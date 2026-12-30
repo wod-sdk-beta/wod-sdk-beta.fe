@@ -1,59 +1,41 @@
 <script lang="ts">
-/**
- * The prop surface of `ActionSheetAction`.
- *
- * React declared `extends ButtonHTMLAttributes<HTMLButtonElement>` plus an
- * `onSelect` callback; attributes reach the root through `useAttrs` here and
- * `onSelect` is the `select` emit.
- */
+import { Tone } from '../../../foundation/styles';
+import type { MenuItemTone } from '../../nav/menu/Menu.variants';
+
+/** Defines props for one action row of an `ActionSheet`. */
 export interface ActionSheetActionProps {
-  /** The destructive tone — renders the label in the danger color. */
-  readonly isDestructive?: boolean;
+  /** The row's tone; `danger` marks a destructive action. Default `neutral`. */
+  readonly tone?: MenuItemTone;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { ButtonType } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
 import { useActionSheetContext } from './ActionSheet.vue';
+import { ActionSheetActionClass, ActionSheetToneClass } from './ActionSheet.variants';
 
 /** Renders one action row of an `ActionSheet`; it fires `select`, then closes the sheet. */
 defineOptions({ name: 'ActionSheetAction', inheritAttrs: false });
 
-/** The row label — React's `children`. */
+/** The row label. */
 defineSlots<{ default(): unknown }>();
 
-const props = withDefaults(defineProps<ActionSheetActionProps>(), { isDestructive: false });
+const props = withDefaults(defineProps<ActionSheetActionProps>(), { tone: Tone.Neutral });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks this row, just before the sheet closes. */
+  /** Fires when the reader picks the row, just before the sheet closes. */
   select: [];
 }>();
 
-const attrs = useAttrs();
 const context = useActionSheetContext();
+const { classes, rest } = useRootAttrs(() => [ActionSheetActionClass, ActionSheetToneClass[props.tone]]);
 const el = useTemplateRef<HTMLButtonElement>('el');
 
-const classes = computed(() =>
-  cn(
-    'flex h-12 w-full items-center justify-center bg-card px-4 text-base font-medium transition-colors hover:bg-muted active:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
-    props.isDestructive ? 'text-destructive-soft-foreground' : 'text-foreground',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/**
- * `@click` is declared after `v-bind="rest"`, so Vue chains the caller's own
- * handler first and this one second — React's `onClick?.(e)` order.
- */
+/** Picks the row once: not for a click the caller prevented, nor for one on a sheet that is closing. */
 function handleClick(event: MouseEvent): void {
-  if (event.defaultPrevented) return;
+  if (event.defaultPrevented || !context.open.value) return;
   emit('select');
   context.setOpen(false);
 }
@@ -62,8 +44,5 @@ defineExpose({ el });
 </script>
 
 <template>
-  <!-- `type` sits before `v-bind`, so a caller-supplied `type` still wins — React's `type = 'button'` default. -->
-  <button ref="el" type="button" v-bind="rest" :class="classes" @click="handleClick">
-    <slot />
-  </button>
+  <button ref="el" :type="ButtonType.Button" v-bind="rest" :class="classes" @click="handleClick"><slot /></button>
 </template>

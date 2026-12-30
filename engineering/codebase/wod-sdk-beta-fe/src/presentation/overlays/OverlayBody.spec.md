@@ -1,6 +1,6 @@
 # OverlayBody
 
-Renders the main content region of a Modal / Drawer panel.
+Renders the content of a dialog panel, the part that scrolls when the panel is full.
 
 Source: [OverlayBody.vue](OverlayBody.vue).
 
@@ -22,9 +22,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning           |
+| --------- | -------------------- | ----------------- |
+| `default` | `default(): unknown` | The body content. |
 
 ## Exposed handle
 

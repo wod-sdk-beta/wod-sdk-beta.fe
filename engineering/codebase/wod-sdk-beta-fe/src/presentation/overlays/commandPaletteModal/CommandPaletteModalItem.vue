@@ -1,124 +1,92 @@
 <script lang="ts">
+/** Defines props for one command of a `CommandPaletteModal`. */
 export interface CommandPaletteModalItemProps {
+  /** The item's value. */
   readonly value: string;
 
-  /**
-   * The text used by the filter; defaults to `value`.
-   *
-   * React additionally fell back to `children` when they were a plain string.
-   * A Vue slot's text cannot be read at setup time without invoking the slot
-   * outside the render function (which Vue warns about, and which would not
-   * work at all for an item filtered out of the DOM), so the fallback is
-   * `value` — pass `searchText` whenever the visible label differs from it.
-   */
+  /** The text the filter reads; pass it when the visible label differs from `value`. Default `value`. */
   readonly searchText?: string;
 
+  /** Dims the item and takes it out of the keyboard's reach. Default `false`. */
   readonly isDisabled?: boolean;
 
-  /** The close-on-activate toggle. Default `true`. */
+  /** Closes the palette once the item is picked. Default `true`. */
   readonly canCloseOnSelect?: boolean;
-  /** @deprecated Use `canCloseOnSelect`; this alias is removed next release. */
-  readonly closeOnSelect?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, onScopeDispose, useTemplateRef, watch } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
 import { useId } from '../../../foundation/identifiers';
-import { listboxItemVariants } from '../../forms/listboxPicker/ListboxPicker.variants';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ListboxPickerItemState, listboxItemVariants } from '../../forms/listboxPicker/ListboxPicker.variants';
 import { useCommandPaletteContext } from './CommandPaletteModalContext';
 
-/** Renders one `role="option"` row, hiding itself while the current filter excludes it. */
+/** Renders one command of the palette while the search keeps it. */
 defineOptions({ name: 'CommandPaletteModalItem', inheritAttrs: false });
 
-/** The row content — React's `children`. */
+/** The item content. */
 defineSlots<{ default(): unknown }>();
 
-/** `isDisabled` defaults to `undefined`, not `false` — an absent optional boolean must stay absent. */
-const props = withDefaults(defineProps<CommandPaletteModalItemProps>(), {
-  searchText: undefined,
-  isDisabled: undefined,
-  canCloseOnSelect: undefined,
-  closeOnSelect: undefined,
-});
+const props = withDefaults(defineProps<CommandPaletteModalItemProps>(), { isDisabled: false, canCloseOnSelect: true });
 
 const emit = defineEmits<{
-  /** Fires when the reader activates the row with Enter or a click. */
+  /** Fires when the reader picks the item with Enter or a click. */
   select: [];
 }>();
 
-const attrs = useAttrs();
 const context = useCommandPaletteContext();
-const el = useTemplateRef<HTMLDivElement>('el');
 const id = useId();
+const el = useTemplateRef<HTMLDivElement>('el');
 
-const resolvedSearch = computed(() => props.searchText ?? props.value);
+const searchText = computed(() => props.searchText ?? props.value);
+const isShown = computed(() => context.isMatch(searchText.value));
+const isActive = computed(() => context.activeId.value === id);
+const state = computed(() => {
+  if (props.isDisabled) return ListboxPickerItemState.Disabled;
+  return isActive.value ? ListboxPickerItemState.Active : ListboxPickerItemState.Default;
+});
+const { classes, rest } = useRootAttrs(() => listboxItemVariants({ state: state.value }));
 
+/** Registers the item, and again when what the palette reads of it changes. */
 watch(
-  [
-    () => props.value,
-    resolvedSearch,
-    () => props.isDisabled,
-    () => props.canCloseOnSelect ?? props.closeOnSelect ?? true,
-  ],
-  ([value, searchText, isDisabled, closeOnSelect]) => {
-    context.registerItem({
-      id,
-      value,
-      searchText,
-      disabled: isDisabled === true,
-      select: () => emit('select'),
-      closeOnSelect,
-    });
+  [() => props.value, searchText, () => props.isDisabled],
+  ([value, text, isDisabled]) => {
+    context.registerItem({ id, value, searchText: text, isDisabled, select });
   },
   { immediate: true, flush: 'post' },
 );
-
 onScopeDispose(() => context.unregisterItem(id));
 
-/** Hidden when the current filter excludes it — React returned `null` for the same case. */
-const matches = computed(
-  () => context.inputValue.value === '' || context.filter(resolvedSearch.value, context.inputValue.value),
-);
-
-const isActive = computed(() => context.activeId.value === id);
-
-const state = computed(() => (props.isDisabled ? 'disabled' : isActive.value ? 'active' : 'default'));
-
-function handleClick(event: MouseEvent): void {
-  if (event.defaultPrevented || props.isDisabled) return;
+/** Reports the pick, then closes the palette unless the item keeps it open. */
+function select(): void {
   emit('select');
-  if (props.canCloseOnSelect ?? props.closeOnSelect ?? true) context.setOpen(false);
+  if (props.canCloseOnSelect) context.setOpen(false);
 }
 
+/** Picks the item once: not a disabled one, not for a click the caller prevented, nor on a palette that is closing. */
+function handleClick(event: MouseEvent): void {
+  if (!event.defaultPrevented && !props.isDisabled && context.open.value) select();
+}
+
+/** Highlights the item under the pointer. */
 function handlePointerEnter(): void {
   if (!props.isDisabled) context.setActiveId(id);
 }
-
-const classes = computed(() => cn(listboxItemVariants({ state: state.value }), attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- Own attrs, then `v-bind="rest"`, then own handlers last — a consumer's
-       handler therefore runs first, the order React got from calling
-       `onClick?.(e)` ahead of its own logic. -->
   <div
-    v-if="matches"
+    v-if="isShown"
     :id="id"
     ref="el"
     role="option"
     :aria-selected="isActive"
-    :aria-disabled="isDisabled || undefined"
-    :data-active="isActive ? '' : undefined"
+    :aria-disabled="props.isDisabled || undefined"
+    :data-active="dataAttr(isActive)"
     v-bind="rest"
     :class="classes"
     @click="handleClick"

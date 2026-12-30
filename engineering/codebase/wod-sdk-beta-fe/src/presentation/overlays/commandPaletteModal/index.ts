@@ -1,7 +1,4 @@
 export { default as CommandPaletteModal, type CommandPaletteModalProps } from './CommandPaletteModal.vue';
-/* React attached these as `CommandPaletteModal.Content` / `.Input` / `.ListGroup` / … via
-   `Object.assign`. An SFC's generated default export cannot carry statics
-   cleanly, so they ship as siblings. */
 export {
   default as CommandPaletteModalContent,
   type CommandPaletteModalContentProps,
@@ -20,11 +17,8 @@ export {
   default as CommandPaletteModalEmpty,
   type CommandPaletteModalEmptyProps,
 } from './CommandPaletteModalEmpty.vue';
-export { default as CommandPaletteModalSeparator } from './CommandPaletteModalSeparator.vue';
 export {
-  commandPaletteContextKey,
-  defaultFilter,
-  useCommandPaletteContext,
-  type CommandPaletteModalContextValue,
-  type CommandItemEntry,
-} from './CommandPaletteModalContext';
+  default as CommandPaletteModalSeparator,
+  type CommandPaletteModalSeparatorProps,
+} from './CommandPaletteModalSeparator.vue';
+export { defaultFilter } from './CommandPaletteModalContext';

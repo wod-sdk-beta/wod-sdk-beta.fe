@@ -8,14 +8,14 @@ Public import: `import { MenuGroup } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- The heading names the group (`aria-labelledby`); a group with neither `label` nor `#label` draws none.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `label` | `string \| number` | no | — | The group heading. the scalar form is the prop and `#label` is the rich override. |
+| Prop    | Type               | Required | Default | Meaning                                           |
+| ------- | ------------------ | -------- | ------- | ------------------------------------------------- |
+| `label` | `string \| number` | no       | —       | The group heading; `#label` is the rich override. |
 
 ## Emits
 
@@ -23,10 +23,10 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The grouped items — the default slot. |
-| `label` | `label?(): unknown;` | The rich override for the `label` prop. |
+| Slot      | Signature             | Meaning                                 |
+| --------- | --------------------- | --------------------------------------- |
+| `default` | `default(): unknown;` | The grouped rows.                       |
+| `label`   | `label?(): unknown;`  | The rich override for the `label` prop. |
 
 ## Exposed handle
 

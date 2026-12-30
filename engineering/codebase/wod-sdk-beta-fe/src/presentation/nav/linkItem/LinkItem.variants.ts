@@ -1,7 +1,8 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { FocusRing, tv, type ControlSize, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
-/** Defines the LinkItem's color treatment. */
-export const LinkItemVariant = {
+/** Defines the color role of a `LinkItem`. */
+export const LinkItemTone = {
   /** Refers to the primary-colored link. */
   Default: 'default',
   /** Refers to a foreground-colored, underline-on-hover link. */
@@ -12,28 +13,14 @@ export const LinkItemVariant = {
   Inherit: 'inherit',
 } as const;
 
-export type LinkItemVariant = (typeof LinkItemVariant)[keyof typeof LinkItemVariant];
+export type LinkItemTone = (typeof LinkItemTone)[keyof typeof LinkItemTone];
 
-/** Defines the LinkItem's text size. */
-export const LinkItemSize = {
-  /** Refers to the small text size. */
-  Sm: 'sm',
-  /** Refers to the base (default) text size. */
-  Md: 'md',
-  /** Refers to the large text size. */
-  Lg: 'lg',
-} as const;
-
-export type LinkItemSize = (typeof LinkItemSize)[keyof typeof LinkItemSize];
-
+/** The link recipe: a color role and a text size. */
 export const linkVariants = tv({
-  base: 'inline-flex items-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm',
+  base: ['inline-flex items-center rounded-sm transition-colors', FocusRing.Ring],
   variants: {
-    variant: {
-      /* `-soft-foreground`, not `text-primary`: a link has no fill of its own, so it lands on
-         whatever surface hosts it — the pairing `--color-primary-soft-foreground` is toned for.
-         `text-primary` measured 4.19:1 on `theme-smart-qr`'s own page background, under AA for
-         body text. Same fix as `Button.variants.ts` and `foundation/styles/constants/Tones.ts`. */
+    tone: {
+      /* `text-primary` on a page background can fall under AA contrast; the soft foreground is toned for it. */
       default:
         'text-primary-soft-foreground hover:text-primary-soft-foreground/85 active:text-primary-soft-foreground/85 hover:underline active:underline',
       subtle: 'text-foreground hover:underline active:underline',
@@ -47,7 +34,7 @@ export const linkVariants = tv({
     },
   },
   defaultVariants: {
-    variant: 'default',
+    tone: 'default',
     size: 'md',
   },
 });
@@ -55,8 +42,7 @@ export const linkVariants = tv({
 export type LinkItemVariants = VariantProps<typeof linkVariants>;
 
 /* Compile-time lock: enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-const _assertLinkVariant: AssertExact<LinkItemVariant, NonNullable<LinkItemVariants['variant']>> = true;
-const _assertLinkSize: AssertExact<LinkItemSize, NonNullable<LinkItemVariants['size']>> = true;
-void _assertLinkVariant;
+const _assertLinkTone: AssertExact<LinkItemTone, NonNullable<LinkItemVariants['tone']>> = true;
+const _assertLinkSize: AssertExact<ControlSize, NonNullable<LinkItemVariants['size']>> = true;
+void _assertLinkTone;
 void _assertLinkSize;

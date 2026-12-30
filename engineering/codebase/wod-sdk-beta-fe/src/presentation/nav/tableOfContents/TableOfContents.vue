@@ -1,60 +1,60 @@
 <script lang="ts">
+import { PressExtensions } from '../../../foundation/dom';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+
+/** Defines one heading of the outline. */
 export interface TableOfContentsItem {
+  /** The heading's element id, the target of its entry. */
   readonly id: string;
 
-  /** The item's label — scalar; an array item carries no rich content. The `#label` slot is the rich override. */
+  /** The heading's text. The `label` slot is its rich override. */
   readonly label: string | number;
 
-  /** Indent level. 0 = top, 1 = nested, … */
+  /** The indent level: `0` for the top, `1` for one step in. Default `0`. */
   readonly depth?: number;
 }
 
+/** Defines props for a page's outline. */
 export interface TableOfContentsProps {
+  /** The outline's headings. Omitted, they are read from `source`. */
   readonly items?: ReadonlyArray<TableOfContentsItem>;
 
-  /**
-   * The element whose headings are auto-extracted. React took a `RefObject`;
-   * Vue template refs unwrap to the element itself, so pass the element
-   * (`sourceRef` from `useTemplateRef`).
-   */
+  /** The element whose headings with an id are read; pass the element of a template ref. */
   readonly source?: HTMLElement | null;
 
-  /** The CSS selector used with `source`. Default `h2, h3`. */
+  /** The selector of the headings read from `source`. Default `h2, h3`. */
   readonly headingSelector?: string;
 
-  /** The override for the auto-derived active id. `undefined` keeps the derived value. */
+  /** The id of the marked entry. Omitted, it follows the scroll; `null` marks none. */
   readonly activeId?: string | null;
 
-  /** The sticky toggle — applies `sticky top-4 self-start` helper classes. */
+  /** Whether the outline sticks to the top of its scroll area. Default `false`. */
   readonly isSticky?: boolean;
 
-  /**
-   * Whether following an entry writes its `#id` into the URL, as a plain link does. `false` scrolls the heading into
-   * view and moves focus to it without touching the URL — for hash-routed apps, where `#id` is a route. Default
-   * `true`.
-   */
+  /** Whether an entry writes its `#id` into the URL. Default `true`; `false` suits a hash-routed app. */
   readonly canUpdateHash?: boolean;
 }
 
-function depthFromTagName(tag: string): number {
-  const match = /^H([1-6])$/i.exec(tag);
-  return match ? Number(match[1]) - 2 : 0; // h2 → 0, h3 → 1, h4 → 2
+/** @internal Matches a heading's tag name, capturing its level. */
+const HeadingTagRegex = /^H([1-6])$/i;
+
+/** @internal The indent of one depth step (px). */
+const IndentStep = 12;
+
+/** @internal Returns a heading's depth: an `h2` or an `h1` is the top, an `h3` one step in. */
+function depthOf(heading: Element): number {
+  const level = Number(HeadingTagRegex.exec(heading.tagName)?.[1] ?? 2);
+  return Math.max(0, level - 2);
 }
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { useScrollSpy } from '../scrollSpy/UseScrollSpy';
+import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { useReducedMotion } from '../../../foundation/device';
+import { useLocale } from '../../../foundation/i18n';
+import { useScrollSpy } from '../scrollSpy/UseScrollSpy';
 
-const locale = useLocale();
-
-/**
- * Renders an outline of headings, taken from `items` (explicit) or `source` (auto-extracted).
- * The active entry is derived from `useScrollSpy` over the headings' IDs.
- */
+/** Renders a page's outline, given or read from its headings, and marks the section in view. */
 defineOptions({ name: 'TableOfContents', inheritAttrs: false });
 
 defineSlots<{
@@ -62,49 +62,42 @@ defineSlots<{
   label?(props: { item: TableOfContentsItem; index: number }): unknown;
 }>();
 
-/** `activeId` defaults to `undefined` — the tri-state that lets an absent prop mean "derive it". */
 const props = withDefaults(defineProps<TableOfContentsProps>(), {
+  items: undefined,
+  source: undefined,
   headingSelector: 'h2, h3',
   activeId: undefined,
+  isSticky: false,
   canUpdateHash: true,
 });
 
-const attrs = useAttrs();
+const locale = useLocale();
+const reducedMotion = useReducedMotion();
 const el = useTemplateRef<HTMLElement>('el');
 
+const { classes, rest } = useRootAttrs(() => props.isSticky && 'sticky top-4 self-start');
+
+/** The headings read from `source`. */
 const extracted = shallowRef<ReadonlyArray<TableOfContentsItem>>([]);
+
+const items = computed(() => props.items ?? extracted.value);
+const spyId = useScrollSpy(() => items.value.map((item) => item.id));
+const activeId = computed(() => (props.activeId === undefined ? spyId.value : props.activeId));
 
 watch(
   [() => props.items, () => props.source, () => props.headingSelector],
-  ([itemsProp, source, headingSelector]) => {
-    if (itemsProp || !source) return;
-    const headings = Array.from(source.querySelectorAll<HTMLElement>(headingSelector));
-    extracted.value = headings
-      .filter((h) => h.id)
-      .map((h) => ({
-        id: h.id,
-        label: h.textContent ?? '',
-        depth: Math.max(0, depthFromTagName(h.tagName)),
-      }));
+  ([given, source, headingSelector]) => {
+    if (given || !source) return;
+    extracted.value = Array.from(source.querySelectorAll<HTMLElement>(headingSelector))
+      .filter((heading) => heading.id)
+      .map((heading) => ({ id: heading.id, label: heading.textContent ?? '', depth: depthOf(heading) }));
   },
   { immediate: true, flush: 'post' },
 );
 
-const items = computed(() => props.items ?? extracted.value);
-const ids = computed(() => items.value.map((i) => i.id));
-const spyId = useScrollSpy(() => ids.value);
-const activeId = computed(() => (props.activeId !== undefined ? props.activeId : spyId.value));
-
-const reducedMotion = useReducedMotion();
-
-/**
- * With `canUpdateHash` off, an entry is followed in place: the heading scrolls into view and takes focus (made
- * programmatically focusable when it is not), so the next Tab continues from the section just reached. Modified
- * clicks — a new tab, a new window — keep the plain link behavior.
- */
-function onFollow(event: MouseEvent, id: string): void {
-  if (props.canUpdateHash || event.defaultPrevented || event.button !== 0) return;
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+/* With `canUpdateHash` off the heading scrolls into view and takes focus, so Tab continues from its section. */
+function follow(event: MouseEvent, id: string): void {
+  if (props.canUpdateHash || !PressExtensions.isPlainClick(event)) return;
   const heading = el.value?.ownerDocument.getElementById(id);
   if (!heading) return;
   event.preventDefault();
@@ -113,19 +106,19 @@ function onFollow(event: MouseEvent, id: string): void {
   heading.focus({ preventScroll: true });
 }
 
-const classes = computed(() => cn(props.isSticky && 'sticky top-4 self-start', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+function entryClasses(item: TableOfContentsItem): string {
+  return cn(
+    'block rounded-sm px-2 py-1 transition-colors',
+    item.id === activeId.value
+      ? 'bg-muted font-medium text-foreground'
+      : 'text-muted-foreground hover:bg-muted/40 active:bg-muted/40 hover:text-foreground active:text-foreground',
+  );
+}
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- React returned `null` for an empty outline; `v-if` is the same gate. -->
   <nav
     v-if="items.length > 0"
     ref="el"
@@ -134,19 +127,16 @@ defineExpose({ el });
     :class="classes"
   >
     <ul class="space-y-1 text-sm">
-      <li v-for="(item, i) in items" :key="item.id" :style="{ paddingLeft: `${(item.depth ?? 0) * 12}px` }">
+      <li
+        v-for="(item, i) in items"
+        :key="item.id"
+        :style="{ paddingInlineStart: `${(item.depth ?? 0) * IndentStep}px` }"
+      >
         <a
           :href="`#${item.id}`"
           :aria-current="item.id === activeId ? 'location' : undefined"
-          @click="onFollow($event, item.id)"
-          :class="
-            cn(
-              'block rounded-sm px-2 py-1 transition-colors',
-              item.id === activeId
-                ? 'bg-muted font-medium text-foreground'
-                : 'text-muted-foreground hover:bg-muted/40 active:bg-muted/40 hover:text-foreground active:text-foreground',
-            )
-          "
+          :class="entryClasses(item)"
+          @click="follow($event, item.id)"
         >
           <slot name="label" :item="item" :index="i">{{ item.label }}</slot>
         </a>

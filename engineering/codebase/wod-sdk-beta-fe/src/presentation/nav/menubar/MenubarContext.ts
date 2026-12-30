@@ -1,22 +1,17 @@
 import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
+import type { MenuItemEntry } from '../menu/MenuItemRegistry';
 
-/** One registered menu trigger — the unit `moveAcross` walks. */
-export interface MenubarTriggerEntry {
-  id: string;
-  el: HTMLButtonElement | null;
-}
-
-/** The bar-level seam: which menu is open, and how focus moves between triggers. */
+/** Defines what `Menubar` shares with its menus: which one is open and how focus moves between them. */
 export interface MenubarContextValue {
-  /** The id of the currently-open menu, or `null` if none. */
-  activeId: Ref<string | null>;
-  setActiveId: (id: string | null) => void;
+  /** The id of the open menu, or `null` if none. */
+  readonly activeId: Ref<string | null>;
+  readonly setActiveId: (id: string | null) => void;
 
-  registerTrigger: (id: string, el: HTMLButtonElement | null) => void;
-  unregisterTrigger: (id: string) => void;
+  /** Adds a trigger; returns its removal. */
+  readonly registerTrigger: (entry: MenuItemEntry) => () => void;
 
-  /** Focuses the trigger adjacent to `fromId`; switches the open menu when one is open. */
-  moveAcross: (fromId: string, direction: 1 | -1) => void;
+  /** Moves focus, and the open menu with it, on an inline arrow key; returns whether it was consumed. */
+  readonly navigate: (fromId: string, event: KeyboardEvent) => boolean;
 }
 
 export const menubarContextKey: InjectionKey<MenubarContextValue> = Symbol('wod.menubar');
@@ -27,20 +22,14 @@ export function useMenubarContext(): MenubarContextValue {
   return context;
 }
 
-/**
- * The per-menu seam.
- *
- * React carried the trigger twice — a ref for imperative focus and a state copy
- * so anchored content re-rendered once the ref attached. A `shallowRef` is
- * already reactive, so one field covers both here.
- */
+/** Defines what `MenubarMenu` shares with its trigger and content. */
 export interface MenubarMenuContextValue {
-  id: string;
-  open: ComputedRef<boolean>;
-  setOpen: (open: boolean) => void;
+  readonly id: string;
+  readonly open: ComputedRef<boolean>;
+  readonly setOpen: (open: boolean) => void;
 
   /** The trigger element — the positioning anchor and the focus-return target. */
-  triggerEl: ShallowRef<HTMLButtonElement | null>;
+  readonly triggerEl: ShallowRef<HTMLElement | null>;
 }
 
 export const menubarMenuContextKey: InjectionKey<MenubarMenuContextValue> = Symbol('wod.menubarMenu');

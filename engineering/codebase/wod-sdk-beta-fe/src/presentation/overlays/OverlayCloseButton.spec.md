@@ -1,6 +1,6 @@
 # OverlayCloseButton
 
-Renders the dismiss control of a Modal / Drawer panel; it closes the overlay and restores focus.
+Renders the button that closes the enclosing dialog and returns focus to its trigger.
 
 Source: [OverlayCloseButton.vue](OverlayCloseButton.vue).
 
@@ -9,15 +9,15 @@ Internal implementation: compose through the family’s public exports in [index
 ## Contract
 
 - Mount within the owner supplying `useOverlayChromeContext`; a compound part is not an independent root.
-- The default glyph button sits 1rem from the top-right corner, plus `--ui-overlay-inset-top` where the panel sets it
+- The default glyph button sits 1rem from the top corner at the end of the line (left in a right-to-left page), plus `--ui-overlay-inset-top` where the panel sets it
   (a fullscreen `ModalContent` on a phone sets the top safe-area inset).
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop      | Type      | Required | Default | Meaning                                                             |
-| --------- | --------- | -------- | ------- | ------------------------------------------------------------------- |
-| `asChild` | `boolean` | no       | `false` | Merge onto the single slot child instead of rendering a `<button>`. |
+| Prop      | Type      | Required | Default | Meaning                                                              |
+| --------- | --------- | -------- | ------- | -------------------------------------------------------------------- |
+| `asChild` | `boolean` | no       | `false` | Merges onto the single slot child instead of rendering a `<button>`. |
 
 ## Emits
 
@@ -25,9 +25,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature             | Meaning                     |
-| --------- | --------------------- | --------------------------- |
-| `default` | `default?(): unknown` | See the declared signature. |
+| Slot      | Signature             | Meaning                                   |
+| --------- | --------------------- | ----------------------------------------- |
+| `default` | `default?(): unknown` | The button content. Default an `X` glyph. |
 
 ## Exposed handle
 

@@ -1,96 +1,72 @@
 <script lang="ts">
-/** Defines the pointer-event behavior of a `BackdropOverlay` scrim. */
+/** Defines whether a `BackdropOverlay` takes the pointer. */
 export const BackdropOverlayPointerEvents = {
-  /** Refers to a scrim that intercepts pointer events. */
+  /** Refers to a backdrop that takes the clicks on it. */
   Auto: 'auto',
-  /** Refers to a scrim that lets clicks pass through. */
+  /** Refers to a backdrop that lets clicks through. */
   None: 'none',
 } as const;
 
 export type BackdropOverlayPointerEvents =
   (typeof BackdropOverlayPointerEvents)[keyof typeof BackdropOverlayPointerEvents];
 
-/**
- * The prop surface of `BackdropOverlay`.
- *
- * React's `isOpen` is spelled `isOpen` here, matching the house boolean prefix
- * (`isBlurred`, `isInline`); React's `className` / `style` are Vue's `class` /
- * `style` attrs and so are absent. Everything else keeps its React name.
- */
+/** Defines props for the backdrop behind an overlay. */
 export interface BackdropOverlayProps {
-  /** The mount state. Default `true`. */
+  /** The open state; closing plays the fade before the backdrop unmounts. Default `true`. */
   readonly isOpen?: boolean;
 
-  /** The backdrop-blur toggle. */
+  /** Blurs what is behind the backdrop. Default `false`. */
   readonly isBlurred?: boolean;
 
-  /** The pointer-event behavior; `'none'` lets clicks pass through. Default `'auto'`. */
+  /** Whether the backdrop takes the pointer or lets clicks through. Default `auto`. */
   readonly pointerEvents?: BackdropOverlayPointerEvents;
 
-  /** The in-place render toggle — skips the Portal wrap. */
+  /** Renders in place instead of in a portal. Default `false`. */
   readonly isInline?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, normalizeStyle, useAttrs } from 'vue';
-import { cn, SurfaceBlur } from '../../../foundation/styles';
 import { Portal, Presence } from '../../../foundation/primitives';
+import { SurfaceBlur, useRootAttrs } from '../../../foundation/styles';
 
-/**
- * Renders a fixed-position scrim behind an overlay, optionally blurred and click-through.
- * Used by Modal / Drawer / LoadingOverlay; also public for custom surfaces.
- */
+/** Renders a shade over the whole window, behind an overlay. */
 defineOptions({ name: 'BackdropOverlay', inheritAttrs: false });
 
-/** Scrim content — React's `children`; a scrim is normally empty. */
+/** The backdrop content; normally empty. */
 defineSlots<{ default?(): unknown }>();
 
-/**
- * `isOpen` carries a real `true` default (React's `isOpen = true`), unlike the
- * controlled overlays where the absent-vs-`false` distinction is load-bearing:
- * a `BackdropOverlay` has no uncontrolled mode to fall back to.
- */
 const props = withDefaults(defineProps<BackdropOverlayProps>(), {
   isOpen: true,
   isBlurred: false,
-  pointerEvents: 'auto',
+  pointerEvents: BackdropOverlayPointerEvents.Auto,
   isInline: false,
 });
 
 const attrs = useAttrs();
-
-// `data-state` is injected by <Presence>; the fade tokens are gated on it so
-// enter plays on mount and exit plays before Presence defers the unmount.
-const classes = computed(() =>
-  cn(
+const { classes, rest } = useRootAttrs(
+  () => [
     'ui-backdrop-overlay fixed inset-0 z-overlay bg-shade-50',
     'motion-safe:data-[state=open]:animate-(--animate-fade-in)',
     'motion-safe:data-[state=closed]:animate-(--animate-fade-out)',
-    props.isBlurred && `ui-backdrop-overlay-blurred ${SurfaceBlur.Sm}`,
-    attrs.class as string | undefined,
-  ),
+    props.isBlurred && ['ui-backdrop-overlay-blurred', SurfaceBlur.Sm],
+  ],
+  ['style'],
 );
 
-/** `pointerEvents` is normalized first so a caller's `style` still wins — React's `{ pointerEvents, ...style }`. */
-const inlineStyle = computed(() => normalizeStyle([{ pointerEvents: props.pointerEvents }, attrs.style]));
-
-/** Everything but `class` / `style`, both re-applied above. */
-const rest = computed(() => {
-  const { class: _class, style: _style, ...others } = attrs;
-  return others;
-});
+/** The pointer behaviour under the caller's own style, which wins. */
+const style = computed(() => normalizeStyle([{ pointerEvents: props.pointerEvents }, attrs.style]));
 </script>
 
 <template>
-  <!-- Two branches rather than a conditional wrapper: Vue has no `isInline ? node : <Portal>{node}</Portal>`. -->
   <Portal v-if="!props.isInline">
     <Presence :is-present="props.isOpen">
-      <div v-bind="rest" :style="inlineStyle" :class="classes"><slot /></div>
+      <div v-bind="rest" :style="style" :class="classes"><slot /></div>
     </Presence>
   </Portal>
 
   <Presence v-else :is-present="props.isOpen">
-    <div v-bind="rest" :style="inlineStyle" :class="classes"><slot /></div>
+    <div v-bind="rest" :style="style" :class="classes"><slot /></div>
   </Presence>
 </template>

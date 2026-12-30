@@ -1,69 +1,43 @@
 <script lang="ts">
-/**
- * The prop surface of `AlertModalAction`.
- *
- * React declared `extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>`
- * plus an `onAction` callback; attributes reach the root through `useAttrs` here
- * and `onAction` is the `action` emit, which leaves no declared prop.
- */
+/** Defines props for the confirming button of an `AlertModal`. */
 export type AlertModalActionProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { resolveElement } from '../../../foundation/dom';
-import { computed, useAttrs, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { ButtonType } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { useOverlayChromeContext } from '../OverlayChrome';
 import OverlayCloseButton from '../OverlayCloseButton.vue';
+import { AlertModalActionClass } from './AlertModal.variants';
 
-/** Renders the confirming button of an `AlertModal`; it fires `action`, then closes the dialog. */
+/** Renders the confirming button of an `AlertModal`; it fires `select`, then closes the dialog. */
 defineOptions({ name: 'AlertModalAction', inheritAttrs: false });
 
-/** The button label — React's `children`. */
+/** The button label. */
 defineSlots<{ default(): unknown }>();
 
 const emit = defineEmits<{
-  /** Fires when the reader confirms the action, just before the dialog closes. */
-  action: [];
+  /** Fires when the reader confirms, just before the dialog closes. */
+  select: [];
 }>();
 
-const attrs = useAttrs();
-const inner = useTemplateRef<ComponentPublicInstance & { el?: unknown }>('inner');
+const { open } = useOverlayChromeContext();
+const { classes, rest } = useRootAttrs(() => AlertModalActionClass);
+const inner = useTemplateRef<InstanceType<typeof OverlayCloseButton>>('inner');
+const el = computed(() => inner.value?.el ?? null);
 
-/**
- * Passed on to `OverlayCloseButton`, which merges it over its own chrome the way
- * React's `ModalClose` did — `cn` resolves the two, last-in wins per utility.
- */
-const classes = computed(() =>
-  cn(
-    'inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/**
- * Declared after `v-bind="rest"`, so Vue chains the caller's own handler first
- * and this one second; `OverlayCloseButton`'s close runs last. React's order.
- */
+/** Reports the pick once: not for a click the caller prevented, nor for one on a dialog that is closing. */
 function handleClick(event: MouseEvent): void {
-  if (event.defaultPrevented) return;
-  emit('action');
+  if (event.defaultPrevented || !open.value) return;
+  emit('select');
 }
-
-const el = computed(() => resolveElement(inner.value));
 
 defineExpose({ el });
 </script>
 
 <template>
   <OverlayCloseButton ref="inner" as-child>
-    <button v-bind="rest" type="button" :class="classes" @click="handleClick">
-      <slot />
-    </button>
+    <button v-bind="rest" :type="ButtonType.Button" :class="classes" @click="handleClick"><slot /></button>
   </OverlayCloseButton>
 </template>

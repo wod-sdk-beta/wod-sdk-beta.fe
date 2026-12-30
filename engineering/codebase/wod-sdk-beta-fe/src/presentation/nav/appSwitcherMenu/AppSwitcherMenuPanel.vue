@@ -1,15 +1,14 @@
 <script lang="ts">
+import { HtmlElement } from '../../../foundation/dom';
 import type { AppSwitcherItem } from './AppSwitcherMenu.vue';
+import { HeadingClass, OtherSiteClass, SiteClass, TileClass, TileIconClass } from './AppSwitcherMenu.variants';
 
-/**
- * @internal Defines props for the app switcher's body, shared by its popover and its phone dialog. The owner
- * passes destinations already split by kind, with checked hrefs.
- */
+/** @internal Defines props for the app switcher's body, shared by its popover and its phone dialog. */
 export interface AppSwitcherMenuPanelProps {
-  /** The workspace apps, drawn as tiles. */
+  /** The workspace apps, drawn as tiles; their hrefs are already checked. */
   readonly apps: ReadonlyArray<AppSwitcherItem>;
 
-  /** The public sites, drawn as new-tab links under a divider. */
+  /** The public sites, drawn as new-tab links under a divider; their hrefs are already checked. */
   readonly sites: ReadonlyArray<AppSwitcherItem>;
 
   /** The key of the open app or site. */
@@ -22,21 +21,17 @@ export interface AppSwitcherMenuPanelProps {
   readonly newTabLabel: string;
 }
 
-const FocusClass = 'outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
+/** @internal The attributes of the open entry, a button that only closes the menu. */
+const CurrentAttrs = { type: 'button', 'aria-current': 'true' } as const;
 
-const TileClass = `flex min-h-14 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors motion-reduce:transition-none ${FocusClass}`;
-
-const TileIconClass =
-  'grid size-9 shrink-0 place-items-center rounded-lg border text-sm font-semibold forced-colors:border-[CanvasText]';
-
-const SiteClass = `inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors motion-reduce:transition-none max-lg:min-h-10 relative ${CoarseHitArea.After} ${FocusClass}`;
+/** @internal The attributes that open a site beside the app. */
+const NewTabAttrs = { target: '_blank', rel: 'noopener noreferrer' } as const;
 </script>
 
 <script setup lang="ts">
 import { ExternalLink } from 'lucide-vue-next';
 import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
-import { cn, CoarseHitArea } from '../../../foundation/styles';
 
 /** Renders the app switcher's body: the workspace apps as tiles, then the public sites as new-tab links. */
 defineOptions({ name: 'AppSwitcherMenuPanel', inheritAttrs: false });
@@ -47,23 +42,27 @@ const emit = defineEmits<{
   /** Fires when the reader opens another app or site; the link's own navigation proceeds. */
   select: [item: AppSwitcherItem, event: MouseEvent];
 
-  /** Fires when the reader picks anything, the current app included; the owner closes the menu. */
+  /** Fires when the reader picks anything, the current entry included; the owner closes the menu. */
   close: [];
 }>();
 
 const sitesId = useId('app-switcher-sites');
 
-/** The tile glyph for an app without an icon: its label's first character. */
+function isCurrent(item: AppSwitcherItem): boolean {
+  return item.key === props.current;
+}
+
+function elementOf(item: AppSwitcherItem): HtmlElement {
+  return isCurrent(item) ? HtmlElement.Button : HtmlElement.Anchor;
+}
+
+/** Returns the glyph of an app without an icon: its label's first character. */
 function initialOf(label: string): string {
   return (Array.from(label.trim())[0] ?? '').toLocaleUpperCase();
 }
 
 function pick(item: AppSwitcherItem, event: MouseEvent): void {
-  emit('select', item, event);
-  emit('close');
-}
-
-function close(): void {
+  if (!isCurrent(item)) emit('select', item, event);
   emit('close');
 }
 </script>
@@ -72,23 +71,33 @@ function close(): void {
   <div class="flex flex-col gap-3">
     <ul v-if="props.apps.length > 0" role="list" class="grid grid-cols-1 gap-1 sm:grid-cols-2">
       <li v-for="app in props.apps" :key="app.key">
-        <button
-          v-if="app.key === props.current"
-          type="button"
-          aria-current="true"
-          :class="cn(TileClass, 'bg-primary-soft')"
-          @click="close"
+        <component
+          :is="elementOf(app)"
+          v-bind="isCurrent(app) ? CurrentAttrs : { href: app.href }"
+          :class="[TileClass, isCurrent(app) ? 'bg-primary-soft' : 'hover:bg-muted active:bg-muted']"
+          @click="pick(app, $event)"
         >
           <span
             aria-hidden="true"
-            :class="cn(TileIconClass, 'border-transparent bg-primary text-primary-foreground')"
+            :class="[
+              TileIconClass,
+              isCurrent(app)
+                ? 'border-transparent bg-primary text-primary-foreground'
+                : 'border-primary/10 bg-primary-soft/70 text-primary-soft-foreground',
+            ]"
             data-app-switcher-icon
           >
             <Icon v-if="app.icon" :icon="app.icon" :size="18" />
             <template v-else>{{ initialOf(app.label) }}</template>
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-sm font-semibold text-primary-soft-foreground">{{ app.label }}</span>
+            <span
+              :class="[
+                'block truncate text-sm font-semibold',
+                isCurrent(app) ? 'text-primary-soft-foreground' : 'text-foreground',
+              ]"
+              >{{ app.label }}</span
+            >
             <span
               v-if="app.description"
               class="block truncate text-xs text-muted-foreground"
@@ -96,59 +105,28 @@ function close(): void {
               >{{ app.description }}</span
             >
           </span>
-        </button>
-        <a v-else :href="app.href" :class="cn(TileClass, 'hover:bg-muted active:bg-muted')" @click="pick(app, $event)">
-          <span
-            aria-hidden="true"
-            :class="cn(TileIconClass, 'border-primary/10 bg-primary-soft/70 text-primary-soft-foreground')"
-            data-app-switcher-icon
-          >
-            <Icon v-if="app.icon" :icon="app.icon" :size="18" />
-            <template v-else>{{ initialOf(app.label) }}</template>
-          </span>
-          <span class="min-w-0">
-            <span class="block truncate text-sm font-semibold text-foreground">{{ app.label }}</span>
-            <span
-              v-if="app.description"
-              class="block truncate text-xs text-muted-foreground"
-              :title="app.description"
-              >{{ app.description }}</span
-            >
-          </span>
-        </a>
+        </component>
       </li>
     </ul>
     <template v-if="props.sites.length > 0">
       <div v-if="props.apps.length > 0" aria-hidden="true" class="h-px bg-border" data-app-switcher-divider />
-      <h3 :id="sitesId" class="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {{ props.sitesLabel }}
-      </h3>
+      <h3 :id="sitesId" :class="HeadingClass">{{ props.sitesLabel }}</h3>
       <ul role="list" :aria-labelledby="sitesId" class="flex flex-wrap gap-2 px-1 [--coarse-hit-gap:10px]">
         <li v-for="site in props.sites" :key="site.key">
-          <button
-            v-if="site.key === props.current"
-            type="button"
-            aria-current="true"
-            :class="cn(SiteClass, 'border-primary/15 bg-primary-soft text-primary-soft-foreground')"
-            @click="close"
-          >
-            {{ site.label }}
-          </button>
-          <a
-            v-else
-            :href="site.href"
-            target="_blank"
-            rel="noopener noreferrer"
-            :class="
-              cn(
-                SiteClass,
-                'border-border text-muted-foreground hover:border-input active:border-input hover:text-foreground active:text-foreground',
-              )
-            "
+          <component
+            :is="elementOf(site)"
+            v-bind="isCurrent(site) ? CurrentAttrs : { href: site.href, ...NewTabAttrs }"
+            :class="[
+              SiteClass,
+              isCurrent(site) ? 'border-primary/15 bg-primary-soft text-primary-soft-foreground' : OtherSiteClass,
+            ]"
             @click="pick(site, $event)"
-            >{{ site.label }}<Icon :icon="ExternalLink" :size="14" /><span class="sr-only">{{
-              ` ${props.newTabLabel}`
-            }}</span></a
+            >{{ site.label
+            }}<template v-if="!isCurrent(site)"
+              ><Icon :icon="ExternalLink" :size="14" /><span class="sr-only">{{
+                ` ${props.newTabLabel}`
+              }}</span></template
+            ></component
           >
         </li>
       </ul>

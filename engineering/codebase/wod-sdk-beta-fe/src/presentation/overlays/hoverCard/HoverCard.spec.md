@@ -1,6 +1,6 @@
 # HoverCard
 
-Renders only its slot, owning the open state and hover timing of the HoverCard tree below it.
+Renders its slot and owns the open state and the hover timing of the card in it.
 
 Source: [HoverCard.vue](HoverCard.vue).
 
@@ -8,21 +8,27 @@ Public import: `import { HoverCard } from '@wod-sdk-beta/fe/presentation/overlay
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- `open` with `update:open` is the controlled state; `defaultOpen` seeds the uncontrolled one. External prop updates do not emit.
+- The root renders no element; attributes go to `HoverCardTrigger` and `HoverCardContent`.
+- Unmount cancels the pending delays.
+
+## Behavior
+
+- The pointer on the trigger, focus on it and the pointer on the card each hold the card open. It closes `closeDelayMs` after the last of them lets go, so a pointer passing over a focused trigger does not close it.
+- Only the trigger opens the card: the pointer on the card keeps an open one up and never reopens a closed one.
+- While something holds it open, the card is a passthrough dismissable layer, and no longer one during `closeDelayMs`: Escape reaches the top open layer only, so inside a modal the first press closes the card and the next one the modal. An outside press passes through to the layer below.
+- Escape forgets every hold, so the card returns only on a new pointer enter or focus.
 
 ## Props
 
-| Prop          | Type        | Required | Default     | Meaning                                                        |
-| ------------- | ----------- | -------- | ----------- | -------------------------------------------------------------- |
-| `open`        | `boolean`   | no       | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean`   | no       | `false`     | The initial open state when uncontrolled. Default `false`.     |
-| `openDelay`   | `number`    | no       | `700`       | The hover dwell before opening, in ms. Default 700.            |
-| `closeDelay`  | `number`    | no       | `300`       | The grace period before closing, in ms. Default 300.           |
-| `placement`   | `Placement` | no       | `'bottom'`  | The Floating UI placement. Default `bottom`.                   |
-| `offset`      | `number`    | no       | `8`         | The distance between anchor and card in px. Default 8.         |
+| Prop           | Type        | Required | Default            | Meaning                                                        |
+| -------------- | ----------- | -------- | ------------------ | -------------------------------------------------------------- |
+| `open`         | `boolean`   | no       | `undefined`        | The open state, controlled. The `v-model:open` binding target. |
+| `defaultOpen`  | `boolean`   | no       | `false`            | The initial open state when uncontrolled. Default `false`.     |
+| `openDelayMs`  | `number`    | no       | `700`              | The hover dwell before opening, in ms. Default 700.            |
+| `closeDelayMs` | `number`    | no       | `300`              | The grace period before closing, in ms. Default 300.           |
+| `placement`    | `Placement` | no       | `Placement.Bottom` | Where the card sits against its trigger.                       |
+| `offset`       | `number`    | no       | `8`                | The distance between anchor and card in px. Default 8.         |
 
 ## Emits
 
@@ -32,9 +38,9 @@ Public import: `import { HoverCard } from '@wod-sdk-beta/fe/presentation/overlay
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                    |
+| --------- | -------------------- | ------------------------------------------ |
+| `default` | `default(): unknown` | `HoverCardTrigger` and `HoverCardContent`. |
 
 ## Exposed handle
 
@@ -42,5 +48,6 @@ No explicit exposed handle.
 
 ## Verification
 
+- Behaviour: [HoverPanels.dom.test.ts](../../../../tests/unit/presentation/overlays/HoverPanels.dom.test.ts), [SheetsAndHoverCard.dom.test.ts](../../../../tests/unit/presentation/overlays/SheetsAndHoverCard.dom.test.ts) and, in a real browser, [HoverPanels.browser.test.ts](../../../../tests/unit/presentation/overlays/HoverPanels.browser.test.ts).
 - Public render fixture: [OverlaysExamples.ts](../../../../apps/playground/src/gallery/fixtures/OverlaysExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

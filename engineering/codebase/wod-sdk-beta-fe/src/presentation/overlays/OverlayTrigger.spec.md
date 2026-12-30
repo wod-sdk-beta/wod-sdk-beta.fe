@@ -1,6 +1,6 @@
 # OverlayTrigger
 
-Renders the control that opens, or toggles, the enclosing overlay and anchors its panel. It is the one body behind `ModalTrigger`, `DrawerTrigger` and `PopoverTrigger`, which stay the public names and pass their own context.
+Renders the control that opens or toggles the enclosing overlay.
 
 Source: [OverlayTrigger.vue](OverlayTrigger.vue). Internal: not exported from the overlays barrel.
 
@@ -8,16 +8,17 @@ Source: [OverlayTrigger.vue](OverlayTrigger.vue). Internal: not exported from th
 
 - The control is a `button type="button"` with `aria-haspopup="dialog"`, `aria-expanded` and `data-state` following the open state; `asChild` merges the same onto the single slot child.
 - A click opens the overlay, or flips it when `canToggle` is set; a caller's `onClick` runs first, and `event.preventDefault()` cancels the change.
-- After mount it writes its element to `context.triggerEl`, the anchor and focus-return target of the panel.
+- `useOverlayTrigger` writes its element to `context.triggerEl`, the anchor and focus-return target of the panel, and
+  follows it when an `asChild` child is replaced.
 - Automatic attribute inheritance is disabled; the source forwards fallthrough attributes to the control.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-| --- | --- | --- | --- | --- |
-| `context` | `OverlayContext` | yes | none | The root's `open`, `setOpen` and `triggerEl`. |
-| `canToggle` | `boolean` | no | `false` | Flip the open state on click instead of only opening. |
-| `asChild` | `boolean` | no | `false` | Merge onto the single slot child instead of rendering a `<button>`. |
+| Prop        | Type             | Required | Default | Meaning                                                              |
+| ----------- | ---------------- | -------- | ------- | -------------------------------------------------------------------- |
+| `context`   | `OverlayContext` | yes      | —       | The open state and the trigger element of the enclosing overlay.     |
+| `canToggle` | `boolean`        | no       | `false` | Toggles the overlay on click instead of only opening it.             |
+| `asChild`   | `boolean`        | no       | `false` | Merges onto the single slot child instead of rendering a `<button>`. |
 
 ## Emits
 
@@ -25,8 +26,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-| --- | --- | --- |
+| Slot      | Signature            | Meaning              |
+| --------- | -------------------- | -------------------- |
 | `default` | `default(): unknown` | The trigger content. |
 
 ## Exposed handle

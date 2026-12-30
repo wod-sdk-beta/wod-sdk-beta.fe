@@ -1,6 +1,6 @@
 # AlertModal
 
-Renders a confirmation dialog — a `Modal` locked to `role="alertdialog"`, outside-click dismissal off.
+Renders a `Modal` that asks for a decision: an `alertdialog` a click outside does not dismiss.
 
 Source: [AlertModal.vue](AlertModal.vue).
 
@@ -8,25 +8,29 @@ Public import: `import { AlertModal } from '@wod-sdk-beta/fe/presentation/overla
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The open state follows `useOpenState`: `open` / `update:open` when controlled, else seeded once by `defaultOpen`. A controlled root only requests a change.
+- A `Modal` with `role="alertdialog"` that a click outside never dismisses; the reader answers with `AlertModalAction` or `AlertModalCancel`, or leaves with Escape while `canDismissOnEscape` is on.
+- Renders no element of its own: attributes on it are dropped.
 
 ## Props
 
-Props follow `AlertModalProps`; resolve the imported contract from the source imports.
+| Prop                 | Type      | Required | Default | Meaning                                   |
+| -------------------- | --------- | -------- | ------- | ----------------------------------------- |
+| `open`               | `boolean` | no       | —       | The open state, controlled.               |
+| `defaultOpen`        | `boolean` | no       | `false` | The initial open state when uncontrolled. |
+| `canDismissOnEscape` | `boolean` | no       | `true`  | Closes on Escape.                         |
 
 ## Emits
 
-| Event         | Signature                         | Meaning                                                          |
-| ------------- | --------------------------------- | ---------------------------------------------------------------- |
-| `update:open` | `'update:open': [open: boolean];` | Fires when the dialog opens or closes — the `v-model:open` half. |
+| Event         | Payload           | Meaning                                                    |
+| ------------- | ----------------- | ---------------------------------------------------------- |
+| `update:open` | `[open: boolean]` | Fires when the dialog opens or closes, for `v-model:open`. |
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                         |
+| --------- | -------------------- | ----------------------------------------------- |
+| `default` | `default(): unknown` | The `ModalTrigger` and the `AlertModalContent`. |
 
 ## Exposed handle
 

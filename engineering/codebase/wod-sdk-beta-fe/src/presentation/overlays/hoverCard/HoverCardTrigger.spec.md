@@ -9,13 +9,14 @@ Public import: `import { HoverCardTrigger } from '@wod-sdk-beta/fe/presentation/
 ## Contract
 
 - Mount within the owner supplying `useHoverCardContext`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Attributes and listeners land on the rendered trigger; the caller's own handlers run first.
 
 ## Behavior
 
-- Mouse and pen pointers open the card after `openDelay` and close it after `closeDelay`; focus does the same.
-- Touch pointers are ignored — a tap has no hover to end it — so the trigger's own tap action runs alone.
-- Regression: `tests/unit/presentation/overlays/SheetsAndHoverCard.dom.test.ts`.
+- A mouse or pen pointer and focus each hold the card: it opens after `openDelayMs` and closes `closeDelayMs` after both have left. The focus a mouse press leaves does not hold it, so the card goes with the pointer.
+- A touch pointer does not open it, having no hover to end it; the focus a tap gives a focusable trigger does.
+- Regression: `SheetsAndHoverCard.dom.test.ts` (delays) and `OverlayRoots.dom.test.ts` (touch, Escape, controlled open) in
+  `tests/unit/presentation/overlays/`.
 
 ## Props
 
@@ -29,9 +30,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning              |
+| --------- | -------------------- | -------------------- |
+| `default` | `default(): unknown` | The trigger element. |
 
 ## Exposed handle
 

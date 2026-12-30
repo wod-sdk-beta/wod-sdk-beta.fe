@@ -1,6 +1,6 @@
 # AlertModalCancel
 
-Renders the dismissing button of an `AlertModal`; it closes the dialog without firing an action.
+Renders the dismissing button of an `AlertModal`; it closes the dialog without an action.
 
 Source: [AlertModalCancel.vue](AlertModalCancel.vue).
 
@@ -21,9 +21,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning           |
+| --------- | -------------------- | ----------------- |
+| `default` | `default(): unknown` | The button label. |
 
 ## Exposed handle
 

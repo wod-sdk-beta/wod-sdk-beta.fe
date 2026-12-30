@@ -18,7 +18,7 @@ Public import: `import { MenuSubTrigger } from '@wod-sdk-beta/fe/presentation/na
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `state` | `MenuItemState` | no | `undefined` | The visual state of the row. |
+| `tone` | `MenuItemTone` | no | `'neutral'` | The tone of the row; `isDisabled` dims it on top of the tone. |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state — the submenu cannot open. |
 
 ## Emits

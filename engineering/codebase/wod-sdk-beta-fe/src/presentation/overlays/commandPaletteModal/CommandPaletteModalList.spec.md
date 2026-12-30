@@ -1,6 +1,6 @@
 # CommandPaletteModalList
 
-Renders the scrollable `role="listbox"` the search input drives.
+Renders the scrolling list of items the search field drives.
 
 Source: [CommandPaletteModalList.vue](CommandPaletteModalList.vue).
 
@@ -8,7 +8,7 @@ Public import: `import { CommandPaletteModalList } from '@wod-sdk-beta/fe/presen
 
 ## Contract
 
-- Mount within the owner supplying `useCommandPaletteContext`; a compound part is not an independent root.
+- Mount within `CommandPaletteModal`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -21,9 +21,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                   |
+| --------- | -------------------- | ------------------------- |
+| `default` | `default(): unknown` | The groups and the items. |
 
 ## Exposed handle
 

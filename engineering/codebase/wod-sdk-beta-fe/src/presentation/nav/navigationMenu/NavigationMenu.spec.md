@@ -10,6 +10,7 @@ Public import: `import { NavigationMenu } from '@wod-sdk-beta/fe/presentation/na
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- The landmark is named by `aria-label`, else by the `NavigationMenu.label` message (`Main navigation`).
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -29,7 +30,7 @@ Public import: `import { NavigationMenu } from '@wod-sdk-beta/fe/presentation/na
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `NavigationMenuList` tree. |
 
 ## Exposed handle
 

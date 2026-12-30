@@ -21,10 +21,9 @@ Public import: `import { MenuCheckboxItem } from '@wod-sdk-beta/fe/presentation/
 | `modelValue` | `boolean` | no | `undefined` | The checked state, controlled. The `v-model` binding target. |
 | `defaultValue` | `boolean` | no | `false` | The initial checked state when uncontrolled. |
 | `isIndeterminate` | `boolean` | no | `false` | The mixed state; the next toggle checks the row. |
-| `state` | `MenuItemState` | no | `undefined` | The visual state of the row. |
+| `tone` | `MenuItemTone` | no | `'neutral'` | The tone of the row; `isDisabled` dims it on top of the tone. |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state — blocks toggling and removes the row from the arrow walk. |
 | `canCloseOnSelect` | `boolean` | no | `true` | Closes the whole menu tree after a toggle; `false` keeps it open to flip several rows. |
-| `closeOnSelect` | `boolean` | no | —      | Deprecated — use `canCloseOnSelect`; removed next release.                             |
 
 ## Emits
 
@@ -38,7 +37,7 @@ Public import: `import { MenuCheckboxItem } from '@wod-sdk-beta/fe/presentation/
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default(): unknown` | The row label. |
-| `indicator` | `indicator?(props: { checked: boolean; isIndeterminate: boolean }): unknown` | The check mark override, drawn in the fixed leading column. |
+| `indicator` | `indicator?(props: { isChecked: boolean; isIndeterminate: boolean }): unknown` | The check mark override, drawn in the fixed leading column. |
 
 ## Exposed handle
 

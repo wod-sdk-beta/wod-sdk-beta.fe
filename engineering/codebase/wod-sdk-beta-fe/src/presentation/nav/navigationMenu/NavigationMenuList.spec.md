@@ -1,6 +1,6 @@
 # NavigationMenuList
 
-Renders the horizontal strip of items; arrow-key navigation comes from `RovingFocusGroup`.
+Renders the horizontal strip of items, walked with the arrow keys.
 
 Source: [NavigationMenuList.vue](NavigationMenuList.vue).
 
@@ -23,11 +23,11 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `NavigationMenuItem` entries. |
 
 ## Exposed handle
 
-`{ el: HTMLElement | null }` targets the inner Card or RovingFocusGroup DOM root, not its component instance. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
+`{ el: HTMLElement | null }` is the list element. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
 
 ## Verification
 

@@ -1,3 +1,5 @@
+export { OverlaySize } from './OverlaySize';
+export type { OverlayRootProps } from './UseOverlayRoot';
 export * from './backdropOverlay';
 export * from './modal';
 export * from './alertModal';

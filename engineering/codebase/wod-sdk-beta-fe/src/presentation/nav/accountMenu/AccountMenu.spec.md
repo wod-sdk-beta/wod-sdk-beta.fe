@@ -14,12 +14,13 @@ Public import: `import { AccountMenu } from '@wod-sdk-beta/fe/presentation/nav';
   the same way. `avatarSrc` takes `null` as no picture, so a BFF session's `person.picture` binds as is. Both are
   decorative; the button's name is `triggerLabel` (`{name}` filled), else `anonymousTriggerLabel` when `name` is
   empty. It carries `aria-haspopup="menu"`, `aria-expanded` and `data-state`.
-- `isDisabled` and `isBusy` disable the trigger and close an open menu. `isBusy` also sets `aria-busy`, `data-busy`
+- `isDisabled` and `isLoading` disable the trigger and close an open menu, one asked to open meanwhile included. `isLoading` also sets `aria-busy`, `data-loading`
   and pulses the avatar.
 - The menu is a `DropdownMenu` placed `bottom-end` by default, named by `menuLabel` and described by the identity
   header. The menu is at most `18.5rem` wide and never wider than the viewport less `1.5rem`; it caps at the viewport
-  height less `5rem` and scrolls inside itself, vertically only. The scrolling panel spans the surface's inline
-  padding, so every separator meets the surface edges without overflowing it. It stays a dropdown on phones.
+  height less `5rem` and scrolls itself, vertically only, with every separator meeting its edges. It stays a dropdown on
+  phones.
+- The rows are the shared menu rows: 32px, and 44px tall under a coarse pointer, at any width.
 - Sections render in this order, each only when present, with one separator between each pair:
   1. identity — `name`, then `description`; a sole organization adds its `label · description` line here;
   2. organizations — a radio group, only for two or more `organizations`. The rows scroll inside an `11rem` band, so
@@ -43,45 +44,46 @@ Public import: `import { AccountMenu } from '@wod-sdk-beta/fe/presentation/nav';
   (`Account menu`), `.appearanceLabel` (`Appearance`), `.systemModeLabel` (`System`), `.lightModeLabel` (`Light`),
   `.darkModeLabel` (`Dark`), `.languageLabel` (`Language`), `.organizationLabel` (`Organization`), `.versionsLabel`
   (`Versions`) and `.signOutLabel` (`Sign out`). Names, organizations, languages and versions arrive translated.
-- Styling uses theme tokens only. `variant` picks the menu surface recipe: `glass-menu` paints the theme's menu glass
+- Styling uses theme tokens only. `variant` picks the menu surface recipe: `glassMenu` paints the theme's menu glass
   (`--glass-menu-fill`, `--blur`, `--blur-saturate`, the `--glass-edge` hairline and `--glass-menu-shadow`,
-  opaque under `prefers-reduced-transparency`). `panelClass` lands on the scrolling panel inside the surface — the
-  place for layout, not for the material.
+  opaque under `prefers-reduced-transparency`). `panelClass` lands on the same surface, for an app's own material or
+  size.
 - Attributes and `class` land on the trigger button. Automatic attribute inheritance is disabled; the source
   explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `name` | `string` | no | — | The signed-in person's display name. |
-| `description` | `string` | no | — | The header's second line — the email or the role. |
-| `avatarSrc` | `string \| null` | no | — | The avatar image; initials, else the glyph, show without it. |
-| `open` | `boolean` | no | — | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. |
-| `placement` | `Placement` | no | `bottom-end` | The Floating UI placement. |
-| `isDisabled` | `boolean` | no | `false` | Blocks the trigger and closes an open menu. |
-| `isBusy` | `boolean` | no | `false` | Blocks the trigger like `isDisabled` and marks it busy. |
-| `showAppearance` | `boolean` | no | `true` | Shows the colour-mode rows; they need a `ColorModeProvider`. |
-| `locales` | `ReadonlyArray<AccountMenuLocale>` | no | `[]` | The interface languages; two or more show the rows. |
-| `locale` | `string` | no | — | The current language's `value`. The `v-model:locale` target. |
-| `organizations` | `ReadonlyArray<AccountMenuOrganization>` | no | `[]` | The memberships; two or more switch. |
-| `organization` | `string` | no | — | The current organization's `id`. The `v-model:organization` target. |
-| `versions` | `ReadonlyArray<AccountMenuVersion>` | no | `[]` | Every running service's version, in display order. |
-| `onSignOut` | `() => unknown` | no | — | The `@sign-out` handler; binding it renders the sign-out row. |
-| `menuLabel` | `string` | no | locale `Account` | The menu's accessible name. |
-| `triggerLabel` | `string` | no | locale `Account menu for {name}` | The trigger's name; `{name}` is the name. |
-| `anonymousTriggerLabel` | `string` | no | locale `Account menu` | The trigger's name without a `name`. |
-| `appearanceLabel` | `string` | no | locale `Appearance` | The appearance group heading. |
-| `systemModeLabel` | `string` | no | locale `System` | The row that follows the device setting. |
-| `lightModeLabel` | `string` | no | locale `Light` | The light row. |
-| `darkModeLabel` | `string` | no | locale `Dark` | The dark row. |
-| `languageLabel` | `string` | no | locale `Language` | The language group heading. |
-| `organizationLabel` | `string` | no | locale `Organization` | The organization group heading. |
-| `versionsLabel` | `string` | no | locale `Versions` | The versions group heading. |
-| `signOutLabel` | `string` | no | locale `Sign out` | The sign-out row. |
-| `variant` | `SurfaceVariant` | no | menu default | The menu surface recipe; `glass-menu` for the frame glass. |
-| `panelClass` | `HTMLAttributes['class']` | no | — | Extra classes on the scrolling panel inside the surface. |
+| Prop                    | Type                                     | Required | Default                          | Meaning                                                             |
+| ----------------------- | ---------------------------------------- | -------- | -------------------------------- | ------------------------------------------------------------------- |
+| `name`                  | `string`                                 | no       | —                                | The signed-in person's display name.                                |
+| `showName`              | `boolean`                                | no       | `false`                          | Shows the name beside the avatar on a desktop-wide screen.          |
+| `description`           | `string`                                 | no       | —                                | The header's second line — the email or the role.                   |
+| `avatarSrc`             | `string \| null`                         | no       | —                                | The avatar image; initials, else the glyph, show without it.        |
+| `open`                  | `boolean`                                | no       | —                                | The open state, controlled. The `v-model:open` binding target.      |
+| `defaultOpen`           | `boolean`                                | no       | `false`                          | The initial open state when uncontrolled.                           |
+| `placement`             | `Placement`                              | no       | `bottom-end`                     | Where the menu sits against the trigger.                            |
+| `isDisabled`            | `boolean`                                | no       | `false`                          | Blocks the trigger and closes an open menu.                         |
+| `isLoading`             | `boolean`                                | no       | `false`                          | Blocks the trigger like `isDisabled` and marks it busy.             |
+| `showAppearance`        | `boolean`                                | no       | `true`                           | Shows the colour-mode rows; they need a `ColorModeProvider`.        |
+| `locales`               | `ReadonlyArray<AccountMenuLocale>`       | no       | `[]`                             | The interface languages; two or more show the rows.                 |
+| `locale`                | `string`                                 | no       | —                                | The current language's `value`. The `v-model:locale` target.        |
+| `organizations`         | `ReadonlyArray<AccountMenuOrganization>` | no       | `[]`                             | The memberships; two or more switch.                                |
+| `organization`          | `string`                                 | no       | —                                | The current organization's `id`. The `v-model:organization` target. |
+| `versions`              | `ReadonlyArray<AccountMenuVersion>`      | no       | `[]`                             | Every running service's version, in display order.                  |
+| `onSignOut`             | `() => unknown`                          | no       | —                                | The `@sign-out` handler; binding it renders the sign-out row.       |
+| `menuLabel`             | `string`                                 | no       | locale `Account`                 | The menu's accessible name.                                         |
+| `triggerLabel`          | `string`                                 | no       | locale `Account menu for {name}` | The trigger's name; `{name}` is the name.                           |
+| `anonymousTriggerLabel` | `string`                                 | no       | locale `Account menu`            | The trigger's name without a `name`.                                |
+| `appearanceLabel`       | `string`                                 | no       | locale `Appearance`              | The appearance group heading.                                       |
+| `systemModeLabel`       | `string`                                 | no       | locale `System`                  | The row that follows the device setting.                            |
+| `lightModeLabel`        | `string`                                 | no       | locale `Light`                   | The light row.                                                      |
+| `darkModeLabel`         | `string`                                 | no       | locale `Dark`                    | The dark row.                                                       |
+| `languageLabel`         | `string`                                 | no       | locale `Language`                | The language group heading.                                         |
+| `organizationLabel`     | `string`                                 | no       | locale `Organization`            | The organization group heading.                                     |
+| `versionsLabel`         | `string`                                 | no       | locale `Versions`                | The versions group heading.                                         |
+| `signOutLabel`          | `string`                                 | no       | locale `Sign out`                | The sign-out row.                                                   |
+| `variant`               | `SurfaceVariant`                         | no       | menu default                     | The menu surface recipe; `glassMenu` for the frame glass.           |
+| `panelClass`            | `HTMLAttributes['class']`                | no       | —                                | Extra classes on the menu surface.                                  |
 
 - `AccountMenuLocale`: `value` (the locale tag, also the row's `lang`) · `label` (the language's own name).
 - `AccountMenuOrganization`: `id` · `label` · `description?` (the person's role there).
@@ -89,17 +91,17 @@ Public import: `import { AccountMenu } from '@wod-sdk-beta/fe/presentation/nav';
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:open` | `'update:open': [open: boolean]` | The menu opened or closed — the `v-model:open` half. |
-| `update:locale` | `'update:locale': [locale: string]` | The reader picked another language. |
-| `update:organization` | `'update:organization': [organization: string]` | The reader picked another organization. |
-| `sign-out` | `onSignOut` prop | The reader picked sign out; a prop so its presence renders the row. |
+| Event                 | Signature                                       | Meaning                                                             |
+| --------------------- | ----------------------------------------------- | ------------------------------------------------------------------- |
+| `update:open`         | `'update:open': [open: boolean]`                | The menu opened or closed — the `v-model:open` half.                |
+| `update:locale`       | `'update:locale': [locale: string]`             | The reader picked another language.                                 |
+| `update:organization` | `'update:organization': [organization: string]` | The reader picked another organization.                             |
+| `sign-out`            | `onSignOut` prop                                | The reader picked sign out; a prop so its presence renders the row. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot    | Signature           | Meaning                                                                |
+| ------- | ------------------- | ---------------------------------------------------------------------- |
 | `items` | `items?(): unknown` | Account-level `MenuItem` rows, placed after the organization switcher. |
 
 ## Exposed handle

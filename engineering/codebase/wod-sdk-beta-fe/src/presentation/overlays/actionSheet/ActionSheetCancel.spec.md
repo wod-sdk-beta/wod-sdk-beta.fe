@@ -1,6 +1,6 @@
 # ActionSheetCancel
 
-Renders the separated dismiss row of an `ActionSheet`.
+Renders the separate row that closes an `ActionSheet` without an action.
 
 Source: [ActionSheetCancel.vue](ActionSheetCancel.vue).
 
@@ -21,9 +21,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature             | Meaning                     |
-| --------- | --------------------- | --------------------------- |
-| `default` | `default?(): unknown` | See the declared signature. |
+| Slot      | Signature             | Meaning                                       |
+| --------- | --------------------- | --------------------------------------------- |
+| `default` | `default?(): unknown` | The row label. Default `"Cancel"`, localized. |
 
 ## Exposed handle
 

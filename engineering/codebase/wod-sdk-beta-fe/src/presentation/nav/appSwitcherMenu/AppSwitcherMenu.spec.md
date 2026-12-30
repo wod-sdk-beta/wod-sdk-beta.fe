@@ -42,12 +42,11 @@ Public import: `import { AppSwitcherMenu, AppSwitcherKind } from '@wod-sdk-beta/
 - Strings resolve through the nearest `LocaleProvider` when their prop is omitted: `AppSwitcherMenu.title` (`Apps`),
   `.sitesLabel` (`Sites`), `.closeLabel` (`Close`), `.newTabLabel` (`(opens in a new tab)`) and `.triggerLabel`
   (`{app} — switch app`, with the `app` variable).
-- Styling uses theme tokens only. `variant` picks the panels' surface recipe: `glass-menu` paints the theme's menu
+- Styling uses theme tokens only. `variant` picks the panels' surface recipe: `glassMenu` paints the theme's menu
   glass on the popover and the phone dialog (`--glass-menu-fill`, `--blur`, `--blur-saturate`, the
   `--glass-edge` hairline and `--glass-menu-shadow`, opaque under `prefers-reduced-transparency`). `panelClass` adds
   classes to both panels.
-- Attributes and `class` land on the trigger button. Automatic attribute inheritance is disabled; the source
-  explicitly forwards and merges supported fallthrough attributes.
+- Attributes and `class` land on the trigger button.
 
 ## Touch
 
@@ -74,7 +73,7 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `closeLabel` | `string` | no | locale `Close` | The dialog close button's name. |
 | `newTabLabel` | `string` | no | locale `(opens in a new tab)` | The screen-reader text after each site link. |
 | `triggerLabel` | `string` | no | locale `{app} — switch app` | The trigger's accessible name; `{app}` is the app name. |
-| `variant` | `SurfaceVariant` | no | overlay default | The surface recipe of both panels; `glass-menu` for the frame glass. |
+| `variant` | `SurfaceVariant` | no | overlay default | The surface recipe of both panels; `glassMenu` for the frame glass. |
 | `panelClass` | `HTMLAttributes['class']` | no | — | Extra classes on both panels. |
 
 `AppSwitcherItem`: `key` · `label` · `description?` · `href` · `icon?: IconAdapter` · `kind: AppSwitcherKind`
@@ -103,7 +102,4 @@ absent while unmounted.
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts). This covers
   render/SSR compatibility, not all interaction behavior.
 - Focused test references: [AppSwitcherMenu.dom.test.ts](../../../../tests/unit/presentation/nav/AppSwitcherMenu.dom.test.ts),
-  [AppSwitcherMenu.browser.test.ts](../../../../tests/unit/presentation/nav/AppSwitcherMenu.browser.test.ts). Consult
-  the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the
-  existence of this specification is not a passing-test claim.
+  [AppSwitcherMenu.browser.test.ts](../../../../tests/unit/presentation/nav/AppSwitcherMenu.browser.test.ts).

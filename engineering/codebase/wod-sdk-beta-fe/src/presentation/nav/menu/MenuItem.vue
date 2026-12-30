@@ -1,29 +1,18 @@
 <script lang="ts">
-import type { MenuItemState } from './Menu.variants';
+import type { MenuItemTone } from './Menu.variants';
 
-/**
- * Represents the prop surface of `MenuItem`.
- *
- * React declared `extends Omit<MenuItemVariants, 'state'>`; `state` is the only
- * axis `menuItemVariants` carries, so the heritage contributed nothing and is
- * dropped — a `VariantProps<…>` base is unresolvable to the SFC compiler anyway.
- */
+/** Defines props for the activatable menu row. */
 export interface MenuItemProps {
-  /** The visual state of the item. */
-  readonly state?: MenuItemState;
+  /** The tone of the row. Default `neutral`. */
+  readonly tone?: MenuItemTone;
 
   /** The disabled state — blocks activation. */
   readonly isDisabled?: boolean;
 
   /** The close-after-activate toggle. Default `true`; `false` keeps the menu open for repeated actions. */
   readonly canCloseOnSelect?: boolean;
-  /** @deprecated Use `canCloseOnSelect`; this alias is removed next release. */
-  readonly closeOnSelect?: boolean;
 
-  /**
-   * The link destination. Set, the row renders an `<a>` the browser follows on activation. A scheme other than
-   * http, https, mailto or tel (or a relative path) renders the plain button row instead.
-   */
+  /** The link destination; set, the row is an `<a>`. A scheme it cannot navigate to leaves the button row. */
   readonly href?: string;
 
   /** The link's browsing context; `_blank` opens a new tab and adds the new-tab label. Needs `href`. */
@@ -40,38 +29,33 @@ export interface MenuItemProps {
 }
 
 /** @internal An absolute web URL, scheme-relative included — a link that may leave the app. */
-const AbsoluteWebUrl = /^(?:https?:)?\/\//iu;
+const AbsoluteWebUrlRegex = /^(?:https?:)?\/\//iu;
+
+/** @internal The browsing context that opens a new tab. */
+const NewTabTarget = '_blank';
 
 /** @internal The link relationship an external or new-tab row gets unless the caller sets its own. */
 const ExternalRel = 'noopener noreferrer';
 </script>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useAttrs, watch, type ComponentPublicInstance } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { dataAttr, UrlExtensions } from '../../../foundation/dom';
+import { computed } from 'vue';
+import { resolveElement, UrlExtensions } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useId } from '../../../foundation/identifiers';
 import { Primitive } from '../../../foundation/primitives';
-import { useMenuContext } from './MenuContext';
-import { MenuExtensions } from './MenuExtensions';
-import { MenuItemState as MenuItemStateToken, menuItemVariants } from './Menu.variants';
+import { useMenuRow } from './UseMenuRow';
 
-/**
- * Renders one activatable menu row — a button, a link (`href`) or the caller's own link element (`asChild`); the
- * arrow keys walk the enabled siblings.
- */
+/** Renders one activatable menu row — a button, a link (`href`) or the caller's own link element (`asChild`). */
 defineOptions({ name: 'MenuItem', inheritAttrs: false });
 
-/** The row content — React's `children`; under `asChild`, the single element that becomes the row. */
+/** The row content; under `asChild`, the single element that becomes the row. */
 defineSlots<{ default(): unknown }>();
 
-/** `isDisabled` defaults to `undefined`, not `false` — an absent optional boolean must stay absent. */
+/* An absent `isDisabled` stays absent, so the row carries no `disabled` of its own. */
 const componentProps = withDefaults(defineProps<MenuItemProps>(), {
-  state: undefined,
+  tone: undefined,
   isDisabled: undefined,
-  canCloseOnSelect: undefined,
-  closeOnSelect: undefined,
+  canCloseOnSelect: true,
   href: undefined,
   target: undefined,
   rel: undefined,
@@ -86,102 +70,36 @@ const emit = defineEmits<{
   select: [];
 }>();
 
-const attrs = useAttrs();
-const menu = useMenuContext();
-const id = useId();
-const el = shallowRef<HTMLElement | null>(null);
-
-const itemState = computed(
-  () => props.state ?? (props.isDisabled ? MenuItemStateToken.Disabled : MenuItemStateToken.Default),
-);
-
 /** The checked destination; `undefined` renders the button row. */
 const safeHref = computed(() => (props.asChild ? undefined : UrlExtensions.safeNavigation(props.href)));
 
 const isLink = computed(() => safeHref.value !== undefined);
 
-/** Whether activation follows a link — this row's own anchor or the caller's element under `asChild`. */
-const followsLink = computed(() => isLink.value || props.asChild);
-
-const opensNewTab = computed(() => isLink.value && props.target === '_blank');
+const opensNewTab = computed(() => isLink.value && props.target === NewTabTarget);
 
 const linkRel = computed(() => {
   if (props.rel !== undefined) return props.rel === '' ? undefined : props.rel;
-  return opensNewTab.value || AbsoluteWebUrl.test(safeHref.value ?? '') ? ExternalRel : undefined;
+  return opensNewTab.value || AbsoluteWebUrlRegex.test(safeHref.value ?? '') ? ExternalRel : undefined;
 });
 
-const classes = computed(() => cn(menuItemVariants({ state: itemState.value }), attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+const { el, classes, attributes, handlers } = useMenuRow({
+  tone: () => props.tone,
+  isDisabled: () => props.isDisabled,
+  isLink: () => isLink.value || props.asChild,
+  canCloseOnSelect: () => props.canCloseOnSelect,
+  activate: () => emit('select'),
 });
-
-/* React re-registered from an effect keyed on `[ctx, id, isDisabled]`; the same
-   two inputs are watched here, so a disabled toggle re-registers and the arrow
-   walk sees it without a remount. */
-watch(
-  [el, () => props.isDisabled],
-  ([node, isDisabled]) => {
-    menu.registerItem({ id, el: node, disabled: isDisabled === true });
-  },
-  { immediate: true, flush: 'post' },
-);
-
-onScopeDispose(() => menu.unregisterItem(id));
 
 /** Takes the row element from the as-child primitive, whose root is the caller's element. */
-function setChild(instance: Element | ComponentPublicInstance | null): void {
-  const node = instance && '$el' in instance ? instance.$el : instance;
-  el.value = node instanceof HTMLElement ? node : null;
-}
-
-/** Emits `select`, then closes the menu tree unless the row keeps it open. */
-function activate(): void {
-  emit('select');
-  if (props.canCloseOnSelect ?? props.closeOnSelect ?? true) menu.close();
-}
-
-function handleKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || props.isDisabled) return;
-  if (menu.navigate(id, event)) return;
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    /* A link row clicks itself: the click follows the link (or lets a router link navigate) and activates the row,
-       once — the key's own default, which would click it again, is prevented above. */
-    if (followsLink.value) el.value?.click();
-    else activate();
-  }
-}
-
-function handleClick(event: MouseEvent): void {
-  if (props.isDisabled) return;
-  /* A router link prevents the browser's navigation to make its own, which still activates a link row. */
-  if (event.defaultPrevented && !followsLink.value) return;
-  activate();
-}
-
-/** Moves focus to the row under a mouse pointer, so pointer and keyboard share one highlight. */
-function handlePointerMove(event: PointerEvent): void {
-  if (!MenuExtensions.isMousePointer(event)) return;
-  menu.hoverItem(null);
-  if (props.isDisabled) menu.focusSurface();
-  else MenuExtensions.focusRow(el.value);
-}
-
-function handlePointerLeave(event: PointerEvent): void {
-  if (MenuExtensions.isMousePointer(event)) menu.focusSurface();
+function setChild(instance: unknown): void {
+  el.value = resolveElement(instance);
 }
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- Own attrs, then `v-bind="rest"`, then own handlers last — a consumer's
-       `click` / `keydown` handler therefore runs first, the order React got from
-       calling `onClick?.(e)` ahead of its own logic, which is what makes the
-       `defaultPrevented` check meaningful. -->
+  <!-- The handlers come last, so the caller's own run first and `defaultPrevented` opts out. -->
   <a
     v-if="isLink"
     ref="el"
@@ -189,31 +107,20 @@ defineExpose({ el });
     :href="props.isDisabled ? undefined : safeHref"
     :target="props.target"
     :rel="linkRel"
-    :aria-disabled="props.isDisabled || undefined"
-    :data-disabled="dataAttr(props.isDisabled)"
-    v-bind="rest"
+    v-bind="attributes"
     :class="classes"
-    @click="handleClick"
-    @keydown="handleKeydown"
-    @pointermove="handlePointerMove"
-    @pointerleave="handlePointerLeave"
+    v-on="handlers"
   >
     <slot /><span v-if="opensNewTab && props.newTabLabel" class="sr-only">{{ ` ${props.newTabLabel}` }}</span>
   </a>
-  <!-- The caller's element becomes the row: role, state, class and handlers merge onto it, its own handlers first. -->
   <Primitive
     v-else-if="props.asChild"
     :ref="setChild"
     as-child
     role="menuitem"
-    :aria-disabled="props.isDisabled || undefined"
-    :data-disabled="dataAttr(props.isDisabled)"
-    v-bind="rest"
+    v-bind="attributes"
     :class="classes"
-    @click="handleClick"
-    @keydown="handleKeydown"
-    @pointermove="handlePointerMove"
-    @pointerleave="handlePointerLeave"
+    v-on="handlers"
   >
     <slot />
   </Primitive>
@@ -223,14 +130,9 @@ defineExpose({ el });
     type="button"
     role="menuitem"
     :disabled="props.isDisabled"
-    :aria-disabled="props.isDisabled || undefined"
-    :data-disabled="dataAttr(props.isDisabled)"
-    v-bind="rest"
+    v-bind="attributes"
     :class="classes"
-    @click="handleClick"
-    @keydown="handleKeydown"
-    @pointermove="handlePointerMove"
-    @pointerleave="handlePointerLeave"
+    v-on="handlers"
   >
     <slot />
   </button>

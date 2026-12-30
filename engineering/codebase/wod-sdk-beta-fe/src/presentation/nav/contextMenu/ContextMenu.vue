@@ -1,54 +1,47 @@
 <script lang="ts">
-/**
- * The prop surface of `ContextMenu`.
- *
- * React declared only `children`, which is the default slot here — leaving no
- * declared prop. The root owns its open state outright; there is no controlled
- * form to mirror.
- */
+/** Defines props for the root of a gesture-opened menu; it declares none and owns its open state. */
 export type ContextMenuProps = Record<string, never>;
+
+/** @internal Creates a zero-size element at a viewport point, for the menu to anchor to. */
+function createPointAnchor(document: Document, x: number, y: number): HTMLElement {
+  const el = document.createElement('div');
+  el.style.cssText = `position: fixed; left: ${x}px; top: ${y}px; width: 0; height: 0; pointer-events: none`;
+  return document.body.appendChild(el);
+}
 </script>
 
 <script setup lang="ts">
 import { onScopeDispose, provide, shallowRef } from 'vue';
 import { contextMenuContextKey } from './ContextMenuContext';
 
-/**
- * Renders only its slot, owning the open state and anchor point of the ContextMenu tree below.
- * React returned a bare context Provider, which has no element of its own.
- */
+/** Renders only its slot, owning the open state and anchor point of the ContextMenu tree below. */
 defineOptions({ name: 'ContextMenu', inheritAttrs: false });
 
-/** The ContextMenu tree — `ContextMenuTrigger` and `ContextMenuContent`. React's `children`. */
+/** One `ContextMenuTrigger` and one `ContextMenuContent`. */
 defineSlots<{ default(): unknown }>();
 
 const open = shallowRef(false);
 const anchor = shallowRef<HTMLElement | null>(null);
-const triggerEl = shallowRef<HTMLElement | null>(null);
-const restoreFocus: { current: HTMLElement | null } = { current: null };
 
-/** Detaches the outgoing body-appended virtual anchor before adopting the new one. */
-function setAnchor(el: HTMLElement | null): void {
-  const previous = anchor.value;
-  if (previous && previous.parentNode === previous.ownerDocument.body) {
-    previous.remove();
-  }
-  anchor.value = el;
+/** Replaces the point anchor, taking the old one out of the document. */
+function setAnchor(next: HTMLElement | null): void {
+  anchor.value?.remove();
+  anchor.value = next;
 }
 
-function setOpen(next: boolean): void {
-  if (next && !open.value) {
-    const document = triggerEl.value?.ownerDocument;
-    const active = document?.activeElement;
-    restoreFocus.current ??= active && 'focus' in active ? (active as HTMLElement) : triggerEl.value;
-  }
-  open.value = next;
-  if (!next) setAnchor(null);
+function openAt(document: Document, x: number, y: number): void {
+  setAnchor(createPointAnchor(document, x, y));
+  open.value = true;
+}
+
+function close(): void {
+  open.value = false;
+  setAnchor(null);
 }
 
 onScopeDispose(() => setAnchor(null));
 
-provide(contextMenuContextKey, { open, setOpen, anchor, setAnchor, triggerEl, restoreFocus });
+provide(contextMenuContextKey, { open, openAt, close, anchor, restoreFocus: { current: null } });
 </script>
 
 <template>

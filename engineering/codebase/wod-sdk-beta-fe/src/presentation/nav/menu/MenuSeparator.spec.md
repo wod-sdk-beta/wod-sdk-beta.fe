@@ -9,8 +9,8 @@ Public import: `import { MenuSeparator } from '@wod-sdk-beta/fe/presentation/nav
 ## Contract
 
 - The rule bleeds `0.25rem` past its parent's inline edges (`-mx-1`) to meet the edges of a surface with the default
-  `xs` padding. A scrolling panel inside the surface spans that padding (`-mx-1 px-1`) so the bleed stays inside its
-  scroll box; otherwise the rule overflows it and draws a sideways scrollbar.
+  `xs` padding. A surface that scrolls holds it inside its own scroll box; a narrower scroll box between the two
+  overflows sideways.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

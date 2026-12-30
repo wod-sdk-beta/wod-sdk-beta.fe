@@ -1,48 +1,37 @@
 <script lang="ts">
 import type { ModalProps } from '../modal';
 
-/**
- * The prop surface of `AlertModal` — `Modal`'s, minus the two axes an alert
- * dialog fixes: `role` is always `alertdialog` and outside-click dismissal is
- * always off, so a destructive confirmation cannot be dismissed by accident.
- */
+/** Defines props for the alert dialog's root: `Modal`'s without the role and the outside-click dismissal it fixes. */
 export type AlertModalProps = Omit<ModalProps, 'role' | 'canDismissOnOutsideClick'>;
 </script>
 
 <script setup lang="ts">
-import Modal from '../modal/Modal.vue';
+import { Modal, ModalRole } from '../modal';
 
-/** Renders a confirmation dialog — a `Modal` locked to `role="alertdialog"`, outside-click dismissal off. */
+/** Renders a `Modal` that asks for a decision: an `alertdialog` a click outside does not dismiss. */
 defineOptions({ name: 'AlertModal', inheritAttrs: false });
 
-/** The AlertModal tree — `ModalTrigger` and `AlertModalContent`. React's `children`. */
+/** The `ModalTrigger` and the `AlertModalContent`. */
 defineSlots<{ default(): unknown }>();
 
-/** Same `undefined` defaults as `Modal` — an absent `Boolean` prop must not read as an explicit `false`. */
 const props = withDefaults(defineProps<AlertModalProps>(), {
   open: undefined,
   defaultOpen: false,
-  canDismissOnEscape: undefined,
+  canDismissOnEscape: true,
 });
 
 const emit = defineEmits<{
-  /** Fires when the dialog opens or closes — the `v-model:open` half. */
+  /** Fires when the dialog opens or closes, for `v-model:open`. */
   'update:open': [open: boolean];
 }>();
-
-function handleOpenChange(open: boolean): void {
-  emit('update:open', open);
-}
 </script>
 
 <template>
   <Modal
-    :open="props.open"
-    :default-open="props.defaultOpen"
-    :can-dismiss-on-escape="props.canDismissOnEscape"
-    role="alertdialog"
+    v-bind="props"
+    :role="ModalRole.AlertDialog"
     :can-dismiss-on-outside-click="false"
-    @update:open="handleOpenChange"
+    @update:open="emit('update:open', $event)"
   >
     <slot />
   </Modal>

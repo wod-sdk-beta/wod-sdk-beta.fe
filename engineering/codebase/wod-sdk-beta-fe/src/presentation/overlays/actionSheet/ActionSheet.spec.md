@@ -1,6 +1,6 @@
 # ActionSheet
 
-Renders an iOS-style action sheet — a bottom `Drawer` of stacked button rows and a split Cancel.
+Renders a bottom drawer of stacked action rows with a separate row that cancels.
 
 Source: [ActionSheet.vue](ActionSheet.vue).
 
@@ -8,39 +8,37 @@ Public import: `import { ActionSheet } from '@wod-sdk-beta/fe/presentation/overl
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The open state follows `useOpenState`: `open` / `update:open` when controlled, else seeded once by `defaultOpen`. A controlled root only requests a change.
+- Attributes and `class` reach the panel, which is a bottom `Drawer`.
 
 ## Behavior
 
-- Picking an `ActionSheetAction` fires its `select`, then closes the sheet; `ActionSheetCancel` only closes it.
-- The dialog is named by `title`; every attribute but `class` (an `aria-label` for a title-less sheet, `data-*`)
-  reaches the dialog panel.
+- Picking an `ActionSheetAction` fires its `select` once, then closes the sheet; `ActionSheetCancel` only closes it.
+- The dialog is named by `title` and described by `description`; a sheet without a title takes an `aria-label`.
 - Regression: `tests/unit/presentation/overlays/SheetsAndHoverCard.dom.test.ts`.
 
 ## Props
 
-| Prop          | Type      | Required | Default     | Meaning                                                                             |
-| ------------- | --------- | -------- | ----------- | ----------------------------------------------------------------------------------- |
-| `open`        | `boolean` | no       | `undefined` | The open state, controlled. The `v-model:open` binding target.                      |
-| `defaultOpen` | `boolean` | no       | `false`     | The initial open state when uncontrolled. Default `false`.                          |
-| `title`       | `string`  | no       | `undefined` | The heading above the action rows. Use the `title` slot for rich content.           |
-| `description` | `string`  | no       | `undefined` | The supporting line under the heading. Use the `description` slot for rich content. |
+| Prop          | Type      | Required | Default | Meaning                                                                                |
+| ------------- | --------- | -------- | ------- | -------------------------------------------------------------------------------------- |
+| `open`        | `boolean` | no       | —       | The open state, controlled.                                                            |
+| `defaultOpen` | `boolean` | no       | `false` | The initial open state when uncontrolled.                                              |
+| `title`       | `string`  | no       | —       | The heading above the rows; it names the sheet. The `title` slot is the rich override. |
+| `description` | `string`  | no       | —       | The line under the heading. The `description` slot is the rich override.               |
 
 ## Emits
 
-| Event         | Signature                         | Meaning                                                         |
-| ------------- | --------------------------------- | --------------------------------------------------------------- |
-| `update:open` | `'update:open': [open: boolean];` | Fires when the sheet opens or closes — the `v-model:open` half. |
+| Event         | Payload           | Meaning                                                   |
+| ------------- | ----------------- | --------------------------------------------------------- |
+| `update:open` | `[open: boolean]` | Fires when the sheet opens or closes, for `v-model:open`. |
 
 ## Slots
 
-| Slot          | Signature                  | Meaning                                                                        |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------ |
-| `default`     | `default(): unknown;`      | The action rows — `ActionSheetAction` / `ActionSheetCancel`. the default slot. |
-| `title`       | `title?(): unknown;`       | The heading, when it is richer than the `title` string prop.                   |
-| `description` | `description?(): unknown;` | The supporting line, when it is richer than the `description` string prop.     |
+| Slot          | Signature                 | Meaning                                                |
+| ------------- | ------------------------- | ------------------------------------------------------ |
+| `default`     | `default(): unknown`      | The rows: `ActionSheetAction` and `ActionSheetCancel`. |
+| `title`       | `title?(): unknown`       | The rich override for the `title` prop.                |
+| `description` | `description?(): unknown` | The rich override for the `description` prop.          |
 
 ## Exposed handle
 

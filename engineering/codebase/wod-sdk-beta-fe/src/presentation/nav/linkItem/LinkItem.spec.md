@@ -8,19 +8,19 @@ Public import: `import { LinkItem } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 ## Contract
 
-- The built-in anchor filters href to supported navigation schemes or relative URLs. A custom asChild/router child owns its navigation contract.
-- URL bindings select an allowed scheme through UrlExtensions before rendering. Custom slots remain caller-owned content.
+- `href` passes the navigation check (http, https, mailto, tel or a relative path); any other scheme is dropped.
+- With `asChild` the slotted router link keeps its own address.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-Inherited contracts: `extends /* @vue-ignore */ AnchorHTMLAttributes, /* @vue-ignore */ Omit<LinkItemVariants, 'variant' | 'size'>`. These members remain part of the component surface.
+Anchor attributes such as `href`, `target` and `rel` reach the rendered element.
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `variant` | `LinkItemVariant` | no | — | The color treatment. |
-| `size` | `LinkItemSize` | no | — | The text size. |
-| `asChild` | `boolean` | no | `false` | The as-child flag — when true, renders the child element as the link instead of an `<a>`. Use for a router `<RouterLink>`. |
+| Prop      | Type              | Required | Default   | Meaning                                                                                  |
+| --------- | ----------------- | -------- | --------- | ---------------------------------------------------------------------------------------- |
+| `tone`    | `LinkItemTone`    | no       | `default` | The color role.                                                                          |
+| `size`    | `ControlSize`     | no       | `md`      | The text size.                                                                           |
+| `asChild` | `boolean`         | no       | `false`   | Merges onto the single slot child, such as a router link, instead of rendering an `<a>`. |
 
 ## Emits
 
@@ -28,8 +28,8 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
+| Slot      | Signature             | Meaning                                                                         |
+| --------- | --------------------- | ------------------------------------------------------------------------------- |
 | `default` | `default(): unknown;` | The link text, or — under `asChild` — the single element that becomes the link. |
 
 ## Exposed handle

@@ -1,6 +1,6 @@
 # Modal
 
-Renders only its slot, owning the open state and a11y ids of the Modal tree below it.
+Renders its slot and owns the open state of the dialog in it.
 
 Source: [Modal.vue](Modal.vue).
 
@@ -8,31 +8,31 @@ Public import: `import { Modal } from '@wod-sdk-beta/fe/presentation/overlays';`
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The open state follows `useOpenState`: `open` / `update:open` when controlled, else seeded once by `defaultOpen`. A controlled root only requests a change.
+- `canDismissOnOutsideClick` and `canDismissOnEscape` gate the two dismissals of the reader; a `ModalClose` and a drag of the sheet close it whatever they say.
+- Renders no element of its own: attributes on it are dropped.
 
 ## Props
 
-| Prop                       | Type        | Required | Default     | Meaning                                                            |
-| -------------------------- | ----------- | -------- | ----------- | ------------------------------------------------------------------ |
-| `open`                     | `boolean`   | no       | `undefined` | The open state, controlled. The `v-model:open` binding target.     |
-| `defaultOpen`              | `boolean`   | no       | `false`     | The initial open state when uncontrolled. Default `false`.         |
-| `canDismissOnOutsideClick` | `boolean`   | no       | `true`      | The outside-click dismissal toggle. Default `true`.                |
-| `canDismissOnEscape`       | `boolean`   | no       | `true`      | The Escape dismissal toggle. Default `true`.                       |
-| `role`                     | `ModalRole` | no       | `'dialog'`  | The ARIA dialog role. Internal — `AlertModal` overrides this.      |
+| Prop                       | Type        | Required | Default  | Meaning                                           |
+| -------------------------- | ----------- | -------- | -------- | ------------------------------------------------- |
+| `open`                     | `boolean`   | no       | —        | The open state, controlled.                       |
+| `defaultOpen`              | `boolean`   | no       | `false`  | The initial open state when uncontrolled.         |
+| `canDismissOnOutsideClick` | `boolean`   | no       | `true`   | Closes on a click outside the panel.              |
+| `canDismissOnEscape`       | `boolean`   | no       | `true`   | Closes on Escape.                                 |
+| `role`                     | `ModalRole` | no       | `dialog` | The ARIA role of the panel; `AlertModal` sets it. |
 
 ## Emits
 
-| Event         | Signature                         | Meaning                                                          |
-| ------------- | --------------------------------- | ---------------------------------------------------------------- |
-| `update:open` | `'update:open': [open: boolean];` | Fires when the dialog opens or closes — the `v-model:open` half. |
+| Event         | Payload           | Meaning                                                    |
+| ------------- | ----------------- | ---------------------------------------------------------- |
+| `update:open` | `[open: boolean]` | Fires when the dialog opens or closes, for `v-model:open`. |
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                    |
+| --------- | -------------------- | ------------------------------------------ |
+| `default` | `default(): unknown` | The `ModalTrigger` and the `ModalContent`. |
 
 ## Exposed handle
 

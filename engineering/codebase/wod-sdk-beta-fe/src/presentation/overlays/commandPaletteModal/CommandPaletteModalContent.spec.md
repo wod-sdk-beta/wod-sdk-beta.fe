@@ -1,6 +1,6 @@
 # CommandPaletteModalContent
 
-Renders the modal panel the palette lives in — full-bleed, no gap, no padding.
+Renders the palette's panel, which its parts fill edge to edge.
 
 Source: [CommandPaletteModalContent.vue](CommandPaletteModalContent.vue).
 
@@ -8,8 +8,7 @@ Public import: `import { CommandPaletteModalContent } from '@wod-sdk-beta/fe/pre
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A `ModalContent` without padding or gap; it takes no props, so its attributes and `class` are the only way in.
 
 ## Props
 
@@ -21,9 +20,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                                           |
+| --------- | -------------------- | ----------------------------------------------------------------- |
+| `default` | `default(): unknown` | The `CommandPaletteModalInput` and the `CommandPaletteModalList`. |
 
 ## Exposed handle
 

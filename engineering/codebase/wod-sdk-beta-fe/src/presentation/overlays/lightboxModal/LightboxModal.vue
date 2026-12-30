@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { OpenStateProps } from '../../../foundation/state';
+
 /** Defines one image the lightbox shows. */
 export interface LightboxImage {
   /** The image URL. */
@@ -13,20 +15,14 @@ export interface LightboxImage {
   /** The responsive image candidates. */
   readonly srcset?: string;
 
-  /** A smaller image for the preview strip. Falls back to `src`. */
+  /** A smaller image for the preview strip. Default `src`. */
   readonly thumbnailSrc?: string;
 }
 
 /** Defines props for the full-screen image viewer. */
-export interface LightboxModalProps {
+export interface LightboxModalProps extends OpenStateProps {
   /** The images, in viewing order. */
   readonly images: ReadonlyArray<LightboxImage>;
-
-  /** The open state, controlled. The `v-model:open` binding target. */
-  readonly open?: boolean;
-
-  /** The initial open state when uncontrolled. Default `false`. */
-  readonly defaultOpen?: boolean;
 
   /** The shown image's position, controlled. The `v-model:index` binding target. */
   readonly index?: number;
@@ -34,189 +30,161 @@ export interface LightboxModalProps {
   /** The initial position when uncontrolled. Default 0. */
   readonly defaultIndex?: number;
 
-  /** Whether stepping past either end wraps around. Default `true`. */
-  readonly isLooping?: boolean;
+  /** Wraps around when stepping past either end. Default `true`. */
+  readonly canLoop?: boolean;
 
   /** The dialog's name. Default `"Image viewer"`, localized. */
   readonly label?: string;
 }
 
-/** @internal The horizontal travel, in CSS pixels, that turns a touch drag into a swipe. */
+/** @internal The horizontal travel that turns a touch drag into a swipe (px). */
 const SwipeDistance = 48;
-
-/** @internal The step buttons' shared look. */
-const StepButtonClass =
-  'absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-shade-50 text-white ' +
-  'transition-colors hover:bg-shade-70 active:bg-shade-70 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white ' +
-  'disabled:pointer-events-none disabled:opacity-30';
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { ButtonType, isRightToLeft, Key, KeyExtensions, PointerKind } from '../../../foundation/dom';
 import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
-import { useControlled } from '../../../foundation/state';
-import { cn } from '../../../foundation/styles';
-import { Modal, ModalClose, ModalContent, ModalTitle } from '../modal';
+import { NumberExtensions } from '../../../foundation/numbers';
+import { useControlled, useOpenState } from '../../../foundation/state';
+import { cn, Padding, Radius, SurfaceVariant, useRootAttrs } from '../../../foundation/styles';
+import { Modal, ModalClose, ModalContent, ModalPhoneLayout, ModalTitle } from '../modal';
+import { LightboxPreviewClass, LightboxStageClass, LightboxStepClass } from './LightboxModal.variants';
 
-/**
- * Renders uncropped images on a black full-screen stage, with captions and a strip of selectable previews.
- */
+/** Renders uncropped images on a black full-screen stage, with captions and a strip of previews. */
 defineOptions({ name: 'LightboxModal', inheritAttrs: false });
 
 defineSlots<{
-  /** The triggers — typically thumbnails; `openAt(index)` opens the viewer on that image. */
+  /** The triggers, typically thumbnails; `openAt(index)` opens the viewer on that image. */
   default?(props: { openAt: (index: number) => void }): unknown;
 }>();
 
 const componentProps = withDefaults(defineProps<LightboxModalProps>(), {
   open: undefined,
   defaultOpen: false,
-  index: undefined,
   defaultIndex: 0,
-  isLooping: true,
+  canLoop: true,
 });
 const props = useLocaleDefaults(componentProps, 'LightboxModal', { label: 'Image viewer' });
 
 const emit = defineEmits<{
-  /** Fires when the viewer opens or closes — the `v-model:open` half. */
+  /** Fires when the viewer opens or closes, for `v-model:open`. */
   'update:open': [open: boolean];
 
-  /** Fires when the reader steps to another image — the `v-model:index` half. */
+  /** Fires when the reader steps to another image, for `v-model:index`. */
   'update:index': [index: number];
 }>();
 
-const attrs = useAttrs();
 const locale = useLocale();
-
-const openState = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (next) => {
-    emit('update:open', next);
-  },
-});
-const isOpen = openState.value;
-
-const indexState = useControlled<number>({
+const { classes, rest } = useRootAttrs(() => LightboxStageClass);
+const { open: isOpen, setOpen } = useOpenState(props, emit);
+const { value: requested, setValue: setIndex } = useControlled<number>({
   controlled: () => props.index,
   default: () => props.defaultIndex,
-  onChange: (next) => {
-    emit('update:index', next);
-  },
+  onChange: (index) => emit('update:index', index),
 });
+
+const previews = useTemplateRef<HTMLElement>('previews');
+
+/** The press a swipe started from. */
+let press: { readonly x: number; readonly y: number; readonly pointerId: number } | null = null;
 
 const count = computed(() => props.images.length);
 const lastIndex = computed(() => Math.max(0, count.value - 1));
 const current = computed(() => {
-  const requested = Number.isFinite(indexState.value.value) ? Math.round(indexState.value.value) : 0;
-  return Math.min(Math.max(0, requested), lastIndex.value);
+  const index = Number.isFinite(requested.value) ? Math.round(requested.value) : 0;
+  return NumberExtensions.clamp(index, 0, lastIndex.value);
 });
-const image = computed<LightboxImage | undefined>(() => props.images[current.value]);
+const image = computed(() => props.images[current.value]);
 const hasMany = computed(() => count.value > 1);
-const canGoBack = computed(() => hasMany.value && (props.isLooping || current.value > 0));
-const canGoForward = computed(() => hasMany.value && (props.isLooping || current.value < lastIndex.value));
-const thumbnails = useTemplateRef<HTMLElement>('thumbnails');
-
-function selectedThumbnail(): HTMLButtonElement | undefined | null {
-  return thumbnails.value?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
-}
-
-watch(
-  [isOpen, current, thumbnails],
-  () => {
-    if (isOpen.value) selectedThumbnail()?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  },
-  { flush: 'post' },
-);
-
-/** Shows the image at a position — wrapped when looping, clamped otherwise. */
-function show(next: number): void {
-  if (count.value === 0) return;
-  const target = props.isLooping
-    ? ((next % count.value) + count.value) % count.value
-    : Math.min(Math.max(0, next), lastIndex.value);
-  if (target !== current.value) indexState.setValue(target);
-}
-
-/** Opens the viewer on one image — handed to the trigger slot. */
-function openAt(index: number): void {
-  show(index);
-  openState.setValue(true);
-}
-
-function setOpen(next: boolean): void {
-  openState.setValue(next);
-}
-
-/** `1` in a left-to-right layout, `-1` in a right-to-left one — the direction "next" travels on screen. */
-function forward(element: Element): 1 | -1 {
-  return getComputedStyle(element).direction === 'rtl' ? -1 : 1;
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented) return;
-  const onThumbnail = event.target instanceof Node && thumbnails.value?.contains(event.target);
-  const step = forward(event.currentTarget as Element);
-  if (event.key === 'ArrowRight') show(current.value + step);
-  else if (event.key === 'ArrowLeft') show(current.value - step);
-  else if (event.key === 'Home') show(0);
-  else if (event.key === 'End') show(lastIndex.value);
-  else return;
-  event.preventDefault();
-  if (onThumbnail) void nextTick(() => selectedThumbnail()?.focus({ preventScroll: true }));
-}
-
-let swipe: { readonly x: number; readonly y: number; readonly pointerId: number } | null = null;
-
-function onPointerDown(event: PointerEvent): void {
-  swipe = event.pointerType === 'mouse' ? null : { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
-}
-
-function onPointerUp(event: PointerEvent): void {
-  const start = swipe;
-  swipe = null;
-  if (!start || start.pointerId !== event.pointerId) return;
-  const travel = event.clientX - start.x;
-  if (Math.abs(travel) < SwipeDistance || Math.abs(travel) < Math.abs(event.clientY - start.y)) return;
-  const step = forward(event.currentTarget as Element);
-  show(current.value + (travel < 0 ? step : -step));
-}
-
-function cancelSwipe(): void {
-  swipe = null;
-}
-
-/* Warms the neighbours so a step shows its image at once. Client-only: watchers never fire during SSR. */
-watch([isOpen, current], () => {
-  if (!isOpen.value || !hasMany.value || typeof Image === 'undefined') return;
-  for (const offset of [-1, 1]) {
-    const neighbour = props.images[(current.value + offset + count.value) % count.value];
-    if (neighbour) new Image().src = neighbour.src;
-  }
-});
+const canGoBack = computed(() => props.canLoop || current.value > 0);
+const canGoForward = computed(() => props.canLoop || current.value < lastIndex.value);
 
 const counterText = computed(() =>
   locale.t('LightboxModal.counter', { current: current.value + 1, total: count.value }, '{current} of {total}'),
 );
-const announcement = computed(() =>
-  image.value ? (hasMany.value ? `${counterText.value}: ${image.value.alt}` : image.value.alt) : '',
-);
-
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+const announcement = computed(() => {
+  if (!image.value) return '';
+  return hasMany.value ? `${counterText.value}: ${image.value.alt}` : image.value.alt;
 });
 
-const contentClass = computed(() =>
-  cn(
-    'fixed inset-0 h-dvh max-h-dvh max-w-none gap-1 overflow-hidden bg-black text-white',
-    'px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))]',
-    'motion-safe:group-data-[state=open]:animate-none motion-safe:group-data-[state=closed]:animate-none',
-    attrs.class as ClassValue,
-  ),
+/** Keeps the shown image's preview in sight. */
+watch(
+  [isOpen, current, previews],
+  () => {
+    if (isOpen.value) currentPreview()?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
+  { flush: 'post' },
 );
+
+/** Fetches the images beside the shown one, so a step shows its image at once. */
+watch([isOpen, current], () => {
+  if (!isOpen.value || !hasMany.value || typeof Image === 'undefined') return;
+  for (const offset of [-1, 1]) {
+    const neighbour = props.images[wrap(current.value + offset)];
+    if (neighbour) new Image().src = neighbour.src;
+  }
+});
+
+/** Returns the preview of the shown image. */
+function currentPreview(): HTMLButtonElement | null | undefined {
+  return previews.value?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
+}
+
+/** Returns a position counted around the ends. */
+function wrap(index: number): number {
+  return ((index % count.value) + count.value) % count.value;
+}
+
+/** Shows the image at a position, wrapped or held at the ends. */
+function show(index: number): void {
+  if (count.value === 0) return;
+  const target = props.canLoop ? wrap(index) : NumberExtensions.clamp(index, 0, lastIndex.value);
+  if (target !== current.value) setIndex(target);
+}
+
+/** Opens the viewer on one image. */
+function openAt(index: number): void {
+  show(index);
+  setOpen(true);
+}
+
+/** Steps with the arrows, Home and End, taking focus along when it is in the strip. */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented) return;
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(event.currentTarget as Element));
+  const isInStrip = event.target instanceof Node && previews.value?.contains(event.target);
+  if (event.key === next) show(current.value + 1);
+  else if (event.key === previous) show(current.value - 1);
+  else if (event.key === Key.Home) show(0);
+  else if (event.key === Key.End) show(lastIndex.value);
+  else return;
+  event.preventDefault();
+  if (isInStrip) void nextTick(() => currentPreview()?.focus({ preventScroll: true }));
+}
+
+/** Starts a swipe, which a mouse does not make. */
+function onPointerDown({ pointerType, clientX: x, clientY: y, pointerId }: PointerEvent): void {
+  press = pointerType === PointerKind.Mouse ? null : { x, y, pointerId };
+}
+
+/** Steps on a swipe that travels mostly sideways. */
+function onPointerUp(event: PointerEvent): void {
+  const start = press;
+  press = null;
+  if (start?.pointerId !== event.pointerId) return;
+  const travel = event.clientX - start.x;
+  const distance = Math.abs(travel);
+  if (distance < SwipeDistance || distance < Math.abs(event.clientY - start.y)) return;
+  const isForward = travel < 0 !== isRightToLeft(event.currentTarget as Element);
+  show(current.value + (isForward ? 1 : -1));
+}
+
+/** Drops a swipe the browser took for itself. */
+function onPointerCancel(): void {
+  press = null;
+}
 </script>
 
 <template>
@@ -224,12 +192,12 @@ const contentClass = computed(() =>
     <slot :open-at="openAt" />
     <ModalContent
       v-bind="rest"
-      phone-layout="card"
-      variant="flat"
-      radius="none"
-      padding="none"
+      :phone-layout="ModalPhoneLayout.Card"
+      :variant="SurfaceVariant.Flat"
+      :radius="Radius.None"
+      :padding="Padding.None"
       :show-backdrop="false"
-      :class="contentClass"
+      :class="classes"
       @keydown="onKeydown"
     >
       <ModalTitle class="sr-only">{{ props.label }}</ModalTitle>
@@ -241,7 +209,7 @@ const contentClass = computed(() =>
         class="relative flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col items-center justify-center gap-2"
         @pointerdown="onPointerDown"
         @pointerup="onPointerUp"
-        @pointercancel="cancelSwipe"
+        @pointercancel="onPointerCancel"
       >
         <img
           v-if="image"
@@ -253,30 +221,30 @@ const contentClass = computed(() =>
           class="min-h-0 max-w-full flex-1 object-contain select-none"
         />
         <figcaption v-if="image?.caption" class="text-center text-sm text-frost-90">{{ image.caption }}</figcaption>
-        <button
-          v-if="hasMany"
-          type="button"
-          :aria-label="locale.t('LightboxModal.previous', undefined, 'Previous image')"
-          :disabled="!canGoBack"
-          :class="cn(StepButtonClass, 'start-2')"
-          @click="show(current - 1)"
-        >
-          <ChevronLeft class="size-5 rtl:-scale-x-100" />
-        </button>
-        <button
-          v-if="hasMany"
-          type="button"
-          :aria-label="locale.t('LightboxModal.next', undefined, 'Next image')"
-          :disabled="!canGoForward"
-          :class="cn(StepButtonClass, 'end-2')"
-          @click="show(current + 1)"
-        >
-          <ChevronRight class="size-5 rtl:-scale-x-100" />
-        </button>
+        <template v-if="hasMany">
+          <button
+            :type="ButtonType.Button"
+            :aria-label="locale.t('LightboxModal.previous', undefined, 'Previous image')"
+            :disabled="!canGoBack"
+            :class="cn(LightboxStepClass, 'start-2')"
+            @click="show(current - 1)"
+          >
+            <ChevronLeft class="size-5 rtl:-scale-x-100" />
+          </button>
+          <button
+            :type="ButtonType.Button"
+            :aria-label="locale.t('LightboxModal.next', undefined, 'Next image')"
+            :disabled="!canGoForward"
+            :class="cn(LightboxStepClass, 'end-2')"
+            @click="show(current + 1)"
+          >
+            <ChevronRight class="size-5 rtl:-scale-x-100" />
+          </button>
+        </template>
       </figure>
       <div
         v-if="hasMany"
-        ref="thumbnails"
+        ref="previews"
         role="group"
         :aria-label="locale.t('LightboxModal.previews', undefined, 'Image previews')"
         class="shrink-0 overflow-x-auto overscroll-x-contain p-1.5"
@@ -285,11 +253,11 @@ const contentClass = computed(() =>
           <button
             v-for="(photo, index) in props.images"
             :key="index"
-            type="button"
+            :type="ButtonType.Button"
             :aria-label="locale.t('LightboxModal.showImage', { number: index + 1 }, 'Show image {number}')"
             :aria-current="index === current ? 'true' : undefined"
             :tabindex="index === current ? 0 : -1"
-            class="size-14 shrink-0 overflow-hidden rounded-lg border-2 border-transparent bg-frost-10 p-0.5 opacity-70 hover:opacity-100 active:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-[current=true]:border-white aria-[current=true]:opacity-100 sm:size-16"
+            :class="LightboxPreviewClass"
             @click="show(index)"
           >
             <img

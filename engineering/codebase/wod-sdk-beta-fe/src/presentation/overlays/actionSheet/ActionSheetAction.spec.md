@@ -13,21 +13,21 @@ Public import: `import { ActionSheetAction } from '@wod-sdk-beta/fe/presentation
 
 ## Props
 
-| Prop            | Type      | Required | Default | Meaning                                                       |
-| --------------- | --------- | -------- | ------- | ------------------------------------------------------------- |
-| `isDestructive` | `boolean` | no       | `false` | The destructive tone — renders the label in the danger color. |
+| Prop   | Type           | Required | Default   | Meaning                                              |
+| ------ | -------------- | -------- | --------- | ---------------------------------------------------- |
+| `tone` | `MenuItemTone` | no       | `neutral` | The row's tone; `danger` marks a destructive action. |
 
 ## Emits
 
-| Event    | Signature     | Meaning                                                             |
-| -------- | ------------- | ------------------------------------------------------------------- |
-| `select` | `select: [];` | Fires when the reader picks this row, just before the sheet closes. |
+| Event    | Payload | Meaning                                                            |
+| -------- | ------- | ------------------------------------------------------------------ |
+| `select` | `[]`    | Fires when the reader picks the row, just before the sheet closes. |
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning        |
+| --------- | -------------------- | -------------- |
+| `default` | `default(): unknown` | The row label. |
 
 ## Exposed handle
 

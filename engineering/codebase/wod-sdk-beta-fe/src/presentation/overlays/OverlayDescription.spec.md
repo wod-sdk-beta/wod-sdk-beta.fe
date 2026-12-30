@@ -1,6 +1,6 @@
 # OverlayDescription
 
-Renders the enclosing dialog's accessible description, carrying the `id` `aria-describedby` names.
+Renders the text that describes the enclosing dialog.
 
 Source: [OverlayDescription.vue](OverlayDescription.vue).
 
@@ -9,6 +9,7 @@ Internal implementation: compose through the family’s public exports in [index
 ## Contract
 
 - Mount within the owner supplying `useOverlayChromeContext`; a compound part is not an independent root.
+- Its id describes the panel. A caller's own `id` replaces it and the panel follows.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -21,9 +22,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning               |
+| --------- | -------------------- | --------------------- |
+| `default` | `default(): unknown` | The description text. |
 
 ## Exposed handle
 

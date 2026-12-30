@@ -8,14 +8,14 @@ Public import: `import { NavigationMenuItem } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Mount within the owner supplying `useNavigationMenuContext`; a compound part is not an independent root.
+- Mount within `NavigationMenu`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `value` | `string` | yes | — | The stable id for active-state tracking. Required when item has a Trigger + Content. |
+| `value` | `string` | yes | — | The stable id the open panel is tracked by. |
 
 ## Emits
 
@@ -25,7 +25,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The trigger or link, and the optional content. |
 
 ## Exposed handle
 

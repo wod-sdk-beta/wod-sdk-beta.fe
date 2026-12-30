@@ -1,87 +1,61 @@
 <script lang="ts">
-import { inject, type ComputedRef, type InjectionKey } from 'vue';
-import type { Placement } from '@floating-ui/vue';
-import type { OverlayRoot } from '../UseOverlayRoot';
+import { computed, inject, provide, type ComputedRef, type InjectionKey } from 'vue';
+import { Placement } from '../../../foundation/primitives';
+import { useOverlayRoot, type OverlayRoot, type OverlayRootProps } from '../UseOverlayRoot';
 
-/**
- * The value shared with `PopoverTrigger` / `PopoverContent`.
- *
- * React carried the trigger twice — a ref for imperative focus and a state copy
- * so an initially-open popover re-rendered anchored. A `shallowRef` is already
- * reactive, so one field covers both here.
- */
+/** Defines what a `Popover` shares with its trigger and its panel. */
 export interface PopoverContextValue extends OverlayRoot {
-  placement: ComputedRef<Placement>;
-  offset: ComputedRef<number>;
-  isModal: ComputedRef<boolean>;
+  readonly placement: ComputedRef<Placement>;
+  readonly offset: ComputedRef<number>;
+  readonly isModal: ComputedRef<boolean>;
 }
 
 export const popoverContextKey: InjectionKey<PopoverContextValue> = Symbol('wod.popover');
 
+/** Returns the context of the enclosing `Popover`. */
 export function usePopoverContext(): PopoverContextValue {
   const context = inject(popoverContextKey, null);
   if (!context) throw new Error('Popover.* must be used inside <Popover>');
   return context;
 }
 
-/** Controlled axes use their canonical Vue model names; each update event requests caller state. */
-export interface PopoverProps {
-  /** The open state, controlled. The `v-model:open` binding target. */
-  readonly open?: boolean;
-
-  /** The initial open state when uncontrolled. Default `false`. */
-  readonly defaultOpen?: boolean;
-
-  /** The Floating UI placement. Default `bottom`. */
+/** Defines props for the popover's root. */
+export interface PopoverProps extends OverlayRootProps {
+  /** Where the panel sits against its trigger. Default `bottom`. */
   readonly placement?: Placement;
 
-  /** The distance between anchor and panel in px. Default 8. */
+  /** The distance between the trigger and the panel (px). Default 8. */
   readonly offset?: number;
 
-  /** Whether the panel is modal and traps focus. Default false. */
+  /** Traps focus in the panel and makes the page behind it inert. Default `false`. */
   readonly isModal?: boolean;
-
-  /** The outside-click dismissal toggle. Default `true`. */
-  readonly canDismissOnOutsideClick?: boolean;
-
-  /** The Escape dismissal toggle. Default `true`. */
-  readonly canDismissOnEscape?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide } from 'vue';
-import { useOverlayRoot } from '../UseOverlayRoot';
-
-/**
- * Renders only its slot, owning the open state and placement of the Popover tree below it.
- * React returned a bare context Provider, which has no element of its own.
- */
+/** Renders its slot and owns the open state of the popover in it. */
 defineOptions({ name: 'Popover', inheritAttrs: false });
 
-/** The Popover tree — `PopoverTrigger` and `PopoverContent`. React's `children`. */
+/** The `PopoverTrigger` and the `PopoverContent`. */
 defineSlots<{ default(): unknown }>();
 
-/** `open` default to `undefined` so an absent prop cannot read as an explicit `false`. */
 const props = withDefaults(defineProps<PopoverProps>(), {
   open: undefined,
   defaultOpen: false,
-  placement: 'bottom',
+  canDismissOnOutsideClick: true,
+  canDismissOnEscape: true,
+  placement: Placement.Bottom,
   offset: 8,
   isModal: false,
-  canDismissOnOutsideClick: undefined,
-  canDismissOnEscape: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the popover opens or closes — the `v-model:open` half. */
+  /** Fires when the popover opens or closes, for `v-model:open`. */
   'update:open': [open: boolean];
 }>();
 
-const root = useOverlayRoot(props, emit);
-
 provide(popoverContextKey, {
-  ...root,
+  ...useOverlayRoot(props, emit),
   placement: computed(() => props.placement),
   offset: computed(() => props.offset),
   isModal: computed(() => props.isModal),

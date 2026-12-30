@@ -1,18 +1,10 @@
 <script lang="ts">
-import type { Placement } from '@floating-ui/vue';
+import { Placement } from '../../../foundation/primitives';
+import type { MenuSurfaceProps } from '../menu/MenuSurfaceProps';
 
-/**
- * The prop surface of `MenubarContent`.
- *
- * React declared `className` and `'aria-label'` alongside these; both are
- * fallthrough attrs here and are relayed to `Menu`, which merges `class` and
- * lands `aria-label` on the menu surface. A declared `'aria-label'` would arrive
- * as `props.ariaLabel` and never render, so it stays an attr. `placement` is
- * `Placement` rather than an indexed access into `MenuProps`, which the SFC
- * compiler cannot resolve.
- */
-export interface MenubarContentProps {
-  /** The Floating UI placement. Default `bottom-start`. */
+/** Defines props for the menu surface of one bar entry. */
+export interface MenubarContentProps extends MenuSurfaceProps {
+  /** Where the menu sits against its trigger. Default `bottom-start`. */
   readonly placement?: Placement;
 
   /** The distance between trigger and menu in px. Default 4. */
@@ -22,60 +14,38 @@ export interface MenubarContentProps {
 
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue';
+import { KeyExtensions } from '../../../foundation/dom';
 import Menu from '../menu/Menu.vue';
 import { useMenubarContext, useMenubarMenuContext } from './MenubarContext';
 
 /** Renders the menu surface for one bar entry. */
 defineOptions({ name: 'MenubarContent', inheritAttrs: false });
 
-/** The menu contents — React's `children`. */
+/** The menu rows. */
 defineSlots<{ default(): unknown }>();
 
-/* Not bound to a `props` const: with every reference now in the template — where the bare
-   name compiles to `$props`, which survives a setup throw — the binding would be unused. */
-withDefaults(defineProps<MenubarContentProps>(), {
-  placement: 'bottom-start',
-  offset: 4,
-});
+const props = withDefaults(defineProps<MenubarContentProps>(), { placement: Placement.BottomStart, offset: 4 });
 
 const attrs = useAttrs();
 const bar = useMenubarContext();
 const menu = useMenubarMenuContext();
-
-/* Lifted to setup consts so the template auto-unwraps them (a plain injected object does not). */
 const isOpen = menu.open;
+/** The trigger: the anchor, and where focus returns, since after a switch the row focus came from is gone. */
 const anchor = computed(() => menu.triggerEl.value);
 
-function handleClose(): void {
-  menu.setOpen(false);
-}
-
+/** Switches to the menu beside this one; a row that used the arrow itself has prevented it. */
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing) return;
-  // Arrow across menus while a popup is open — close current, open adjacent.
-  switch (event.key) {
-    case 'ArrowRight':
-      event.preventDefault();
-      bar.moveAcross(menu.id, 1);
-      break;
-    case 'ArrowLeft':
-      event.preventDefault();
-      bar.moveAcross(menu.id, -1);
-      break;
-  }
+  if (!event.defaultPrevented && !KeyExtensions.isComposing(event)) bar.navigate(menu.id, event);
 }
 </script>
 
 <template>
-  <!-- `v-bind="attrs"` carries `class` and `aria-label` straight to `Menu`, which
-       merges the first through `cn` and lands the second on the surface. -->
   <Menu
+    :return-focus="() => anchor"
+    v-bind="{ ...props, ...attrs }"
     :open="isOpen"
     :anchor="anchor"
-    :placement="placement"
-    :offset="offset"
-    v-bind="attrs"
-    @update:open="handleClose"
+    @update:open="menu.setOpen"
     @keydown="handleKeydown"
   >
     <slot />

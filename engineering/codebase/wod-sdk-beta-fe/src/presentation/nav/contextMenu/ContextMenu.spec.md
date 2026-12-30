@@ -8,7 +8,7 @@ Public import: `import { ContextMenu } from '@wod-sdk-beta/fe/presentation/nav';
 
 ## Contract
 
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
+- The menu anchors to the point of the gesture, or to the trigger's corner when a key opened it.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -23,7 +23,7 @@ None declared.
 
 | Slot      | Signature            | Meaning                     |
 | --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | One `ContextMenuTrigger` and one `ContextMenuContent`. |
 
 ## Exposed handle
 

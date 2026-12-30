@@ -1,12 +1,10 @@
 export { default as Drawer, type DrawerProps } from './Drawer.vue';
 export { default as DrawerTrigger, type DrawerTriggerProps } from './DrawerTrigger.vue';
-export { default as DrawerContent, DrawerSize, DrawerSnap, type DrawerContentProps } from './DrawerContent.vue';
+export { default as DrawerContent, type DrawerContentProps } from './DrawerContent.vue';
+export type { DrawerSide } from './DrawerSide';
+export { DrawerSnap } from './DrawerSnap';
 
-/*
- * Shared chrome re-exported under the Drawer namespace. React attached these as
- * `Drawer.Header` / `Drawer.Title` / … via `Object.assign`; Vue has no component
- * statics, so the flat names are the whole API.
- */
+// The panel parts every dialog shares, under the drawer's names.
 export { default as DrawerHeader } from '../OverlayHeader.vue';
 export { default as DrawerTitle } from '../OverlayTitle.vue';
 export { default as DrawerDescription } from '../OverlayDescription.vue';

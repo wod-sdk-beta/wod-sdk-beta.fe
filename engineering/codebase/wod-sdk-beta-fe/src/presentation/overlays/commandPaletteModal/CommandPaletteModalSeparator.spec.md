@@ -1,6 +1,6 @@
 # CommandPaletteModalSeparator
 
-Renders the hairline rule between palette sections.
+Renders a thin rule between two sections of the palette.
 
 Source: [CommandPaletteModalSeparator.vue](CommandPaletteModalSeparator.vue).
 
@@ -30,4 +30,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- [CommandPaletteModal.dom.test.ts](../../../../tests/unit/presentation/overlays/CommandPaletteModal.dom.test.ts) — the caller class.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -1,106 +1,85 @@
 <script lang="ts">
-import { CoarseHitArea, cn } from '../../../foundation/styles';
+import { NumberExtensions } from '../../../foundation/numbers';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ArrowClass, CurrentPageButtonClass, PageButtonClass } from './Pagination.variants';
 
+/** Defines props for the page-number row. */
 export interface PaginationProps {
-  /** The total page count (1-based). */
-  readonly total: number;
+  /** The page count. */
+  readonly pageCount: number;
 
-  /** The current page (1-based). The `v-model:page` binding target. */
+  /** The current page, counted from 1. The `v-model:page` binding target. */
   readonly page: number;
 
-  /** The number of page buttons surrounding the current. Default `1`. At most 50 neighbors per side are rendered. */
+  /** How many page buttons show on each side of the current one, at most 50. Default `1`. */
   readonly siblings?: number;
 
-  /** Shows the first/last buttons beside prev/next and the numbers. Default `true`. */
+  /** Whether the first-page and last-page buttons show. Default `true`. */
   readonly showFirstLast?: boolean;
-  /** @deprecated Use `showFirstLast` (inverted); this alias is removed next release. */
-  readonly hideFirstLast?: boolean;
 }
 
-function range(start: number, end: number): ReadonlyArray<number> {
-  return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => start + i);
-}
+/** @internal The most page buttons a side of the current page draws. */
+const MaxSiblings = 50;
 
-function buildPages(total: number, page: number, siblings: number): ReadonlyArray<number | 'ellipsis'> {
-  if (total <= 1) return [1];
-  const left = Math.max(2, page - siblings);
-  const right = Math.min(total - 1, page + siblings);
-  const pages: Array<number | 'ellipsis'> = [1];
-  if (left > 2) pages.push('ellipsis');
-  pages.push(...range(left, right));
-  if (right < total - 1) pages.push('ellipsis');
-  if (total > 1) pages.push(total);
+/** @internal The glyph size of the arrows (px). */
+const IconSize = 16;
+
+/** @internal Stands in the row for the pages it skips. */
+const Ellipsis = 'ellipsis';
+
+/** @internal Builds the row: the first and last page, the current page's neighbours, and a mark for each gap. */
+function buildPages(last: number, page: number, siblings: number): ReadonlyArray<number | typeof Ellipsis> {
+  if (last <= 1) return [1];
+  const start = Math.max(2, page - siblings);
+  const end = Math.min(last - 1, page + siblings);
+  const pages: Array<number | typeof Ellipsis> = [1];
+  if (start > 2) pages.push(Ellipsis);
+  for (let between = start; between <= end; between += 1) pages.push(between);
+  if (end < last - 1) pages.push(Ellipsis);
+  pages.push(last);
   return pages;
 }
-
-/* 32px under either pointer; under a coarse one (a finger) an invisible 44px hit area centred on each button takes the
-   tap, so the numbers keep their place. Buttons closer than 44px share the overlap. */
-const BaseButton = cn(
-  'relative inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-transparent px-2 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
-  CoarseHitArea.After,
-);
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next';
+import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 
-const locale = useLocale();
-
-/**
- * Renders a compact page-number row with prev / next arrows and ellipses for skipped ranges.
- * Stateless — the consumer drives `page` and reacts to `update:page`.
- */
+/** Renders a page-number row with previous and next arrows; the caller owns the page. */
 defineOptions({ name: 'Pagination', inheritAttrs: false });
 
-const props = withDefaults(defineProps<PaginationProps>(), {
-  siblings: 1,
-  showFirstLast: undefined,
-  hideFirstLast: undefined,
-});
-
-/** `showFirstLast` first, then the inverted deprecated `hideFirstLast`. */
-const hasFirstLast = computed(() => props.showFirstLast ?? !(props.hideFirstLast ?? false));
+const props = withDefaults(defineProps<PaginationProps>(), { siblings: 1, showFirstLast: true });
 
 const emit = defineEmits<{
-  /** Fires when the reader lands on a different page — the `v-model:page` half. */
+  /** Fires when the reader picks a different page; the `v-model:page` half. */
   'update:page': [page: number];
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
 const el = useTemplateRef<HTMLElement>('el');
 
-const total = computed(() => (Number.isSafeInteger(props.total) && props.total > 0 ? props.total : 1));
-const page = computed(() =>
-  Number.isFinite(props.page) ? Math.max(1, Math.min(total.value, Math.trunc(props.page))) : 1,
+/* Under a finger a row too long for its container wraps, rather than run past the screen's edge. */
+const { classes, rest } = useRootAttrs(
+  () =>
+    'inline-flex items-center gap-1 [--coarse-hit-gap-x:6px] [--coarse-hit-gap-y:14px] pointer-coarse:flex-wrap pointer-coarse:gap-y-3',
 );
-const siblings = computed(() =>
-  Number.isFinite(props.siblings) ? Math.max(0, Math.min(50, Math.trunc(props.siblings))) : 1,
-);
-const pages = computed(() => buildPages(total.value, page.value, siblings.value));
 
-function go(target: number): void {
-  const next = Math.min(total.value, Math.max(1, target));
-  if (next === page.value) return;
-  emit('update:page', next);
+const lastPage = computed(() => (Number.isSafeInteger(props.pageCount) && props.pageCount > 0 ? props.pageCount : 1));
+const page = computed(() => toWhole(props.page, 1, lastPage.value));
+const siblings = computed(() => toWhole(props.siblings, 0, MaxSiblings));
+const pages = computed(() => buildPages(lastPage.value, page.value, siblings.value));
+
+/** Returns the number whole and inside its range; one that is not finite reads as `1`. */
+function toWhole(value: number, min: number, max: number): number {
+  return Number.isFinite(value) ? NumberExtensions.clamp(Math.trunc(value), min, max) : 1;
 }
 
-/* On a coarse pointer (a phone or tablet) a row too long for its container wraps onto the next line rather than run
-   past the screen's edge; a row that fits lies as a mouse sees it. */
-const classes = computed(() =>
-  cn(
-    'inline-flex items-center gap-1 [--coarse-hit-gap-x:6px] [--coarse-hit-gap-y:14px] pointer-coarse:flex-wrap pointer-coarse:gap-y-3',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+function goTo(target: number): void {
+  const next = NumberExtensions.clamp(target, 1, lastPage.value);
+  if (next !== page.value) emit('update:page', next);
+}
 
 defineExpose({ el });
 </script>
@@ -108,60 +87,55 @@ defineExpose({ el });
 <template>
   <nav ref="el" :aria-label="locale.t('Pagination.pagination', undefined, 'Pagination')" v-bind="rest" :class="classes">
     <button
-      v-if="hasFirstLast"
+      v-if="props.showFirstLast"
       type="button"
       :aria-label="locale.t('Pagination.firstPage', undefined, 'First page')"
       :disabled="page <= 1"
-      :class="cn(BaseButton, 'hover:bg-muted active:bg-muted')"
-      @click="go(1)"
+      :class="PageButtonClass"
+      @click="goTo(1)"
     >
-      <Icon :icon="ChevronsLeft" :size="16" />
+      <Icon :icon="ChevronsLeft" :size="IconSize" :class="ArrowClass" />
     </button>
     <button
       type="button"
       :aria-label="locale.t('Pagination.previousPage', undefined, 'Previous page')"
       :disabled="page <= 1"
-      :class="cn(BaseButton, 'hover:bg-muted active:bg-muted')"
-      @click="go(page - 1)"
+      :class="PageButtonClass"
+      @click="goTo(page - 1)"
     >
-      <Icon :icon="ChevronLeft" :size="16" />
+      <Icon :icon="ChevronLeft" :size="IconSize" :class="ArrowClass" />
     </button>
-    <template v-for="(p, i) in pages">
-      <span v-if="p === 'ellipsis'" :key="`e-${i}`" class="px-1 text-muted-foreground">…</span>
+    <template v-for="(entry, i) in pages">
+      <span v-if="entry === Ellipsis" :key="`gap-${i}`" class="px-1 text-muted-foreground">…</span>
       <button
         v-else
-        :key="p"
+        :key="entry"
         type="button"
-        :aria-current="p === page ? 'page' : undefined"
-        :class="
-          cn(
-            BaseButton,
-            p === page ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted active:bg-muted',
-          )
-        "
-        @click="go(p)"
+        :aria-current="entry === page ? 'page' : undefined"
+        :class="entry === page ? CurrentPageButtonClass : PageButtonClass"
+        @click="goTo(entry)"
       >
-        {{ p }}
+        {{ entry }}
       </button>
     </template>
     <button
       type="button"
       :aria-label="locale.t('Pagination.nextPage', undefined, 'Next page')"
-      :disabled="page >= total"
-      :class="cn(BaseButton, 'hover:bg-muted active:bg-muted')"
-      @click="go(page + 1)"
+      :disabled="page >= lastPage"
+      :class="PageButtonClass"
+      @click="goTo(page + 1)"
     >
-      <Icon :icon="ChevronRight" :size="16" />
+      <Icon :icon="ChevronRight" :size="IconSize" :class="ArrowClass" />
     </button>
     <button
-      v-if="hasFirstLast"
+      v-if="props.showFirstLast"
       type="button"
       :aria-label="locale.t('Pagination.lastPage', undefined, 'Last page')"
-      :disabled="page >= total"
-      :class="cn(BaseButton, 'hover:bg-muted active:bg-muted')"
-      @click="go(total)"
+      :disabled="page >= lastPage"
+      :class="PageButtonClass"
+      @click="goTo(lastPage)"
     >
-      <Icon :icon="ChevronsRight" :size="16" />
+      <Icon :icon="ChevronsRight" :size="IconSize" :class="ArrowClass" />
     </button>
   </nav>
 </template>

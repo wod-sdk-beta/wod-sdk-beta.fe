@@ -1,147 +1,36 @@
 <script lang="ts">
 import {
-  cn,
+  Padding,
+  Radius,
+  SurfaceVariant,
   type SurfaceElevation,
   type SurfacePadding,
   type SurfaceRadius,
-  type SurfaceTone,
-  type SurfaceVariant,
+  type Tone,
 } from '../../../foundation/styles';
+import { OverlaySize } from '../OverlaySize';
+import { ModalHeight } from './ModalHeight';
+import { ModalPhoneLayout } from './ModalPhoneLayout';
 
-/** Defines the max-width step of a `ModalContent` panel. */
-export const ModalSize = {
-  /** Refers to a narrow panel (24rem) — confirmations and short prompts. */
-  Sm: 'sm',
-  /** Refers to the default panel (32rem). */
-  Md: 'md',
-  /** Refers to a wide panel (42rem) — forms with paired fields. */
-  Lg: 'lg',
-  /** Refers to an extra-wide panel (56rem) — tables and multi-column forms. */
-  Xl: 'xl',
-  /** Refers to a panel that spans the window, inside its gutter. */
-  Full: 'full',
-} as const;
-
-export type ModalSize = (typeof ModalSize)[keyof typeof ModalSize];
-
-/** Defines how tall a `ModalContent` panel is; either way it never outgrows the window. */
-export const ModalHeight = {
-  /** Refers to a panel that fits its content — a confirm, an alert, a short prompt settled when it opens. */
-  Auto: 'auto',
-  /**
-   * Refers to a panel held at the height paired with its `size` step, whatever its content: a streamed progress, a
-   * list that loads, a multi-step flow. The body scrolls; the frame never moves.
-   */
-  Fixed: 'fixed',
-} as const;
-
-export type ModalHeight = (typeof ModalHeight)[keyof typeof ModalHeight];
-
-/** Defines how a `ModalContent` panel lays out below the `sm` breakpoint; from `sm` up it is the centred card. */
-export const ModalPhoneLayout = {
-  /** Refers to a panel that fills the screen — header on top, a scrolling body, the footer pinned to the bottom. */
-  Fullscreen: 'fullscreen',
-  /** Refers to a sheet docked to the bottom edge, rounded on top, that slides up. */
-  Sheet: 'sheet',
-  /** Refers to the centred card, as on wider screens. */
-  Card: 'card',
-} as const;
-
-export type ModalPhoneLayout = (typeof ModalPhoneLayout)[keyof typeof ModalPhoneLayout];
-
-const ModalSizeClass: Record<ModalSize, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-lg',
-  lg: 'max-w-2xl',
-  xl: 'max-w-4xl',
-  full: 'max-w-none',
-};
-
-/* The fixed height paired with each width step, capped at the window like the panel itself. */
-const ModalFixedHeightClass: Record<ModalSize, string> = {
-  sm: 'h-[min(24rem,calc(100dvh-2rem))]',
-  md: 'h-[min(32rem,calc(100dvh-2rem))]',
-  lg: 'h-[min(40rem,calc(100dvh-2rem))]',
-  xl: 'h-[min(48rem,calc(100dvh-2rem))]',
-  full: 'h-[calc(100dvh-2rem)]',
-};
-
-/* The layer, frame and panel classes per phone layout. Each is prefixed `max-sm:`, so wider screens keep the card. */
-const LayerPhoneClass: Record<ModalPhoneLayout, string> = {
-  fullscreen: 'max-sm:place-items-stretch max-sm:p-0',
-  sheet: 'max-sm:items-end max-sm:justify-items-stretch max-sm:p-0',
-  card: '',
-};
-
-const FramePhoneClass: Record<ModalPhoneLayout, string> = {
-  fullscreen: 'max-sm:justify-items-stretch',
-  sheet: 'max-sm:justify-items-stretch',
-  card: '',
-};
-
-/* A wrapping `<form>` joins the fullscreen column, so its `ModalBody` takes the free height and the footer pins. */
-const PanelPhoneClass: Record<ModalPhoneLayout, string> = {
-  fullscreen: cn(
-    'max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none',
-    'max-sm:[--ui-overlay-inset-top:env(safe-area-inset-top)]',
-    'max-sm:[&>form]:flex max-sm:[&>form]:min-h-0 max-sm:[&>form]:flex-1 max-sm:[&>form]:flex-col',
-  ),
-  sheet: 'max-sm:w-full max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none',
-  card: '',
-};
-
-/* Phones rise from the bottom edge; the card keeps its pop wherever it shows. */
-const PanelMotionClass: Record<ModalPhoneLayout, string> = {
-  fullscreen: cn(
-    'sm:motion-safe:group-data-[state=open]:animate-(--animate-pop-in)',
-    'sm:motion-safe:group-data-[state=closed]:animate-(--animate-pop-out)',
-    'max-sm:motion-safe:group-data-[state=open]:animate-(--animate-sheet-in)',
-    'max-sm:motion-safe:group-data-[state=closed]:animate-(--animate-sheet-out)',
-  ),
-  sheet: cn(
-    'sm:motion-safe:group-data-[state=open]:animate-(--animate-pop-in)',
-    'sm:motion-safe:group-data-[state=closed]:animate-(--animate-pop-out)',
-    'max-sm:motion-safe:group-data-[state=open]:animate-(--animate-sheet-in)',
-    'max-sm:motion-safe:group-data-[state=closed]:animate-(--animate-sheet-out)',
-  ),
-  card: cn(
-    'motion-safe:group-data-[state=open]:animate-(--animate-pop-in)',
-    'motion-safe:group-data-[state=closed]:animate-(--animate-pop-out)',
-  ),
-};
-
-/**
- * Represents the prop surface of `ModalContent`.
- *
- * React declared the surface axes by `extends SurfaceLayoutVariants`; they are
- * spelled out here because the SFC compiler's type resolver cannot follow a
- * `VariantProps<typeof …>` base and fails the build on it. The aliases below
- * are the canonical ones from `foundation/styles`, already locked against the
- * `surfaceVariants` config there, so the two cannot drift.
- */
+/** Defines props for the panel of a `Modal`. */
 export interface ModalContentProps {
-  /** Shows the default backdrop behind the panel. Default `true`. */
+  /** Shows the backdrop behind the panel. Default `true`. */
   readonly showBackdrop?: boolean;
-  /** @deprecated Use `showBackdrop` (inverted); this alias is removed next release. */
-  readonly hideBackdrop?: boolean;
 
-  /** The backdrop-blur toggle. */
+  /** Blurs what is behind the backdrop. Default `false`. */
   readonly isBlurred?: boolean;
 
-  /** The panel's max-width step; a `max-w-*` class still overrides it. Default `md`. */
-  readonly size?: ModalSize;
+  /** The max-width step; a `max-w-*` class still overrides it. Default `md`. */
+  readonly size?: OverlaySize;
 
-  /**
-   * Whether the panel fits its content or holds the height paired with `size`: `sm` 24rem · `md` 32rem · `lg` 40rem ·
-   * `xl` 48rem · `full` the window. Either way it caps at the window and its body scrolls. Default `auto`.
-   */
+  /** Fits the content or holds the height paired with `size`. Default `auto`. */
   readonly height?: ModalHeight;
 
   /** The visual recipe. Default `elevated`. */
   readonly variant?: SurfaceVariant;
 
   /** The color tone the recipe is tinted with. */
-  readonly tone?: SurfaceTone;
+  readonly tone?: Tone;
 
   /** The corner rounding. Default `lg`. */
   readonly radius?: SurfaceRadius;
@@ -152,213 +41,150 @@ export interface ModalContentProps {
   /** The shadow depth. */
   readonly elevation?: SurfaceElevation;
 
-  /** The layout below the `sm` breakpoint; wider screens always get the centred card. Default `fullscreen`. */
+  /** The layout below the `sm` breakpoint; from there up it is the centred card. Default `fullscreen`. */
   readonly phoneLayout?: ModalPhoneLayout;
 
-  /**
-   * Lets a phone `sheet` be dragged down by a grab handle to close the dialog; the handle shows only then. Ignored by
-   * the other phone layouts and from `sm` up. Default `false`.
-   */
+  /** Draws a grab handle on a phone `sheet` and closes the dialog when it is dragged down. Default `false`. */
   readonly canDragToDismiss?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import { surfaceVariants } from '../../../foundation/styles';
-import { DismissableLayer, FocusScope, Portal, Presence, ScrollLockProvider } from '../../../foundation/primitives';
-import BackdropOverlay from '../backdropOverlay/BackdropOverlay.vue';
-import { overlayChromeContextKey } from '../OverlayChrome';
+import { computed, useAttrs, useTemplateRef } from 'vue';
+import type { ClassValue } from 'clsx';
+import { Presence } from '../../../foundation/primitives';
+import { cn, surfaceVariants, useRootAttrs } from '../../../foundation/styles';
+import OverlayFrame from '../OverlayFrame.vue';
 import OverlayHandle from '../OverlayHandle.vue';
+import OverlayLayer from '../OverlayLayer.vue';
+import { useOverlayPanel } from '../UseOverlayPanel';
 import { useSheetDrag } from '../UseSheetDrag';
 import { useModalContext } from './Modal.vue';
+import {
+  ModalFixedHeightClass,
+  ModalFrameClass,
+  ModalFramePhoneClass,
+  ModalLayerClass,
+  ModalLayerPhoneClass,
+  ModalMotionClass,
+  ModalPanelClass,
+  ModalPanelPhoneClass,
+  ModalSizeClass,
+} from './ModalContent.variants';
 
-/** Renders the portalled dialog surface — scrim, focus trap, scroll lock, and the a11y panel. */
+/** Renders the modal dialog's panel over its backdrop. */
 defineOptions({ name: 'ModalContent', inheritAttrs: false });
 
-/** The panel content — chrome subcomponents and the dialog body. React's `children`. */
+/** The panel content: the header, the body and the footer. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<ModalContentProps>(), {
-  size: 'md',
+  showBackdrop: true,
+  isBlurred: false,
+  size: OverlaySize.Md,
   height: ModalHeight.Auto,
-  showBackdrop: undefined,
-  hideBackdrop: undefined,
+  variant: SurfaceVariant.Elevated,
+  radius: Radius.Lg,
+  padding: Padding.Xl,
   phoneLayout: ModalPhoneLayout.Fullscreen,
   canDragToDismiss: false,
 });
 
-/** `showBackdrop` first, then the inverted deprecated `hideBackdrop`. */
-const hasBackdrop = computed(() => props.showBackdrop ?? !(props.hideBackdrop ?? false));
-
 const attrs = useAttrs();
 const context = useModalContext();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-/* Refs lifted to setup consts so the template auto-unwraps them (a plain injected object does not). */
 const isOpen = context.open;
 const role = context.role;
-const dismissOnEscape = context.dismissOnEscape;
 
-function close(): void {
-  context.setOpen(false);
-}
+const layer = useTemplateRef<InstanceType<typeof OverlayLayer>>('layer');
+const handle = useTemplateRef<InstanceType<typeof OverlayHandle>>('handle');
+const el = computed(() => layer.value?.el ?? null);
 
-const hasTitle = ref(false);
-const hasDescription = ref(false);
+const { rest } = useRootAttrs();
+const { names, outside, handleOutsidePress, close } = useOverlayPanel(context, () => el.value);
 
-provide(overlayChromeContextKey, {
-  titleId: context.titleId,
-  descriptionId: context.descriptionId,
-  hasTitle,
-  hasDescription,
-  close,
-});
-
-/* Safe-area spacers keep content clear of the notch and the home indicator; they collapse from `sm` up. */
-const hasBottomInset = computed(() => props.phoneLayout !== ModalPhoneLayout.Card);
-const hasTopInset = computed(() => props.phoneLayout === ModalPhoneLayout.Fullscreen);
 const hasHandle = computed(() => props.canDragToDismiss && props.phoneLayout === ModalPhoneLayout.Sheet);
+const hasTopInset = computed(() => props.phoneLayout === ModalPhoneLayout.Fullscreen);
+const hasBottomInset = computed(() => props.phoneLayout !== ModalPhoneLayout.Card);
 
-const layerClasses = computed(() =>
-  cn(
-    'ui-modal-layer group fixed inset-0 z-modal grid place-items-center overflow-y-auto p-4',
-    'motion-safe:data-[state=open]:animate-(--animate-fade-in)',
-    'motion-safe:data-[state=closed]:animate-(--animate-fade-out)',
-    LayerPhoneClass[props.phoneLayout],
-  ),
-);
-
-const frameClasses = computed(() =>
-  cn('ui-modal-frame grid w-full justify-items-center', FramePhoneClass[props.phoneLayout]),
-);
+const drag = useSheetDrag({
+  handle: () => handle.value?.el,
+  isOpen: () => isOpen.value,
+  restHeights: () => [el.value?.offsetHeight ?? 0],
+  canDismiss: () => props.canDragToDismiss,
+  onDismiss: close,
+});
 
 const classes = computed(() =>
   cn(
-    'ui-modal-content relative w-full',
+    ModalPanelClass,
     ModalSizeClass[props.size],
-    /* The panel never outgrows the window: it caps at the viewport and its body scrolls under a fixed header and
-       footer. A panel without a body part scrolls whole. */
-    'flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto overscroll-contain',
-    /* A fixed panel keeps its height while its content streams in or changes step; the body takes the free height. */
     props.height === ModalHeight.Fixed && ModalFixedHeightClass[props.size],
-    PanelMotionClass[props.phoneLayout],
+    ModalMotionClass[props.phoneLayout],
     surfaceVariants({
-      variant: props.variant ?? 'elevated',
+      variant: props.variant,
       tone: props.tone,
-      radius: props.radius ?? 'lg',
-      padding: props.padding ?? 'xl',
+      radius: props.radius,
+      padding: props.padding,
       elevation: props.elevation,
     }),
-    attrs.class as string | undefined,
-    /* Last, so a caller's width, height or radius serves the card and the phone layout still fills the screen. */
-    PanelPhoneClass[props.phoneLayout],
-    /* The handle strip is the top room below `sm`. */
+    attrs.class as ClassValue,
+    // After the caller's class, which shapes the card, not the phone layout.
+    ModalPanelPhoneClass[props.phoneLayout],
     hasHandle.value && 'max-sm:pt-0',
   ),
 );
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+/** The offset of a drag, which the exit leaves from, and the way back to rest. */
+const dragStyle = computed(() => {
+  if (!hasHandle.value) return undefined;
+  return {
+    transform: drag.offset.value > 0 ? `translateY(${drag.offset.value}px)` : undefined,
+    transition: drag.isDragging.value ? 'none' : 'transform var(--duration-base) var(--ease-out)',
+  };
 });
-
-/* The sheet handle drag. The offset rides on the panel's transform; a release past `useSheetDrag`'s distance closes the
-   dialog (whatever the outside-click toggle says), and the exit keyframe leaves from that offset. Anything shorter
-   springs back. The panel has one rest, so there is nothing to settle between. */
-const handle = useTemplateRef<{ el: HTMLElement | null }>('handle');
-const drag = useSheetDrag({
-  handle: () => handle.value?.el,
-  restHeights: () => [el.value?.offsetHeight ?? 0],
-  restIndex: () => 0,
-  canDismiss: () => props.canDragToDismiss,
-  isDisabled: () => !hasHandle.value || !isOpen.value,
-  onSettle: () => {},
-  onDismiss: close,
-});
-
-watch(isOpen, (open) => {
-  if (open) drag.reset();
-});
-
-const dragStyle = computed(() =>
-  hasHandle.value
-    ? {
-        transform: drag.offset.value > 0 ? `translateY(${drag.offset.value}px)` : undefined,
-        transition: drag.isDragging.value ? 'none' : 'transform var(--duration-base) var(--ease-out)',
-      }
-    : undefined,
-);
-
-/** Outside-click dismissal — `.self` is React's `e.target !== e.currentTarget` guard. */
-function handleOutsideClick(): void {
-  if (context.dismissOnOutsideClick.value) context.setOpen(false);
-}
-
-function handleEscape(): void {
-  context.setOpen(false);
-}
 
 defineExpose({ el });
 </script>
 
 <template>
-  <Portal>
-    <!-- Lock follows open state, not mount — Content can mount closed. -->
-    <ScrollLockProvider :is-enabled="isOpen">
-      <!-- The scrim runs on `BackdropOverlay`'s own `Presence` (its `isOpen` prop) so the
-           fade-out plays before it unmounts. React wrapped it in a second, outer
-           `Presence`, whose injected `data-state` the inner one then overwrote —
-           passing the state straight in is the same intent without the masking. -->
-      <BackdropOverlay v-if="hasBackdrop" is-inline :is-open="isOpen" :is-blurred="props.isBlurred" />
-      <!-- Outside-click dismissal lives on the centering wrapper (it covers the
-           backdrop): a click on the padding (`.self`) = outside. The wrapper is the
-           Presence-animated node — `Presence` injects `data-state` + `ref` onto it and
-           watches *its own* animations (no subtree walk), so the wrapper carries a
-           (transparent) fade and the visible pop lands on the panel via
-           `group-data-[state=*]`. Both share the same token timing, so the wrapper fade
-           gates unmount correctly. -->
-      <Presence :is-present="isOpen">
-        <div :class="layerClasses" :data-phone-layout="props.phoneLayout" @click.self="handleOutsideClick">
-          <!-- The layer is the grid item, so it spans the window's width: a shrink-wrapped layer would hold the
-               panel's `w-full` to its content width. It centers the panel in turn. -->
-          <FocusScope as-child is-trapped can-loop is-modal :return-focus="() => context.triggerEl.value">
-            <DismissableLayer
-              :class="frameClasses"
-              :is-escape-disabled="!dismissOnEscape"
-              is-outside-click-disabled
-              :on-escape="handleEscape"
-            >
-              <div
-                ref="el"
-                :role="role"
-                aria-modal="true"
-                :aria-labelledby="hasTitle ? context.titleId : undefined"
-                :aria-describedby="hasDescription ? context.descriptionId : undefined"
-                :data-phone-layout="props.phoneLayout"
-                :data-height="props.height"
-                v-bind="rest"
-                :class="classes"
-                :style="dragStyle"
-              >
-                <OverlayHandle v-if="hasHandle" ref="handle" class="sm:hidden" />
-                <span
-                  v-if="hasTopInset"
-                  aria-hidden="true"
-                  class="block h-[env(safe-area-inset-top)] shrink-0 sm:hidden"
-                />
-                <slot />
-                <span
-                  v-if="hasBottomInset"
-                  aria-hidden="true"
-                  class="block h-[env(safe-area-inset-bottom)] shrink-0 sm:hidden"
-                />
-              </div>
-            </DismissableLayer>
-          </FocusScope>
+  <!-- `layer` is the panel: the frame outlives `isOpen` for as long as `Presence` plays the exit. -->
+  <OverlayFrame
+    v-if="isOpen || layer"
+    :is-open="isOpen"
+    :show-backdrop="props.showBackdrop"
+    :is-blurred="props.isBlurred"
+  >
+    <!-- `Presence` watches the full-window layer's own fade, which runs as long as the panel's motion. -->
+    <Presence :is-present="isOpen">
+      <div
+        :class="cn(ModalLayerClass, ModalLayerPhoneClass[props.phoneLayout])"
+        :data-phone-layout="props.phoneLayout"
+        v-on="outside"
+      >
+        <div :class="cn(ModalFrameClass, ModalFramePhoneClass[props.phoneLayout])">
+          <OverlayLayer
+            ref="layer"
+            :context="context"
+            :on-outside-press="handleOutsidePress"
+            :role="role"
+            aria-modal="true"
+            :data-phone-layout="props.phoneLayout"
+            :data-height="props.height"
+            v-bind="{ ...names, ...rest }"
+            :class="classes"
+            :style="dragStyle"
+          >
+            <OverlayHandle v-if="hasHandle" ref="handle" class="sm:hidden" />
+            <span v-if="hasTopInset" aria-hidden="true" class="block h-[env(safe-area-inset-top)] shrink-0 sm:hidden" />
+            <slot />
+            <span
+              v-if="hasBottomInset"
+              aria-hidden="true"
+              class="block h-[env(safe-area-inset-bottom)] shrink-0 sm:hidden"
+            />
+          </OverlayLayer>
         </div>
-      </Presence>
-    </ScrollLockProvider>
-  </Portal>
+      </div>
+    </Presence>
+  </OverlayFrame>
 </template>

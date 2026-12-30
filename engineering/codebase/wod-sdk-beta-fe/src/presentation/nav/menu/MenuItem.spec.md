@@ -9,7 +9,7 @@ Public import: `import { MenuItem } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 ## Contract
 
-- Mount within the owner supplying `useMenuContext`; a compound part is not an independent root.
+- Mount within a `Menu`; a compound part is not an independent root.
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 - Without `href` or `asChild` the row is a `<button type="button">`.
@@ -30,10 +30,9 @@ Public import: `import { MenuItem } from '@wod-sdk-beta/fe/presentation/nav';`.
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `state` | `MenuItemState` | no | `undefined` | The visual state of the item. |
+| `tone` | `MenuItemTone` | no | `'neutral'` | The tone of the row; `isDisabled` dims it on top of the tone. |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state — blocks activation. |
 | `canCloseOnSelect` | `boolean` | no | `true` | Closes the whole menu tree after activation; `false` keeps it open for repeated actions. |
-| `closeOnSelect` | `boolean` | no | — | Deprecated — use `canCloseOnSelect`; removed next release. |
 | `href` | `string` | no | — | The link destination; set, the row is an anchor. |
 | `target` | `string` | no | — | The link's browsing context; `_blank` opens a new tab and adds the new-tab label. |
 | `rel` | `string` | no | `noopener noreferrer` for an absolute URL or a new tab | The link relationship; `""` sets none. |
@@ -60,7 +59,7 @@ ref after mount; the referenced DOM node may be absent while unmounted.
 ## Verification
 
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [LiveValues.dom.test.ts](../../../../tests/unit/presentation/nav/LiveValues.dom.test.ts) · [MenuVector.dom.test.ts](../../../../tests/unit/presentation/nav/MenuVector.dom.test.ts) · [MenuItemLink.dom.test.ts](../../../../tests/unit/presentation/nav/MenuItemLink.dom.test.ts) · [MenuVector.browser.test.ts](../../../../tests/unit/presentation/nav/MenuVector.browser.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [LiveValues.dom.test.ts](../../../../tests/unit/presentation/nav/LiveValues.dom.test.ts) · [MenuVector.dom.test.ts](../../../../tests/unit/presentation/nav/MenuVector.dom.test.ts) · [MenuItemLink.dom.test.ts](../../../../tests/unit/presentation/nav/MenuItemLink.dom.test.ts) · [MenuVector.browser.test.ts](../../../../tests/unit/presentation/nav/MenuVector.browser.test.ts) · [MenuSurfaces.dom.test.ts](../../../../tests/unit/presentation/nav/MenuSurfaces.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Interaction guarantees

@@ -1,22 +1,18 @@
-import { inject, type InjectionKey, type ShallowRef } from 'vue';
+import { inject, type InjectionKey, type Ref } from 'vue';
 
-/** The value shared with `ContextMenuTrigger` / `ContextMenuContent`. */
+/** Defines what `ContextMenu` shares with its trigger and content. */
 export interface ContextMenuContextValue {
-  open: ShallowRef<boolean>;
-  setOpen: (open: boolean) => void;
+  readonly open: Readonly<Ref<boolean>>;
 
-  /** The zero-size virtual element the menu anchors to, positioned at the gesture's coordinates. */
-  anchor: ShallowRef<HTMLElement | null>;
-  setAnchor: (el: HTMLElement | null) => void;
+  /** Opens the menu at a viewport point of the trigger's document. */
+  readonly openAt: (document: Document, x: number, y: number) => void;
+  readonly close: () => void;
 
-  triggerEl: ShallowRef<HTMLElement | null>;
+  /** The zero-size element at the gesture's point that the menu anchors to. */
+  readonly anchor: Readonly<Ref<HTMLElement | null>>;
 
-  /**
-   * Element to hand focus back to on close — captured before the open gesture
-   * moves focus. A plain mutable box, not a ref: it is a one-shot signal
-   * between handlers, never rendered.
-   */
-  restoreFocus: { current: HTMLElement | null };
+  /** The element focus returns to on close, taken before the gesture moves focus; a plain box, never rendered. */
+  readonly restoreFocus: { current: HTMLElement | null };
 }
 
 export const contextMenuContextKey: InjectionKey<ContextMenuContextValue> = Symbol('wod.contextMenu');

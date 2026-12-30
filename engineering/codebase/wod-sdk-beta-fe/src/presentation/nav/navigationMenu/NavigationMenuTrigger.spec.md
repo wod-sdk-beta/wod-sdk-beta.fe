@@ -8,7 +8,12 @@ Public import: `import { NavigationMenuTrigger } from '@wod-sdk-beta/fe/presenta
 
 ## Contract
 
-- Mount within the owner supplying `useNavigationMenuContext`, `useNavigationMenuItemContext`, `useRovingFocusItem`; a compound part is not an independent root.
+- Mount within a `NavigationMenuItem`; a compound part is not an independent root.
+- A click toggles the panel and ArrowDown opens it at its first control. While another panel is open, the pointer
+  switches to this one, and the click that follows keeps it open.
+- A finger only taps: its pointer does not switch panels, so a tap on another trigger opens that panel.
+- `aria-expanded` tells the state, and `aria-controls` names the panel only while it is open. There is no
+  `aria-haspopup`: the panel is a group of links, not a menu.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -21,9 +26,9 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning            |
+| --------- | -------------------- | ------------------ |
+| `default` | `default(): unknown` | The trigger label. |
 
 ## Exposed handle
 
@@ -32,6 +37,7 @@ None declared.
 ## Verification
 
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Focused test references: [InteractionSafety.dom.test.ts](../../../../tests/unit/presentation/nav/InteractionSafety.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Interaction guarantees

@@ -1,6 +1,6 @@
 # BottomNavMenu
 
-Renders the mobile bottom navigation bar — three to five top-level destinations as equal-width tabs.
+Renders the mobile bottom navigation bar: three to five top-level destinations as equal-width tabs.
 
 Source: [BottomNavMenu.vue](BottomNavMenu.vue) · [BottomNavMenuItem.vue](BottomNavMenuItem.vue).
 
@@ -25,8 +25,9 @@ Public import: `import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/
 ### BottomNavMenuItem
 
 - Renders `<li><a>` with the icon over a truncated label. `isActive` sets `aria-current="page"` and `data-active` (tinted with the primary colour).
-- `asChild` merges the item's classes and state onto the slotted router link instead of rendering an `<a>`.
-- The icon is `aria-hidden`; the `badge` sits on the icon's corner and stays audible, read before the label. Without an icon the badge sits inline above the label.
+- An `href` with an unsafe scheme (`javascript:`) is not written to the page.
+- `asChild` merges the item's classes and state onto the slotted router link instead of rendering an `<a>`; the link keeps its own address.
+- `icon` draws the icon at 20px; the `icon` slot replaces it. The icon is `aria-hidden`; the `badge` sits on the icon's corner and stays audible, read before the label. Without an icon the badge sits inline above the label.
 - Fallthrough attributes (`href`, `target`, …) and `class` reach the link; the exposed `el` is the link element.
 
 ## Props
@@ -38,10 +39,11 @@ Public import: `import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/
 
 ### BottomNavMenuItem
 
-| Prop       | Type      | Required | Default     | Meaning                                              |
-| ---------- | --------- | -------- | ----------- | ---------------------------------------------------- |
-| `isActive` | `boolean` | no       | `undefined` | Marks the current place.                             |
-| `asChild`  | `boolean` | no       | `false`     | Renders the slotted router link instead of an `<a>`. |
+| Prop       | Type          | Required | Default     | Meaning                                              |
+| ---------- | ------------- | -------- | ----------- | ---------------------------------------------------- |
+| `isActive` | `boolean`     | no       | `undefined` | Marks the current place.                             |
+| `asChild`  | `boolean`     | no       | `false`     | Renders the slotted router link instead of an `<a>`. |
+| `icon`     | `IconAdapter` | no       | —           | The icon above the label, drawn at 20px.             |
 
 ## Emits
 
@@ -55,11 +57,11 @@ None.
 
 ### BottomNavMenuItem
 
-| Slot      | Signature            | Meaning                                              |
-| --------- | -------------------- | ---------------------------------------------------- |
-| `default` | `default(): unknown` | The short label, or the router link under `asChild`. |
-| `icon`    | `icon(): unknown`    | The icon drawn above the label.                      |
-| `badge`   | `badge(): unknown`   | The count or dot on the icon's corner.               |
+| Slot      | Signature            | Meaning                                                |
+| --------- | -------------------- | ------------------------------------------------------ |
+| `default` | `default(): unknown` | The short label, or the router link under `asChild`.   |
+| `icon`    | `icon?(): unknown`   | The icon above the label, in place of the `icon` prop. |
+| `badge`   | `badge?(): unknown`  | The count or dot on the icon's corner.                 |
 
 ## Exposed handle
 
@@ -68,4 +70,4 @@ None.
 ## Verification
 
 - Public render fixture: [NavExamples.ts](../../../../apps/playground/src/gallery/fixtures/NavExamples.ts).
-- Focused tests: [BottomNavMenu.dom.test.ts](../../../../tests/unit/presentation/nav/BottomNavMenu.dom.test.ts) — landmark name, current page, badge, `asChild`, localization and the surface classes · [Glass.browser.test.ts](../../../../tests/unit/foundation/styles/Glass.browser.test.ts) — the computed glass fill, edge, shadow and reduced-transparency fallback.
+- Focused tests: [BottomNavMenu.dom.test.ts](../../../../tests/unit/presentation/nav/BottomNavMenu.dom.test.ts) — landmark name, current page, icon, badge, `asChild`, localization and the surface classes · [Glass.browser.test.ts](../../../../tests/unit/foundation/styles/Glass.browser.test.ts) — the computed glass fill, edge, shadow and reduced-transparency fallback.

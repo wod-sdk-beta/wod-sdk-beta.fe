@@ -1,51 +1,44 @@
-import { computed, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue';
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue';
 import { useId } from '../../foundation/identifiers';
-import { useControlled } from '../../foundation/state';
+import { useOpenState, type OpenStateHandle, type OpenStateProps } from '../../foundation/state';
 
-/** The props every overlay root shares. */
-export interface OverlayRootProps {
-  /** The open state, controlled. */
-  readonly open?: boolean;
-  /** The initial open state when uncontrolled. */
-  readonly defaultOpen?: boolean;
+/** Defines the props every overlay root shares. */
+export interface OverlayRootProps extends OpenStateProps {
+  /** Closes on a click outside the panel. Default `true`. */
   readonly canDismissOnOutsideClick?: boolean;
+
+  /** Closes on Escape. Default `true`. */
   readonly canDismissOnEscape?: boolean;
 }
 
-/** What a trigger needs of its root: the open state and the element that anchors the panel and takes focus back. */
-export interface OverlayContext {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
-  /** The trigger element — the positioning anchor and the focus-return target. */
-  triggerEl: ShallowRef<HTMLElement | null>;
+/** Defines what a trigger needs of its root. */
+export interface OverlayContext extends OpenStateHandle {
+  /** The trigger element: it anchors the panel and takes focus back. */
+  readonly triggerEl: ShallowRef<HTMLElement | null>;
 }
 
-/** The root state shared by `Modal`, `Drawer` and `Popover`; a child reads the live refs without a root re-render. */
+/** Defines the root state a panel and its trigger read. */
 export interface OverlayRoot extends OverlayContext {
-  dismissOnOutsideClick: ComputedRef<boolean>;
-  dismissOnEscape: ComputedRef<boolean>;
+  readonly dismissOnOutsideClick: ComputedRef<boolean>;
+  readonly dismissOnEscape: ComputedRef<boolean>;
 }
 
-/** The root state plus the title and description ids of a dialog. */
+/** Defines the root state of a dialog, with the ids of its title and description. */
 export interface OverlayRootWithIds extends OverlayRoot {
-  titleId: string;
-  descriptionId: string;
+  readonly titleId: string;
+  readonly descriptionId: string;
 }
 
+/** @internal Defines the options of an overlay root. */
 interface OverlayRootOptions {
-  /** Draws a `{idPrefix}-title` and a `{idPrefix}-description` id for the dialog's name and description. */
+  /** Starts the title and description ids, which are drawn only with it. */
   readonly idPrefix?: string;
 }
 
+/** @internal Defines the emit an overlay root reports through. */
 type OverlayRootEmit = (event: 'update:open', open: boolean) => void;
 
-/**
- * Owns the open state, the trigger element and the dismiss flags of an overlay root, and the dialog ids when `idPrefix`
- * is given. `canDismissOnOutsideClick` and `canDismissOnEscape` both default to `true`.
- *
- * Must be called during `setup()`. Keep `open: undefined` as the prop default so an absent prop cannot read as `false`.
- */
+/** Owns the open state, the trigger element and the dismiss flags of an overlay; keep `open: undefined` as default. */
 export function useOverlayRoot(
   props: OverlayRootProps,
   emit: OverlayRootEmit,
@@ -61,17 +54,8 @@ export function useOverlayRoot(
   emit: OverlayRootEmit,
   options: OverlayRootOptions = {},
 ): OverlayRoot | OverlayRootWithIds {
-  const controlled = useControlled<boolean>({
-    controlled: () => props.open,
-    default: () => props.defaultOpen ?? false,
-    onChange: (value) => {
-      emit('update:open', value);
-    },
-  });
-
   const root: OverlayRoot = {
-    open: controlled.value,
-    setOpen: controlled.setValue,
+    ...useOpenState(props, emit),
     triggerEl: shallowRef<HTMLElement | null>(null),
     dismissOnOutsideClick: computed(() => props.canDismissOnOutsideClick ?? true),
     dismissOnEscape: computed(() => props.canDismissOnEscape ?? true),

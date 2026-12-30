@@ -1,6 +1,6 @@
 # OverlayFooter
 
-Renders the trailing action row of a Modal / Drawer panel — stacked on narrow, right-aligned from `sm`.
+Renders the action row of a dialog panel: stacked on a phone, at the end of the row from `sm` up.
 
 Source: [OverlayFooter.vue](OverlayFooter.vue).
 
@@ -8,6 +8,9 @@ Internal implementation: compose through the family’s public exports in [index
 
 ## Contract
 
+- A phone stacks the actions, the last one in the markup on top; from `sm` up they share a row at its end.
+- The `start` slot holds the actions kept apart, such as a Delete beside Cancel and Save: at the start of the row from
+  `sm` up, at the bottom of the phone's stack. Without the slot nothing is rendered for it.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -21,9 +24,10 @@ None declared.
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                                                     |
+| --------- | -------------------- | --------------------------------------------------------------------------- |
+| `default` | `default(): unknown` | The main actions.                                                           |
+| `start`   | `start?(): unknown`  | The actions kept apart: at the start of the row, last in the phone's stack. |
 
 ## Exposed handle
 

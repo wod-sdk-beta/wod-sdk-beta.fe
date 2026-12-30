@@ -1,30 +1,15 @@
-import { inject, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue';
-import type { Placement } from '@floating-ui/vue';
+import { inject, type ComputedRef, type InjectionKey, type ShallowRef } from 'vue';
+import type { Placement } from '../../../foundation/primitives';
+import type { OverlayContext } from '../../overlays/UseOverlayRoot';
+import type { MenuEdge } from '../menu/MenuEdge';
 
-/**
- * The value shared with `DropdownMenuTrigger` / `DropdownMenuContent`.
- *
- * React carried the trigger twice — a ref for imperative focus and a state copy
- * so anchored content re-rendered once the ref attached. A `shallowRef` is
- * already reactive, so one field covers both here.
- */
-export interface DropdownMenuContextValue {
-  /** The resolved open state. Writable — an assignment routes through `setOpen`. */
-  open: Ref<boolean>;
-  setOpen: (open: boolean) => void;
+/** Defines what `DropdownMenu` shares with its trigger and content. */
+export interface DropdownMenuContextValue extends OverlayContext {
+  /** The row that takes focus on open; the trigger sets it per gesture and a close resets it. */
+  readonly openFocus: ShallowRef<MenuEdge>;
 
-  /** The trigger element — the positioning anchor and the focus-return target. */
-  triggerEl: ShallowRef<HTMLElement | null>;
-
-  /**
-   * Which item takes focus on open — the trigger arms it per gesture
-   * (APG menu-button pattern: ArrowUp → last). A plain mutable box, not a ref:
-   * it is a one-shot signal between two handlers, never rendered.
-   */
-  openFocus: { current: 'first' | 'last' };
-
-  placement: ComputedRef<Placement>;
-  offset: ComputedRef<number>;
+  readonly placement: ComputedRef<Placement>;
+  readonly offset: ComputedRef<number>;
 }
 
 export const dropdownMenuContextKey: InjectionKey<DropdownMenuContextValue> = Symbol('wod.dropdownMenu');

@@ -1,11 +1,7 @@
 <script lang="ts">
-/**
- * The prop surface of `DrawerTrigger`.
- *
- * Attributes reach the root through the underlying `OverlayTrigger`, so only `asChild` remains.
- */
+/** Defines props for the control that opens a `Drawer`. */
 export interface DrawerTriggerProps {
-  /** Merge onto the single slot child instead of rendering a `<button>`. */
+  /** Merges onto the single slot child instead of rendering a `<button>`. Default `false`. */
   readonly asChild?: boolean;
 }
 </script>
@@ -25,14 +21,11 @@ const props = withDefaults(defineProps<DrawerTriggerProps>(), { asChild: false }
 
 const context = useDrawerContext();
 const inner = useTemplateRef<InstanceType<typeof OverlayTrigger>>('inner');
-
 const el = computed(() => inner.value?.el ?? null);
 
 defineExpose({ el });
 </script>
 
 <template>
-  <OverlayTrigger ref="inner" :context="context" :as-child="props.asChild">
-    <slot />
-  </OverlayTrigger>
+  <OverlayTrigger ref="inner" :context="context" :as-child="props.asChild"><slot /></OverlayTrigger>
 </template>

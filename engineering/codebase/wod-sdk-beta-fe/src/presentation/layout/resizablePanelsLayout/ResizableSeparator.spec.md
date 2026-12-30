@@ -8,14 +8,19 @@ Public import: `import { ResizableSeparator } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Mount within the owner supplying `useResizableContext`; a compound part is not an independent root.
+- Mount within `ResizablePanelsLayout`; a compound part is not an independent root.
+- A mouse, a finger or a pen drags the split, one pointer at a time. `data-dragging` marks a drag.
+- The arrows of its axis move the split by 1%, by 10% with Shift; a double click resets the pair.
+- In right-to-left the drag and the arrows mirror: the left arrow grows the pane before the separator.
+- A caller's `preventDefault()` on `pointerdown`, `keydown` or `dblclick` skips the separator's own handling.
+- The rule is 4px. Under a coarse pointer an invisible hit area reaches 10px into each pane (`CoarseHitArea`).
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `isDisabled` | `boolean` | no | `false` | Declared by the source contract. |
+| Prop         | Type      | Required | Default | Meaning                                                 |
+| ------------ | --------- | -------- | ------- | ------------------------------------------------------- |
+| `isDisabled` | `boolean` | no       | `false` | Whether the separator is inert: no drag, keys or reset. |
 
 ## Emits
 

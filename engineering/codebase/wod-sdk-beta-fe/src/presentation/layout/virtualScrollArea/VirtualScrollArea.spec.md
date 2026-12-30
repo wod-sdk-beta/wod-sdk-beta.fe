@@ -9,13 +9,14 @@ Public import: `import { VirtualScrollArea } from '@wod-sdk-beta/fe/presentation
 ## Contract
 
 - Generic over the item type `T`; the default slot renders one item and receives it with its index.
-- Built on `foundation/virtualization`'s `useVirtualList`: a spacer sized to the whole list keeps the scrollbar honest, and rows are positioned by transform.
+- Built on `foundation/virtualization`'s `useVirtualList`: a spacer sized to the whole list keeps the scrollbar honest. A vertical row is positioned by transform, a horizontal one by its inline-start inset.
 - Size the area through `class` or `style`; it scrolls its own content and renders only the viewport plus `overscan` rows each side.
 - Fixed rows take `itemSize` exactly. With `hasVariableSize`, rows render at their natural size, one `ResizeObserver` measures them, and above-the-fold growth is scroll-anchored so content does not jump.
 - `getKey` keeps measurements with their items across reorders; a new `itemSize` re-lays out the list.
 - `end-reached` fires once per list length when the rendered window comes within `endThreshold` items of the end — the hook for loading the next page.
 - Server rendering and the first client frame render no rows until the viewport is measured.
-- Horizontal areas lay out left to right; right-to-left horizontal scrolling is not supported.
+- A horizontal area follows the reading direction: in right-to-left the first item is at the right edge and `scrollToIndex` aligns from there. A `dir` change at run time mirrors the rows and keeps the same items in view.
+- A horizontal row with `hasVariableSize` takes its content's `max-content` width.
 - `hasAutoHideScrollbar` opts the viewport in to the `scrollbar-auto-hide` styles and marks it with `data-scrolling` while it scrolls; by default the themed scrollbar stays visible.
 - Attributes and `class` reach the scrolling element; a `role="list"` there pairs with `role="listitem"` and `aria-posinset` / `aria-setsize` in the slot.
 
@@ -43,7 +44,7 @@ Public import: `import { VirtualScrollArea } from '@wod-sdk-beta/fe/presentation
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default(props: { item: T; index: number }): unknown` | One rendered item. |
-| `empty` | `empty?(): unknown` | The content for an empty list. |
+| `emptyContent` | `emptyContent?(): unknown` | The content for an empty list. |
 
 ## Exposed handle
 
@@ -52,4 +53,5 @@ Public import: `import { VirtualScrollArea } from '@wod-sdk-beta/fe/presentation
 ## Verification
 
 - Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
-- Focused tests: [StickyAndVirtual.dom.test.ts](../../../../tests/unit/presentation/layout/StickyAndVirtual.dom.test.ts) — windowing, scrolling, end reporting, the exposed scroll, the empty slot and measured rows.
+- Focused tests: [StickyAndVirtual.dom.test.ts](../../../../tests/unit/presentation/layout/StickyAndVirtual.dom.test.ts) — windowing, scrolling, end reporting, the exposed scroll, the `emptyContent` slot and measured rows.
+- Right-to-left: [VirtualScrollArea.browser.test.ts](../../../../tests/unit/presentation/layout/VirtualScrollArea.browser.test.ts) — where the rows land, scrolling, measured rows and a change of direction.

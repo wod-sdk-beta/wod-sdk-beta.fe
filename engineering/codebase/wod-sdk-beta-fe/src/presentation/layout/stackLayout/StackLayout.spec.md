@@ -15,12 +15,12 @@ Public import: `import { StackLayout } from '@wod-sdk-beta/fe/presentation/layou
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `as` | `ElementType` | no | `'div'` | Declared by the source contract. |
-| `direction` | `StackLayoutDirection` | no | — | The flex main-axis direction. Default `column`. |
+| `as` | `ElementType` | no | `'div'` | The element or component to render. |
+| `direction` | `StackLayoutDirection` | no | `StackLayoutDirection.Column` | The flex main-axis direction. |
 | `align` | `StackLayoutAlign` | no | — | The cross-axis alignment of children. |
 | `justify` | `StackLayoutJustify` | no | — | The main-axis distribution of children. |
-| `wrap` | `StackLayoutWrap` | no | — | The child wrapping onto multiple lines. |
-| `gap` | `StackLayoutGap` | no | — | The gap between children (Tailwind spacing step). Default `4`. |
+| `wrap` | `StackLayoutWrap` | no | — | The wrapping of children onto more lines. |
+| `gap` | `Gap` | no | `Gap.Step4` | The gap between children. |
 
 ## Emits
 

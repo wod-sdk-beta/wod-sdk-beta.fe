@@ -1,46 +1,27 @@
 <script lang="ts">
-/**
- * Defines the scroll axis of a `ScrollArea`. Diverges from the shared
- * `Orientation` (adds `Both`), so it stays a local enum.
- */
-export const ScrollAxis = {
-  /** Refers to vertical scrolling only. */
-  Vertical: 'vertical',
-  /** Refers to horizontal scrolling only. */
-  Horizontal: 'horizontal',
-  /** Refers to scrolling on both axes. */
-  Both: 'both',
-} as const;
+import { Axis } from '../../../foundation/styles';
 
-export type ScrollAxis = (typeof ScrollAxis)[keyof typeof ScrollAxis];
-
+/** Defines props for a `ScrollArea`. */
 export interface ScrollAreaProps {
   /** The scroll axis. Default `vertical`. */
-  readonly axis?: ScrollAxis;
+  readonly axis?: Axis;
 
-  /**
-   * Fades the scrollbar thumb while the area is idle and brings it back on hover and while it scrolls. The track
-   * keeps its space, so the layout never shifts.
-   * @default false
-   */
+  /** Whether the scrollbar thumb fades while idle, keeping its track. Default `false`. */
   readonly hasAutoHideScrollbar?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { useTemplateRef } from 'vue';
 import { useScrollActivity } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import { scrollAreaVariants } from './ScrollArea.variants';
 
-/**
- * Renders a native scrollable container with stable visuals. For custom-styled
- * scrollbars (track + thumb separately animated) use the L5 ScrollArea
- * organism. This atom exists for the common case.
- */
+/** Renders a native scroll container on one axis or both. */
 defineOptions({ name: 'ScrollArea', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ScrollAreaProps>(), {
-  axis: ScrollAxis.Vertical,
+  axis: Axis.Vertical,
   hasAutoHideScrollbar: false,
 });
 
@@ -49,26 +30,11 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() =>
+  scrollAreaVariants({ axis: props.axis, hasAutoHideScrollbar: props.hasAutoHideScrollbar }),
+);
 const el = useTemplateRef<HTMLDivElement>('el');
 useScrollActivity(el, () => props.hasAutoHideScrollbar);
-
-const classes = computed(() =>
-  cn(
-    'relative',
-    props.axis === ScrollAxis.Vertical && 'overflow-y-auto overflow-x-hidden',
-    props.axis === ScrollAxis.Horizontal && 'overflow-x-auto overflow-y-hidden',
-    props.axis === ScrollAxis.Both && 'overflow-auto',
-    props.hasAutoHideScrollbar && 'scrollbar-auto-hide',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

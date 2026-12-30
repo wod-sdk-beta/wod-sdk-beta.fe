@@ -1,4 +1,5 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { AbsolutePositionPreset, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the internal visibility-gating mode of an `AnchorLayout`. */
 export const AnchorLayoutVisibilityMode = {
@@ -7,7 +8,7 @@ export const AnchorLayoutVisibilityMode = {
   /** Refers to reveal-on-hover (or focus-within) gating. */
   Hover: 'hover',
   /** Refers to reveal-on-focus-within gating. */
-  FocusWithin: 'focus-within',
+  FocusWithin: 'focusWithin',
   /** Refers to mount/unmount gating driven by presence data-state. */
   Presence: 'presence',
 } as const;
@@ -21,86 +22,89 @@ export const AnchorLayoutTransition = {
   /** Refers to an opacity fade. */
   Fade: 'fade',
   /** Refers to a fade combined with a scale. */
-  FadeScale: 'fade-scale',
+  FadeScale: 'fadeScale',
   /** Refers to a fade combined with an upward slide. */
-  FadeSlideUp: 'fade-slide-up',
+  FadeSlideUp: 'fadeSlideUp',
   /** Refers to a fade combined with a downward slide. */
-  FadeSlideDown: 'fade-slide-down',
+  FadeSlideDown: 'fadeSlideDown',
   /** Refers to a fade combined with a leftward slide. */
-  FadeSlideLeft: 'fade-slide-left',
+  FadeSlideLeft: 'fadeSlideLeft',
   /** Refers to a fade combined with a rightward slide. */
-  FadeSlideRight: 'fade-slide-right',
+  FadeSlideRight: 'fadeSlideRight',
 } as const;
 
 export type AnchorLayoutTransition = (typeof AnchorLayoutTransition)[keyof typeof AnchorLayoutTransition];
 
-/* AnchorLayout positioning + visibility + transition surface — see AnchorLayout.standard.md + AnchorLayout.spec.md. */
+/** @internal The `position` variant of a raw inset object, whose offsets are inline. */
+export const CustomPosition = 'custom';
+
+/** Contains the classes of the overlay by its position, its visibility trigger and its effect. */
 export const overlayVariants = tv({
   base: 'absolute',
   variants: {
     position: {
-      'top-right': 'top-[var(--ui-overlay-inset,0.5rem)] right-[var(--ui-overlay-inset,0.5rem)]',
-      'top-left': 'top-[var(--ui-overlay-inset,0.5rem)] left-[var(--ui-overlay-inset,0.5rem)]',
-      'bottom-right': 'bottom-[var(--ui-overlay-inset,0.5rem)] right-[var(--ui-overlay-inset,0.5rem)]',
-      'bottom-left': 'bottom-[var(--ui-overlay-inset,0.5rem)] left-[var(--ui-overlay-inset,0.5rem)]',
+      'top-end': 'top-[var(--ui-overlay-inset,0.5rem)] end-[var(--ui-overlay-inset,0.5rem)]',
+      'top-start': 'top-[var(--ui-overlay-inset,0.5rem)] start-[var(--ui-overlay-inset,0.5rem)]',
+      'bottom-end': 'bottom-[var(--ui-overlay-inset,0.5rem)] end-[var(--ui-overlay-inset,0.5rem)]',
+      'bottom-start': 'bottom-[var(--ui-overlay-inset,0.5rem)] start-[var(--ui-overlay-inset,0.5rem)]',
       top: 'top-[var(--ui-overlay-inset,0.5rem)] left-1/2 -translate-x-1/2',
       bottom: 'bottom-[var(--ui-overlay-inset,0.5rem)] left-1/2 -translate-x-1/2',
-      left: 'left-[var(--ui-overlay-inset,0.5rem)] top-1/2 -translate-y-1/2',
-      right: 'right-[var(--ui-overlay-inset,0.5rem)] top-1/2 -translate-y-1/2',
+      start: 'start-[var(--ui-overlay-inset,0.5rem)] top-1/2 -translate-y-1/2',
+      end: 'end-[var(--ui-overlay-inset,0.5rem)] top-1/2 -translate-y-1/2',
       center: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
-      custom: '', // consumer passed inset object — positioning via inline style
+      [CustomPosition]: '',
     },
     visibilityMode: {
       always: '',
       hover:
         'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:[transition-duration:var(--ui-overlay-enter,200ms)] group-focus-within:[transition-duration:var(--ui-overlay-enter,200ms)]',
-      'focus-within':
+      focusWithin:
         'opacity-0 group-focus-within:opacity-100 group-focus-within:[transition-duration:var(--ui-overlay-enter,200ms)]',
       presence: 'data-[state=closed]:opacity-0 data-[state=open]:[transition-duration:var(--ui-overlay-enter,200ms)]',
     },
     transition: {
       none: '',
       fade: 'transition-opacity duration-[var(--ui-overlay-exit,200ms)] ease-out',
-      'fade-scale': 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
-      'fade-slide-up': 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
-      'fade-slide-down': 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
-      'fade-slide-left': 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
-      'fade-slide-right': 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
+      fadeScale: 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
+      fadeSlideUp: 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
+      fadeSlideDown: 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
+      fadeSlideLeft: 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
+      fadeSlideRight: 'transition-[opacity,transform] duration-[var(--ui-overlay-exit,200ms)] ease-out',
     },
   },
   compoundVariants: [
     // === HOVER mode + transform-bearing transitions ===
     {
       visibilityMode: 'hover',
-      transition: 'fade-scale',
+      transition: 'fadeScale',
       class:
         'scale-95 group-hover:scale-100 group-focus-within:scale-100 ' +
         'motion-reduce:scale-100 motion-reduce:group-hover:scale-100 motion-reduce:group-focus-within:scale-100',
     },
     {
       visibilityMode: 'hover',
-      transition: 'fade-slide-up',
+      transition: 'fadeSlideUp',
       class:
         'translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0 ' +
         'motion-reduce:translate-y-0 motion-reduce:group-hover:translate-y-0 motion-reduce:group-focus-within:translate-y-0',
     },
     {
       visibilityMode: 'hover',
-      transition: 'fade-slide-down',
+      transition: 'fadeSlideDown',
       class:
         '-translate-y-1 group-hover:translate-y-0 group-focus-within:translate-y-0 ' +
         'motion-reduce:translate-y-0 motion-reduce:group-hover:translate-y-0 motion-reduce:group-focus-within:translate-y-0',
     },
     {
       visibilityMode: 'hover',
-      transition: 'fade-slide-left',
+      transition: 'fadeSlideLeft',
       class:
         'translate-x-1 group-hover:translate-x-0 group-focus-within:translate-x-0 ' +
         'motion-reduce:translate-x-0 motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-within:translate-x-0',
     },
     {
       visibilityMode: 'hover',
-      transition: 'fade-slide-right',
+      transition: 'fadeSlideRight',
       class:
         '-translate-x-1 group-hover:translate-x-0 group-focus-within:translate-x-0 ' +
         'motion-reduce:translate-x-0 motion-reduce:group-hover:translate-x-0 motion-reduce:group-focus-within:translate-x-0',
@@ -108,31 +112,31 @@ export const overlayVariants = tv({
 
     // === FOCUS-WITHIN mode + transform-bearing transitions ===
     {
-      visibilityMode: 'focus-within',
-      transition: 'fade-scale',
+      visibilityMode: 'focusWithin',
+      transition: 'fadeScale',
       class: 'scale-95 group-focus-within:scale-100 motion-reduce:scale-100 motion-reduce:group-focus-within:scale-100',
     },
     {
-      visibilityMode: 'focus-within',
-      transition: 'fade-slide-up',
+      visibilityMode: 'focusWithin',
+      transition: 'fadeSlideUp',
       class:
         'translate-y-1 group-focus-within:translate-y-0 motion-reduce:translate-y-0 motion-reduce:group-focus-within:translate-y-0',
     },
     {
-      visibilityMode: 'focus-within',
-      transition: 'fade-slide-down',
+      visibilityMode: 'focusWithin',
+      transition: 'fadeSlideDown',
       class:
         '-translate-y-1 group-focus-within:translate-y-0 motion-reduce:translate-y-0 motion-reduce:group-focus-within:translate-y-0',
     },
     {
-      visibilityMode: 'focus-within',
-      transition: 'fade-slide-left',
+      visibilityMode: 'focusWithin',
+      transition: 'fadeSlideLeft',
       class:
         'translate-x-1 group-focus-within:translate-x-0 motion-reduce:translate-x-0 motion-reduce:group-focus-within:translate-x-0',
     },
     {
-      visibilityMode: 'focus-within',
-      transition: 'fade-slide-right',
+      visibilityMode: 'focusWithin',
+      transition: 'fadeSlideRight',
       class:
         '-translate-x-1 group-focus-within:translate-x-0 motion-reduce:translate-x-0 motion-reduce:group-focus-within:translate-x-0',
     },
@@ -140,48 +144,45 @@ export const overlayVariants = tv({
     // === PRESENCE mode (data-state-driven) + transform-bearing transitions ===
     {
       visibilityMode: 'presence',
-      transition: 'fade-scale',
+      transition: 'fadeScale',
       class: 'data-[state=closed]:scale-95 motion-reduce:data-[state=closed]:scale-100',
     },
     {
       visibilityMode: 'presence',
-      transition: 'fade-slide-up',
+      transition: 'fadeSlideUp',
       class: 'data-[state=closed]:translate-y-1 motion-reduce:data-[state=closed]:translate-y-0',
     },
     {
       visibilityMode: 'presence',
-      transition: 'fade-slide-down',
+      transition: 'fadeSlideDown',
       class: 'data-[state=closed]:-translate-y-1 motion-reduce:data-[state=closed]:translate-y-0',
     },
     {
       visibilityMode: 'presence',
-      transition: 'fade-slide-left',
+      transition: 'fadeSlideLeft',
       class: 'data-[state=closed]:translate-x-1 motion-reduce:data-[state=closed]:translate-x-0',
     },
     {
       visibilityMode: 'presence',
-      transition: 'fade-slide-right',
+      transition: 'fadeSlideRight',
       class: 'data-[state=closed]:-translate-x-1 motion-reduce:data-[state=closed]:translate-x-0',
     },
   ],
   defaultVariants: {
-    position: 'top-right',
+    position: 'top-end',
     visibilityMode: 'always',
     transition: 'none',
   },
 });
 
-export type AnchorLayoutVariants = VariantProps<typeof overlayVariants>;
-
-/* Compile-time lock: enum values ≡ tv variant keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-const _assertOverlayVisibilityMode: AssertExact<
-  AnchorLayoutVisibilityMode,
-  NonNullable<VariantProps<typeof overlayVariants>['visibilityMode']>
+/* Compile-time lock: the members and the variant keys cannot drift apart. */
+type OverlayKeys = VariantProps<typeof overlayVariants>;
+const _assertPosition: AssertExact<
+  AbsolutePositionPreset | typeof CustomPosition,
+  NonNullable<OverlayKeys['position']>
 > = true;
-const _assertOverlayTransition: AssertExact<
-  AnchorLayoutTransition,
-  NonNullable<VariantProps<typeof overlayVariants>['transition']>
-> = true;
-void _assertOverlayVisibilityMode;
-void _assertOverlayTransition;
+const _assertVisibilityMode: AssertExact<AnchorLayoutVisibilityMode, NonNullable<OverlayKeys['visibilityMode']>> = true;
+const _assertTransition: AssertExact<AnchorLayoutTransition, NonNullable<OverlayKeys['transition']>> = true;
+void _assertPosition;
+void _assertVisibilityMode;
+void _assertTransition;

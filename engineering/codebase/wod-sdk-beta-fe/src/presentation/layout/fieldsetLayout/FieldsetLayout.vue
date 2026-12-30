@@ -1,48 +1,38 @@
 <script lang="ts">
-/**
- * Defines props for a `FieldsetLayout`.
- *
- * React's `FieldsetLayoutHTMLAttributes<HTMLFieldSetElement>` has no Vue counterpart —
- * every native attribute (`disabled`, `form`, `name`) is a fallthrough attr and
- * lands on the `<fieldset>` unchanged. The name is kept so consumers importing
- * `FieldsetLayoutProps` still resolve.
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface FieldsetLayoutProps {}
+/** Defines props for a `FieldsetLayout`; native attributes such as `name` and `form` fall through. */
+export interface FieldsetLayoutProps {
+  /** Locks every control inside, native or not; no control or nested fieldset unlocks itself. */
+  readonly isDisabled?: boolean;
+}
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { provideFormLock } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/** Renders a semantic `<fieldset>` grouping related controls, labelled by a `LegendText` child. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a `<fieldset>` that groups related controls, named by a `LegendText` child. */
 defineOptions({ name: 'FieldsetLayout', inheritAttrs: false });
+
+const props = defineProps<FieldsetLayoutProps>();
 
 defineSlots<{
   /** The grouped controls, plus the `LegendText` naming them. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'm-0 min-w-0 border-0 p-0');
+const el = useTemplateRef<HTMLFieldSetElement>('el');
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+/* A native `disabled` that falls through locks as the prop does; a bare attribute arrives as `''`. */
+const isLocked = computed(() => props.isDisabled || rest.value.disabled === '' || Boolean(rest.value.disabled));
+provideFormLock(isLocked);
 
-const rootClass = computed(() => cn('m-0 min-w-0 border-0 p-0', attrs.class as ClassValue));
-
-const root = useTemplateRef<HTMLFieldSetElement>('root');
-
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: root });
+defineExpose({ el });
 </script>
 
 <template>
-  <fieldset ref="root" :class="rootClass" v-bind="passthroughAttrs">
+  <fieldset ref="el" v-bind="rest" :disabled="isLocked" :class="classes">
     <slot />
   </fieldset>
 </template>

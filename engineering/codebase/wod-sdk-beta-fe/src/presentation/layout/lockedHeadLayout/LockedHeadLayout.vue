@@ -12,16 +12,13 @@ export interface LockedHeadLayoutProps {
 </script>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, useAttrs, useTemplateRef } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
 import { ScrollRegionAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
-import { appFramePageKey } from '../appFrame/AppFrame.vue';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { appFramePageKey } from '../appFrame/AppFramePageContext';
 
-/**
- * Renders a page that owns its scrolling inside an `AppFrame`: on a tablet and a desktop the head holds still and only
- * the body scrolls; on a phone, and outside a frame, both flow and main scrolls the page.
- */
+/** Renders a page whose head holds still while its body scrolls inside an `AppFrame`, on a tablet and a desktop. */
 defineOptions({ name: 'LockedHeadLayout', inheritAttrs: false });
 
 defineSlots<{
@@ -33,11 +30,10 @@ defineSlots<{
 
 const props = withDefaults(defineProps<LockedHeadLayoutProps>(), { headClass: undefined, bodyClass: undefined });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 const bodyEl = useTemplateRef<HTMLDivElement>('body');
 
-/* Optional: outside a frame the page stays in the flow. */
+/* Absent outside a frame, where the page stays in the flow. */
 const frame = inject(appFramePageKey, null);
 
 const isLocked = computed(() => frame?.isLocked.value === true);
@@ -52,13 +48,12 @@ onBeforeUnmount(() => {
   unregister = undefined;
 });
 
-/* The page takes the height main leaves it; the head keeps its own and paints no fill, as nothing scrolls under it. */
-const classes = computed(() => cn(isLocked.value && 'flex min-h-0 flex-1 flex-col', attrs.class as ClassValue));
+/* Locked, the page takes the height main leaves it. */
+const { classes, rest } = useRootAttrs(() => isLocked.value && 'flex min-h-0 flex-1 flex-col');
 
 const headClasses = computed(() => cn(isLocked.value && 'shrink-0', props.headClass as ClassValue));
 
-/* The body is the one scroll container while locked, padded at its end by what the frame's column gave up; its
-   gutter is reserved, so content never narrows as it grows past the fold. */
+/* Locked, the body is the one scroll region, padded by what the frame's column gave up, with its gutter reserved. */
 const bodyClasses = computed(() =>
   cn(
     isLocked.value && [
@@ -71,12 +66,6 @@ const bodyClasses = computed(() =>
 
 /* The app router saves, restores and resets a marked region's scroll as it does main's. */
 const bodyAttrs = computed(() => (isLocked.value ? { [ScrollRegionAttribute]: '' } : {}));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el, bodyEl, isLocked });
 </script>

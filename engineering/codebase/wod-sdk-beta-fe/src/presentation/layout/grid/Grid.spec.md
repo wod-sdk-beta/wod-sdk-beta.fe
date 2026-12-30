@@ -13,12 +13,12 @@ Public import: `import { Grid } from '@wod-sdk-beta/fe/presentation/layout';`.
 
 ## Props
 
-| Prop      | Type                                         | Required | Default | Meaning                                                                                                                                                                      |
-| --------- | -------------------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `as`      | `ElementType`                                | no       | `'div'` | Declared by the source contract.                                                                                                                                             |
-| `columns` | `GridColumns \| GridResponsive<GridColumns>` | no       | `'2'`   | The equal-column track count. Scalar (`'3'`) emits `grid-cols-3`; a responsive map (`{ base: '1', md: '2', lg: '3' }`) emits per-breakpoint prefixed classes. Default `'2'`. |
-| `gap`     | `GridGap \| GridResponsive<GridGap>`         | no       | `'4'`   | The gap between tracks. Scalar (`'4'`) emits `gap-4`; a responsive map (`{ base: '2', lg: '6' }`) emits per-breakpoint prefixed classes. Default `'4'`.                      |
-| `minColumnWidth` | `string` | no | — | The minimum column width as a CSS length (`'16rem'`). When set, the grid holds as many equal auto-fill columns as fit its own width (4 → 3 → 2 → 1 as it narrows) through `--grid-min-column`, and `columns` is ignored. |
+| Prop             | Type                                         | Required | Default           | Meaning                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------- | -------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `as`             | `ElementType`                                | no       | `'div'`           | The element or component to render.                                                                                                                                                                                                          |
+| `columns`        | `GridColumns \| GridResponsive<GridColumns>` | no       | `GridColumns.Two` | The equal columns, one count (`'3'` emits `grid-cols-3`) or one per breakpoint (`{ base: '1', md: '2' }`).                                                                                                                                   |
+| `gap`            | `Gap \| GridResponsive<Gap>`                 | no       | `Gap.Step4`       | The gap between tracks, one step or one per breakpoint (`{ base: '2', lg: '6' }`).                                                                                                                                                           |
+| `minColumnWidth` | `SizeValue`                                  | no       | —                 | The minimum column width, a CSS length (`'16rem'`) or a number of pixels. When set, the grid holds as many equal auto-fill columns as fit its own width (4 → 3 → 2 → 1 as it narrows) through `--grid-min-column`, and `columns` is ignored. |
 
 ## Emits
 

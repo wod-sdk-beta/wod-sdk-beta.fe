@@ -16,7 +16,7 @@ Public import: `import { ScrollArea } from '@wod-sdk-beta/fe/presentation/layout
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `axis` | `ScrollAxis` | no | `ScrollAxis.Vertical` | The scroll axis. Default `vertical`. |
+| `axis` | `Axis` | no | `Axis.Vertical` | The scroll axis. Default `vertical`. |
 | `hasAutoHideScrollbar` | `boolean` | no | `false` | Fades the scrollbar thumb while the area is idle; it returns on hover and while the area scrolls. The track keeps its space. |
 
 ## Emits

@@ -3,7 +3,6 @@ export {
   AnchorLayoutAppearOn,
   AnchorLayoutTransition,
   type AnchorLayoutProps,
-  type OverlayPosition,
+  type AnchorLayoutPosition,
   type AnchorLayoutDuration,
 } from './AnchorLayout.vue';
-export { AnchorLayoutVisibilityMode } from './AnchorLayout.variants';

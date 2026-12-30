@@ -1,27 +1,11 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { tv, type Padding, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
-/** Defines the vertical-padding scale of the `Section` band. */
-export const SectionPaddingY = {
-  /** Refers to no vertical padding. */
-  None: 'none',
-  /** Refers to a small vertical rhythm. */
-  Sm: 'sm',
-  /** Refers to a medium vertical rhythm. */
-  Md: 'md',
-  /** Refers to a large vertical rhythm. */
-  Lg: 'lg',
-  /** Refers to an extra-large vertical rhythm. */
-  Xl: 'xl',
-} as const;
-
-export type SectionPaddingY = (typeof SectionPaddingY)[keyof typeof SectionPaddingY];
-
-/** Provides the vertical-rhythm (top/bottom padding) scale for the `Section` band. */
+/** Provides the top and bottom padding of the `Section` band. */
 export const sectionVariants = tv({
   base: 'w-full',
   variants: {
-    /* Vertical padding — the band's top/bottom breathing room. */
-    py: {
+    paddingY: {
       none: 'py-0',
       sm: 'py-6',
       md: 'py-10',
@@ -30,16 +14,13 @@ export const sectionVariants = tv({
     },
   },
   defaultVariants: {
-    py: 'md',
+    paddingY: 'md',
   },
 });
 
-export type SectionVariants = VariantProps<typeof sectionVariants>;
-
-/* Compile-time lock: enum values ≡ tv `py` keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: enum values and tv variant keys are the same sets. */
 const _assertSectionPaddingY: AssertExact<
-  SectionPaddingY,
-  NonNullable<VariantProps<typeof sectionVariants>['py']>
+  Extract<Padding, typeof Padding.None | typeof Padding.Sm | typeof Padding.Md | typeof Padding.Lg | typeof Padding.Xl>,
+  NonNullable<VariantProps<typeof sectionVariants>['paddingY']>
 > = true;
 void _assertSectionPaddingY;

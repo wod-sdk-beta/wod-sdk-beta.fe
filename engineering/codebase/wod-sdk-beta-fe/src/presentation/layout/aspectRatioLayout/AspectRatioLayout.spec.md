@@ -8,14 +8,14 @@ Public import: `import { AspectRatioLayout } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- The box is full width and `relative`; a caller's `style` wins over the ratio.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `ratio` | `number` | no | `1` | The aspect ratio (width/height). Default 1 (square). |
+| `ratio` | `number` | no | `1` | The width over the height; 1 is a square. |
 
 ## Emits
 

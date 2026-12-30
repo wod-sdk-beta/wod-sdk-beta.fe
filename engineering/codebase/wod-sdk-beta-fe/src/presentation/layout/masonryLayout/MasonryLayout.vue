@@ -1,14 +1,16 @@
 <script lang="ts">
+import { Gap, type SizeValue } from '../../../foundation/styles';
+
 /** Defines props for the column-balanced masonry arrangement. */
 export interface MasonryLayoutProps {
   /** The column count, or the most columns when `minColumnWidth` is set. Default 3; rounded, at least 1. */
   readonly columns?: number;
 
-  /** The narrowest a column may get, as a CSS length — narrower containers drop columns. */
-  readonly minColumnWidth?: string;
+  /** The narrowest a column may get, a CSS length or a pixel number; narrower containers drop columns. */
+  readonly minColumnWidth?: SizeValue;
 
-  /** The gap between columns and between stacked items, as a CSS length. Default `1rem`. */
-  readonly gap?: string;
+  /** The gap between columns and between stacked items. Default `Gap.Step4`. */
+  readonly gap?: Gap;
 }
 
 /** @internal The column count used when `columns` is not a finite number. */
@@ -16,44 +18,41 @@ const DefaultColumns = 3;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed } from 'vue';
+import { CssExtensions, useRootAttrs } from '../../../foundation/styles';
 
-/**
- * Renders children as masonry — items of uneven height flow down balanced columns with no row gaps, the way
- * a photo wall or a card board reads. Items keep source order down each column, then across.
- */
+/** Renders items of uneven height down balanced columns, in source order down each column and then across. */
 defineOptions({ name: 'MasonryLayout', inheritAttrs: false });
 
-/** The items; each child is kept whole within one column. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The items; each child is kept whole within one column. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<MasonryLayoutProps>(), {
   columns: DefaultColumns,
   minColumnWidth: undefined,
-  gap: '1rem',
+  gap: Gap.Step4,
 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => '*:mb-(--masonry-gap) *:break-inside-avoid *:last:mb-0');
 
 const columnCount = computed(() =>
   Math.max(1, Math.round(Number.isFinite(props.columns) ? props.columns : DefaultColumns)),
 );
 
 /** The multi-column layout, and the gap every child repeats below itself. */
-const layoutStyle = computed(() => ({
-  columns: props.minColumnWidth ? `${props.minColumnWidth} ${columnCount.value}` : String(columnCount.value),
-  columnGap: props.gap,
-  '--masonry-gap': props.gap,
-}));
-
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+const layoutStyle = computed(() => {
+  // Columns take a length, not a gap class: the step times Tailwind's spacing unit.
+  const gap = `calc(var(--spacing, 0.25rem) * ${props.gap})`;
+  return {
+    columns: props.minColumnWidth
+      ? `${CssExtensions.toCss(props.minColumnWidth)} ${columnCount.value}`
+      : String(columnCount.value),
+    columnGap: gap,
+    '--masonry-gap': gap,
+  };
 });
-
-const classes = computed(() => cn('*:mb-(--masonry-gap) *:break-inside-avoid *:last:mb-0', attrs.class as ClassValue));
 </script>
 
 <template>

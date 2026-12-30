@@ -1,43 +1,33 @@
 <script lang="ts">
-import type { SectionHeadingSize } from '../../display/sectionHeading';
+import { resolveElement } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { HeadingSize, type HeadingLevel } from '../../display/heading/Heading.variants';
 
-type PageHeaderLevel = 1 | 2 | 3 | 4 | 5 | 6;
-
-/** Represents the prop surface of `PageHeader`. */
+/** Defines props for a page's header. */
 export interface PageHeaderProps {
-  /** The page title. Rich content goes through the `title` slot. */
+  /** The page title. The `title` slot is its rich override. */
   readonly title?: string | number;
 
-  /** The supporting line under the title. Rich content goes through the `description` slot. */
+  /** The supporting line under the title. The `description` slot is its rich override. */
   readonly description?: string | number;
 
   /** The heading level. Default `1`. */
-  readonly level?: PageHeaderLevel;
+  readonly level?: HeadingLevel;
 
   /** The title size. Default `xl`. */
-  readonly size?: SectionHeadingSize;
+  readonly size?: Extract<
+    HeadingSize,
+    typeof HeadingSize.Md | typeof HeadingSize.Lg | typeof HeadingSize.Xl | typeof HeadingSize.Xxl
+  >;
 }
 </script>
 
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  useAttrs,
-  useSlots,
-  useTemplateRef,
-  type ComponentPublicInstance,
-} from 'vue';
-import { resolveElement } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { computed, onBeforeUnmount, onMounted, useSlots, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import SectionHeading from '../../display/sectionHeading/SectionHeading.vue';
 import { usePageHeaderOutlet } from './PageHeaderOutlet';
 
-/**
- * Renders a page's identity — title, description and actions. Actions come from the `actions` slot and from any
- * `PageHeaderActions` a routed page renders elsewhere in the tree, which teleport into this header.
- */
+/** Renders a page's identity: title, description, its own actions and those a page adds with `PageHeaderActions`. */
 defineOptions({ name: 'PageHeader', inheritAttrs: false });
 
 defineSlots<{
@@ -45,15 +35,14 @@ defineSlots<{
   title?(): unknown;
   /** The rich override for the `description` prop. */
   description?(): unknown;
-  /** The header's own actions, placed before any a page contributes through `PageHeaderActions`. */
+  /** The header's own actions, before any a page contributes through `PageHeaderActions`. */
   actions?(): unknown;
 }>();
 
-const props = withDefaults(defineProps<PageHeaderProps>(), { level: 1, size: 'xl' });
+const props = withDefaults(defineProps<PageHeaderProps>(), { level: 1, size: HeadingSize.Xl });
 
-const attrs = useAttrs();
 const slots = useSlots();
-const inner = useTemplateRef<ComponentPublicInstance & { el?: unknown }>('inner');
+const inner = useTemplateRef<ComponentPublicInstance>('inner');
 const el = computed(() => resolveElement(inner.value));
 const outletEl = useTemplateRef<HTMLDivElement>('outlet');
 const outlet = usePageHeaderOutlet();
@@ -65,13 +54,7 @@ onBeforeUnmount(() => {
   if (outlet.value === outletEl.value) outlet.value = null;
 });
 
-const classes = computed(() => cn('flex-wrap items-end pb-0', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'flex-wrap items-end pb-0');
 
 defineExpose({ el });
 </script>
@@ -85,7 +68,7 @@ defineExpose({ el });
     :description="props.description"
     :level="props.level"
     :size="props.size"
-    :is-bordered="false"
+    :has-border="false"
   >
     <template v-if="slots.title" #title><slot name="title" /></template>
     <template v-if="slots.description" #description><slot name="description" /></template>

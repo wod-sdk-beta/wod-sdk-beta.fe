@@ -8,17 +8,17 @@ Public import: `import { FrameLayout } from '@wod-sdk-beta/fe/presentation/layou
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- The padding and radius classes are those of `SurfaceLayout`; `class` wins over every one of them.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `padding` | `'0' \| '2' \| '3' \| '4' \| '6' \| '8'` | no | `'4'` | The padding. Default `4`. |
-| `radius` | `Radius` | no | `Radius.Md` | The border radius. Default `md`. |
-| `surface` | `FrameLayoutSurface` | no | `FrameLayoutSurface.Card` | The surface background — `card` (raised) or `muted` (recessed). Default `card`. |
-| `isBordered` | `boolean` | no | `true` | The border visibility. Default `true`. |
+| `padding` | `Exclude<Padding, 'xs'>` | no | `Padding.Lg` | The inner spacing step. |
+| `radius` | `Radius` | no | `Radius.Md` | The border radius. |
+| `surface` | `FrameLayoutSurface` | no | `FrameLayoutSurface.Card` | The fill: a raised card, a recessed muted one, or none. |
+| `hasBorder` | `boolean` | no | `true` | Whether the shell has a border. |
 
 ## Emits
 

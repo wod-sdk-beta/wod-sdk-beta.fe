@@ -1,68 +1,35 @@
 <script lang="ts">
-/* `Align` is imported here (not in `<script setup>`) so the one binding serves
-   as both the type below and the runtime value used in `withDefaults`. */
-import { Align } from '../../../foundation/styles';
+import { Align, Gap } from '../../../foundation/styles';
 
+/** Defines props for a `ClusterLayout`. */
 export interface ClusterLayoutProps {
-  /** The gap between children. Default `4`. */
-  readonly gap?: '2' | '3' | '4' | '6' | '8';
+  /** The gap between children. Default `Gap.Step4`. */
+  readonly gap?: Gap;
 
-  /** The cross-axis justification. Default `center`. */
+  /** The distribution of each line. Default `center`. */
   readonly justify?: Align;
 }
-
-const GapClass: Record<NonNullable<ClusterLayoutProps['gap']>, string> = {
-  '2': 'gap-2',
-  '3': 'gap-3',
-  '4': 'gap-4',
-  '6': 'gap-6',
-  '8': 'gap-8',
-};
-const JustifyClass: Record<NonNullable<ClusterLayoutProps['justify']>, string> = {
-  start: 'justify-start',
-  center: 'justify-center',
-  end: 'justify-end',
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import InlineLayout from '../inlineLayout/InlineLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
 
-/**
- * Renders a centered wrapping row — for auth-page action clusters, hero CTAs, footer
- * link groups. `InlineLayout` left-aligns; `ClusterLayout` centers by default.
- */
+/** Renders an `InlineLayout` centered on its lines, for auth actions, hero calls and footer links. */
 defineOptions({ name: 'ClusterLayout', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ClusterLayoutProps>(), { gap: '4', justify: Align.Center });
+const props = withDefaults(defineProps<ClusterLayoutProps>(), { gap: Gap.Step4, justify: Align.Center });
 
 defineSlots<{
   /** The items laid out in the centered wrapping row. */
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() =>
-  cn(
-    'flex flex-wrap items-center',
-    GapClass[props.gap],
-    JustifyClass[props.justify],
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" v-bind="rest" :class="classes"><slot /></div>
+  <InlineLayout ref="inner" :gap="props.gap" :justify="props.justify" v-bind="$attrs"><slot /></InlineLayout>
 </template>

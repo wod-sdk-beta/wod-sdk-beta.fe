@@ -18,7 +18,7 @@ Public import: `import { StickyLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `side` | `StickyLayoutSide` | no | `'top'` | The edge the region pins to. |
+| `side` | `Extract<Side, 'top' \| 'bottom'>` | no | `'top'` | The edge the region pins to. |
 | `offset` | `number` | no | `0` | The gap between the pinned region and the edge in px; negative values count as 0. |
 | `root` | `HTMLElement \| null` | no | `null` | The scroll container used for pin detection; `null` is the viewport. |
 

@@ -1,1 +1,2 @@
-export { default as InlineLayout, InlineLayoutAlign, type InlineLayoutProps } from './InlineLayout.vue';
+export { default as InlineLayout, type InlineLayoutProps } from './InlineLayout.vue';
+export { InlineLayoutAlign } from './InlineLayout.variants';

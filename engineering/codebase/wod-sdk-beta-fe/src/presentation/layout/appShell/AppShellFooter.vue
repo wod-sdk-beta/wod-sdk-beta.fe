@@ -1,39 +1,26 @@
 <script lang="ts">
-/**
- * The prop surface of `AppShellFooter`.
- *
- * React declared `HTMLAttributes<HTMLElement>`; attributes reach the root
- * through `useAttrs` here and `children` is the default slot, which leaves no
- * declared prop.
- */
+import { useRootAttrs } from '../../../foundation/styles';
+
+/** Represents the prop surface of `AppShellFooter`: content and attributes only. */
 export type AppShellFooterProps = Record<string, never>;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
 
 /** Renders the shell's bottom bar into the `footer` grid area. */
 defineOptions({ name: 'AppShellFooter', inheritAttrs: false });
 
-/** The footer content — React's `children`. */
-defineSlots<{ default?(): unknown }>();
+defineSlots<{
+  /** The footer's content. */
+  default?(): unknown;
+}>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLElement>('el');
 
-const classes = computed(() =>
-  cn(
-    'border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground [grid-area:footer]',
-    attrs.class as string | undefined,
-  ),
+const { classes, rest } = useRootAttrs(
+  () => 'border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground [grid-area:footer]',
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

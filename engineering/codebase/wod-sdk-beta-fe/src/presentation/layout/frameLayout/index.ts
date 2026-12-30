@@ -1,1 +1,2 @@
-export { default as FrameLayout, FrameLayoutSurface, type FrameLayoutProps } from './FrameLayout.vue';
+export { default as FrameLayout, type FrameLayoutProps } from './FrameLayout.vue';
+export { FrameLayoutSurface } from './FrameLayout.variants';

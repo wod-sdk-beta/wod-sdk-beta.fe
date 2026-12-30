@@ -1,42 +1,34 @@
 <script lang="ts">
-import type { ElementType } from '../../../foundation/dom';
+import { HtmlElement, type ElementType } from '../../../foundation/dom';
 import type { ContainerLayoutSize } from './ContainerLayout.variants';
 
+/** Defines props for a `ContainerLayout`. */
 export interface ContainerLayoutProps {
+  /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
+
   /** The max-width preset. Default `lg`. */
   readonly size?: ContainerLayoutSize;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import { containerVariants } from './ContainerLayout.variants';
 
-/**
- * Renders a centered max-width wrapper with horizontal padding. Use at page-level to
- * constrain content width.
- */
+/** Renders a centered max-width wrapper with horizontal padding, for page-level content. */
 defineOptions({ name: 'ContainerLayout', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ContainerLayoutProps>(), { as: 'div' });
+const props = withDefaults(defineProps<ContainerLayoutProps>(), { as: HtmlElement.Div });
 
 defineSlots<{
   /** The page content held to the max width. */
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => containerVariants({ size: props.size }));
 const el = useTemplateRef<HTMLElement>('el');
-
-const classes = computed(() => cn(containerVariants({ size: props.size }), attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

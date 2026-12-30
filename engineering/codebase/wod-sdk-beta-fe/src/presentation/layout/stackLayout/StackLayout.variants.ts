@@ -1,4 +1,5 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { Align, GapClass, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the flex main-axis direction of a `StackLayout`. */
 export const StackLayoutDirection = {
@@ -14,14 +15,9 @@ export const StackLayoutDirection = {
 
 export type StackLayoutDirection = (typeof StackLayoutDirection)[keyof typeof StackLayoutDirection];
 
-/** Defines the cross-axis alignment of `StackLayout` children. */
+/** Defines the cross-axis alignment of `StackLayout` children: an `Align`, stretched, or on the text baseline. */
 export const StackLayoutAlign = {
-  /** Refers to alignment at the cross-axis start. */
-  Start: 'start',
-  /** Refers to centered cross-axis alignment. */
-  Center: 'center',
-  /** Refers to alignment at the cross-axis end. */
-  End: 'end',
+  ...Align,
   /** Refers to stretching children to fill the cross axis. */
   Stretch: 'stretch',
   /** Refers to baseline alignment of children. */
@@ -60,6 +56,7 @@ export const StackLayoutWrap = {
 
 export type StackLayoutWrap = (typeof StackLayoutWrap)[keyof typeof StackLayoutWrap];
 
+/** Provides the flex column or row of a `StackLayout`. */
 export const stackVariants = tv({
   base: 'flex',
   variants: {
@@ -84,18 +81,7 @@ export const stackVariants = tv({
       around: 'justify-around',
       evenly: 'justify-evenly',
     },
-    gap: {
-      '0': 'gap-0',
-      '1': 'gap-1',
-      '2': 'gap-2',
-      '3': 'gap-3',
-      '4': 'gap-4',
-      '5': 'gap-5',
-      '6': 'gap-6',
-      '8': 'gap-8',
-      '10': 'gap-10',
-      '12': 'gap-12',
-    },
+    gap: GapClass,
     wrap: {
       wrap: 'flex-wrap',
       nowrap: 'flex-nowrap',
@@ -108,10 +94,7 @@ export const stackVariants = tv({
   },
 });
 
-export type StackLayoutVariants = VariantProps<typeof stackVariants>;
-
-/* Compile-time lock: enum values ≡ tv variant keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: enum values and tv variant keys are the same sets. */
 const _assertStackDirection: AssertExact<
   StackLayoutDirection,
   NonNullable<VariantProps<typeof stackVariants>['direction']>

@@ -32,31 +32,31 @@ Public import: `import { ListDetailLayout } from '@wod-sdk-beta/fe/presentation/
     activation outranks focus because WebKit never focuses a clicked button and an iOS tap leaves focus in place.
 - Scrolling is instant, never smooth, so reduced motion needs no branch.
 - The root carries `data-view` (`list` · `detail`); each pane carries `data-list-detail-pane`.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Attributes and `class` land on the root.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `isDetailOpen` | `boolean` | no | `false` | Whether a detail is open; below `breakpoint` it replaces the list. |
-| `breakpoint` | `Breakpoint` | no | `lg` | The panes sit side by side from this breakpoint. |
-| `listWidth` | `string` | no | `20rem` | The list column's width from `breakpoint` up, any CSS length. |
-| `backLabel` | `string` | no | locale `Back` | The back control's label. |
-| `backClass` | `HTMLAttributes['class']` | no | — | The back row's class, merged over the default `mb-2`. |
+| Prop           | Type                      | Required | Default       | Meaning                                                                            |
+| -------------- | ------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------- |
+| `isDetailOpen` | `boolean`                 | no       | `false`       | Whether a detail is open; below `breakpoint` it replaces the list.                 |
+| `breakpoint`   | `Breakpoint`              | no       | `lg`          | The panes sit side by side from this breakpoint.                                   |
+| `listWidth`    | `SizeValue`               | no       | `20rem`       | The list column's width from `breakpoint` up: a CSS length, or a number of pixels. |
+| `backLabel`    | `string`                  | no       | locale `Back` | The back control's label.                                                          |
+| `backClass`    | `HTMLAttributes['class']` | no       | —             | The back row's class, merged over the default `mb-2`.                              |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
+| Event  | Signature  | Meaning                                                                                       |
+| ------ | ---------- | --------------------------------------------------------------------------------------------- |
 | `back` | `back: []` | The reader asked to return to the list; set `isDetailOpen` to `false` or step the route back. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `list` | `list(): unknown` | The list pane. |
-| `detail` | `detail(): unknown` | The detail pane's content; its first heading takes focus on open. |
-| `back` | `back?(props: { back: () => void; label: string }): unknown` | Replaces the default back control. |
+| Slot     | Signature                                                    | Meaning                                                           |
+| -------- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `list`   | `list(): unknown`                                            | The list pane.                                                    |
+| `detail` | `detail(): unknown`                                          | The detail pane's content; its first heading takes focus on open. |
+| `back`   | `back?(props: { back: () => void; label: string }): unknown` | Replaces the default back control.                                |
 
 ## Exposed handle
 
@@ -64,7 +64,5 @@ Public import: `import { ListDetailLayout } from '@wod-sdk-beta/fe/presentation/
 
 ## Verification
 
-- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [ListDetailLayout.dom.test.ts](../../../../tests/unit/presentation/layout/ListDetailLayout.dom.test.ts),
-  [ListDetailLayout.browser.test.ts](../../../../tests/unit/presentation/layout/ListDetailLayout.browser.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
+- Focused tests: [ListDetailLayout.dom.test.ts](../../../../tests/unit/presentation/layout/ListDetailLayout.dom.test.ts): the panes, the back control, focus and the saved scroll · [ListDetailLayout.browser.test.ts](../../../../tests/unit/presentation/layout/ListDetailLayout.browser.test.ts): the layout on each side of the breakpoint.

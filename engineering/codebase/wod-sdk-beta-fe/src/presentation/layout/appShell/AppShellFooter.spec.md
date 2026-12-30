@@ -8,8 +8,8 @@ Public import: `import { AppShellFooter } from '@wod-sdk-beta/fe/presentation/la
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- It is the page's `contentinfo` landmark.
+- Attributes and `class` land on the `footer`.
 
 ## Props
 
@@ -23,7 +23,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default?(): unknown` | See the declared signature. |
+| `default` | `default?(): unknown` | The bar's content. |
 
 ## Exposed handle
 
@@ -31,5 +31,4 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).

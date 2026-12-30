@@ -1,69 +1,36 @@
 <script lang="ts">
-/**
- * Defines the cross-axis alignment of `InlineLayout` children. Diverges from the shared
- * `Align` (adds `Baseline`), so it stays a local enum.
- */
-export const InlineLayoutAlign = {
-  /** Refers to alignment at the cross-axis start. */
-  Start: 'start',
-  /** Refers to centered cross-axis alignment. */
-  Center: 'center',
-  /** Refers to alignment at the cross-axis end. */
-  End: 'end',
-  /** Refers to baseline alignment of children. */
-  Baseline: 'baseline',
-} as const;
+import { Gap, type Align } from '../../../foundation/styles';
+import { InlineLayoutAlign } from './InlineLayout.variants';
 
-export type InlineLayoutAlign = (typeof InlineLayoutAlign)[keyof typeof InlineLayoutAlign];
-
+/** Defines props for an `InlineLayout`. */
 export interface InlineLayoutProps {
-  /** The gap between children (Tailwind spacing). Default `2`. */
-  readonly gap?: '0' | '1' | '2' | '3' | '4' | '6' | '8';
+  /** The gap between children. Default `Gap.Step2`. */
+  readonly gap?: Gap;
 
   /** The vertical alignment. Default `center`. */
   readonly align?: InlineLayoutAlign;
 
-  /**
-   * The child wrapping onto multiple lines. Default `true` (`flex-wrap`).
-   * Set `false` (`flex-nowrap`) for tight single-line rows that should truncate.
-   */
-  readonly canWrap?: boolean;
-  /** @deprecated Use `canWrap`; this alias is removed next release. */
-  readonly wrap?: boolean;
-}
+  /** The distribution of each line; omitted, the items pack at its start. */
+  readonly justify?: Align;
 
-const GapClass: Record<NonNullable<InlineLayoutProps['gap']>, string> = {
-  '0': 'gap-0',
-  '1': 'gap-1',
-  '2': 'gap-2',
-  '3': 'gap-3',
-  '4': 'gap-4',
-  '6': 'gap-6',
-  '8': 'gap-8',
-};
-const AlignClass: Record<NonNullable<InlineLayoutProps['align']>, string> = {
-  start: 'items-start',
-  center: 'items-center',
-  end: 'items-end',
-  baseline: 'items-baseline',
-};
+  /** Whether the row wraps; `false` keeps one line that can truncate. Default `true`. */
+  readonly canWrap?: boolean;
+}
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { inlineLayoutVariants } from './InlineLayout.variants';
 
-/**
- * Renders a wrapping horizontal row with a consistent gap. Use for pills/tag rows,
- * inline button groups, breadcrumb-like sequences.
- */
+/** Renders a wrapping horizontal row with one gap, for tag rows, button groups and trails. */
 defineOptions({ name: 'InlineLayout', inheritAttrs: false });
 
 const props = withDefaults(defineProps<InlineLayoutProps>(), {
-  gap: '2',
+  gap: Gap.Step2,
   align: InlineLayoutAlign.Center,
-  canWrap: undefined,
-  wrap: undefined,
+  justify: undefined,
+  canWrap: true,
 });
 
 defineSlots<{
@@ -71,24 +38,10 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() =>
-  cn(
-    'flex',
-    (props.canWrap ?? props.wrap ?? true) ? 'flex-wrap' : 'flex-nowrap',
-    GapClass[props.gap],
-    AlignClass[props.align],
-    attrs.class as string | undefined,
-  ),
+const { classes, rest } = useRootAttrs(() =>
+  inlineLayoutVariants({ canWrap: props.canWrap, gap: props.gap, align: props.align, justify: props.justify }),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const el = useTemplateRef<HTMLDivElement>('el');
 
 defineExpose({ el });
 </script>

@@ -1,105 +1,57 @@
 <script lang="ts">
-/* `Radius` is imported here (not in `<script setup>`) so the one binding serves
-   as both the type below and the runtime value used in `withDefaults`. */
-import { Radius } from '../../../foundation/styles';
+import { Padding, Radius } from '../../../foundation/styles';
+import { FrameLayoutSurface } from './FrameLayout.variants';
 
-/** Defines the surface background of a `FrameLayout`. */
-export const FrameLayoutSurface = {
-  /** Refers to a raised card surface. */
-  Card: 'card',
-  /** Refers to a recessed muted surface. */
-  Muted: 'muted',
-  /** Refers to no surface fill (transparent). */
-  Transparent: 'transparent',
-} as const;
-
-export type FrameLayoutSurface = (typeof FrameLayoutSurface)[keyof typeof FrameLayoutSurface];
-
+/** Defines props for a `FrameLayout`. */
 export interface FrameLayoutProps {
-  /** The padding. Default `4`. */
-  readonly padding?: '0' | '2' | '3' | '4' | '6' | '8';
+  /** The inner spacing step. Default `lg`. */
+  readonly padding?: Exclude<Padding, typeof Padding.Xs>;
 
   /** The border radius. Default `md`. */
   readonly radius?: Radius;
 
-  /** The surface background — `card` (raised) or `muted` (recessed). Default `card`. */
+  /** The fill: a raised card, a recessed muted one, or none. Default `card`. */
   readonly surface?: FrameLayoutSurface;
 
-  /** The border visibility. Default `true`. */
-  readonly isBordered?: boolean;
+  /** Whether the shell has a border. Default `true`. */
+  readonly hasBorder?: boolean;
 }
-
-const PaddingClass: Record<NonNullable<FrameLayoutProps['padding']>, string> = {
-  '0': '',
-  '2': 'p-2',
-  '3': 'p-3',
-  '4': 'p-4',
-  '6': 'p-6',
-  '8': 'p-8',
-};
-const RadiusClass: Record<Radius, string> = {
-  none: '',
-  sm: 'rounded-sm',
-  md: 'rounded-md',
-  lg: 'rounded-lg',
-  xl: 'rounded-xl',
-  '2xl': 'rounded-2xl',
-  full: 'rounded-full',
-};
-const SurfaceClass: Record<FrameLayoutSurface, string> = {
-  card: 'bg-card text-card-foreground',
-  muted: 'bg-muted text-foreground',
-  transparent: '',
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import BoxLayout from '../boxLayout/BoxLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
+import { frameLayoutVariants } from './FrameLayout.variants';
 
-/**
- * Renders a bordered shell with padding and radius — `Card` without slot semantics.
- * Use when you want the visual but not the structured Header/Body/Footer.
- */
-/* `<frame-layout>` is a deprecated HTML element. This is a library component — imported,
-   never globally registered — so the name cannot shadow the tag, and renaming it
-   would break parity with the React package. */
+/** Renders a bordered shell with padding and radius: a card's look without its header, body and footer parts. */
 defineOptions({ name: 'FrameLayout', inheritAttrs: false });
 
 const props = withDefaults(defineProps<FrameLayoutProps>(), {
-  padding: '4',
+  padding: Padding.Lg,
   radius: Radius.Md,
   surface: FrameLayoutSurface.Card,
-  isBordered: true,
+  hasBorder: true,
 });
 
 defineSlots<{
-  /** The content inside the bordered shell. */
+  /** The content inside the shell. */
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() =>
-  cn(
-    SurfaceClass[props.surface],
-    PaddingClass[props.padding],
-    RadiusClass[props.radius],
-    props.isBordered && 'border border-border',
-    attrs.class as string | undefined,
-  ),
+const { classes, rest } = useRootAttrs(() =>
+  frameLayoutVariants({
+    surface: props.surface,
+    padding: props.padding,
+    radius: props.radius,
+    hasBorder: props.hasBorder,
+  }),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" v-bind="rest" :class="classes"><slot /></div>
+  <BoxLayout ref="inner" v-bind="rest" :class="classes"><slot /></BoxLayout>
 </template>

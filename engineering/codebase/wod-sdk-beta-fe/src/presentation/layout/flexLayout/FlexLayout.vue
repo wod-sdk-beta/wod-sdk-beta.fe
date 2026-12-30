@@ -1,42 +1,34 @@
 <script lang="ts">
 import type { ElementType } from '../../../foundation/dom';
 
+/** Defines props for a `FlexLayout`. */
 export interface FlexLayoutProps {
+  /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import BoxLayout from '../boxLayout/BoxLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
 
-/**
- * Renders a bare flex container — no opinions on direction, gap, or alignment.
- * Use for one-off flex layouts that don't fit `StackLayout`'s variant matrix.
- */
+/** Renders a bare flex container, with no direction, gap or alignment of its own. */
 defineOptions({ name: 'FlexLayout', inheritAttrs: false });
 
-const props = withDefaults(defineProps<FlexLayoutProps>(), { as: 'div' });
+const props = defineProps<FlexLayoutProps>();
 
 defineSlots<{
   /** The flex items. */
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLElement>('el');
-
-const classes = computed(() => cn('flex', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'flex');
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <component :is="props.as" ref="el" v-bind="rest" :class="classes"><slot /></component>
+  <BoxLayout ref="inner" :as="props.as" v-bind="rest" :class="classes"><slot /></BoxLayout>
 </template>

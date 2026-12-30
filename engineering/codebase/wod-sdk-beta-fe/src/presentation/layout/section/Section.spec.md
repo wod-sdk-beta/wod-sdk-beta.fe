@@ -15,11 +15,10 @@ Public import: `import { Section } from '@wod-sdk-beta/fe/presentation/layout';`
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `tone` | `SurfaceTone` | no | — | The tinted background tone for the band. Applies the shadow-less `subtle` surface treatment (low-alpha tinted fill + `border-border`). Omit for a transparent band (no fill, no border). |
-| `containerSize` | `ContainerLayoutProps['size']` | no | — | The max-width of the inner centered `ContainerLayout`. Passthrough to `ContainerLayout.size`. Default `lg`. |
-| `py` | `SectionPaddingY` | no | — | The vertical padding (the band's top/bottom rhythm). Default `md`. |
-| `isFullBleed` | `boolean` | no | `false` | The full-bleed mode — renders a `<section>` with no inner `ContainerLayout` (edge-to-edge content). |
-| `bleed` | `boolean` | no | —       | Deprecated — use `isFullBleed`; removed next release.                                               |
+| `tone` | `Tone` | no | — | The tint of the band, drawn as the `subtle` surface; omitted, the band has no fill and no border. |
+| `containerSize` | `ContainerLayoutProps['size']` | no | `'lg'` | The max width of the inner `ContainerLayout`. |
+| `paddingY` | `Extract<Padding, 'none' \| 'sm' \| 'md' \| 'lg' \| 'xl'>` | no | `'md'` | The top and bottom padding of the band. |
+| `isFullBleed` | `boolean` | no | `false` | Whether the content runs edge to edge, with no inner `ContainerLayout`. |
 
 ## Emits
 
@@ -29,7 +28,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default?(): unknown;` | The band content — wrapped in a `ContainerLayout` unless `bleed` is set. |
+| `default` | `default?(): unknown;` | The band content, inside a `ContainerLayout` unless `isFullBleed` is set. |
 
 ## Exposed handle
 

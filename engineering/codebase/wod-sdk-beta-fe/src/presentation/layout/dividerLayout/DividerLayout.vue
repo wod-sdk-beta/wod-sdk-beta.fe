@@ -1,74 +1,64 @@
 <script lang="ts">
-import type { Orientation } from '../../../foundation/styles';
+import { Orientation } from '../../../foundation/styles';
 
-/** A plain rule — `orientation` is required (no silent default; a rule's axis should always be stated). */
+/** Defines props for a plain rule, whose axis is always stated. */
 export interface PlainDividerProps {
-  /**
-   * The axis of the rule — the line's OWN direction: `vertical` draws a `│` between side-by-side content;
-   * `horizontal` draws a `─` between stacked content.
-   */
+  /** The axis of the line itself: `vertical` stands between side-by-side content. */
   readonly orientation: Orientation;
 
   readonly label?: never;
 
-  /** The decorative mode — `role="none"`, unannounced. Default `false`: the rule is a `separator`. */
+  /** Whether the rule is unannounced (`role="none"`) instead of a `separator`. Default `false`. */
   readonly isDecorative?: boolean;
 }
 
-/** A labelled rule — the classic "or" separator; always horizontal, so `orientation` does not apply. */
+/** Defines props for a labelled rule, which is always horizontal. */
 export interface LabelledDividerProps {
-  /**
-   * The centered content overlaid on the (always-horizontal) rule, e.g. `<DividerLayout label="or" />`.
-   * React typed this `ReactNode`; a Vue prop renders text, so richer content goes through the
-   * same-named `label` slot — which overrides this value but does NOT select the labelled branch.
-   */
+  /** The text centered on the rule; the `label` slot replaces it. */
   readonly label: string | number;
 
   readonly orientation?: never;
 
-  /** The decorative mode — `role="none"`, unannounced. Default `false`: the rule is a `separator`. */
+  /** Whether the rule is unannounced (`role="none"`) instead of a `separator`. Default `false`. */
   readonly isDecorative?: boolean;
 }
 
-/**
- * A thin rule that separates content, using the semantic `border` token. Either a plain rule — pass the
- * required `orientation` (`<DividerLayout :orientation="Orientation.Vertical" />`) — or a labelled horizontal rule —
- * pass `label` (`<DividerLayout label="or" />`), which sits on the surface background. `isDecorative` drops the
- * `separator` role (`role="none"`) for a rule that only adds visual rhythm.
- */
+/** Defines props for a `DividerLayout`: a plain rule on an axis, or a labelled horizontal one. */
 export type DividerLayoutProps = PlainDividerProps | LabelledDividerProps;
+
+/** @internal The ARIA role of a rule, announced or not. */
+const DividerRole = { Separator: 'separator', Decorative: 'none' } as const;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import { dividerVariants } from './DividerLayout.variants';
 
-/** Renders a thin rule between content — plain on a stated axis, or horizontal with a centred label. */
+/** Renders a thin rule between content: plain on a stated axis, or horizontal with a centered label. */
 defineOptions({ name: 'DividerLayout', inheritAttrs: false });
 
-/** Rich-content override for the `label` prop. Never a discriminator — `label != null` alone picks the branch. */
-defineSlots<{ label?(): unknown }>();
+defineSlots<{
+  /** Richer content in place of the `label` text; the `label` prop still picks the labelled rule. */
+  label?(): unknown;
+}>();
 
 const props = defineProps<DividerLayoutProps>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
 const isLabelled = computed(() => props.label != null);
-const role = computed(() => (props.isDecorative ? 'none' : 'separator'));
-
-const labelledClasses = computed(() => cn('flex w-full items-center gap-3', attrs.class as string | undefined));
-
-const plainClasses = computed(() =>
-  cn(dividerVariants({ orientation: props.orientation }), attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+const role = computed(() => (props.isDecorative ? DividerRole.Decorative : DividerRole.Separator));
+const orientation = computed(() => {
+  if (props.isDecorative) return undefined;
+  return isLabelled.value ? Orientation.Horizontal : props.orientation;
 });
+
+/* A separator hides its content from the accessibility tree, so the label is also its name. */
+const name = computed(() => (props.isDecorative ? undefined : String(props.label)));
+
+const { classes, rest } = useRootAttrs(() =>
+  isLabelled.value ? 'flex w-full items-center gap-3' : dividerVariants({ orientation: props.orientation }),
+);
+const el = useTemplateRef<HTMLDivElement>('el');
 
 defineExpose({ el });
 </script>
@@ -78,9 +68,10 @@ defineExpose({ el });
     v-if="isLabelled"
     ref="el"
     :role="role"
-    :aria-orientation="props.isDecorative ? undefined : 'horizontal'"
+    :aria-orientation="orientation"
+    :aria-label="name"
     v-bind="rest"
-    :class="labelledClasses"
+    :class="classes"
   >
     <span class="h-px flex-1 bg-border" />
     <span class="text-sm text-muted-foreground"
@@ -89,12 +80,5 @@ defineExpose({ el });
     <span class="h-px flex-1 bg-border" />
   </div>
 
-  <div
-    v-else
-    ref="el"
-    :role="role"
-    :aria-orientation="props.isDecorative ? undefined : props.orientation"
-    v-bind="rest"
-    :class="plainClasses"
-  />
+  <div v-else ref="el" :role="role" :aria-orientation="orientation" v-bind="rest" :class="classes" />
 </template>

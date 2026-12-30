@@ -1,48 +1,36 @@
 <script lang="ts">
-import type { ElementType } from '../../../foundation/dom';
-import type { GridColumns, GridGap, GridResponsive } from './Grid.variants';
+import { HtmlElement, type ElementType } from '../../../foundation/dom';
+import { Gap, type SizeValue } from '../../../foundation/styles';
+import { GridColumns, type GridResponsive } from './Grid.variants';
 
+/** Defines props for a `Grid`. */
 export interface GridProps {
+  /** The element or component to render. Default `div`. */
   readonly as?: ElementType;
-  /**
-   * The equal-column track count. Scalar (`'3'`) emits `grid-cols-3`; a responsive
-   * map (`{ base: '1', md: '2', lg: '3' }`) emits per-breakpoint prefixed
-   * classes. Default `'2'`.
-   */
+
+  /** The equal columns, one count or one per breakpoint. Default `GridColumns.Two`. */
   readonly columns?: GridColumns | GridResponsive<GridColumns>;
 
-  /**
-   * The minimum column width, as a CSS length (`'16rem'`). When set, the grid fills its own width with as many equal
-   * columns as fit — 4 → 3 → 2 → 1 as it narrows — and `columns` is ignored.
-   */
-  readonly minColumnWidth?: string;
+  /** The narrowest a column may get, a CSS length or a pixel number; the grid then ignores `columns`. */
+  readonly minColumnWidth?: SizeValue;
 
-  /**
-   * The gap between tracks. Scalar (`'4'`) emits `gap-4`; a responsive map
-   * (`{ base: '2', lg: '6' }`) emits per-breakpoint prefixed classes. Default `'4'`.
-   */
-  readonly gap?: GridGap | GridResponsive<GridGap>;
+  /** The gap between tracks, one step or one per breakpoint. Default `Gap.Step4`. */
+  readonly gap?: Gap | GridResponsive<Gap>;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { CssExtensions, useRootAttrs } from '../../../foundation/styles';
 import { GridAutoFillColumns, GridMinColumnVariable, resolveGridColumns, resolveGridGap } from './Grid.variants';
 
-/**
- * Renders a CSS grid container with column and gap variants. Both `columns` and `gap`
- * accept a scalar value or a responsive `{ base, sm, md, lg, xl }` map. `minColumnWidth`
- * switches to auto-fill columns sized by the grid's own width. For non-uniform tracks
- * pass an explicit `:style="{ gridTemplateColumns }"` — the variant covers the
- * equal-column case.
- */
+/** Renders a CSS grid of equal columns, counted per breakpoint or filled by a minimum width. */
 defineOptions({ name: 'Grid', inheritAttrs: false });
 
 const props = withDefaults(defineProps<GridProps>(), {
-  as: 'div',
-  columns: '2',
-  gap: '4',
+  as: HtmlElement.Div,
+  columns: GridColumns.Two,
+  gap: Gap.Step4,
 });
 
 defineSlots<{
@@ -50,28 +38,17 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => [
+  'grid',
+  props.minColumnWidth ? GridAutoFillColumns : resolveGridColumns(props.columns),
+  resolveGridGap(props.gap),
+]);
 const el = useTemplateRef<HTMLElement>('el');
 
-const classes = computed(() =>
-  cn(
-    'grid',
-    props.minColumnWidth ? GridAutoFillColumns : resolveGridColumns(props.columns),
-    resolveGridGap(props.gap),
-    attrs.class as string | undefined,
-  ),
-);
-
-/** The minimum column width as the custom property the auto-fill track list reads. */
+/** The minimum column width, as the custom property the auto-fill track list reads. */
 const autoFillStyle = computed(() =>
-  props.minColumnWidth ? { [GridMinColumnVariable]: props.minColumnWidth } : undefined,
+  props.minColumnWidth ? { [GridMinColumnVariable]: CssExtensions.toCss(props.minColumnWidth) } : undefined,
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

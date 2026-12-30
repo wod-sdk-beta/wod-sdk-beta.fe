@@ -1,1 +1,1 @@
-export { default as StickyLayout, StickyLayoutSide, type StickyLayoutProps } from './StickyLayout.vue';
+export { default as StickyLayout, type StickyLayoutProps } from './StickyLayout.vue';

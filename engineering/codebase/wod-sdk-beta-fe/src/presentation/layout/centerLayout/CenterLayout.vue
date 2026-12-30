@@ -1,17 +1,16 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
 
+/** Defines props for a `CenterLayout`: native attributes only. */
 export type CenterLayoutProps = HTMLAttributes;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import FlexLayout from '../flexLayout/FlexLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
 
-/** Renders a flex shorthand that centers its children on both axes. */
-/* `<center>` is a deprecated HTML element. This is a library component — imported,
-   never globally registered — so the name cannot shadow the tag, and renaming it
-   would break parity with the React package. */
+/** Renders a `FlexLayout` that centers its children on both axes. */
 defineOptions({ name: 'CenterLayout', inheritAttrs: false });
 
 defineSlots<{
@@ -19,20 +18,12 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() => cn('flex items-center justify-center', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'items-center justify-center');
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" v-bind="rest" :class="classes"><slot /></div>
+  <FlexLayout ref="inner" v-bind="rest" :class="classes"><slot /></FlexLayout>
 </template>

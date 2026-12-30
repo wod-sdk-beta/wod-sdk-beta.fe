@@ -1,6 +1,6 @@
 # AppShellAside
 
-Renders the right-hand rail inside `AppShellMain`, and nothing at all below `asideBreakpoint`.
+Renders the rail at the end of `AppShellMain`, and nothing at all below `asideBreakpoint`.
 
 Source: [AppShellAside.vue](AppShellAside.vue).
 
@@ -8,8 +8,9 @@ Public import: `import { AppShellAside } from '@wod-sdk-beta/fe/presentation/lay
 
 ## Contract
 
-- Mount within the owner supplying `useAppShellContext`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- It needs an `AppShell` around it, which gives it `asideWidth` and `asideBreakpoint`.
+- In a `region` shell it scrolls on its own beside the content; in a `document` shell it sticks below the header, at the shell's `--shell-header-height`.
+- Attributes and `class` land on the `aside`.
 
 ## Props
 
@@ -21,9 +22,9 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default?(): unknown` | See the declared signature. |
+| Slot      | Signature             | Meaning             |
+| --------- | --------------------- | ------------------- |
+| `default` | `default?(): unknown` | The rail's content. |
 
 ## Exposed handle
 
@@ -31,5 +32,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
+- Focused tests: [AppShellGrid.browser.test.ts](../../../../tests/unit/presentation/layout/AppShellGrid.browser.test.ts): the rail under each header height.

@@ -1,65 +1,57 @@
 <script lang="ts">
+import { Align, type InlineSide } from '../../../foundation/styles';
+
+/** Defines props for a `SwipeActionsLayout`. */
 export interface SwipeActionsLayoutProps {
-  /** The drag distance (px) the user must exceed before the row snaps open. */
+  /** The drag distance in px past which the row snaps open. Default 60. */
   readonly threshold?: number;
 
-  /** The width per action button (px) — used to compute snap distance. */
+  /** The width of one action in px, which sets how far a side opens. Default 72. */
   readonly actionWidth?: number;
 
-  /** The gesture-off flag. */
+  /** Whether the drag is off; a focused action still slides into view. Default `false`. */
   readonly isDisabled?: boolean;
 }
 
-type Side = 'left' | 'right' | null;
+/** @internal The side whose actions are open, or none. */
+type OpenSide = InlineSide | null;
 
-/** px of pointer travel beyond which the gesture counts as a drag, not a tap. */
-const ClickSuppressSlop = 6;
+/** @internal The pointer travel in px past which a press counts as a drag, not a tap. */
+const DragSlop = 6;
+
+/** @internal The button of a primary press: the left mouse button, a finger or a pen tip. */
+const PrimaryButton = 0;
 </script>
 
 <script setup lang="ts">
-import {
-  Comment,
-  Fragment,
-  Text as TextVNode,
-  computed,
-  ref,
-  useAttrs,
-  useSlots,
-  useTemplateRef,
-  type VNode,
-} from 'vue';
-import { cn } from '../../../foundation/styles';
+import { Comment, Fragment, Text as TextVNode, computed, ref, useSlots, useTemplateRef, type VNode } from 'vue';
+import { isRightToLeft, Key, useHasSlot } from '../../../foundation/dom';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/**
- * Renders a row that drags left or right to reveal its action slots.
- *
- * Pointer-event based, so touch and mouse both work. Tapping the row body while open closes it.
- */
+/** Renders a row that drags sideways to reveal its action slots, by touch or mouse; a tap closes it. */
 defineOptions({ name: 'SwipeActionsLayout', inheritAttrs: false });
 
 defineSlots<{
   /** The row body. */
   default(): unknown;
-  /** The actions revealed by dragging right. One element per action slot. */
-  left?(): unknown;
-  /** The actions revealed by dragging left. One element per action slot. */
-  right?(): unknown;
+  /** The actions at the start side, revealed by dragging toward the end. One element per action. */
+  start?(): unknown;
+  /** The actions at the end side, revealed by dragging toward the start. One element per action. */
+  end?(): unknown;
 }>();
 
 const props = withDefaults(defineProps<SwipeActionsLayoutProps>(), {
   threshold: 60,
   actionWidth: 72,
+  isDisabled: false,
 });
 
-const attrs = useAttrs();
 const slots = useSlots();
+const { classes, rest } = useRootAttrs(() => 'relative overflow-hidden bg-card text-card-foreground');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-/**
- * Number of action slots in a side. The slot's vnodes are counted, flattening
- * fragments so a `v-for` sizes one slot per iteration — the snap width is
- * `slots × actionWidth`.
- */
+/** Counts the actions a side renders: fragments flattened, comments and blank text left out. */
 function countNodes(nodes: ReadonlyArray<VNode> | undefined): number {
   if (!nodes) return 0;
   let count = 0;
@@ -68,8 +60,6 @@ function countNodes(nodes: ReadonlyArray<VNode> | undefined): number {
       count += countNodes(Array.isArray(node.children) ? (node.children as Array<VNode>) : undefined);
       continue;
     }
-    // A falsy `v-if` renders a comment placeholder, and condensed whitespace a
-    // blank text node — neither is an action.
     if (node.type === Comment) continue;
     if (node.type === TextVNode && typeof node.children === 'string' && !node.children.trim()) {
       continue;
@@ -79,52 +69,64 @@ function countNodes(nodes: ReadonlyArray<VNode> | undefined): number {
   return count;
 }
 
-/* Both are first read from the template, i.e. during render — which is what
-   keeps the slot call tracked and warning-free. */
-const leftMax = computed(() => countNodes(slots.left?.()) * props.actionWidth);
-const rightMax = computed(() => countNodes(slots.right?.()) * props.actionWidth);
+const hasStart = useHasSlot('start');
+const hasEnd = useHasSlot('end');
+
+/* A side that shows is first read during render, which keeps its slot call tracked and free of warnings. */
+const startMax = computed(() => (hasStart.value ? countNodes(slots.start?.()) * props.actionWidth : 0));
+const endMax = computed(() => (hasEnd.value ? countNodes(slots.end?.()) * props.actionWidth : 0));
 
 /** Reactive: the content transition keys off it. */
-const startX = ref<number | null>(null);
+const isDragging = ref(false);
+/** How far the row has moved toward its end side; positive shows the start actions. */
 const offset = ref(0);
-const openSide = ref<Side>(null);
+/** `-1` in a right-to-left row, where the way to the end side runs against the screen's `x`. */
+const direction = ref(1);
+const openSide = ref<OpenSide>(null);
 
 /* Mutable non-render values. */
-let startOffset = 0;
+let press: { readonly pointerId: number; readonly x: number; readonly offset: number } | null = null;
 let suppressClick = false;
 
+/** Reads which way the row runs, before it moves. */
+function readDirection(): void {
+  direction.value = isRightToLeft(el.value) ? -1 : 1;
+}
+
 function onPointerDown(e: PointerEvent): void {
-  if (props.isDisabled) return;
-  startX.value = e.clientX;
-  startOffset = offset.value;
+  if (props.isDisabled || press || e.button !== PrimaryButton) return;
+  readDirection();
+  press = { pointerId: e.pointerId, x: e.clientX, offset: offset.value };
   suppressClick = false;
-  (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
 }
 
 function onPointerMove(e: PointerEvent): void {
-  if (props.isDisabled || startX.value == null) return;
-  if (Math.abs(e.clientX - startX.value) > ClickSuppressSlop) {
+  if (props.isDisabled || e.pointerId !== press?.pointerId) return;
+  const travel = (e.clientX - press.x) * direction.value;
+  if (!isDragging.value) {
+    if (Math.abs(travel) <= DragSlop) return;
+    /* Captured only now: a captured press would take the click from the control it lands on. */
+    (e.currentTarget as HTMLDivElement).setPointerCapture?.(e.pointerId);
+    isDragging.value = true;
     suppressClick = true;
   }
-  const dx = e.clientX - startX.value + startOffset;
-  offset.value = Math.max(-rightMax.value, Math.min(leftMax.value, dx));
+  offset.value = NumberExtensions.clamp(press.offset + travel, -endMax.value, startMax.value);
 }
 
-function onPointerUp(e: PointerEvent): void {
-  if (startX.value == null) return;
-  startX.value = null;
-  (e.currentTarget as HTMLDivElement).releasePointerCapture?.(e.pointerId);
-  // Snap.
-  if (offset.value > props.threshold && leftMax.value > 0) {
-    offset.value = leftMax.value;
-    openSide.value = 'left';
-  } else if (offset.value < -props.threshold && rightMax.value > 0) {
-    offset.value = -rightMax.value;
-    openSide.value = 'right';
-  } else {
-    offset.value = 0;
-    openSide.value = null;
-  }
+/** Ends the press where the pointer lifts, leaves the row before a drag, or is taken away. */
+function onPointerEnd(e: PointerEvent): void {
+  if (e.pointerId !== press?.pointerId) return;
+  press = null;
+  if (!isDragging.value) return;
+  isDragging.value = false;
+  if (isPastThreshold(offset.value, startMax.value)) reveal(Align.Start);
+  else if (isPastThreshold(-offset.value, endMax.value)) reveal(Align.End);
+  else close();
+}
+
+/** Checks whether a side was dragged far enough to snap open; a side narrower than the threshold must open fully. */
+function isPastThreshold(travel: number, max: number): boolean {
+  return max > 0 && (travel > props.threshold || travel === max);
 }
 
 function close(): void {
@@ -132,14 +134,10 @@ function close(): void {
   openSide.value = null;
 }
 
-/*
- * The keyboard path to the actions. They stay in the tab order — hiding them from assistive tech while they remain
- * focusable would strand focus on invisible buttons — and focusing one slides its side open, so the focused button
- * is always on screen. Leaving the row, or Escape, closes it again.
- */
-function reveal(side: 'left' | 'right'): void {
-  if (props.isDisabled) return;
-  offset.value = side === 'left' ? leftMax.value : -rightMax.value;
+/* Focusing an action slides its side open, the gesture off or on, so the keyboard never reaches a hidden one. */
+function reveal(side: InlineSide): void {
+  readDirection();
+  offset.value = side === Align.Start ? startMax.value : -endMax.value;
   openSide.value = side;
 }
 
@@ -149,15 +147,14 @@ function onFocusOut(event: FocusEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && openSide.value) {
+  if (event.key === Key.Escape && openSide.value) {
     event.stopPropagation();
     close();
   }
 }
 
 function onClick(): void {
-  // Mouse drags always emit a click after pointerup — swallow it so a
-  // drag-to-open doesn't instantly close. Plain taps still close.
+  // A mouse drag ends with a click, swallowed so it does not close what the drag opened.
   if (suppressClick) {
     suppressClick = false;
     return;
@@ -165,51 +162,40 @@ function onClick(): void {
   if (openSide.value) close();
 }
 
-const classes = computed(() =>
-  cn('relative overflow-hidden bg-card text-card-foreground', attrs.class as string | undefined),
-);
-
-/** Vue does not append `px` to a numeric `:style` value, so every length is spelled out. */
-const leftStyle = computed(() => ({ width: `${leftMax.value}px` }));
-const rightStyle = computed(() => ({ width: `${rightMax.value}px` }));
+/** Vue appends no `px` to a numeric `:style` value, so every length is spelled out. */
+const startStyle = computed(() => ({ width: `${startMax.value}px` }));
+const endStyle = computed(() => ({ width: `${endMax.value}px` }));
 
 const contentStyle = computed(() => ({
-  transform: `translateX(${offset.value}px)`,
-  transition: startX.value == null ? 'transform 200ms ease-out' : 'none',
+  transform: `translateX(${offset.value * direction.value}px)`,
+  transition: isDragging.value ? 'none' : 'transform 200ms ease-out',
   touchAction: 'pan-y',
 }));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!--
-    Content comes first in the DOM so Tab reaches the row before its actions; `z-10` keeps it painted over the
-    absolutely positioned action panels behind it.
-  -->
   <div ref="el" v-bind="rest" :class="classes" @focusout="onFocusOut" @keydown="onKeydown">
+    <!-- The content comes first, so Tab reaches the row before its actions; `z-10` keeps it painted over them. -->
     <div
       class="relative z-10 bg-card"
       :style="contentStyle"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
+      @pointerup="onPointerEnd"
+      @pointercancel="onPointerEnd"
+      @pointerleave="onPointerEnd"
+      @dragstart.prevent
       @click="onClick"
     >
       <slot />
     </div>
-    <div v-if="$slots.left" class="absolute inset-y-0 left-0 flex" :style="leftStyle" @focusin="reveal('left')">
-      <slot name="left" />
+    <div v-if="$slots.start" class="absolute inset-y-0 start-0 flex" :style="startStyle" @focusin="reveal(Align.Start)">
+      <slot name="start" />
     </div>
-    <div v-if="$slots.right" class="absolute inset-y-0 right-0 flex" :style="rightStyle" @focusin="reveal('right')">
-      <slot name="right" />
+    <div v-if="$slots.end" class="absolute inset-y-0 end-0 flex" :style="endStyle" @focusin="reveal(Align.End)">
+      <slot name="end" />
     </div>
   </div>
 </template>

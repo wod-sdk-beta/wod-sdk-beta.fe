@@ -8,14 +8,14 @@ Public import: `import { InputGroup } from '@wod-sdk-beta/fe/presentation/layout
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- The neighbours share one border and only the outer ends are rounded, mirrored in right-to-left.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `orientation` | `Orientation` | no | `OrientationValue.Horizontal` | The layout axis. Default `horizontal`. |
+| Prop          | Type          | Required | Default                  | Meaning          |
+| ------------- | ------------- | -------- | ------------------------ | ---------------- |
+| `orientation` | `Orientation` | no       | `Orientation.Horizontal` | The layout axis. |
 
 ## Emits
 
@@ -23,13 +23,13 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning              |
+| --------- | -------------------- | -------------------- |
+| `default` | `default(): unknown` | The joined controls. |
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ## Verification
 

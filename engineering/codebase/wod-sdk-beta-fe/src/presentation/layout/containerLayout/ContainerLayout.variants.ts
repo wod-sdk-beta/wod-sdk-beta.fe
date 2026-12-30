@@ -1,4 +1,5 @@
 import { tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the max-width preset of a `ContainerLayout`. */
 export const ContainerLayoutSize = {
@@ -18,6 +19,7 @@ export const ContainerLayoutSize = {
 
 export type ContainerLayoutSize = (typeof ContainerLayoutSize)[keyof typeof ContainerLayoutSize];
 
+/** Provides the centered column of a `ContainerLayout`. */
 export const containerVariants = tv({
   base: 'mx-auto w-full px-4',
   variants: {
@@ -35,10 +37,7 @@ export const containerVariants = tv({
   },
 });
 
-export type ContainerLayoutVariants = VariantProps<typeof containerVariants>;
-
-/* Compile-time lock: enum values ≡ tv variant keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: enum values and tv variant keys are the same sets. */
 const _assertContainerSize: AssertExact<
   ContainerLayoutSize,
   NonNullable<VariantProps<typeof containerVariants>['size']>

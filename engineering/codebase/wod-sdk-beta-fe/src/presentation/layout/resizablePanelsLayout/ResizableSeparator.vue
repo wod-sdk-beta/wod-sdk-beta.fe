@@ -1,117 +1,112 @@
 <script lang="ts">
+import { Orientation } from '../../../foundation/styles';
+import { Key, type InlineKeys } from '../../../foundation/dom';
+
+/** Defines props for a `ResizableSeparator`. */
 export interface ResizableSeparatorProps {
+  /** Whether the separator is inert: no drag, keys or reset. Default `false`. */
   readonly isDisabled?: boolean;
 }
+
+/** @internal The arrows that move the separator of stacked panes. */
+const VerticalKeys: InlineKeys = { next: Key.ArrowDown, previous: Key.ArrowUp };
+
+/** @internal The share of the group one arrow press moves, in percent. */
+const NudgeStep = 1;
+
+/** @internal The share of the group one arrow press with Shift moves, in percent. */
+const LargeNudgeStep = 10;
 </script>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, onUnmounted, ref, useAttrs, useTemplateRef } from 'vue';
-import { cn, Orientation } from '../../../foundation/styles';
-import { composeEventHandlers } from '../../../foundation/dom';
-import { useResizableContext } from './ResizablePanelsLayout.vue';
+import { computed, onUnmounted, useTemplateRef, watch } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { dataAttr, isRightToLeft, KeyExtensions } from '../../../foundation/dom';
+import { useTrackDrag, type TrackPoint } from '../../forms/UseTrackDrag';
+import { useResizableContext, type ResizableSeparatorEntry } from './ResizablePanelsLayout.vue';
+import { resizableSeparatorVariants } from './ResizableSeparator.variants';
 
-/** Renders the draggable rule between two `<ResizablePanel>`s — arrow keys nudge, double-click resets. */
+/** Renders the draggable rule between two `ResizablePanel`s: arrow keys nudge it, a double click resets it. */
 defineOptions({ name: 'ResizableSeparator', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ResizableSeparatorProps>(), { isDisabled: false });
 
 const context = useResizableContext();
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() =>
+  resizableSeparatorVariants({ orientation: context.orientation, isDisabled: props.isDisabled }),
+);
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const token = Symbol('wod.resizableSeparator');
-context.registerSeparator(token);
-onUnmounted(() => context.unregisterSeparator(token));
+const separator: ResizableSeparatorEntry = { el: () => el.value };
+context.registerSeparator(separator);
+onUnmounted(() => context.unregisterSeparator(separator));
 
-const index = computed(() => context.separatorIndex(token));
-const dragging = ref(false);
+const index = computed(() => context.separatorIndex(separator));
 
-let releaseDrag: (() => void) | undefined;
-onScopeDispose(() => releaseDrag?.());
+/** Where the running drag began, and the share of the pane before the separator there. */
+let start: { readonly at: number; readonly size: number } | null = null;
 
-function handleMouseDown(e: MouseEvent): void {
-  if (props.isDisabled || e.defaultPrevented || e.button !== 0) return;
-  releaseDrag?.();
-  if (!context.beginDrag(index.value, e)) return;
-  e.preventDefault();
-  dragging.value = true;
-  const onUp = (): void => {
-    dragging.value = false;
-    window.removeEventListener('mouseup', onUp);
-    releaseDrag = undefined;
-  };
-  releaseDrag = onUp;
-  window.addEventListener('mouseup', onUp);
+/** Returns the pointer's place along the split, from the edge the first pane sits at. */
+function placeOf(point: TrackPoint): number {
+  if (context.orientation === Orientation.Vertical) return point.y;
+  return isRightToLeft(el.value) ? 1 - point.x : point.x;
 }
 
-function handleKeydown(e: KeyboardEvent): void {
-  if (props.isDisabled) return;
-  const step = e.shiftKey ? 10 : 1;
-  if (context.orientation === Orientation.Horizontal) {
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      context.nudge(index.value, -step);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      context.nudge(index.value, step);
-    }
-  } else {
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      context.nudge(index.value, -step);
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      context.nudge(index.value, step);
-    }
-  }
+const { isDragging, listeners } = useTrackDrag({
+  el: context.el,
+  isInactive: () => props.isDisabled,
+  onStart: (point) => {
+    start = { at: placeOf(point), size: context.sizes[index.value] ?? 0 };
+  },
+  onMove: (point) => {
+    if (start) context.resize(index.value, start.size + (placeOf(point) - start.at) * 100);
+  },
+  onEnd: () => {
+    start = null;
+  },
+});
+
+/* A split that turns under the pointer leaves the drag without a starting place. */
+watch(
+  () => context.orientation,
+  () => {
+    start = null;
+  },
+);
+
+/* The pointer leaves the thin rule while it drags, so the page shows the resize cursor meanwhile. */
+watch(isDragging, (isActive, _was, onCleanup) => {
+  if (!isActive) return;
+  const { style } = document.body;
+  const value = style.getPropertyValue('cursor');
+  const priority = style.getPropertyPriority('cursor');
+  style.setProperty('cursor', context.orientation === Orientation.Horizontal ? 'col-resize' : 'row-resize');
+  onCleanup(() => style.setProperty('cursor', value, priority));
+});
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (props.isDisabled || event.defaultPrevented) return;
+  const { next, previous } =
+    context.orientation === Orientation.Vertical ? VerticalKeys : KeyExtensions.inlineKeys(isRightToLeft(el.value));
+  if (event.key !== next && event.key !== previous) return;
+  event.preventDefault();
+  const step = event.shiftKey ? LargeNudgeStep : NudgeStep;
+  context.resize(index.value, (context.sizes[index.value] ?? 0) + (event.key === next ? step : -step));
 }
 
-function handleDblclick(): void {
-  if (props.isDisabled) return;
+function handleDblclick(event: MouseEvent): void {
+  if (props.isDisabled || event.defaultPrevented) return;
   context.resetPair(index.value);
 }
 
-/** A fallthrough listener may already be a chain; flatten it to one callable. */
-function asHandler<E extends Event>(value: unknown): ((event: E) => void) | undefined {
-  if (typeof value === 'function') return value as (event: E) => void;
-  if (Array.isArray(value)) {
-    return (event) => {
-      for (const fn of value) if (typeof fn === 'function') fn(event);
-    };
-  }
-  return undefined;
-}
-
-/*
- * React ran the consumer's handler first, then skipped its own when the consumer
- * called `preventDefault()`. Vue's own attr merge would run both unconditionally,
- * so the two are composed by hand through the house helper instead.
- */
-const onMousedown = computed(() => composeEventHandlers<MouseEvent>(asHandler(attrs.onMousedown), handleMouseDown));
-const onKeydown = computed(() => composeEventHandlers<KeyboardEvent>(asHandler(attrs.onKeydown), handleKeydown));
-const onDblclick = computed(() => composeEventHandlers<MouseEvent>(asHandler(attrs.onDblclick), handleDblclick));
-
-// Announce the panel BEFORE the separator — ArrowRight/ArrowDown grow it, so size moves with the key.
-const ariaValueNow = computed(() => Math.round(context.sizes[index.value] ?? 50));
-const panelBefore = computed(() => context.panels[index.value]);
-
-const classes = computed(() =>
-  cn(
-    'flex shrink-0 items-center justify-center bg-border transition-colors',
-    context.orientation === Orientation.Horizontal
-      ? 'w-1 cursor-col-resize hover:bg-border-strong active:bg-border-strong data-[dragging]:bg-primary'
-      : 'h-1 cursor-row-resize hover:bg-border-strong active:bg-border-strong data-[dragging]:bg-primary',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    props.isDisabled && 'cursor-default opacity-50 hover:bg-border active:bg-border',
-    attrs.class as string | undefined,
-  ),
+/* The separator lies across the split: side-by-side panes have a vertical one. */
+const ariaOrientation = computed(() =>
+  context.orientation === Orientation.Horizontal ? Orientation.Vertical : Orientation.Horizontal,
 );
 
-/** Everything but `class` and the two composed listeners, all re-applied above. */
-const rest = computed(() => {
-  const { class: _class, onKeydown: _keydown, onDblclick: _dblclick, onMousedown: _mousedown, ...others } = attrs;
-  return others;
-});
+/* The pane before the separator, which the arrows toward the end grow. */
+const ariaValueNow = computed(() => Math.round(context.sizes[index.value] ?? 50));
+const panelBefore = computed(() => context.panels[index.value]);
 
 defineExpose({ el });
 </script>
@@ -120,17 +115,17 @@ defineExpose({ el });
   <div
     ref="el"
     role="separator"
-    :aria-orientation="context.orientation === Orientation.Horizontal ? 'vertical' : 'horizontal'"
+    :aria-orientation="ariaOrientation"
     :aria-valuenow="ariaValueNow"
     :aria-valuemin="panelBefore?.minSize ?? 0"
     :aria-valuemax="panelBefore?.maxSize ?? 100"
-    :aria-disabled="isDisabled || undefined"
-    :tabindex="isDisabled ? -1 : 0"
-    :data-dragging="dragging || undefined"
+    :aria-disabled="props.isDisabled || undefined"
+    :tabindex="props.isDisabled ? -1 : 0"
+    :data-dragging="dataAttr(isDragging)"
     v-bind="rest"
     :class="classes"
-    @mousedown="onMousedown"
-    @keydown="onKeydown"
-    @dblclick="onDblclick"
+    v-on="listeners"
+    @keydown="handleKeydown"
+    @dblclick="handleDblclick"
   />
 </template>

@@ -1,6 +1,6 @@
 # BoxLayout
 
-Renders the lowest-level layout primitive — any element (default `div`) with className passthrough.
+Renders the lowest-level layout primitive: any element (default `div`) with the caller's classes and attributes.
 
 Source: [BoxLayout.vue](BoxLayout.vue).
 
@@ -15,7 +15,7 @@ Public import: `import { BoxLayout } from '@wod-sdk-beta/fe/presentation/layout'
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `as` | `ElementType` | no | `'div'` | The HTML element to render. Default `div`. |
+| `as` | `ElementType` | no | `'div'` | The element or component to render. |
 
 ## Emits
 

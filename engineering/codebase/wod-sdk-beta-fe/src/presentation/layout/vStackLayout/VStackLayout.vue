@@ -1,14 +1,16 @@
 <script lang="ts">
 import type { StackLayoutProps } from '../stackLayout/StackLayout.vue';
+import { StackLayoutDirection } from '../stackLayout/StackLayout.variants';
 
+/** Defines props for a `VStackLayout`: a `StackLayout`'s, without its direction. */
 export type VStackLayoutProps = Omit<StackLayoutProps, 'direction'>;
 </script>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
 import StackLayout from '../stackLayout/StackLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
 
-/** Renders a `StackLayout` locked to `direction="column"` (its default). Provided for symmetry with `HStackLayout`. */
+/** Renders a `StackLayout` laid out as a column. */
 defineOptions({ name: 'VStackLayout', inheritAttrs: false });
 
 defineSlots<{
@@ -16,15 +18,11 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-/** See `HStackLayout` — every `StackLayoutProps` key falls through `$attrs` onto the inner `StackLayout`. */
-const inner = useTemplateRef<InstanceType<typeof StackLayout>>('inner');
-
-/** The inner `StackLayout`'s root element — the React original's forwarded ref. */
-const el = computed(() => inner.value?.el ?? null);
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <StackLayout ref="inner" direction="column" v-bind="$attrs"><slot /></StackLayout>
+  <StackLayout ref="inner" :direction="StackLayoutDirection.Column" v-bind="$attrs"><slot /></StackLayout>
 </template>

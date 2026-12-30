@@ -8,7 +8,7 @@ Public import: `import { VStackLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- A `StackLayout` laid out as a column: every other `StackLayout` prop, and every attribute, reaches it.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

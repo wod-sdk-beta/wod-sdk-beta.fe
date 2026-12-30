@@ -1,27 +1,51 @@
 <script lang="ts">
+import { Size } from '../../../foundation/styles';
+
+/** Defines props for a pull-to-refresh wrapper. */
 export interface PullToRefreshLayoutProps {
+  /** Refreshes the content; the indicator stays until the returned promise settles. */
   readonly onRefresh: () => Promise<void> | void;
+
+  /** The pull distance that triggers a refresh, in px. Default 60. */
   readonly threshold?: number;
+
+  /** The furthest the content follows the pointer, in px. Default 120. */
   readonly maxPull?: number;
+
+  /** Whether the gesture is off. Default `false`. */
   readonly isDisabled?: boolean;
 }
+
+/** @internal The button of a primary press: the left mouse button, a finger or a pen tip. */
+const PrimaryButton = 0;
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
+import {
+  callWithAsyncErrorHandling,
+  computed,
+  ErrorCodes,
+  getCurrentInstance,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import { useLocale } from '../../../foundation/i18n';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { Announce, Politeness } from '../../../foundation/primitives';
 import Spinner from '../../feedback/spinner/Spinner.vue';
+import { SpinnerTone } from '../../feedback/spinner/Spinner.variants';
 
-/**
- * Renders a pull-to-refresh wrapper. Listens to pointer drag at scrollTop=0; once
- * past `threshold`, fires `onRefresh`. Visual indicator: spinner that scales in as
- * the user pulls.
- */
+/** Renders a scroll area that refreshes when pulled down from its top past `threshold`. */
 defineOptions({ name: 'PullToRefreshLayout', inheritAttrs: false });
 
-/** The scrollable content. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The scrollable content. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<PullToRefreshLayoutProps>(), {
   threshold: 60,
@@ -29,17 +53,19 @@ const props = withDefaults(defineProps<PullToRefreshLayoutProps>(), {
   isDisabled: false,
 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'relative h-full overflow-y-auto');
 const el = useTemplateRef<HTMLDivElement>('el');
+const instance = getCurrentInstance();
+const locale = useLocale();
 
 const startY = ref<number | null>(null);
 const pull = ref(0);
-const refreshing = ref(false);
+const isRefreshing = ref(false);
 
-const reached = computed(() => pull.value >= props.threshold);
+const hasReached = computed(() => pull.value >= props.threshold);
 
 function onPointerDown(e: PointerEvent): void {
-  if (props.isDisabled || refreshing.value) return;
+  if (props.isDisabled || isRefreshing.value || e.button !== PrimaryButton) return;
   const node = el.value;
   if (!node || node.scrollTop > 0) return;
   startY.value = e.clientY;
@@ -47,7 +73,7 @@ function onPointerDown(e: PointerEvent): void {
 
 function onPointerMove(e: PointerEvent): void {
   if (startY.value == null) return;
-  // Pointer was released outside the container — abandon the gesture.
+  // A release outside the container that nothing reported abandons the gesture.
   if (e.buttons === 0) {
     startY.value = null;
     pull.value = 0;
@@ -58,22 +84,22 @@ function onPointerMove(e: PointerEvent): void {
     pull.value = 0;
     return;
   }
-  // Resistance: sub-linear growth past threshold.
+  // The content resists past the threshold.
   const eased = dy < props.threshold ? dy : props.threshold + (dy - props.threshold) * 0.4;
   pull.value = Math.min(props.maxPull, eased);
 }
 
 async function onPointerUp(): Promise<void> {
   if (startY.value == null) return;
-  const didReach = pull.value >= props.threshold;
+  const didReach = !props.isDisabled && hasReached.value;
   startY.value = null;
   if (didReach) {
-    refreshing.value = true;
+    isRefreshing.value = true;
     pull.value = props.threshold;
     try {
       await props.onRefresh();
     } finally {
-      refreshing.value = false;
+      isRefreshing.value = false;
       pull.value = 0;
     }
   } else {
@@ -81,8 +107,7 @@ async function onPointerUp(): Promise<void> {
   }
 }
 
-// Touch: native vertical pan fires pointercancel and kills the gesture.
-// preventDefault touchmove only mid-pull (scrollTop 0, moving down); normal scroll stays native.
+/* A native vertical pan cancels the pointer, so a pull from the top claims its `touchmove`. */
 function onTouchMove(e: TouchEvent): void {
   const node = el.value;
   if (!node || startY.value == null || !e.cancelable) return;
@@ -100,11 +125,12 @@ onBeforeUnmount(() => {
   el.value?.removeEventListener('touchmove', onTouchMove);
 });
 
-// Releasing the pointer outside the container must still finish the gesture.
+/** Finishes the gesture on a release outside the container, while anything is pulled. */
 watch(pull, (value, _previous, onCleanup) => {
   if (value === 0) return;
+  // Run as the template's own handlers are, so a failed `onRefresh` reaches the app's error handler from here too.
   const finish = (): void => {
-    void onPointerUp();
+    callWithAsyncErrorHandling(onPointerUp, instance, ErrorCodes.NATIVE_EVENT_HANDLER);
   };
   window.addEventListener('pointerup', finish);
   window.addEventListener('pointercancel', finish);
@@ -114,11 +140,6 @@ watch(pull, (value, _previous, onCleanup) => {
   });
 });
 
-const classes = computed(() => cn('relative h-full overflow-y-auto', attrs.class as string | undefined));
-
-/**
- * Vue does not append `px` to a numeric `:style` value, so every length below is spelled out.
- */
 const indicatorStyle = computed(() => ({
   height: `${pull.value}px`,
   transition: startY.value == null ? 'height 200ms ease-out' : 'none',
@@ -130,18 +151,12 @@ const contentStyle = computed(() => ({
 }));
 
 const spinnerScaleStyle = computed(() => ({
-  transform: `scale(${Math.min(1, pull.value / props.threshold)})`,
+  transform: `scale(${NumberExtensions.clampFraction(pull.value / props.threshold)})`,
 }));
 
 const spinnerWrapClasses = computed(() =>
-  cn('transition-opacity', refreshing.value || reached.value ? 'opacity-100' : 'opacity-60'),
+  cn('transition-opacity', isRefreshing.value || hasReached.value ? 'opacity-100' : 'opacity-60'),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -162,12 +177,14 @@ defineExpose({ el });
       :style="indicatorStyle"
     >
       <div v-if="pull > 8" :class="spinnerWrapClasses" :style="spinnerScaleStyle">
-        <Spinner size="md" :tone="reached ? 'brand' : 'default'" />
+        <Spinner :size="Size.Md" :tone="hasReached ? SpinnerTone.Primary : SpinnerTone.Default" />
       </div>
     </div>
 
     <div :style="contentStyle"><slot /></div>
 
-    <Announce :politeness="Politeness.Polite">{{ refreshing ? 'Refreshing' : '' }}</Announce>
+    <Announce :politeness="Politeness.Polite">{{
+      isRefreshing ? locale.t('PullToRefreshLayout.refreshing', undefined, 'Refreshing') : ''
+    }}</Announce>
   </div>
 </template>

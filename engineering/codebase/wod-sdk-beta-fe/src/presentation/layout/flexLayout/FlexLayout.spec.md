@@ -8,14 +8,14 @@ Public import: `import { FlexLayout } from '@wod-sdk-beta/fe/presentation/layout
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- A `BoxLayout` with `flex`: no direction, gap or alignment of its own.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `as` | `ElementType` | no | `'div'` | Declared by the source contract. |
+| `as` | `ElementType` | no | `'div'` | The element or component to render. |
 
 ## Emits
 

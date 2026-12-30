@@ -8,7 +8,7 @@ Public import: `import { CenterLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- A `FlexLayout` that centers on both axes; `as` and every attribute reach it, and `class` wins over its classes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

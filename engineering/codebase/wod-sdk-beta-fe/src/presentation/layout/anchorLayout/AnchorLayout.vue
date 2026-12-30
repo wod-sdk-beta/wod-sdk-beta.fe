@@ -1,19 +1,19 @@
 <script lang="ts">
-import type { AbsolutePosition, SizeValue } from '../../../foundation/styles';
+import { AbsolutePositionPreset, type AbsolutePosition, type SizeValue } from '../../../foundation/styles';
 import type { PresenceAnimationDurationProp } from '../../../foundation/animation';
-import { AnchorLayoutTransition } from './AnchorLayout.variants';
+import { AnchorLayoutTransition, AnchorLayoutVisibilityMode } from './AnchorLayout.variants';
 
-/* Re-exported for ergonomic consumer imports — same shape as the shared types. */
-export type OverlayPosition = AbsolutePosition;
+/** Defines where an `AnchorLayout` sits: a corner, an edge or the center, or raw insets. */
+export type AnchorLayoutPosition = AbsolutePosition;
 
-/** Defines the visibility trigger of an `AnchorLayout` while mounted. */
+/** Defines what reveals an `AnchorLayout` while it is mounted. */
 export const AnchorLayoutAppearOn = {
   /** Refers to an always-visible overlay. */
-  Always: 'always',
-  /** Refers to reveal-on-hover (and focus-within). */
-  Hover: 'hover',
-  /** Refers to reveal-on-focus-within. */
-  FocusWithin: 'focus-within',
+  Always: AnchorLayoutVisibilityMode.Always,
+  /** Refers to reveal on hover, and on focus within. */
+  Hover: AnchorLayoutVisibilityMode.Hover,
+  /** Refers to reveal on focus within. */
+  FocusWithin: AnchorLayoutVisibilityMode.FocusWithin,
 } as const;
 
 export type AnchorLayoutAppearOn = (typeof AnchorLayoutAppearOn)[keyof typeof AnchorLayoutAppearOn];
@@ -21,79 +21,62 @@ export type AnchorLayoutAppearOn = (typeof AnchorLayoutAppearOn)[keyof typeof An
 export { AnchorLayoutTransition };
 export type AnchorLayoutDuration = PresenceAnimationDurationProp;
 
-/**
- * The prop surface of `AnchorLayout`.
- *
- * `class` / `style` are attrs, not props, and so are absent here. `AnchorLayout`
- * consumes only those two attrs — no other attribute is forwarded, by design
- * (`AnchorLayout.standard.md` rule 10: it never sets `role` / `aria-*`; the child
- * carries its own semantics).
- */
+/** Defines props for an `AnchorLayout`; of the fallthrough attributes only `class` and `style` reach the overlay. */
 export interface AnchorLayoutProps {
-  /** The anchor location — preset corner/edge/center, or raw inset object. Default 'top-right'. */
-  readonly position?: OverlayPosition;
+  /** A preset corner, edge or center by writing direction, or raw inset offsets. Default `top-end`. */
+  readonly position?: AnchorLayoutPosition;
 
-  /** The spacing from edge for preset positions. Default '0.5rem'. Ignored for custom inset object. */
+  /** The distance from the edge for a preset position, unused with raw insets. Default `0.5rem`. */
   readonly inset?: SizeValue;
 
-  /** The z-index. Default 10. */
+  /** The stacking order. Default 10. */
   readonly zIndex?: number | string;
 
-  /** The visibility trigger while mounted. Default 'always'. Hover/focus-within modes need parent `class="group"`. */
+  /** What reveals it while mounted; `hover` and `focusWithin` need `class="group"` on the parent. Default `always`. */
   readonly appearOn?: AnchorLayoutAppearOn;
 
-  /** The presence — controls mount/unmount with an exit transition, deferring unmount until transitionend. */
+  /** Whether it is mounted; it unmounts after its exit transition. Unset, it stays mounted. */
   readonly isOpen?: boolean;
 
-  /** The animation effect for show/hide. Defaults to 'fade' if any visibility gating is active, else 'none'. */
+  /** The show and hide effect. Default `fade` when anything reveals or mounts it, else `none`. */
   readonly transition?: AnchorLayoutTransition;
 
-  /** The duration in ms. Number = symmetric; object = asymmetric enter/exit. Default 200. */
-  readonly transitionDuration?: AnchorLayoutDuration;
+  /** The duration in ms: one number, or enter and exit apart. Default 200. */
+  readonly transitionDurationMs?: AnchorLayoutDuration;
 
-  /** The CSS timing function. Default 'ease-out'. */
+  /** The CSS timing function. Default `ease-out`. */
   readonly transitionEasing?: string;
 
-  /** The single-child merge via `Primitive` (no extra wrapper div). Default true. */
+  /** Whether the overlay merges into its single child instead of wrapping it. Default `true`. */
   readonly asChild?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, normalizeStyle, useAttrs } from 'vue';
-import {
-  cn,
-  CssExtensions,
-  type AbsoluteInsetOverrides,
-  type AbsolutePositionPreset,
-} from '../../../foundation/styles';
 import { TransitionExtensions } from '../../../foundation/animation';
+import { HtmlElement } from '../../../foundation/dom';
 import { Presence, Primitive } from '../../../foundation/primitives';
-import { overlayVariants, AnchorLayoutVisibilityMode } from './AnchorLayout.variants';
+import { CssExtensions, useRootAttrs, type AbsoluteInsetOverrides } from '../../../foundation/styles';
+import { CustomPosition, overlayVariants } from './AnchorLayout.variants';
 
-/**
- * Renders a positioned overlay anchored to its nearest positioned ancestor — for image-corner
- * controls, badges, hover-revealed actions, and conditionally mounted floating elements.
- */
+/** Renders an overlay anchored to its nearest positioned ancestor, such as a corner control on an image. */
 defineOptions({ name: 'AnchorLayout', inheritAttrs: false });
 
-/** The content — a single element when `asChild` (default), or arbitrary content otherwise. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** A single element when `asChild`, else any content. */
+  default(): unknown;
+}>();
 
-/**
- * `isOpen: undefined` is load-bearing, not noise: Vue casts an absent `Boolean`
- * prop to `false` unless the declaration *owns* a `default` key, which would make
- * `isOpen !== undefined` always true and force every overlay into presence mode.
- * Declaring the default as `undefined` keeps the three states — absent / `true` / `false`.
- */
+/* `isOpen` owns an `undefined` default: an absent `Boolean` prop otherwise arrives as `false`, which unmounts. */
 const props = withDefaults(defineProps<AnchorLayoutProps>(), {
-  position: 'top-right',
+  position: AbsolutePositionPreset.TopEnd,
   zIndex: 10,
   appearOn: AnchorLayoutAppearOn.Always,
   asChild: true,
   isOpen: undefined,
   transition: undefined,
-  transitionDuration: undefined,
+  transitionDurationMs: undefined,
   transitionEasing: undefined,
   inset: undefined,
 });
@@ -111,37 +94,21 @@ const effectiveTransition = computed<AnchorLayoutTransition>(
       : AnchorLayoutTransition.None),
 );
 
-const visibilityMode = computed<AnchorLayoutVisibilityMode>(() =>
-  isPresenceMode.value
-    ? AnchorLayoutVisibilityMode.Presence
-    : props.appearOn === AnchorLayoutAppearOn.Hover
-      ? AnchorLayoutVisibilityMode.Hover
-      : props.appearOn === AnchorLayoutAppearOn.FocusWithin
-        ? AnchorLayoutVisibilityMode.FocusWithin
-        : AnchorLayoutVisibilityMode.Always,
+const { classes } = useRootAttrs(() =>
+  overlayVariants({
+    position: isCustomPosition.value ? CustomPosition : (props.position as AbsolutePositionPreset),
+    visibilityMode: isPresenceMode.value ? AnchorLayoutVisibilityMode.Presence : props.appearOn,
+    transition: effectiveTransition.value,
+  }),
 );
 
-const classes = computed(() =>
-  cn(
-    overlayVariants({
-      position: isCustomPosition.value ? 'custom' : (props.position as AbsolutePositionPreset),
-      visibilityMode: visibilityMode.value,
-      transition: effectiveTransition.value,
-    }),
-    attrs.class as string | undefined,
-  ),
-);
-
-/**
- * A caller's `style` is normalized FIRST so the computed declarations below win.
- */
+/** The caller's `style` first, so the declarations below win. */
 const inlineStyle = computed(() => {
-  const { enter, exit } = TransitionExtensions.resolveDuration(props.transitionDuration);
+  const { enter, exit } = TransitionExtensions.resolveDuration(props.transitionDurationMs);
 
   const own: Record<string, string | number> = {
     zIndex: props.zIndex,
-    // CSS vars consumed by tailwind variants — exit is the baseline
-    // transition-duration; enter overrides it on hover / focus-within / isOpen.
+    // Exit is the resting duration; the reveal states switch to enter.
     '--ui-overlay-enter': `${enter}ms`,
     '--ui-overlay-exit': `${exit}ms`,
   };
@@ -157,9 +124,9 @@ const inlineStyle = computed(() => {
   if (isCustomPosition.value) {
     const p = props.position as AbsoluteInsetOverrides;
     if (p.top !== undefined) own.top = CssExtensions.toCss(p.top);
-    if (p.right !== undefined) own.right = CssExtensions.toCss(p.right);
+    if (p.end !== undefined) own.insetInlineEnd = CssExtensions.toCss(p.end);
     if (p.bottom !== undefined) own.bottom = CssExtensions.toCss(p.bottom);
-    if (p.left !== undefined) own.left = CssExtensions.toCss(p.left);
+    if (p.start !== undefined) own.insetInlineStart = CssExtensions.toCss(p.start);
   }
 
   return normalizeStyle([attrs.style, own]);
@@ -167,14 +134,13 @@ const inlineStyle = computed(() => {
 </script>
 
 <template>
-  <!-- Presence clones the single child vnode to drive `data-state` + deferred unmount. -->
   <Presence v-if="isPresenceMode" :is-present="props.isOpen === true">
-    <Primitive as="div" :as-child="props.asChild" :class="classes" :style="inlineStyle">
+    <Primitive :as="HtmlElement.Div" :as-child="props.asChild" :class="classes" :style="inlineStyle">
       <slot />
     </Primitive>
   </Presence>
 
-  <Primitive v-else as="div" :as-child="props.asChild" :class="classes" :style="inlineStyle">
+  <Primitive v-else :as="HtmlElement.Div" :as-child="props.asChild" :class="classes" :style="inlineStyle">
     <slot />
   </Primitive>
 </template>

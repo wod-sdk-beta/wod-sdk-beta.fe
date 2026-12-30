@@ -1,16 +1,13 @@
-import { tv, type VariantProps, Orientation } from '../../../foundation/styles';
+import { tv, type Orientation, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
-/**
- * Provides the rule geometry for `DividerLayout`. A horizontal divider is a full-width
- * top border; a vertical divider is a full-height left border that stretches to
- * its flex/grid parent. The line color is the semantic `border` token.
- */
+/** Provides the rule of a `DividerLayout`: a top border across, or a start border that stretches down. */
 export const dividerVariants = tv({
   base: 'border-border',
   variants: {
     orientation: {
       horizontal: 'w-full border-t',
-      vertical: 'self-stretch border-l',
+      vertical: 'self-stretch border-s',
     },
   },
   defaultVariants: {
@@ -18,15 +15,9 @@ export const dividerVariants = tv({
   },
 });
 
-export type DividerLayoutVariants = VariantProps<typeof dividerVariants>;
-
-/* Compile-time lock: shared `Orientation` values ≡ tv `orientation` keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: enum values and tv variant keys are the same sets. */
 const _assertDividerOrientation: AssertExact<
   Orientation,
   NonNullable<VariantProps<typeof dividerVariants>['orientation']>
 > = true;
 void _assertDividerOrientation;
-
-/** Represents the axis of a `DividerLayout` — the shared {@link Orientation} vocabulary. */
-export type DividerLayoutOrientation = Orientation;

@@ -10,8 +10,8 @@ Public import: `import { SurfaceLayout } from '@wod-sdk-beta/fe/presentation/lay
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- The glass recipes read the theme's glass strength: `glass` and `glass-outline` take `--glass-fill` (unset, the
-  popover at 70%), `--blur` and `--blur-saturate`; `glass-side` and `glass-menu` paint the sidebar and menu
+- The glass recipes read the theme's glass strength: `glass` and `glassOutline` take `--glass-fill` (unset, the
+  popover at 70%), `--blur` and `--blur-saturate`; `glassSide` and `glassMenu` paint the sidebar and menu
   materials, opaque where blur is unavailable or `prefers-reduced-transparency` asks.
 - `tint` and `frost` paint the SDK's `surface-tint` and `surface-frost` styles: a light wash or fill and a 1px light
   edge, white text, no blur, over a dark shade for tint and none for frost. They read their own knobs (`--tint-shade` ·
@@ -24,8 +24,8 @@ Public import: `import { SurfaceLayout } from '@wod-sdk-beta/fe/presentation/lay
 |---|---|---|---|---|
 | `as` | `ElementType` | no | `'div'` | The HTML element to render; defaults to `div`. |
 | `asChild` | `boolean` | no | `false` | The merge of styles onto the immediate child instead of rendering a wrapper. |
-| `variant` | `SurfaceVariant` | no | — | The visual recipe — solid · soft · surface · outline · glass · glass-outline · glass-side · glass-menu · tint · frost · elevated · flat · subtle. |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
+| `variant` | `SurfaceVariant` | no | — | The visual recipe — solid · soft · surface · outline · glass · glassOutline · glassSide · glassMenu · tint · frost · elevated · flat · subtle. |
+| `tone` | `Tone` | no | — | The color tone the recipe is tinted with. |
 | `radius` | `SurfaceRadius` | no | — | The corner rounding. |
 | `padding` | `SurfacePadding` | no | — | The inner spacing step. |
 | `elevation` | `SurfaceElevation` | no | — | The shadow depth. |

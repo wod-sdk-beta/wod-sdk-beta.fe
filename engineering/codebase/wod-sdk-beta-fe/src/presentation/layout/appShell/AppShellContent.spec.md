@@ -1,6 +1,6 @@
 # AppShellContent
 
-Renders the scrolling region inside `AppShellMain` — header, sidebar and footer stay put.
+Renders the page's padded content inside `AppShellMain`, which owns the scrolling.
 
 Source: [AppShellContent.vue](AppShellContent.vue).
 
@@ -12,14 +12,13 @@ Public import: `import { AppShellContent } from '@wod-sdk-beta/fe/presentation/l
   with the viewport: 12px, 24px from `sm`, 32px from `xl`).
 - `maxWidth` wraps the content in a centered container capped at a `ContainerLayoutSize` step or a CSS length; without
   it the content spans the region and no container renders.
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Attributes and `class` land on the root; the container carries `data-content-container`.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `gutter` | `AppShellContentGutter` | no | `lg` | The padding around the content. |
+| `gutter` | `Extract<Padding, 'none' \| 'sm' \| 'md' \| 'lg'>` | no | `lg` | The padding around the content. |
 | `maxWidth` | `ContainerLayoutSize \| SizeValue` | no | — | Caps and centers the content; number = px. |
 
 ## Emits
@@ -30,7 +29,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default?(): unknown` | See the declared signature. |
+| `default` | `default?(): unknown` | The page's content. |
 
 ## Exposed handle
 
@@ -38,5 +37,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
+- Focused tests: [ShellRegions.dom.test.ts](../../../../tests/unit/presentation/layout/ShellRegions.dom.test.ts): the gutter and the container.

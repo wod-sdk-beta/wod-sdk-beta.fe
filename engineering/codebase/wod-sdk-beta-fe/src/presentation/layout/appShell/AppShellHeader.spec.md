@@ -17,8 +17,9 @@ Public import: `import { AppShellHeader } from '@wod-sdk-beta/fe/presentation/la
   sets the approved frame values.
 - It is the page's banner landmark: a `Navbar` inside renders a plain row that fills the bar instead of a second
   `<header>`, and leaves the border and surface to this bar.
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- In a `document` shell it reports its height to the shell, which pins the sidebar and the aside below it: the fixed
+  step, or for `auto` the height it measures as its content wraps. In a `region` shell nothing is measured.
+- Attributes and `class` land on the `header`.
 
 ## Props
 
@@ -35,7 +36,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default?(): unknown` | See the declared signature. |
+| `default` | `default?(): unknown` | The bar's content. |
 
 ## Exposed handle
 
@@ -43,6 +44,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [ShellRegions.dom.test.ts](../../../../tests/unit/presentation/layout/ShellRegions.dom.test.ts) · [Glass.browser.test.ts](../../../../tests/unit/foundation/styles/Glass.browser.test.ts).
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
+- Focused tests: [ShellRegions.dom.test.ts](../../../../tests/unit/presentation/layout/ShellRegions.dom.test.ts): the heights, the surface and the banner · [AppShellGrid.browser.test.ts](../../../../tests/unit/presentation/layout/AppShellGrid.browser.test.ts): the rails under each height · [Glass.browser.test.ts](../../../../tests/unit/foundation/styles/Glass.browser.test.ts): the computed glass.

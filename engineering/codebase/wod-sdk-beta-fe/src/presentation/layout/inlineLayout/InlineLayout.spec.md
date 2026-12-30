@@ -15,10 +15,10 @@ Public import: `import { InlineLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `gap` | `'0' \| '1' \| '2' \| '3' \| '4' \| '6' \| '8'` | no | `'2'` | The gap between children (Tailwind spacing). Default `2`. |
-| `align` | `InlineLayoutAlign` | no | `InlineLayoutAlign.Center` | The vertical alignment. Default `center`. |
-| `canWrap` | `boolean` | no | `true` | The child wrapping onto multiple lines. Default `true` (`flex-wrap`). Set `false` (`flex-nowrap`) for tight single-line rows that should truncate. |
-| `wrap` | `boolean` | no | —      | Deprecated — use `canWrap`; removed next release.                                                                                                  |
+| `gap` | `Gap` | no | `Gap.Step2` | The gap between children. |
+| `align` | `InlineLayoutAlign` | no | `InlineLayoutAlign.Center` | The vertical alignment. |
+| `justify` | `Align` | no | — | The distribution of each line; omitted, the items pack at its start. |
+| `canWrap` | `boolean` | no | `true` | Whether the row wraps; `false` keeps one line that can truncate. |
 
 ## Emits
 

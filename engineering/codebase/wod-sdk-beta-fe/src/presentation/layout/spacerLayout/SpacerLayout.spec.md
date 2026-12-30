@@ -13,10 +13,10 @@ Public import: `import { SpacerLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `size` | `number \| string` | no | — | The explicit size (CSS length). When inside a flex/grid parent, the default `flex: 1` already pushes siblings apart. |
-| `axis` | `Orientation` | no | `Orientation.Horizontal` | The axis the fixed `size` applies to. Default `horizontal`. |
+| Prop   | Type          | Required | Default                  | Meaning                                                                                                    |
+| ------ | ------------- | -------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `size` | `SizeValue`   | no       | —                        | A fixed size, a CSS length or a pixel number; omitted, the spacer takes the free space of its flex parent. |
+| `axis` | `Orientation` | no       | `Orientation.Horizontal` | The axis `size` applies to.                                                                                |
 
 ## Emits
 

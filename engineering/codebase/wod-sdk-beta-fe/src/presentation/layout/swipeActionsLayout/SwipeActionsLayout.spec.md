@@ -1,6 +1,6 @@
 # SwipeActionsLayout
 
-Renders a row that drags left or right to reveal its action slots.
+Renders a row that drags sideways to reveal its action slots.
 
 Source: [SwipeActionsLayout.vue](SwipeActionsLayout.vue).
 
@@ -13,18 +13,23 @@ Public import: `import { SwipeActionsLayout } from '@wod-sdk-beta/fe/presentatio
 
 ## Behavior
 
-- Dragging past `threshold` snaps a side open; a tap on the content closes it.
+- Dragging past `threshold` snaps a side open; a side narrower than the threshold opens when it is dragged all the
+  way. A tap on the content closes it.
+- The sides are logical: in a right-to-left row `start` sits on the right and the drag that opens it runs leftward.
+- One primary pointer drags at a time. The pointer is captured only after 6px of travel, so a link or a button inside
+  the row keeps its click, and a drag that starts on one ends without it.
 - The actions stay in the tab order after the content. Focusing one slides its side open so the focused button is
   on screen; Escape or focus leaving the row closes it.
-- Regression: `tests/unit/presentation/display/TextAvatarsSlides.dom.test.ts`.
+- Tests: `SwipeActionsLayout.dom.test.ts` and `LayoutGestures.browser.test.ts` in `tests/unit/presentation/layout`, and
+  the focus rules in `tests/unit/presentation/display/TextAvatarsSlides.dom.test.ts`.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `threshold` | `number` | no | `60` | The drag distance (px) the user must exceed before the row snaps open. |
-| `actionWidth` | `number` | no | `72` | The width per action button (px) — used to compute snap distance. |
-| `isDisabled` | `boolean` | no | — | The gesture-off flag. |
+| Prop          | Type      | Required | Default | Meaning                                                           |
+| ------------- | --------- | -------- | ------- | ----------------------------------------------------------------- |
+| `threshold`   | `number`  | no       | `60`    | The drag distance in px past which the row snaps open.            |
+| `actionWidth` | `number`  | no       | `72`    | The width of one action in px, which sets how far a side opens.   |
+| `isDisabled`  | `boolean` | no       | `false` | Whether the drag is off; a focused action still slides into view. |
 
 ## Emits
 
@@ -32,11 +37,11 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The row body. |
-| `left` | `left?(): unknown;` | The actions revealed by dragging right. One element per action slot. |
-| `right` | `right?(): unknown;` | The actions revealed by dragging left. One element per action slot. |
+| Slot      | Signature             | Meaning                                                                               |
+| --------- | --------------------- | ------------------------------------------------------------------------------------- |
+| `default` | `default(): unknown;` | The row body.                                                                         |
+| `start`   | `start?(): unknown;`  | The actions at the start side, revealed by dragging toward the end. One element each. |
+| `end`     | `end?(): unknown;`    | The actions at the end side, revealed by dragging toward the start. One element each. |
 
 ## Exposed handle
 

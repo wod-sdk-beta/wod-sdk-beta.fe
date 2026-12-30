@@ -26,13 +26,13 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | See the declared signature. |
-| `leading` | `leading?(): unknown;` | See the declared signature. |
-| `trailing` | `trailing?(): unknown;` | See the declared signature. |
+| `default` | `default(): unknown;` | The input, such as a `TextInput`. |
+| `leading` | `leading?(): unknown;` | Richer content in place of the `leading` text. |
+| `trailing` | `trailing?(): unknown;` | Richer content in place of the `trailing` text. |
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ## Verification
 

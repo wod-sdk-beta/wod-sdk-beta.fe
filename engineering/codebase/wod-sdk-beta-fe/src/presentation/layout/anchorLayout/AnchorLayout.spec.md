@@ -8,22 +8,26 @@ Public import: `import { AnchorLayout } from '@wod-sdk-beta/fe/presentation/layo
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Of the fallthrough attributes only `class` and `style` reach the overlay: it sets no `role` or `aria-*`, so its child carries its own semantics. The computed declarations win over the caller's `style`.
+- `appearOn` `hover` and `focusWithin` reveal it from a parent carrying `class="group"`.
+- `isOpen` mounts and unmounts it, after its exit transition.
+- `AbsolutePositionPreset`: `top-end` · `top-start` · `bottom-end` · `bottom-start` · `top` · `bottom` · `start` · `end` · `center`.
+- `start` and `end`, in a preset or in raw insets (`top` · `end` · `bottom` · `start`), follow the writing direction.
+- `AnchorLayoutAppearOn`: `always` · `hover` · `focusWithin`. `AnchorLayoutTransition`: `none` · `fade` · `fadeScale` · `fadeSlideUp` · `fadeSlideDown` · `fadeSlideLeft` · `fadeSlideRight`.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `position` | `OverlayPosition` | no | `'top-right'` | The anchor location — preset corner/edge/center, or raw inset object. Default 'top-right'. |
-| `inset` | `SizeValue` | no | `undefined` | The spacing from edge for preset positions. Default '0.5rem'. Ignored for custom inset object. |
-| `zIndex` | `number \| string` | no | `10` | The z-index. Default 10. |
-| `appearOn` | `AnchorLayoutAppearOn` | no | `AnchorLayoutAppearOn.Always` | The visibility trigger while mounted. Default 'always'. Hover/focus-within modes need parent `class="group"`. |
-| `isOpen` | `boolean` | no | `undefined` | The presence — controls mount/unmount with an exit transition, deferring unmount until transitionend. |
-| `transition` | `AnchorLayoutTransition` | no | `undefined` | The animation effect for show/hide. Defaults to 'fade' if any visibility gating is active, else 'none'. |
-| `transitionDuration` | `AnchorLayoutDuration` | no | `undefined` | The duration in ms. Number = symmetric; object = asymmetric enter/exit. Default 200. |
-| `transitionEasing` | `string` | no | `undefined` | The CSS timing function. Default 'ease-out'. |
-| `asChild` | `boolean` | no | `true` | The single-child merge via `Primitive` (no extra wrapper div). Default true. |
+| `position` | `AnchorLayoutPosition` | no | `'top-end'` | A preset corner, edge or center, or raw inset offsets. |
+| `inset` | `SizeValue` | no | `'0.5rem'` | The distance from the edge for a preset position, unused with raw insets. |
+| `zIndex` | `number \| string` | no | `10` | The stacking order. |
+| `appearOn` | `AnchorLayoutAppearOn` | no | `AnchorLayoutAppearOn.Always` | What reveals it while mounted. |
+| `isOpen` | `boolean` | no | `undefined` | Whether it is mounted; unset, it stays mounted. |
+| `transition` | `AnchorLayoutTransition` | no | `undefined` | The show and hide effect; `fade` when anything reveals or mounts it, else `none`. |
+| `transitionDurationMs` | `AnchorLayoutDuration` | no | `200` | The duration in ms: one number, or enter and exit apart. |
+| `transitionEasing` | `string` | no | `'ease-out'` | The CSS timing function. |
+| `asChild` | `boolean` | no | `true` | Whether the overlay merges into its single child instead of wrapping it. |
 
 ## Emits
 
@@ -33,7 +37,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | A single element when `asChild`, else any content. |
 
 ## Exposed handle
 
@@ -41,5 +45,6 @@ No explicit exposed handle.
 
 ## Verification
 
+- Focused tests: [AnchorLayout.dom.test.ts](../../../../tests/unit/presentation/layout/AnchorLayout.dom.test.ts).
 - Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -1,4 +1,5 @@
-import type { CanvasViewport } from './CanvasArea.vue';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import type { CanvasViewport } from './CanvasModels';
 
 /** A measured box, in CSS pixels. */
 export interface CanvasSize {
@@ -18,9 +19,18 @@ const WheelZoomRate = 0.002;
 /** The largest wheel delta one event may apply, so a line- or page-mode notch never jumps. */
 const WheelDeltaLimit = 100;
 
+/** The `WheelEvent.deltaMode` of a delta counted in lines. */
+const LineDeltaMode = 1;
+
+/** The `WheelEvent.deltaMode` of a delta counted in pages. */
+const PageDeltaMode = 2;
+
+/** The pixels one line of wheel movement stands for. */
+const LineHeight = 16;
+
 /** Keeps a zoom level inside its bounds. */
 export function clampZoom(zoom: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, zoom));
+  return NumberExtensions.clamp(zoom, min, max);
 }
 
 /** Zooms to `zoom` while the area point `anchor` keeps showing the same content point. */
@@ -65,7 +75,7 @@ export function fitViewport(
 
 /** A wheel event's movement in pixels, whatever unit the device reported; Shift turns a vertical wheel sideways. */
 export function wheelPixels(event: WheelEvent, pageHeight: number): CanvasPoint {
-  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageHeight : 1;
+  const unit = event.deltaMode === LineDeltaMode ? LineHeight : event.deltaMode === PageDeltaMode ? pageHeight : 1;
   const x = event.deltaX * unit;
   const y = event.deltaY * unit;
   return event.shiftKey && x === 0 ? { x: y, y: 0 } : { x, y };
@@ -73,7 +83,7 @@ export function wheelPixels(event: WheelEvent, pageHeight: number): CanvasPoint 
 
 /** The zoom factor one wheel movement asks for: up zooms in, down zooms out. */
 export function wheelZoomFactor(deltaY: number): number {
-  return Math.exp(-Math.max(-WheelDeltaLimit, Math.min(WheelDeltaLimit, deltaY)) * WheelZoomRate);
+  return Math.exp(-NumberExtensions.clamp(deltaY, -WheelDeltaLimit, WheelDeltaLimit) * WheelZoomRate);
 }
 
 /** Whether two viewports render identically. */
@@ -84,5 +94,5 @@ export function sameViewport(a: CanvasViewport, b: CanvasViewport): boolean {
 /** One axis of `clampToContent`. @internal */
 function clampAxis(offset: number, area: number, extent: number): number {
   if (extent <= area) return (area - extent) / 2;
-  return Math.min(0, Math.max(area - extent, offset));
+  return NumberExtensions.clamp(offset, area - extent, 0);
 }

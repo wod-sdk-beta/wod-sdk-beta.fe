@@ -11,8 +11,9 @@ Public import: `import { PageHeader } from '@wod-sdk-beta/fe/presentation/layout
 - The title renders as a level-1 heading by default, the description under it; slots override either.
 - Actions from the `actions` slot come first, then any a page contributes through `PageHeaderActions`, which
   teleport into this header client-side.
+- The actions wrap onto the next line where the header is too narrow for them, so they never widen the page.
 - The most recently mounted `PageHeader` of an app owns the outlet; unmounting releases it.
-- Automatic attribute inheritance is disabled; attributes and `class` reach the root `<header>`.
+- Attributes and `class` reach the root `<header>`.
 
 ## Props
 
@@ -21,7 +22,7 @@ Public import: `import { PageHeader } from '@wod-sdk-beta/fe/presentation/layout
 | `title` | `string \| number` | no | — | The page title. |
 | `description` | `string \| number` | no | — | The supporting line under the title. |
 | `level` | `1–6` | no | `1` | The heading level. |
-| `size` | `SectionHeadingSize` | no | `xl` | The title size. |
+| `size` | `Extract<HeadingSize, 'md' \| 'lg' \| 'xl' \| '2xl'>` | no | `xl` | The title size. |
 
 ## Emits
 
@@ -42,4 +43,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [LayoutExamples.ts](../../../../apps/playground/src/gallery/fixtures/LayoutExamples.ts).
-- Focused test references: [PageHeader.dom.test.ts](../../../../tests/unit/presentation/layout/PageHeader.dom.test.ts).
+- Focused test references: [PageHeader.dom.test.ts](../../../../tests/unit/presentation/layout/PageHeader.dom.test.ts),
+  [PageHeaderWrap.browser.test.ts](../../../../tests/unit/presentation/layout/PageHeaderWrap.browser.test.ts).

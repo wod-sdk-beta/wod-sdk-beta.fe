@@ -1,4 +1,6 @@
 <script lang="ts">
+import { Orientation } from '../../../foundation/styles';
+
 /** Defines props for the windowed scroll area. */
 export interface VirtualScrollAreaProps<T> {
   /** The full item list; only the rows near the viewport render. */
@@ -22,26 +24,18 @@ export interface VirtualScrollAreaProps<T> {
   /** How many items before the end the rendered window must reach to report `end-reached`. Default 5. */
   readonly endThreshold?: number;
 
-  /**
-   * Fades the scrollbar thumb while the area is idle and brings it back on hover and while it scrolls. The track
-   * keeps its space, so the layout never shifts.
-   * @default false
-   */
+  /** Whether the scrollbar thumb fades while idle, keeping its track. Default `false`. */
   readonly hasAutoHideScrollbar?: boolean;
 }
 </script>
 
 <script setup lang="ts" generic="T">
-import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef, watch, type CSSProperties } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch, type CSSProperties } from 'vue';
 import { useScrollActivity } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
 import { useVirtualList, type VirtualItem } from '../../../foundation/virtualization';
 
-/**
- * Renders a scroll area that keeps only the rows near its viewport in the DOM, so a list of any length scrolls
- * at the cost of one screen. Size the area through `class` or `style`; it scrolls its own content.
- */
+/** Renders a scroll area that keeps only the rows near its viewport in the DOM; size it by `class` or `style`. */
 defineOptions({ name: 'VirtualScrollArea', inheritAttrs: false });
 
 defineSlots<{
@@ -49,7 +43,7 @@ defineSlots<{
   default(props: { item: T; index: number }): unknown;
 
   /** The content shown when `items` is empty. */
-  empty?(): unknown;
+  emptyContent?(): unknown;
 }>();
 
 const props = withDefaults(defineProps<VirtualScrollAreaProps<T>>(), {
@@ -66,7 +60,10 @@ const emit = defineEmits<{
   'end-reached': [];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => [
+  'relative overflow-auto',
+  props.hasAutoHideScrollbar && 'scrollbar-auto-hide',
+]);
 const viewport = useTemplateRef<HTMLDivElement>('viewport');
 useScrollActivity(viewport, () => props.hasAutoHideScrollbar);
 
@@ -75,8 +72,8 @@ const list = useVirtualList({
   estimateSize: (index) => (typeof props.itemSize === 'function' ? props.itemSize(index) : props.itemSize),
   target: viewport,
   overscan: () => props.overscan,
-  horizontal: () => props.isHorizontal,
-  getItemKey: (index) => (props.getKey ? props.getKey(props.items[index] as T, index) : index),
+  isHorizontal: () => props.isHorizontal,
+  getKey: (index) => (props.getKey ? props.getKey(props.items[index] as T, index) : index),
 });
 
 /** @internal The list length that already reported `end-reached`, so each length reports once. */
@@ -95,15 +92,6 @@ const spacerStyle = computed<CSSProperties>(() =>
   props.isHorizontal
     ? { width: `${list.totalSize.value}px`, height: '100%' }
     : { height: `${list.totalSize.value}px`, width: '100%' },
-);
-
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-const viewportClass = computed(() =>
-  cn('relative overflow-auto', props.hasAutoHideScrollbar && 'scrollbar-auto-hide', attrs.class as ClassValue),
 );
 
 /** Reports `end-reached` once per length when the rendered window nears the end. */
@@ -143,11 +131,14 @@ onBeforeUnmount(() => {
 
 /** The position of one rendered row along the scroll axis. */
 function rowStyle(item: VirtualItem): CSSProperties {
-  const offset = props.isHorizontal ? `translateX(${item.start}px)` : `translateY(${item.start}px)`;
   const size = props.hasVariableSize ? undefined : `${item.size}px`;
-  return props.isHorizontal
-    ? { position: 'absolute', top: 0, left: 0, height: '100%', width: size, transform: offset }
-    : { position: 'absolute', top: 0, left: 0, width: '100%', height: size, transform: offset };
+  if (!props.isHorizontal) {
+    const transform = `translateY(${item.start}px)`;
+    return { position: 'absolute', top: 0, insetInlineStart: 0, width: '100%', height: size, transform };
+  }
+  // The inline inset mirrors with the page; `max-content` keeps a row near the end from shrinking to what is left.
+  const insetInlineStart = `${item.start}px`;
+  return { position: 'absolute', top: 0, insetInlineStart, height: '100%', width: size ?? 'max-content' };
 }
 
 /** Tracks a rendered row for measurement while sizes vary; releases it when it unmounts. */
@@ -177,8 +168,13 @@ defineExpose({ el: viewport, scrollToIndex: list.scrollToIndex });
 </script>
 
 <template>
-  <div ref="viewport" v-bind="rest" :class="viewportClass" :data-orientation="isHorizontal ? 'horizontal' : 'vertical'">
-    <slot v-if="items.length === 0" name="empty" />
+  <div
+    ref="viewport"
+    v-bind="rest"
+    :class="classes"
+    :data-orientation="isHorizontal ? Orientation.Horizontal : Orientation.Vertical"
+  >
+    <slot v-if="items.length === 0" name="emptyContent" />
     <div v-else class="relative" :style="spacerStyle">
       <div
         v-for="virtual in virtualItems"

@@ -24,7 +24,7 @@ Public import: `import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
 - Edges are the theme's glass hairline (`border-glass-edge`, the border colour where a theme sets none): under the bar,
   between the brand cell and the bar, and beside the sidebar. `variant="glass"` paints the bar and sidebar with the
   theme's glass and its shadow over `surface-ambient`; `solid` paints them on the card colour.
-- The bar reads, in order: the brand, the sidebar toggle, `bar-start`, the trail, `bar-end`, the account menu. The
+- The bar reads, in order: the brand, the sidebar toggle, `barStart`, the trail, `barEnd`, the account menu. The
   bar adds the device's top inset above its 56px.
 - From `md` up, with a sidebar, the brand sits in a cell above it, as wide as it and divided from the bar by a
   hairline. On a phone, and in a frame without a sidebar, the brand sits inline at the bar's start.
@@ -33,30 +33,35 @@ Public import: `import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
   state and keep marks in fixed leading slots in custom brand and navigation content.
 - The brand is the `brand` slot, which receives `isRail`: true where only the mark fits (above the rail, in a phone's
   bar). With `apps` the brand is an `AppSwitcherMenu` whose mark is the `brand` slot; it turns compact where `isRail`.
-- `version` shows as a `VersionBadge` beside the brand, hidden where `isRail`. With `runningVersion` the badge follows
+- `version` shows as a `VersionPill` beside the brand, hidden where `isRail`. With `runningVersion` the badge follows
   the release the host serves and offers a reload when the tab is behind; `onReload` replaces the page reload.
   The brand keeps its own width and the badge takes what the cell has left: a version too long for it ends in an
   ellipsis with the full text on the badge's title, so the cell never clips the badge.
 - The sidebar holds the `nav` slot. At `lg` and wider the reader collapses it to the icon rail with the toggle, and
   the choice persists in `localStorage` under `collapseStorageKey`. Between `md` and `lg` it is always the rail and
   the toggle opens the full navigation in a drawer. Below `md` there is no sidebar: the toggle opens the drawer,
-  unless the `phone-nav` slot supplies a bottom bar, in which case the toggle hides.
+  unless the `phoneNav` slot supplies a bottom bar, in which case the toggle hides.
+- `defaultCollapsed` is the state until the reader chooses; a stored choice wins over it. `collapsed` hands the
+  collapse to the app (`v-model:collapsed`): the toggle then only reports `update:collapsed`, and storage is neither
+  followed nor written.
+- The drawer is a dialog named `navigationLabel` on a tablet and a phone.
 - The `nav` slot receives `isRail` and `close`. A click on any link inside it closes the drawer. Growing to `lg`
   closes it too.
 - The toggle is a button named `collapseLabel`, `expandLabel` or `openNavigationLabel` by what it does, with
   `aria-expanded` for the sidebar or the drawer. It is a 40 x 40px `Button` whose hit area reaches 44 x 44px under a
   coarse pointer while the box keeps its size, so the trail beside it does not move; the bar stays 56px.
-- `crumbs` render as a single-line `Breadcrumb` named `trailLabel`; a plain string is an item without a link. With
-  `onNavigate`, a plain left click on a link whose `href` starts
-  with one `/` is handed to the app's router; modified clicks and other origins keep the browser's behaviour. The
-  `trail` slot replaces the breadcrumb.
-- `account` renders the SDK `AccountMenu` at the bar's end, with the `account-items` slot as its destinations; the
+- The `trail` prop renders as a single-line `Breadcrumb` named `trailLabel`; a plain string is an item without a
+  link. With `onNavigate`, a plain left click on a link whose `href` starts with one `/` is handed to the app's router;
+  modified clicks and other origins keep the browser's behaviour. The `trail` slot replaces the breadcrumb.
+- `onReload` and `onNavigate` are props, not emits: their presence replaces the built-in behaviour, and Vue hides a
+  declared emit's listener.
+- `account` renders the SDK `AccountMenu` at the bar's end, with the `accountItems` slot as its destinations; the
   frame binds `accountOpen`, `locale` and `organization` as models. The `account` slot replaces the menu.
 - `contentWidth="default"` wraps the page in the shared column: the widening gutter, equal on all four sides
   (12px, 24px from `sm`, 32px from `xl`), capped at
   `--frame-content-max` or at the app's own `contentMaxWidth`. `full` hands the page the whole main region: no
   gutter, no cap, a flex column that is the only scroller. `notice` renders above the page in both.
-- `nav-footer` renders at the sidebar's foot and the drawer's, under a hairline, and receives `isRail`.
+- `navFooter` renders at the sidebar's foot and the drawer's, under a hairline, and receives `isRail`.
 - `barClass`, `sidebarClass`, `mainClass` and `contentClass` add classes to their regions; the regions also carry
   `data-app-frame-bar`, `-brand`, `-row`, `-toggle`, `-nav-footer` and `-phone-nav` for an app's own CSS.
 - Without a `nav` slot, or with `hasNavigation` false, the frame has no sidebar, no brand cell and no toggle.
@@ -86,8 +91,7 @@ Public import: `import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
   hidden bar on screen) and eases its top margin over 200ms, instantly with reduced motion. Hidden, it carries
   `data-bar-hidden` and a negative top margin of its own height plus the top inset, which collapses its auto grid row
   so the page grows into the space. `barClass` merges last and wins over these classes.
-- Attributes and `class` land on the frame root. Automatic attribute inheritance is disabled; the source explicitly
-  forwards and merges supported fallthrough attributes.
+- Attributes and `class` land on the frame root.
 - Under a coarse pointer a link in the brand slot takes the tap across an invisible 44 x 44px area centred on it (a
   `::after` scoped to the slotted link, as `CoarseHitArea`), while the link and its mark keep their size and place —
   in the rail the mark stays at the rail's centre. The frame makes the link `relative` and takes its `::after`. The app
@@ -113,7 +117,7 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `version` | `string` | no | — | The version this tab loaded; shown beside the brand. |
 | `runningVersion` | `string \| null` | no | — | The version the host serves now. |
 | `onReload` | `() => unknown` | no | page reload | Runs when the reader asks for the newer release. |
-| `crumbs` | `ReadonlyArray<BreadcrumbItem \| string>` | no | `[]` | The trail to the current place. |
+| `trail` | `ReadonlyArray<BreadcrumbItem \| string>` | no | `[]` | The trail to the current place. |
 | `trailLabel` | `string` | no | locale `Breadcrumb` | The trail landmark's accessible name. |
 | `onNavigate` | `(href: string, event: MouseEvent) => unknown` | no | — | Opens a trail link through the app's router. |
 | `apps` | `ReadonlyArray<AppSwitcherItem>` | no | — | The suite's apps and sites; makes the brand a switcher. |
@@ -126,8 +130,9 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `locale` | `string` | no | — | The interface language. The `v-model:locale` target. |
 | `organization` | `string` | no | — | The current organization's id. The `v-model:organization` target. |
 | `hasNavigation` | `boolean` | no | `nav` slot present | Whether the frame has a sidebar. |
-| `collapseStorageKey` | `string` | no | `wod.app-frame.sidebar-collapsed` | Where the collapse persists; read once. |
-| `isCollapsedByDefault` | `boolean` | no | `false` | Whether the desktop sidebar starts as the rail. |
+| `collapseStorageKey` | `string` | no | `wod.app-frame.sidebar-collapsed` | Where an uncontrolled collapse persists; read once. |
+| `collapsed` | `boolean` | no | — | Whether the desktop sidebar is the rail, controlled. The `v-model:collapsed` target. |
+| `defaultCollapsed` | `boolean` | no | `false` | Whether an uncontrolled desktop sidebar starts as the rail. |
 | `isPhone` | `boolean` | no | provided device class, else viewport | Serves the phone layout; `true` forces it at any width, `false` forces it off. |
 | `canHideBarOnScroll` | `boolean` | no | `true` | Whether the phone layout's bar hides while the page scrolls down. |
 | `contentWidth` | `AppFrameContentWidth` | no | `default` | `default` for the shared column, `full` for edge to edge. |
@@ -147,6 +152,7 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 
 `AppFrameAccount` is `AccountMenuProps` without `open`, `defaultOpen`, `locale` and `organization`. `AppFrameSwitcher`
 is `title`, `sitesLabel`, `closeLabel`, `newTabLabel`, `triggerLabel` and `breakpoint` of `AppSwitcherMenuProps`.
+`AppFrameVariant` is `NavbarVariant.Solid` or `NavbarVariant.Glass`.
 
 ## Emits
 
@@ -155,7 +161,7 @@ is `title`, `sitesLabel`, `closeLabel`, `newTabLabel`, `triggerLabel` and `break
 | `update:accountOpen` | `'update:accountOpen': [open: boolean]` | The account menu opened or closed. |
 | `update:locale` | `'update:locale': [locale: string]` | The reader picked another interface language. |
 | `update:organization` | `'update:organization': [organization: string]` | The reader picked another organization. |
-| `collapse` | `collapse: [isCollapsed: boolean]` | The reader collapsed or expanded the desktop sidebar. |
+| `update:collapsed` | `'update:collapsed': [isCollapsed: boolean]` | The reader collapsed or expanded the desktop sidebar. |
 
 ## Slots
 
@@ -164,19 +170,19 @@ is `title`, `sitesLabel`, `closeLabel`, `newTabLabel`, `triggerLabel` and `break
 | `default` | `default?(): unknown` | The page. |
 | `brand` | `brand?(props: { isRail: boolean }): unknown` | The home link and mark; the switcher's mark with `apps`. |
 | `nav` | `nav?(props: { isRail: boolean; close: () => void }): unknown` | The sidebar's navigation. |
-| `nav-footer` | `'nav-footer'?(props: { isRail: boolean }): unknown` | What stands at the sidebar's foot. |
-| `bar-start` | `'bar-start'?(): unknown` | Controls between the toggle and the trail. |
+| `navFooter` | `navFooter?(props: { isRail: boolean }): unknown` | What stands at the sidebar's foot. |
+| `barStart` | `barStart?(): unknown` | Controls between the toggle and the trail. |
 | `trail` | `trail?(): unknown` | Replaces the breadcrumb. |
-| `bar-end` | `'bar-end'?(): unknown` | The app's own bar controls, before the account menu. |
+| `barEnd` | `barEnd?(): unknown` | The app's own bar controls, before the account menu. |
 | `account` | `account?(): unknown` | Replaces the account menu. |
-| `account-items` | `'account-items'?(): unknown` | The account-level destinations inside the account menu. |
-| `phone-nav` | `'phone-nav'?(): unknown` | A phone's bottom bar, below `md`. |
+| `accountItems` | `accountItems?(): unknown` | The account-level destinations inside the account menu. |
+| `phoneNav` | `phoneNav?(): unknown` | A phone's bottom bar, below `md`. |
 | `notice` | `notice?(): unknown` | What stands above every page. |
 
 ## Exposed handle
 
 `{ el, mainEl, isRail, isCollapsed, isBarHidden, toggleSidebar, closeNavigation, scrollToTop, revealBar }` — the
-frame root, the scrolling main region, the rail state, the persisted collapse, whether the phone bar is hidden and
+frame root, the scrolling main region, the rail state, the collapse, whether the phone bar is hidden and
 the four actions; `scrollToTop` also reveals the bar, and `revealBar` reveals it alone (on a route change, say). Read
 this through a component template ref after mount; the referenced DOM nodes may be absent while unmounted.
 
@@ -189,5 +195,3 @@ this through a component template ref after mount; the referenced DOM nodes may 
   test assertions for the behavior actually covered.
 - Showcase: the atlas's `#/shell` page ([ShellPage.vue](../../../../apps/atlas/src/pages/ShellPage.vue)) renders the
   frame in the default, `platform` and `ocharo` themes, light and dark.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the
-  existence of this specification is not a passing-test claim.

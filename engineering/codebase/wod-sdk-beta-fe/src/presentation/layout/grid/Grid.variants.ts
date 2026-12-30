@@ -1,69 +1,48 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { Breakpoint } from '../../../foundation/device';
+import { Gap, GapClass } from '../../../foundation/styles';
 
-export const gridVariants = tv({
-  base: 'grid',
-  variants: {
-    columns: {
-      '1': 'grid-cols-1',
-      '2': 'grid-cols-2',
-      '3': 'grid-cols-3',
-      '4': 'grid-cols-4',
-      '5': 'grid-cols-5',
-      '6': 'grid-cols-6',
-      '8': 'grid-cols-8',
-      '12': 'grid-cols-12',
-    },
-    gap: {
-      '0': 'gap-0',
-      '1': 'gap-1',
-      '2': 'gap-2',
-      '3': 'gap-3',
-      '4': 'gap-4',
-      '5': 'gap-5',
-      '6': 'gap-6',
-      '8': 'gap-8',
-      '10': 'gap-10',
-      '12': 'gap-12',
-    },
-  },
-  defaultVariants: {
-    columns: '2',
-    gap: '4',
-  },
-});
+/** Defines the count of equal columns a `Grid` lays out. */
+export const GridColumns = {
+  /** Refers to one column. */
+  One: '1',
+  /** Refers to two columns, the default. */
+  Two: '2',
+  /** Refers to three columns. */
+  Three: '3',
+  /** Refers to four columns. */
+  Four: '4',
+  /** Refers to five columns. */
+  Five: '5',
+  /** Refers to six columns. */
+  Six: '6',
+  /** Refers to eight columns. */
+  Eight: '8',
+  /** Refers to twelve columns. */
+  Twelve: '12',
+} as const;
 
-export type GridVariants = VariantProps<typeof gridVariants>;
-
-/** Represents the scalar column count accepted by `Grid` (also the per-breakpoint value). */
-export type GridColumns = NonNullable<GridVariants['columns']>;
-
-/** Represents the scalar gap step accepted by `Grid` (also the per-breakpoint value). */
-export type GridGap = NonNullable<GridVariants['gap']>;
+export type GridColumns = (typeof GridColumns)[keyof typeof GridColumns];
 
 /** Defines the responsive breakpoints `Grid` understands (`base` = unprefixed). */
 export const GridBreakpoint = {
   /** Refers to the unprefixed (mobile-first) breakpoint. */
   Base: 'base',
   /** Refers to the `sm:` breakpoint. */
-  Sm: 'sm',
+  Sm: Breakpoint.Sm,
   /** Refers to the `md:` breakpoint. */
-  Md: 'md',
+  Md: Breakpoint.Md,
   /** Refers to the `lg:` breakpoint. */
-  Lg: 'lg',
+  Lg: Breakpoint.Lg,
   /** Refers to the `xl:` breakpoint. */
-  Xl: 'xl',
+  Xl: Breakpoint.Xl,
 } as const;
 
 export type GridBreakpoint = (typeof GridBreakpoint)[keyof typeof GridBreakpoint];
 
-/**
- * Represents a responsive value for `columns` / `gap` — a per-breakpoint map.
- * `base` is the unprefixed value; the rest map to Tailwind's `sm:`–`xl:` prefixes.
- */
+/** Represents a value of `columns` or `gap` per breakpoint. */
 export type GridResponsive<T extends string> = Partial<Record<GridBreakpoint, T>>;
 
-/* Tailwind can't see interpolated class names, so every responsive permutation
-   is spelled out as a complete literal here (base + sm/md/lg/xl prefixes). */
+/* Tailwind reads class names from the source text, so every breakpoint and step is written out. */
 const ColumnClasses: Record<GridBreakpoint, Record<GridColumns, string>> = {
   base: {
     '1': 'grid-cols-1',
@@ -117,19 +96,8 @@ const ColumnClasses: Record<GridBreakpoint, Record<GridColumns, string>> = {
   },
 };
 
-const GapClasses: Record<GridBreakpoint, Record<GridGap, string>> = {
-  base: {
-    '0': 'gap-0',
-    '1': 'gap-1',
-    '2': 'gap-2',
-    '3': 'gap-3',
-    '4': 'gap-4',
-    '5': 'gap-5',
-    '6': 'gap-6',
-    '8': 'gap-8',
-    '10': 'gap-10',
-    '12': 'gap-12',
-  },
+const GapClasses: Record<GridBreakpoint, Record<Gap, string>> = {
+  base: GapClass,
   sm: {
     '0': 'sm:gap-0',
     '1': 'sm:gap-1',
@@ -180,37 +148,33 @@ const GapClasses: Record<GridBreakpoint, Record<GridGap, string>> = {
   },
 };
 
-const BreakpointOrder: ReadonlyArray<GridBreakpoint> = ['base', 'sm', 'md', 'lg', 'xl'];
-
 /** Defines the custom property `Grid` reads its `minColumnWidth` from. */
 export const GridMinColumnVariable = '--grid-min-column';
 
-/**
- * Defines the auto-fill track list for `minColumnWidth`: as many equal columns as fit at the minimum width, one
- * full-width column when even one does not fit.
- */
+/** Defines the auto-fill track list of `minColumnWidth`: as many equal columns as fit, one when none does. */
 export const GridAutoFillColumns = 'grid-cols-[repeat(auto-fill,minmax(min(100%,var(--grid-min-column)),1fr))]';
 
-/** Resolves a scalar-or-responsive `columns` value to its complete Tailwind class string. */
+/** Resolves a scalar or responsive `columns` value to its class string. */
 export function resolveGridColumns(value: GridColumns | GridResponsive<GridColumns> | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value === 'string') return ColumnClasses.base[value];
-  return BreakpointOrder.map((bp) => {
-    const v = value[bp];
-    return v === undefined ? undefined : ColumnClasses[bp][v];
-  })
-    .filter((c): c is string => Boolean(c))
-    .join(' ');
+  return resolveClasses(ColumnClasses, value);
 }
 
-/** Resolves a scalar-or-responsive `gap` value to its complete Tailwind class string. */
-export function resolveGridGap(value: GridGap | GridResponsive<GridGap> | undefined): string | undefined {
+/** Resolves a scalar or responsive `gap` value to its class string. */
+export function resolveGridGap(value: Gap | GridResponsive<Gap> | undefined): string | undefined {
+  return resolveClasses(GapClasses, value);
+}
+
+/** @internal Returns the classes of a scalar value, or of each breakpoint a responsive map names, narrowest first. */
+function resolveClasses<T extends string>(
+  table: Record<GridBreakpoint, Record<T, string>>,
+  value: T | GridResponsive<T> | undefined,
+): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value === 'string') return GapClasses.base[value];
-  return BreakpointOrder.map((bp) => {
-    const v = value[bp];
-    return v === undefined ? undefined : GapClasses[bp][v];
-  })
-    .filter((c): c is string => Boolean(c))
+  if (typeof value === 'string') return table[GridBreakpoint.Base][value];
+  return Object.values(GridBreakpoint)
+    .flatMap((breakpoint) => {
+      const step = value[breakpoint];
+      return step === undefined ? [] : [table[breakpoint][step]];
+    })
     .join(' ');
 }

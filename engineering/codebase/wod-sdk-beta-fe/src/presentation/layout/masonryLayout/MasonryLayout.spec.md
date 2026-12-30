@@ -16,11 +16,11 @@ Public import: `import { MasonryLayout } from '@wod-sdk-beta/fe/presentation/lay
 
 ## Props
 
-| Prop             | Type     | Required | Default  | Meaning                                                      |
-| ---------------- | -------- | -------- | -------- | ------------------------------------------------------------ |
-| `columns`        | `number` | no       | `3`      | The column count, or the most columns with `minColumnWidth`. |
-| `minColumnWidth` | `string` | no       | —        | The narrowest a column may get, as a CSS length.             |
-| `gap`            | `string` | no       | `'1rem'` | The gap between columns and between stacked items.           |
+| Prop             | Type        | Required | Default     | Meaning                                                             |
+| ---------------- | ----------- | -------- | ----------- | ------------------------------------------------------------------- |
+| `columns`        | `number`    | no       | `3`         | The column count, or the most columns with `minColumnWidth`.        |
+| `minColumnWidth` | `SizeValue` | no       | —           | The narrowest a column may get, a CSS length or a number of pixels. |
+| `gap`            | `Gap`       | no       | `Gap.Step4` | The gap between columns and between stacked items.                  |
 
 ## Emits
 

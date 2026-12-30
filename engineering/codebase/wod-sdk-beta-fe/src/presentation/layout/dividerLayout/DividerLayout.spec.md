@@ -8,13 +8,21 @@ Public import: `import { DividerLayout } from '@wod-sdk-beta/fe/presentation/lay
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - A divider is a `role="separator"`. `isDecorative` renders `role="none"` with no `aria-orientation` for a rule that only adds rhythm (it replaces the removed decorative-by-default separator component).
+- A labelled separator takes `label` as its accessible name, since a separator hides its content from assistive
+  technology; the caller's `aria-label` wins, and a decorative rule has none.
+- A vertical rule draws its line at the start of its box.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-Props follow `DividerLayoutProps`; resolve the imported contract from the source imports.
+`DividerLayoutProps` is one of two shapes: a plain rule, which states its axis, or a labelled one, which is horizontal.
+
+| Prop           | Type               | Required      | Default | Meaning                                                                      |
+| -------------- | ------------------ | ------------- | ------- | ---------------------------------------------------------------------------- |
+| `orientation`  | `Orientation`      | plain rule    | —       | The axis of the line itself: `vertical` stands between side-by-side content. |
+| `label`        | `string \| number` | labelled rule | —       | The text centered on the rule.                                               |
+| `isDecorative` | `boolean`          | no            | `false` | Whether the rule is unannounced (`role="none"`) instead of a `separator`.    |
 
 ## Emits
 
@@ -22,9 +30,9 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `label` | `label?(): unknown` | See the declared signature. |
+| Slot    | Signature           | Meaning                                                                              |
+| ------- | ------------------- | ------------------------------------------------------------------------------------ |
+| `label` | `label?(): unknown` | Richer content in place of the `label` text; the prop still picks the labelled rule. |
 
 ## Exposed handle
 

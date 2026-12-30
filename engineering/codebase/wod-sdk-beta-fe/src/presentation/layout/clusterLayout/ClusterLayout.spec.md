@@ -8,15 +8,15 @@ Public import: `import { ClusterLayout } from '@wod-sdk-beta/fe/presentation/lay
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- An `InlineLayout` with a wider gap and centered lines: its other props, `align` and `canWrap`, reach it too.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `gap` | `'2' \| '3' \| '4' \| '6' \| '8'` | no | `'4'` | The gap between children. Default `4`. |
-| `justify` | `Align` | no | `Align.Center` | The cross-axis justification. Default `center`. |
+| `gap` | `Gap` | no | `Gap.Step4` | The gap between children. |
+| `justify` | `Align` | no | `Align.Center` | The distribution of each line. |
 
 ## Emits
 

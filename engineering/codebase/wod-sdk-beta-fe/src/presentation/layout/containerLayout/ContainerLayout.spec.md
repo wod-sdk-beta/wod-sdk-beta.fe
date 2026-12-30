@@ -15,8 +15,8 @@ Public import: `import { ContainerLayout } from '@wod-sdk-beta/fe/presentation/l
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `as` | `ElementType` | no | `'div'` | Declared by the source contract. |
-| `size` | `ContainerLayoutSize` | no | — | The max-width preset. Default `lg`. |
+| `as` | `ElementType` | no | `'div'` | The element or component to render. |
+| `size` | `ContainerLayoutSize` | no | `'lg'` | The max-width preset. |
 
 ## Emits
 

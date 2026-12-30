@@ -1,14 +1,16 @@
 <script lang="ts">
 import type { StackLayoutProps } from '../stackLayout/StackLayout.vue';
+import { StackLayoutDirection } from '../stackLayout/StackLayout.variants';
 
+/** Defines props for an `HStackLayout`: a `StackLayout`'s, without its direction. */
 export type HStackLayoutProps = Omit<StackLayoutProps, 'direction'>;
 </script>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
 import StackLayout from '../stackLayout/StackLayout.vue';
+import { usePresetElement } from '../UsePresetElement';
 
-/** Renders a `StackLayout` locked to `direction="row"` — children laid out left to right. */
+/** Renders a `StackLayout` laid out as a row. */
 defineOptions({ name: 'HStackLayout', inheritAttrs: false });
 
 defineSlots<{
@@ -16,20 +18,11 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-/**
- * No `defineProps` — every `StackLayoutProps` key falls through `$attrs` onto the
- * inner `StackLayout`, which already declares them. `v-bind="$attrs"` sits after
- * `direction` for the same reason React spread `{...props}` after it: the
- * spread wins, and `HStackLayoutProps` types `direction` away.
- */
-const inner = useTemplateRef<InstanceType<typeof StackLayout>>('inner');
-
-/** The inner `StackLayout`'s root element — the React original's forwarded ref. */
-const el = computed(() => inner.value?.el ?? null);
+const el = usePresetElement();
 
 defineExpose({ el });
 </script>
 
 <template>
-  <StackLayout ref="inner" direction="row" v-bind="$attrs"><slot /></StackLayout>
+  <StackLayout ref="inner" :direction="StackLayoutDirection.Row" v-bind="$attrs"><slot /></StackLayout>
 </template>

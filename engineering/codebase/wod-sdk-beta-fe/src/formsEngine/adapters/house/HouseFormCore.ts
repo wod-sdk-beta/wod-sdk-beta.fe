@@ -1,12 +1,24 @@
 import { shallowRef, type ShallowRef } from 'vue';
 
+import { deepEqual } from '../../../foundation/collections';
 import { fieldIssues } from '../../../foundation/http';
 import { AppErrorFactory, type AppError } from '../../../foundation/results';
 
 import type { AppFormOptions, AppFormState, AppFormValidationOptions } from '../../AppForm';
-import { deepEqual } from '../../DeepEqual';
-import { includesValidationPath, resolveFieldDisplay, untilFormAbort, validateFormScope } from '../../FormOperations';
+import { createAutoSubmit } from '../../AutoSubmit';
+import { createFieldSlices, type FieldSlice } from '../../FormGlue';
+import {
+  includesValidationPath,
+  normalizeErrorMap,
+  resolveFieldDisplay,
+  untilFormAbort,
+  validateFormScope,
+  type ErrorMap,
+} from '../../FormOperations';
 import { snapshotFormValues } from '../../FormSnapshot';
+import { ArrayOperationKind } from '../../enums/ArrayOperationKind';
+import { SubmitOn } from '../../enums/SubmitOn';
+import { ValidateOn } from '../../enums/ValidateOn';
 import { getPath, hasPath, mutateRows, remapPathMap, remapPathSet, setPath, type ArrayOperation } from '../../Paths';
 import {
   createOptionsMessageResolver,
@@ -14,34 +26,13 @@ import {
   formParseFailure,
   type FormParseResult,
 } from '../../SchemaValidation';
+import { createSubmitQueue } from '../../SubmitQueue';
 import { defaultMapFieldPath, resolveSubmitFailure, toSubmitError } from '../../SubmitErrors';
 
-/*
- * The house micro-store — one immutable state object in a `shallowRef`.
- * SCOPE CEILING (docs/analysis/forms-engine.md §7): flat + dot-path store, whole-schema
- * Standard Schema validation, arrays, dirty/touched, submit pipeline. NO typed deep
- * paths, NO per-field async/debounce validators, NO linked-field graphs — a form that
- * needs those uses the tanstack adapter. Complete shared facade capabilities here;
- * vendor-specific graphs remain the `form.engine` escape hatch.
- *
- * NOTIFICATION IS THE `shallowRef` ITSELF — no listener list, no subscribe call. `commit` assigns
- * the ref and any getter that reads it is tracked wherever it is read. State stays ONE
- * frozen-by-convention object replaced whole, and the generation caching below hands out
- * identity-stable per-path slices so a field re-renders only when its own slice changed.
- */
-
-type ErrorMap = Readonly<Record<string, ReadonlyArray<string>>>;
+/* The house micro-store: one immutable state in a `shallowRef`, with no deep paths or per-field validators. */
 
 const EmptyErrors: ReadonlyArray<string> = Object.freeze([]);
 const EmptyMap: ErrorMap = Object.freeze(Object.create(null) as Record<string, ReadonlyArray<string>>);
-
-/** The per-field slice `form.field(path)` reads — identity-stable while its members are unchanged. */
-export interface HouseFieldState {
-  readonly value: unknown;
-  readonly errors: ReadonlyArray<string>;
-  readonly isDirty: boolean;
-  readonly isTouched: boolean;
-}
 
 interface InternalState<TValues extends object> {
   readonly values: TValues;
@@ -64,13 +55,10 @@ interface InternalState<TValues extends object> {
 
 /** The native house form instance — what `form.engine` exposes on the house adapter. */
 export interface HouseFormEngine<TValues extends object> {
-  /**
-   * The raw store. Reading `state.value` inside a `computed` / render / `watchEffect` subscribes
-   * to it — the engine's one reactive seam.
-   */
+  /** The raw store, whose reads subscribe. */
   readonly state: Readonly<ShallowRef<unknown>>;
   readonly getFormState: () => AppFormState<TValues>;
-  readonly getFieldState: (path: string) => HouseFieldState;
+  readonly getFieldState: (path: string) => FieldSlice;
   readonly setValue: (path: string, value: unknown) => void;
   readonly blurField: (path: string) => void;
   readonly applyArrayOperation: (path: string, operation: ArrayOperation) => void;
@@ -98,25 +86,6 @@ function mergeErrors(client: ErrorMap, server: ErrorMap): ErrorMap {
   return merged;
 }
 
-function sameMessages(a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean {
-  return a === b || (a.length === b.length && a.every((message, index) => message === b[index]));
-}
-
-function fieldStatesEqual(a: HouseFieldState, b: HouseFieldState): boolean {
-  return (
-    Object.is(a.value, b.value) &&
-    a.isDirty === b.isDirty &&
-    a.isTouched === b.isTouched &&
-    sameMessages(a.errors, b.errors)
-  );
-}
-
-function normalizeErrorMap(errors: Record<string, ReadonlyArray<string>>): ErrorMap {
-  const normalized: Record<string, ReadonlyArray<string>> = Object.create(null);
-  for (const [path, messages] of Object.entries(errors)) normalized[path] = [...messages];
-  return normalized;
-}
-
 /** Creates the house form store. `getOptions` reads the latest options (`AppFormOptionsSource`). */
 export function createHouseFormEngine<TValues extends object, TOutput = TValues>(
   getOptions: () => AppFormOptions<TValues, TOutput>,
@@ -138,38 +107,37 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     isSubmitSuccessful: null,
   });
 
-  /** The generation the caches below belong to — swapped lazily on the first read after a commit. */
+  /** The generation `formState` and `slices` belong to — swapped lazily on the first read after a commit. */
   let generation: InternalState<TValues> | null = null;
   let formState: AppFormState<TValues> | null = null;
-  /** Per-path field slices for the current generation, rebuilt lazily and reusing identity when unchanged. */
-  let fieldCache = new Map<string, HouseFieldState>();
-  let previousFieldCache = new Map<string, HouseFieldState>();
+  const slices = createFieldSlices();
   /** Monotonic guard: only the newest validation run may apply its result (async schemas). */
   let validationEpoch = 0;
   let lifecycleEpoch = 0;
   let requestController = new AbortController();
   let disposed = false;
-  let trailingSubmit = false;
-  let submittingValues: TValues | null = null;
-  /** The pending trailing-debounce auto-submit timer (`submitOn: 'change'`); cleared on reset / teardown. */
-  let autoSubmitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Single-flight latch: an in-flight submit coalesces re-entrant triggers (double-click / change-burst). */
-  let inFlight: Promise<boolean> | null = null;
   /** The form's message resolver, memoized against the `messages` / `labels` option identities. */
   const messageResolver = createOptionsMessageResolver(getOptions);
+  const queue = createSubmitQueue<TValues>({
+    readValues: () => peek().values,
+    readBaseline: () => peek().baseline,
+    run: performSubmit,
+    signal: () => requestController.signal,
+    isDisposed: () => disposed,
+  });
+  const autoSubmit = createAutoSubmit({
+    readMode: () => currentOptions().submitOn,
+    readDelayMs: () => currentOptions().submitDebounceMs,
+    submit: queue.submit,
+  });
 
-  /**
-   * Reads the store — THE reactive dependency every getter below inherits — and rolls the cache
-   * generation when it has moved. Rolling it on read, not eagerly in `commit`, keeps the commit
-   * path free of work no one may look at.
-   */
+  /** The store dependency of every getter below, rolling the cache generation when it moved. */
   function currentState(): InternalState<TValues> {
     const internal = store.value;
     if (generation !== internal) {
       generation = internal;
       formState = null;
-      previousFieldCache = fieldCache;
-      fieldCache = new Map();
+      slices.roll();
     }
     return internal;
   }
@@ -207,32 +175,9 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
   }
 
   function shouldValidateOnChange(): boolean {
-    const validateOn = currentOptions().validateOn ?? 'submit';
-    // 'submit' (default) + 'blur' both re-validate on change after the first attempt,
-    // so errors clear as the user fixes them.
-    return validateOn === 'change' || peek().submitCount > 0 || peek().touched.size > 0;
-  }
-
-  function clearAutoSubmitTimer(): void {
-    if (autoSubmitTimer !== null) {
-      clearTimeout(autoSubmitTimer);
-      autoSubmitTimer = null;
-    }
-  }
-
-  /**
-   * Schedules a trailing-debounced auto-submit for `submitOn: 'change'` — a user-origin write
-   * calls this; a change burst coalesces onto one submit (the timer resets each write), and the
-   * single-flight guard queues the latest overlapping edit. No-op for `'blur'` / `'manual'`. `reset()` cancels it.
-   */
-  function scheduleAutoSubmit(): void {
-    if ((currentOptions().submitOn ?? 'manual') !== 'change') return;
-    clearAutoSubmitTimer();
-    const delay = currentOptions().submitDebounceMs ?? 0;
-    autoSubmitTimer = setTimeout(() => {
-      autoSubmitTimer = null;
-      void submit();
-    }, delay);
+    const validateOn = currentOptions().validateOn ?? ValidateOn.Submit;
+    // Both `submit` and `blur` re-validate on change after the first attempt.
+    return validateOn === ValidateOn.Change || peek().submitCount > 0 || peek().touched.size > 0;
   }
 
   /** Runs whole-schema validation; sync schemas apply synchronously, async ones flip `isValidating`. */
@@ -263,25 +208,21 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     }
   }
 
-  function getFieldState(path: string): HouseFieldState {
+  function getFieldState(path: string): FieldSlice {
     const state = currentState();
-    const cached = fieldCache.get(path);
-    if (cached) return cached;
-    const value = getPath(state.values, path);
-    const { isTouched, showsClientErrors } = resolveFieldDisplay(path, state, currentOptions().validateOn);
-    // Validation is form-wide; display follows the field's own marks. Server messages always display.
-    const client = showsClientErrors ? (state.clientErrors[path] ?? EmptyErrors) : EmptyErrors;
-    const server = state.serverErrors[path] ?? EmptyErrors;
-    const computed: HouseFieldState = {
-      value,
-      errors: server.length === 0 ? client : client.length === 0 ? server : [...client, ...server],
-      isDirty: !deepEqual(value, getPath(state.baseline, path)),
-      isTouched,
-    };
-    const previous = previousFieldCache.get(path);
-    const stable = previous && fieldStatesEqual(previous, computed) ? previous : computed;
-    fieldCache.set(path, stable);
-    return stable;
+    return slices.read(path, () => {
+      const value = getPath(state.values, path);
+      const { isTouched, showsClientErrors } = resolveFieldDisplay(path, state, currentOptions().validateOn);
+      // Validation is form-wide; display follows the field's own marks. Server messages always display.
+      const client = showsClientErrors ? (state.clientErrors[path] ?? EmptyErrors) : EmptyErrors;
+      const server = state.serverErrors[path] ?? EmptyErrors;
+      return {
+        value,
+        errors: server.length === 0 ? client : client.length === 0 ? server : [...client, ...server],
+        isDirty: !deepEqual(value, getPath(state.baseline, path)),
+        isTouched,
+      };
+    });
   }
 
   function setValue(path: string, value: unknown): void {
@@ -296,7 +237,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       changed: state.changed.has(path) ? state.changed : new Set(state.changed).add(path),
     });
     if (shouldValidateOnChange()) void runValidation();
-    scheduleAutoSubmit();
+    autoSubmit.schedule();
   }
 
   function blurField(path: string): void {
@@ -307,17 +248,17 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       patch({ touched });
     }
     const options = currentOptions();
-    if ((options.validateOn ?? 'submit') === 'blur') void runValidation();
-    if ((options.submitOn ?? 'manual') === 'blur') void submit();
+    if ((options.validateOn ?? ValidateOn.Submit) === ValidateOn.Blur) void runValidation();
+    if ((options.submitOn ?? SubmitOn.Manual) === SubmitOn.Blur) void queue.submit();
   }
 
   function applyArrayOperation(path: string, operation: ArrayOperation): void {
     const state = peek();
     const current = getPath(state.values, path);
-    const rows: unknown[] = Array.isArray(current) ? [...(current as unknown[])] : [];
+    const rows: Array<unknown> = Array.isArray(current) ? [...(current as Array<unknown>)] : [];
     mutateRows(
       rows,
-      operation.kind === 'push' || operation.kind === 'insert'
+      operation.kind === ArrayOperationKind.Push || operation.kind === ArrayOperationKind.Insert
         ? { ...operation, value: snapshotFormValues(operation.value) }
         : operation,
     );
@@ -330,7 +271,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       changed: remapPathSet(new Set(state.changed).add(path), path, operation),
     });
     if (shouldValidateOnChange()) void runValidation();
-    scheduleAutoSubmit();
+    autoSubmit.schedule();
   }
 
   function reset(next?: TValues): void {
@@ -338,8 +279,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     lifecycleEpoch += 1;
     requestController.abort();
     requestController = new AbortController();
-    trailingSubmit = false;
-    clearAutoSubmitTimer(); // a reset/prefill never auto-submits — drop any pending trailing submit
+    autoSubmit.cancel(); // a reset/prefill never auto-submits
     const values = snapshotFormValues(next ?? peek().baseline);
     commit({
       values,
@@ -378,6 +318,17 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       return false;
     }
     const options = currentOptions();
+    /** Lands a failed submit on the fields that still hold what was sent; the rest becomes the form error. */
+    const applyFailure = (failure: AppError): void => {
+      const resolution = resolveSubmitFailure(
+        failure,
+        options.mapSubmitError ?? fieldIssues,
+        options.mapFieldPath ?? defaultMapFieldPath,
+        (path) => hasPath(values, path) && deepEqual(getPath(values, path), getPath(peek().values, path)),
+        messageResolver(),
+      );
+      patch({ serverErrors: normalizeErrorMap(resolution.fieldErrors), submitError: resolution.submitError });
+    };
     patch({ isSubmitting: true });
     let successful = false;
     try {
@@ -387,70 +338,16 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       });
       successful = result.ok;
       if (isCurrent() && result.ok) patch({ baseline: values });
-      else if (isCurrent() && !result.ok) {
-        const resolution = resolveSubmitFailure(
-          result.failure,
-          options.mapSubmitError ?? fieldIssues,
-          options.mapFieldPath ?? defaultMapFieldPath,
-          (path) => hasPath(values, path) && deepEqual(getPath(values, path), getPath(peek().values, path)),
-          options.fallbackErrorMessage,
-          messageResolver(),
-        );
-        patch({ serverErrors: normalizeErrorMap(resolution.fieldErrors), submitError: resolution.submitError });
-      }
+      else if (isCurrent() && !result.ok) applyFailure(result.failure);
     } catch (error) {
-      if (isCurrent()) {
-        const resolution = resolveSubmitFailure(
-          toSubmitError(error, options.fallbackErrorMessage),
-          options.mapSubmitError ?? fieldIssues,
-          options.mapFieldPath ?? defaultMapFieldPath,
-          (path) => hasPath(values, path) && deepEqual(getPath(values, path), getPath(peek().values, path)),
-          options.fallbackErrorMessage,
-          messageResolver(),
-        );
-        patch({ serverErrors: normalizeErrorMap(resolution.fieldErrors), submitError: resolution.submitError });
-      }
+      if (isCurrent()) applyFailure(toSubmitError(error, options.fallbackErrorMessage));
     } finally {
       if (isCurrent()) patch({ isSubmitting: false, isSubmitSuccessful: successful });
     }
     return successful && isCurrent();
   }
 
-  /** Serializes submissions and coalesces newer edits into one trailing snapshot. */
-  async function submit(): Promise<boolean> {
-    if (disposed) return false;
-    if (inFlight) {
-      if (!deepEqual(peek().values, submittingValues)) trailingSubmit = true;
-      return inFlight;
-    }
-    const run = async (): Promise<boolean> => {
-      let successful = false;
-      do {
-        trailingSubmit = false;
-        submittingValues = snapshotFormValues(peek().values);
-        successful = await untilFormAbort(performSubmit(submittingValues), requestController.signal, false);
-      } while (
-        !disposed &&
-        trailingSubmit &&
-        !deepEqual(peek().values, submittingValues) &&
-        !deepEqual(peek().values, peek().baseline)
-      );
-      return successful;
-    };
-    inFlight = run();
-    try {
-      return await inFlight;
-    } finally {
-      inFlight = null;
-      submittingValues = null;
-    }
-  }
-
-  /**
-   * Validates without submitting — the validation half of `submit()`: marks every field touched
-   * (so errors display and subsequent changes re-validate), runs the whole-form schema, and resolves
-   * the client validity. `onSubmit` never runs; the server-error overlay is left untouched.
-   */
+  /** Validates without submitting, marking every field touched; server errors stay. */
   async function validate(options?: AppFormValidationOptions<TValues>): Promise<boolean> {
     if (disposed) return false;
     if (options) {
@@ -491,9 +388,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     );
   }
 
-  // Validate on mount when flagged — seed `isValid` / field errors before any interaction WITHOUT
-  // marking fields touched (submitCount stays 0), so an edit screen shows validity without asserting
-  // the user has interacted. Runs after every action above is defined.
+  // Validates on mount when asked, without marking fields touched.
   if (currentOptions().validateOnMount) void runValidation();
 
   return {
@@ -510,15 +405,14 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     reset,
     setFieldErrors: setFieldErrorsAction,
     clearSubmitError,
-    submit,
+    submit: queue.submit,
     validate,
     cancelSubmit: () => {
       lifecycleEpoch += 1;
       validationEpoch += 1;
       requestController.abort();
       requestController = new AbortController();
-      trailingSubmit = false;
-      clearAutoSubmitTimer();
+      autoSubmit.cancel();
       patch({
         isSubmitting: false,
         isValidating: false,
@@ -531,8 +425,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       disposed = true;
       lifecycleEpoch += 1;
       validationEpoch += 1;
-      trailingSubmit = false;
-      clearAutoSubmitTimer();
+      autoSubmit.cancel();
     },
   };
 }

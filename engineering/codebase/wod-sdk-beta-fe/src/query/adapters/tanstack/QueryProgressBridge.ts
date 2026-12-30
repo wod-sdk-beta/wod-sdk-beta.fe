@@ -1,17 +1,12 @@
 import { defineComponent, onScopeDispose, watch } from 'vue';
 import { useIsFetching, useIsMutating } from '@tanstack/vue-query';
 
-// Deep import (not the `../router` barrel): the barrel statically imports vue-router, and a barrel
-// import here would pull the whole router graph into the modules `/query` loads — breaking
-// `/query`'s isolation from the OPTIONAL vue-router peer. `UseNavigationProgress` is plain Vue.
+// A deep import: the `router` barrel would pull the optional vue-router peer into `/query`.
 import { useNavigationProgress } from '../../../router/hooks/UseNavigationProgress';
 
 /**
- * Lights the router's manual heartbeat while the query layer has any fetch or mutation in flight.
- *
- * Call inside BOTH a query client scope (`queryPlugin` / `<QueryProvider>`) and a `<ProgressProvider>`
- * — `useNavigationProgress` THROWS outside one. Wires effects only; it drives
- * `<NavigationProgress variant="heartbeat" mode="manual" />`.
+ * Drives the router's manual progress heartbeat while any query or mutation is in flight.
+ * @remarks Call inside both a query client scope and a `<ProgressProvider>`.
  */
 export function useQueryProgressBridge(): void {
   const fetching = useIsFetching();
@@ -20,9 +15,7 @@ export function useQueryProgressBridge(): void {
 
   let end: (() => void) | null = null;
 
-  // Open a manual busy span on 0→>0, close it on >0→0. `flush: 'sync'` is deliberately NOT used —
-  // the default pre-flush is enough, and the callback touches no browser global, so it is SSR-safe
-  // even though `immediate` runs it on the server.
+  // Opens a busy span when work starts and closes it at zero; no browser global is touched.
   watch(
     () => fetching.value + mutating.value,
     (activity) => {
@@ -42,12 +35,7 @@ export function useQueryProgressBridge(): void {
   });
 }
 
-/**
- * Renders nothing; wires `useQueryProgressBridge`.
- *
- * The component form React shipped, kept so an app can drop `<QueryProgressBridge />` into its
- * shell unchanged. Authored as a `defineComponent` rather than an SFC — it has no template.
- */
+/** The component form of `useQueryProgressBridge`, rendering nothing. */
 export const QueryProgressBridge = defineComponent({
   name: 'QueryProgressBridge',
   setup() {

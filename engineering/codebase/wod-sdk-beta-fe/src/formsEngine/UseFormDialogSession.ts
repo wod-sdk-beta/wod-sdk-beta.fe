@@ -14,13 +14,7 @@ export interface FormDialogSessionOptions<TValues extends object> {
   readonly onOpen?: () => void;
 }
 
-/**
- * Starts a fresh form session each time a dialog opens: old-session work is invalidated and the form resets to
- * `initialValues()`. The reset runs in Vue's pre-flush, after the parent has written every prop of the update that
- * opened the dialog, so values derived from another prop (the record being edited) are never one update stale — the
- * failure of a `flush: 'sync'` watcher on `open`, which fires before the sibling props land. Edits made while the
- * dialog stays open are kept; reopen it to start over.
- */
+/** Resets the form each time a dialog opens, after the parent's props land, and drops older work. */
 export function useFormDialogSession<TValues extends object>(
   form: Pick<AppForm<TValues>, 'invalidateSession'>,
   options: FormDialogSessionOptions<TValues>,

@@ -9,12 +9,7 @@ const PropertyAttribute = 'property';
 const ContentAttribute = 'content';
 const DescriptionName = 'description';
 
-/*
- * Open Graph keys are `<meta property="og:title">`; everything else is `<meta name="…">`. The two
- * are not interchangeable — an `og:` tag written as `name=` is ignored by every scraper that reads
- * the spec, which is the silent half of the failure: the page looks right, the share card is blank.
- * Twitter's `twitter:*` keys are `name=` by their own docs, so the prefix test is `og:` only.
- */
+/* `og:` keys are written as `property`, which scrapers require; all others as `name`. */
 const OpenGraphPrefix = 'og:';
 
 /** The head attribute a meta key is addressed by. */
@@ -25,9 +20,14 @@ function attributeFor(key: string): MetaAttribute {
   return key.startsWith(OpenGraphPrefix) ? PropertyAttribute : NameAttribute;
 }
 
+/** Finds a `<meta>` tag by its attribute + key. */
+function findMetaTag(attribute: MetaAttribute, key: string): HTMLMetaElement | null {
+  return document.head.querySelector<HTMLMetaElement>(`${MetaTagName}[${attribute}="${key}"]`);
+}
+
 /** Upserts (or clears) a single `<meta>` tag, addressed by its attribute + key. */
-function setMetaTag(attribute: MetaAttribute, key: string, content: string | undefined): void {
-  let tag = document.head.querySelector<HTMLMetaElement>(`${MetaTagName}[${attribute}="${key}"]`);
+function setMetaTag(attribute: MetaAttribute, key: string, content: string | null | undefined): void {
+  let tag = findMetaTag(attribute, key);
   if (content == null) {
     tag?.removeAttribute(ContentAttribute);
     return;
@@ -46,23 +46,23 @@ function tagId(attribute: MetaAttribute, key: string): string {
 }
 
 /**
- * Syncs document `<meta>` tags to the deepest matched route's `handle.meta` (description, `og:*`, and
- * arbitrary keys). Returns the unregister function.
- *
- * `handle.meta` may be a literal or a `RouteHandleResolver` — the resolver form is what gives a
- * `:slug` route a title and description derived from its params, since a static handle cannot know
- * them. A resolver returning `undefined` falls through to the next-shallowest match.
- *
- * React's null-rendering `<DocumentMeta>` becomes an `afterEach` hook, for the same reason
- * `installDocumentTitle` does; `createAppRouter` wires it for you. No-op without a `document` (SSR).
+ * Syncs `<meta>` tags to the deepest matched `handle.meta`, over the page's own; no-op without a `document`.
+ * @remarks A resolver returning `undefined` falls through to the next shallowest match.
  */
 export function installDocumentMeta(router: Router): () => void {
   if (typeof document === 'undefined') return () => {};
 
-  // Tags written on a previous navigation — cleared when the next route's meta omits them, so a tag
-  // set by one page never lingers on another. React held this in a ref; a closure is the same thing
-  // without the component.
+  // Tags written by earlier navigations, cleared when the next route omits them.
   let managed: ReadonlyMap<string, { attribute: MetaAttribute; key: string }> = new Map();
+  // What the page itself said in each tag before a route first wrote it, put back on a route that names none.
+  const originals = new Map<string, string | null>();
+
+  /** Writes a tag the routes take over, or gives it back when `content` is `undefined`. */
+  const write = (attribute: MetaAttribute, key: string, content: string | undefined): void => {
+    const id = tagId(attribute, key);
+    if (!originals.has(id)) originals.set(id, findMetaTag(attribute, key)?.getAttribute(ContentAttribute) ?? null);
+    setMetaTag(attribute, key, content ?? originals.get(id));
+  };
 
   return router.afterEach((to, _from, failure) => {
     if (failure) return;
@@ -76,13 +76,13 @@ export function installDocumentMeta(router: Router): () => void {
     }
 
     for (const [id, tag] of managed) {
-      if (!next.has(id)) setMetaTag(tag.attribute, tag.key, undefined);
+      if (!next.has(id)) write(tag.attribute, tag.key, undefined);
     }
     managed = next;
 
-    setMetaTag(NameAttribute, DescriptionName, meta?.description);
+    write(NameAttribute, DescriptionName, meta?.description);
     for (const [key, content] of Object.entries(meta ?? {})) {
-      if (key !== DescriptionName) setMetaTag(attributeFor(key), key, content);
+      if (key !== DescriptionName) write(attributeFor(key), key, content);
     }
   });
 }

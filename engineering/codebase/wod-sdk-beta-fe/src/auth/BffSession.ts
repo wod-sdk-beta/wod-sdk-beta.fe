@@ -1,15 +1,13 @@
-import { ApiFailureFactory, ReturnUrlExtensions, type ApiFailure } from '../foundation/http';
+import { ApiFailureCode, ApiFailureFactory, ReturnUrlExtensions, type ApiFailure } from '../foundation/http';
 import { ResultExtensions, type Result } from '../foundation/results';
+import { isRecord } from '../foundation/results/IsRecord';
 
 /** Defines the signed-in person a BFF session names. */
 export interface BffPerson {
   /** The stable subject id — the identity key, never the display name. */
   readonly sub: string;
   readonly name: string | null;
-  /**
-   * The link to the person's picture (the ID token's `picture`); `null` without one or without the `profile` scope.
-   * Bind it to `AccountMenu`'s `avatarSrc` as is — the avatar shows initials while it is `null` or fails to load.
-   */
+  /** The ID token's `picture` link, `null` without one or without the `profile` scope. */
   readonly picture: string | null;
   readonly email: string | null;
   readonly phoneNumber: string | null;
@@ -25,15 +23,12 @@ export interface BffOrganization {
   readonly role: string;
 }
 
-/**
- * Defines the user a BFF session resolves to. The CSRF token is deliberately absent: it never renders, so the
- * strategy keeps it and the HTTP layer echoes it.
- */
+/** Defines the user a BFF session resolves to; the CSRF token stays with the strategy. */
 export interface BffUser {
   readonly person: BffPerson;
   /** `null` for a person acting in no organization. */
   readonly organization: BffOrganization | null;
-  readonly permissions: readonly string[];
+  readonly permissions: ReadonlyArray<string>;
   /** When the session ends (ISO 8601); `null` when the server sent none that parses. */
   readonly expiresAt: string | null;
 }
@@ -52,18 +47,13 @@ export interface BffSignOut {
   readonly endSessionUrl: string;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 /** Reads an optional text field; anything but text reads as absent. */
 const optionalText = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-/**
- * Reads an optional link, name or handle, trimmed; anything but non-blank text reads as absent, since an empty one
- * names nothing.
- */
+/** Trimmed non-blank text, else `null`. */
 const optionalLabel = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
-const protocol = (): ApiFailure => ApiFailureFactory.create('protocol');
+const protocol = (): ApiFailure => ApiFailureFactory.create(ApiFailureCode.Protocol);
 
 /** Decodes the session response; a payload that breaks the contract is a `protocol` failure. */
 export function decodeBffSession(value: unknown): Result<BffSessionSnapshot, ApiFailure> {
@@ -100,18 +90,19 @@ export function decodeBffSession(value: unknown): Result<BffSessionSnapshot, Api
             role: optionalText(organization['role']) ?? '',
           }
         : null,
-      permissions: Object.freeze([...(permissions as string[])]),
+      permissions: Object.freeze([...(permissions as Array<string>)]),
       expiresAt: typeof expiresAt === 'string' && Number.isFinite(Date.parse(expiresAt)) ? expiresAt : null,
     },
   });
 }
 
+const NavigableProtocols: ReadonlySet<string> = new Set(['https:', 'http:']);
+
 /** Whether a page may navigate to `url` to end the provider session: a local path, or an absolute http(s) URL. */
 function isNavigable(url: string): boolean {
   if (url.startsWith('/')) return ReturnUrlExtensions.isLocal(url);
   try {
-    const { protocol: scheme } = new URL(url);
-    return scheme === 'https:' || scheme === 'http:';
+    return NavigableProtocols.has(new URL(url).protocol);
   } catch {
     return false;
   }
@@ -132,10 +123,7 @@ export const BffSessionExtensions = {
     return user?.permissions.includes(permission) ?? false;
   },
 
-  /**
-   * The stable user-and-organization key: pass it as `createAuthBridge({ getIdentity })` so a refreshed session
-   * keeps its caches and a person or organization switch drops them.
-   */
+  /** The user-and-organization key for `createAuthBridge({ getIdentity })`. */
   identity(user: BffUser): string {
     return `${user.person.sub}\u0000${user.organization?.id ?? ''}`;
   },

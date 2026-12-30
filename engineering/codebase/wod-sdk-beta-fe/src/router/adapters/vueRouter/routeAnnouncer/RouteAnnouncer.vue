@@ -5,14 +5,9 @@ import { focusTarget } from '../../../../foundation/dom';
 export interface RouteAnnouncerProps {
   /** Whether the very first mount resets focus and announces the route too. Default `false`. */
   readonly canAnnounceInitial?: boolean;
-  /** @deprecated Use `canAnnounceInitial` (inverted); this alias is removed next release. */
-  readonly skipInitial?: boolean;
 }
 
-/**
- * Moves keyboard and screen-reader focus to main content — the shell `<main>`, else any `<main>`, else `<h1>` — as a
- * programmatic focus target, which draws no focus ring.
- */
+/** Moves focus to the shell `<main>`, any `<main>` or `<h1>` without a focus ring. */
 function focusMainContent(): void {
   const target =
     document.getElementById('app-shell-main') ??
@@ -28,27 +23,16 @@ import { START_LOCATION, useRoute, useRouter } from 'vue-router';
 
 import { deepestHandleValue, resolveHandleValue } from '../RouteHandles';
 
-/**
- * Renders a polite, visually-hidden live region that announces the newly navigated page title and resets
- * focus to the main content; skips the initial page, including a first navigation still resolving at mount.
- *
- * Unlike the other root behaviors this stays a COMPONENT rather than becoming a router hook — it
- * owns a live region in the DOM, so it has to render.
- */
+/** Announces each new page title and focuses main content, skipping the initial page. */
 defineOptions({ name: 'RouteAnnouncer' });
 
-const props = withDefaults(defineProps<RouteAnnouncerProps>(), {
-  canAnnounceInitial: undefined,
-  skipInitial: undefined,
-});
+const props = defineProps<RouteAnnouncerProps>();
 
 const route = useRoute();
 const router = useRouter();
 const message = shallowRef('');
 
-// Keyed on `path` — not `fullPath` — so search/hash-only updates (a filter input syncing through
-// `router.replace`) never yank focus back to main mid-interaction. React needed a ref to absorb
-// StrictMode's double-invoked mount effect; a non-immediate watcher cannot double-fire.
+// Keyed on `path`, so a query or hash change never steals focus.
 let lastPath: string | null = null;
 let isInitialPending = false;
 let generation = 0;
@@ -60,10 +44,8 @@ onScopeDispose(() => {
 
 // `onMounted` never runs on the server, which is what this needs: it reads and focuses the DOM.
 onMounted(() => {
-  const announcesInitial = props.canAnnounceInitial ?? !(props.skipInitial ?? true);
-  // An app that mounts before its first navigation resolves (no `await router.isReady()`) still sits on
-  // `START_LOCATION` here. That first navigation is the initial page, not a path change: settle on it once the
-  // router is ready, in whichever order its path watcher and `isReady` land.
+  const announcesInitial = props.canAnnounceInitial;
+  // A first navigation still resolving at mount is the initial page, not a change.
   if (router.currentRoute.value === START_LOCATION) {
     isInitialPending = true;
     const settleInitial = (): void => {

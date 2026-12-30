@@ -28,7 +28,8 @@ the retained entry's own time when the id is already retained (republishing keep
 
 ## Bus contract
 
-- `notify(notice)` assigns a stable id and isolates published-notice subscriber failures through `onError`.
+- `notify(notice)` assigns a stable id and isolates published-notice subscriber failures through `onError`; without
+  one, and for every snapshot or dismissal subscriber, a failure is reported as an uncaught error.
   Transient delivery has no replay. Retained snapshots are newest-first; reusing an id replaces its existing
   snapshot entry without adding duplicates. Republish the id as transient to drop its retained entry.
 - `retained()` returns an immutable shallow snapshot. `subscribeRetained(listener)` immediately sends that
@@ -89,8 +90,8 @@ publishes `failure` the same way and rethrows the original error. A synchronous 
 rejection. `report` is ignored after settlement. A `success` or `failure` callback that throws rejects the
 returned promise with that error and still settles the card: a throwing `success` publishes the `failure` notice
 for that error, and when that throws too, or `failure` itself throws, `running` is republished without
-`progress`. After `dispose()` the promise still settles with the work's outcome and nothing
-is published.
+`progress`. After `reset()` or `dispose()` the promise still settles with the work's outcome and nothing more
+is published: work of the last session never reports into the next one.
 
 ## Reminders
 

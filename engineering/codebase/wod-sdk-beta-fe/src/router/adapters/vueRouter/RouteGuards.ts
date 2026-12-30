@@ -15,21 +15,13 @@ export interface CompiledGuards {
 }
 
 /**
- * Runs every matched record's guards from one `beforeEach`, outermost first, on every navigation. Returns the
- * unregister function.
- *
- * vue-router's record-level guard runs on entry only: a param, query or hash change, or a move between a layout's
- * children, never reaches it, so a layout guard would miss a sign-out on the next link. One `beforeEach` has no gap.
- *
- * Every guard of a navigation shares one `AbortSignal`, aborted when a newer navigation starts. A record's `redirect`
- * runs after its guards, and only while that record is the deepest match: a parent with children must not redirect
- * its own children. A throwing guard fails the navigation through `router.onError`.
+ * Runs every matched record's guards from one `beforeEach`, outermost first, on every navigation.
+ * @remarks Guards share a signal aborted by a newer navigation; a throwing guard fails through `onError`.
  */
 export function installRouteGuards(router: Router): () => void {
   let current: AbortController | undefined;
 
-  // Two parameters on purpose — vue-router reads `guard.length` to decide whether the guard uses the
-  // legacy `next` callback or returns its verdict. A third parameter would silently hang navigation.
+  // Two parameters exactly: vue-router reads `guard.length`, and a third would hang navigation.
   return router.beforeEach(async (to, from) => {
     current?.abort();
     const controller = new AbortController();

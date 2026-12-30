@@ -1,11 +1,6 @@
 import { ExactNumber } from '../foundation/numbers';
 
-/**
- * Detaches supported mutable editing containers without serializing platform values.
- * Plain objects, arrays and Date are copied; ExactNumber, File/Blob, Temporal and custom class
- * instances are opaque immutable leaves and retain identity. Replace those leaves
- * through a form setter instead of mutating their internals. Editing trees are acyclic.
- */
+/** Copies plain objects, arrays and dates; files, Temporal, exact numbers and class instances are kept. */
 export function snapshotFormValues<T>(value: T): T {
   const copies = new WeakMap<object, unknown>();
   const copy = (current: unknown): unknown => {
@@ -18,7 +13,7 @@ export function snapshotFormValues<T>(value: T): T {
       return result;
     }
     if (Array.isArray(current)) {
-      const result: unknown[] = new Array(current.length);
+      const result: Array<unknown> = new Array(current.length);
       copies.set(current, result);
       current.forEach((item, index) => {
         result[index] = copy(item);

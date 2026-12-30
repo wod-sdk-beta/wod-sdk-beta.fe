@@ -1,11 +1,10 @@
 import { AppErrorType, type AppError } from '../foundation/results';
 import type { Reporter } from '../reporting';
-import { feedbackBus, NoticeTone, type FeedbackBus, type FeedbackNotice } from './FeedbackBus';
+import { feedbackBus } from './FeedbackBus';
+import type { FeedbackBus } from './FeedbackBusModels';
+import { NoticeTone, type FeedbackNotice } from './FeedbackNotice';
 
-/**
- * Provides the failure types that offer a one-click report by default — the ones that point at a defect or an
- * outage. Validation, auth, not-found and conflict failures are the user's to fix, so a report would be noise.
- */
+/** The failure types offering a report: defects and outages, not what the user can fix. */
 export const DefaultReportableErrorTypes: ReadonlyArray<AppErrorType> = Object.freeze([
   AppErrorType.Unexpected,
   AppErrorType.Unavailable,
@@ -14,10 +13,7 @@ export const DefaultReportableErrorTypes: ReadonlyArray<AppErrorType> = Object.f
 
 /** Defines the options for {@link feedbackQueryErrors}. */
 export interface FeedbackQueryErrorsOptions {
-  /**
-   * Captures each reportable failure as an incident and offers its one-click send on the notice. Omitted,
-   * notices carry no Report action.
-   */
+  /** Captures each reportable failure and offers its send on the notice. */
   readonly reporter?: Pick<Reporter, 'capture'>;
   /** Decides which failures offer a report. Default: the type is in {@link DefaultReportableErrorTypes}. */
   readonly isReportable?: (error: AppError) => boolean;
@@ -28,12 +24,7 @@ export function toErrorNotice(error: AppError): FeedbackNotice {
   return { tone: NoticeTone.Danger, title: error.message };
 }
 
-/**
- * Creates the explicit query failure-to-notice adapter. Cancellation and 401 stay quiet: an unauthorized
- * request belongs to the session-expiry path (`bridge.subscribeExpired`), never an error toast. With a
- * `reporter`, a reportable failure is captured the moment it happens — freezing the trail and the request
- * behind it — and the notice carries the incident's send, so the user reports it with one click.
- */
+/** Turns query failures into notices; cancellation and 401 stay quiet. */
 export function feedbackQueryErrors(
   bus: FeedbackBus = feedbackBus,
   options: FeedbackQueryErrorsOptions = {},

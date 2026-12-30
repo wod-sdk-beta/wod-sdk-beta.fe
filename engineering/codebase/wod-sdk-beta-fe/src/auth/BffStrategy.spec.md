@@ -27,7 +27,7 @@ const auth = useBffAuth(); // person · organization · role · permissions · h
 `path + search + hash`. A return URL that is not local (`//host`, `\`, absolute URL, control character, DEL) fails as
 `validation`; the rule is `ReturnUrlExtensions.isLocal`, shared with `createRedirectStrategy`
 ([ReturnUrlExtensions.spec.md](../foundation/http/ReturnUrlExtensions.spec.md)). `redirectToSignIn` and `signInUrl`
-fall back to `/` for the same input.
+fall back to `/` for the same input. `signInUrl` joins `baseUrl` as `createApiClient` does: a trailing slash is dropped.
 
 ## Session
 
@@ -68,6 +68,8 @@ identity: a tab that hears one re-reads `GET /session` silently.
   read (a wake, a timer) upgrades the read it joins to `settle`.
 - Expiry: a bridged 401 announces `expired`; a peer that hears it re-reads and expires too, once (one cookie, one
   session). A `signed-in` hint also re-reads as an expiry. A tab on an older bundle ignores `expired`.
+- A hint that joins a read already in flight reads once more when that read answers, unless the answer already settled
+  it: the server may have read the session before the peer changed it.
 - A tab applying a hint never announces, so tabs cannot echo. A hint during this tab's own sign-in or sign-out is
   dropped.
 
@@ -92,6 +94,8 @@ session quietly instead. It resolves cancelled while a sign-in or sign-out runs.
   token, there is no retry.
 - A BFF that 401s API calls while `GET /session` still answers signed in sends the person through sign-in on every
   load; the SDK has no cross-page redirect-loop guard.
+- A tab whose own request is refused before its sign-out hint is applied expires as on any 401: it redirects to
+  sign-in, because nothing told it yet that the session ended on purpose.
 - `hasPermission` is a UX decision; the BFF authorizes every request.
 
 ## Verification

@@ -4,10 +4,8 @@ export interface AppErrorBoundaryProps {
   /** The path the "back to start" link points at. Default `/`. */
   readonly homePath?: string;
 
-  /** Whether to clear the caught error on the next successful navigation. Default `true`. */
+  /** Whether to clear the caught error on any successful navigation, not only "back to start". Default `true`. */
   readonly canResetOnNavigate?: boolean;
-  /** @deprecated Use `canResetOnNavigate`; this alias is removed next release. */
-  readonly resetOnNavigate?: boolean;
 }
 
 /** Reads a numeric `status` off a thrown value (an `ApiError`, a `{ status }` throw). */
@@ -25,21 +23,11 @@ function readMessage(error: unknown): string {
 
 <script setup lang="ts">
 import { computed, onErrorCaptured, onScopeDispose, shallowRef, watch, type Component } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { isNavigationFailure, NavigationFailureType, RouterLink, useRoute, useRouter } from 'vue-router';
 
 import { toHandle } from '../RouteHandles';
 
-/**
- * Renders the app-level route error boundary — surfaces a thrown route error with a way back.
- *
- * react-router owned this through `errorElement` + `useRouteError`; Vue has no built-in boundary
- * component, so this is the two Vue seams combined: `onErrorCaptured` for render / lifecycle /
- * watcher failures in the subtree, and `router.onError` for navigation failures the subtree never
- * sees — a lazy chunk that will not load being the case that matters.
- *
- * A route's own `errorComponent` (from its `AppRoute`) wins over the built-in fallback, which is how
- * per-route `errorElement` survives without a root layout route to hang it on.
- */
+/** Shows a thrown route error or failed navigation with a way back, preferring the route's `errorComponent`. */
 defineOptions({ name: 'AppErrorBoundary' });
 
 defineSlots<{
@@ -52,8 +40,7 @@ defineSlots<{
 
 const props = withDefaults(defineProps<AppErrorBoundaryProps>(), {
   homePath: '/',
-  canResetOnNavigate: undefined,
-  resetOnNavigate: undefined,
+  canResetOnNavigate: true,
 });
 
 const route = useRoute();
@@ -66,9 +53,7 @@ onErrorCaptured((caught) => {
   return false; // handled here — do not propagate to the app-level error handler
 });
 
-// A failed navigation (above all a lazy chunk that will not load) never reaches `onErrorCaptured`:
-// vue-router rejects it and reports through `onError`. The handler is router-global and outlives the
-// component, so it is torn down with the scope.
+// Failed navigations, such as a chunk that will not load, arrive only through `router.onError`.
 onScopeDispose(
   router.onError((caught) => {
     error.value = caught;
@@ -83,9 +68,23 @@ const reset = (): void => {
 watch(
   () => route.fullPath,
   () => {
-    if (props.canResetOnNavigate ?? props.resetOnNavigate ?? true) reset();
+    if (props.canResetOnNavigate) reset();
   },
 );
+
+let stopWaiting: (() => void) | undefined;
+onScopeDispose(() => stopWaiting?.());
+
+/** Clears the error once the home link settles: being on the home page already is a way back too. */
+function onHomeClick(event: MouseEvent): void {
+  // `RouterLink` prevents the default of a click it follows; any other opens the link elsewhere.
+  if (!event.defaultPrevented) return;
+  stopWaiting?.();
+  stopWaiting = router.afterEach((_to, _from, failure) => {
+    stopWaiting?.();
+    if (!failure || isNavigationFailure(failure, NavigationFailureType.duplicated)) reset();
+  });
+}
 
 const status = computed(() => readStatus(error.value));
 const message = computed(() => readMessage(error.value));
@@ -108,7 +107,11 @@ const routeErrorComponent = computed<Component | undefined>(() => {
     <p v-if="status !== undefined" class="font-mono text-sm text-muted-foreground">{{ status }}</p>
     <h1 class="text-lg font-semibold text-foreground">Something went wrong</h1>
     <p class="max-w-md text-sm text-muted-foreground">{{ message }}</p>
-    <RouterLink :to="props.homePath" class="mt-2 text-sm font-medium text-primary hover:underline active:underline">
+    <RouterLink
+      :to="props.homePath"
+      class="mt-2 text-sm font-medium text-primary hover:underline active:underline"
+      @click="onHomeClick"
+    >
       Back to start
     </RouterLink>
   </div>

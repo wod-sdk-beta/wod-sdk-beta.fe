@@ -9,28 +9,14 @@ export interface ListDetailRoute {
   /** Reads one query key's value — a repeated key's first — or `null` when the URL has none. */
   readonly read: (key: string) => string | null;
 
-  /**
-   * Writes query keys, keeping every other parameter; `null` removes a key. Opening a detail adds a history entry,
-   * so Back returns to the list; switching between details replaces it, so Back never walks through them.
-   */
+  /** Writes query keys, `null` removing one; opening a detail pushes and switching replaces. */
   readonly select: (values: Readonly<Record<string, string | null>>) => Promise<unknown>;
 
-  /**
-   * Returns to the list — bind it to `ListDetailLayout`'s `back`. It steps back when the list is the previous history
-   * entry, so a later Forward reopens the detail; otherwise, after a deep link, it navigates to the list.
-   */
+  /** Returns to the list, stepping back when it is the previous history entry. */
   readonly back: () => void;
 }
 
-/**
- * Drives a `ListDetailLayout` from the route's query: `keys` are the parameters that name the open detail, such as
- * `['vault', 'namespace']`. The layout's back control, the browser's Back and a deep link then all agree.
- * ```ts
- * const selection = useListDetailRoute(['namespace']);
- * // <ListDetailLayout :is-detail-open="selection.isDetailOpen.value" @back="selection.back">
- * selection.select({ namespace: slug });
- * ```
- */
+/** Drives a `ListDetailLayout` from the query `keys`, so its back control and Back agree. */
 export function useListDetailRoute(keys: MaybeRefOrGetter<ReadonlyArray<string>>): ListDetailRoute {
   const route = useRoute();
   const router = useRouter();

@@ -3,17 +3,7 @@ import { inject, type InjectionKey } from 'vue';
 
 import type { AuthStatus } from '../AuthSession';
 
-/**
- * Defines the session API exposed by {@link useAuth}.
- *
- * The four state members are REACTIVE PROPERTIES — native getters over the provider's session ref,
- * not snapshots. Read them (`auth.status`, `auth.user`) in a template, a `computed`, or a `watch`
- * and they re-evaluate on every transition. Destructuring (`const { user } = useAuth()`) takes a
- * one-time copy and will not update — bind to the object instead.
- *
- * Getters rather than a `reactive()` wrapper on purpose: `reactive()` would hand back a deep proxy
- * of `user`, so `auth.user !== theUserTheAppPassedIn` and identity checks would silently fail.
- */
+/** Defines the session API of {@link useAuth}; its state members are live getters, so never destructure it. */
 export interface AuthApi<TUser = unknown, TSignInInput = unknown> {
   /** The current machine phase (`unknown → resolving → authenticated | anonymous`). */
   readonly status: AuthStatus;
@@ -27,44 +17,26 @@ export interface AuthApi<TUser = unknown, TSignInInput = unknown> {
   /** Whether the session has not settled yet (`unknown` or `resolving`) — render a splash, not the login gate. */
   readonly isPending: boolean;
 
-  /**
-   * Whether the server answered the session read with forbidden: someone is signed in but may not use this app. The
-   * session is `anonymous`; render "no access", not the sign-in gate.
-   */
+  /** Whether the server forbade the session read; render "no access", not the sign-in gate. */
   readonly isDenied: boolean;
 
-  /**
-   * The last session read's expected failure, or `null` after a read that succeeded. A failed first read settles
-   * `anonymous` with it set -- render a retry, not the sign-in gate. Cleared by the next successful read, `signOut` and
-   * `setUser`.
-   */
+  /** The last session read's failure; render a retry. A read or sign-in that succeeds, or a sign-out, clears it. */
   readonly failure: AppError | null;
 
-  /**
-   * Runs the strategy's sign-in. Resolves the user when the exchange returns one (state →
-   * `authenticated`), or `null` when it doesn't (redirect flows navigate away). Expected failures are returned.
-   */
+  /** Runs the strategy's sign-in; `null` when it navigates away instead of returning a user. */
   signIn(input?: TSignInInput): Promise<Result<TUser | null, AppError>>;
 
   /** Runs the strategy's sign-out — state flips to `anonymous` regardless; an `unauthorized` answer counts as done. */
   signOut(): Promise<Result<void, AppError>>;
 
-  /**
-   * Reads the session again. A settled session stays on screen while the read runs; from `unknown` it goes through
-   * `resolving`. A found user replaces the session; no user ends a signed-in session as one expiry; `forbidden` settles
-   * `anonymous` with `isDenied`; any other failure keeps the session and sets `failure`.
-   */
+  /** Reads the session again, keeping a settled one on screen; a failure keeps it and sets `failure`. */
   refresh(): Promise<Result<TUser | null, AppError>>;
 
   /** Applies an externally obtained user — e.g. a Google ID-token exchange. `null` flips to `anonymous`. */
   setUser(user: TUser | null): void;
 }
 
-/**
- * One untyped `InjectionKey` backs every generic instantiation; `useAuth<TUser>()` re-narrows it.
- *
- * Deliberately NOT re-exported from `index.ts` — the context stays module-private.
- */
+/** One untyped key for every instantiation, not exported from the barrel. */
 export const AuthKey: InjectionKey<AuthApi<unknown, unknown>> = Symbol('wod.auth');
 
 /** Accesses the session API. Must be used within an {@link AuthProvider}; `TUser` re-narrows the provider's generic. */

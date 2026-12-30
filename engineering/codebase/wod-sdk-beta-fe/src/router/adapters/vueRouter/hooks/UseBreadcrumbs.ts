@@ -5,7 +5,7 @@ import type { CrumbNode } from '../RouteConfig';
 import { resolveMatchedPath, toHandle } from '../RouteHandles';
 
 /** Represents one breadcrumb derived from a matched route's `handle.crumb`. */
-export interface Breadcrumb {
+export interface RouteBreadcrumb {
   /** The breadcrumb label to render. */
   readonly crumb: CrumbNode;
 
@@ -16,12 +16,8 @@ export interface Breadcrumb {
   readonly id: string;
 }
 
-/**
- * Manages the ordered breadcrumb trail derived from the active route matches whose `handle.crumb` is set.
- *
- * Returns a `ComputedRef`, not a bare array — the trail has to track the active route.
- */
-export function useBreadcrumbs(): ComputedRef<ReadonlyArray<Breadcrumb>> {
+/** The breadcrumb trail of the matched routes with `handle.crumb`, following the route. */
+export function useBreadcrumbs(): ComputedRef<ReadonlyArray<RouteBreadcrumb>> {
   const route = useRoute();
 
   return computed(() =>
@@ -31,8 +27,7 @@ export function useBreadcrumbs(): ComputedRef<ReadonlyArray<Breadcrumb>> {
       return [
         {
           crumb,
-          // React read a resolved `match.pathname`; a vue-router matched record carries its full
-          // path PATTERN, so the active params are substituted back in here.
+          // A matched record holds the path pattern, so params are filled in.
           pathname: resolveMatchedPath(record.path, route.params),
           id: String(record.name ?? record.path),
         },

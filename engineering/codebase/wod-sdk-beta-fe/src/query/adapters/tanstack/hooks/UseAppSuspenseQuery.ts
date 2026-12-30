@@ -1,28 +1,19 @@
-import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 import { toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useQuery, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
 import type { Endpoint } from '../Endpoints';
+import { scopedQueryFn, useQueryRevision } from '../QueryLifetime';
 
-/**
- * Defines a suspenseful query — an endpoint, and an optional raw→view mapper. `TRaw` first so it infers from the
- * endpoint; `TData` defaults to it when `map` is absent.
- */
+/** Defines a suspense query: an endpoint and an optional mapper. */
 export interface AppSuspenseQueryOptions<TRaw, TData = TRaw> {
-  /**
-   * The read — an `Endpoint`, or a ref or getter that builds one; a getter re-reads on every dependency change. A
-   * suspended read always has an endpoint: awaiting a read that never starts would never settle.
-   */
+  /** The endpoint to read; a suspended read always has one, or it would never settle. */
   readonly endpoint: MaybeRefOrGetter<Endpoint<TRaw>>;
 
   /** Maps the raw fetched shape to the view shape; identity when omitted. */
   readonly map?: (raw: TRaw) => TData;
 
-  /**
-   * Metadata for the global `onError` seam — `suppressGlobalError: true` keeps this query's failures
-   * out (boundary-handled errors would otherwise double-surface).
-   */
+  /** Metadata for the global `onError`; `suppressGlobalError: true` avoids reporting twice. */
   readonly meta?: AppQueryMeta;
 }
 
@@ -35,24 +26,7 @@ export interface AppSuspenseQueryReturn<TData> {
   readonly refetch: () => unknown;
 }
 
-/**
- * Manages a suspenseful query — the composable AWAITS the first resolution, so a `<script setup>`
- * that awaits it suspends until data is there.
- *
- * ```vue
- * <script setup lang="ts">
- * const { data } = await useAppSuspenseQuery({ endpoint: userEndpoint });
- * </script>
- * ```
- *
- * `@tanstack/vue-query` ships no `useSuspenseQuery` — Vue suspends on an async `setup()` rather than
- * on a thrown promise, so the library exposes `suspense()` on the query result and this awaits it.
- * That makes this composable ASYNC where React's was synchronous, the one shape change the two
- * suspense models force.
- *
- * The caller still owns both boundaries: a `<Suspense>` for loading, and an error boundary for
- * failure — a rejected query rejects this promise and bubbles past the hook.
- */
+/** A query awaited in `<script setup>`; give it `<Suspense>` and an error boundary. */
 export async function useAppSuspenseQuery<TRaw, TData = TRaw>({
   endpoint,
   map,

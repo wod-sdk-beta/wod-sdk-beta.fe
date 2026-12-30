@@ -1,26 +1,15 @@
 import type { IHasItems, TokenPage } from '../foundation/http';
 
-// Ergonomic glue between the `foundation/http` pagination contracts (`Page` / `TokenPage`) and the
-// paging hooks — fully additive, so a product binding `TPage = Page<T>` / `TokenPage<T>` drops the
-// hand-written `getNextPageParam` / `mapPage` boilerplate.
+// Paging helpers over the `foundation/http` `Page` and `TokenPage` contracts.
 
 /** Extends the `foundation/http` page contracts for the paging hooks (`getNextPageParam` / `mapPage`). */
 export const PageExtensions = {
-  /**
-   * A ready `getNextPageParam` for a `defineInfiniteEndpoint` over `TokenPage` pages — reads `nextPageToken`,
-   * returning `undefined` on the last page (an absent token stops paging).
-   *
-   * `defineInfiniteEndpoint({ key, initialPageParam: undefined, queryFn,
-   *   getNextPageParam: PageExtensions.byPageToken<TItem>() })`
-   */
+  /** A `getNextPageParam` for `TokenPage` pages; an absent token stops paging. */
   byPageToken<TItem, TToken = string>(): (lastPage: TokenPage<TItem, TToken>) => TToken | undefined {
     return (lastPage) => lastPage.nextPageToken;
   },
 
-  /**
-   * A ready `mapPage` for any `IHasItems` page — pass `mapPage: PageExtensions.pageItems` instead of
-   * `(p) => p.items`.
-   */
+  /** A `mapPage` that reads the items of any `IHasItems` page. */
   pageItems<T>(page: IHasItems<T>): ReadonlyArray<T> {
     return page.items;
   },

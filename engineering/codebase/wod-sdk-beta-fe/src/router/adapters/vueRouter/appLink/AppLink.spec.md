@@ -9,7 +9,6 @@ it; `AppNavLink` stays the navigation row with `NavItem` styling.
 | ---------------- | ------------------ | -------- | ----------- | ---------------------------------------------------------------- |
 | `to`             | `RouteLocationRaw` | yes      | —           | The destination — a path, or a full route location.              |
 | `isExact`        | `boolean`          | no       | `undefined` | Whether only the exact destination marks the link active.        |
-| `end`            | `boolean`          | no       | —           | Deprecated — use `isExact`; removed next release.                |
 | `replace`        | `boolean`          | no       | `undefined` | Whether to replace the current history entry instead of pushing. |
 | `viewTransition` | `boolean`          | no       | `undefined` | Whether to animate the navigation with the View Transitions API. |
 | `prefetch`       | `LazyRoute`        | no       | `undefined` | The destination's lazy module, warmed on hover and focus.        |
@@ -18,7 +17,7 @@ Native anchor attributes (`class`, `aria-*`, `target`, listeners) fall through t
 
 ## States
 
-- `data-active` is present while the destination matches the route (descendants included unless `end`).
+- `data-active` is present while the destination matches the route (descendants included unless `isExact`).
 - `aria-current="page"` comes from `RouterLink` on the exact match.
 
 ## Slots

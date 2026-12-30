@@ -22,10 +22,7 @@ export interface CreateBearerStrategyOptions<TUser, TSignInInput = unknown> {
   /** Where the token lives. Default `createMemoryTokenStorage()` — never persisted, a reload requires re-login. */
   readonly tokenStorage?: TokenStorage;
 
-  /**
-   * Restores the user behind a persisted token (me-resolve with the token). Without it, a token
-   * found on mount is discarded — sessions restore only when the user can be rebuilt.
-   */
+  /** Restores the user behind a stored token; without it a token found on mount is discarded. */
   readonly resolveUser?: (
     context: AuthResolveContext & { readonly token: string },
   ) => Promise<Result<TUser | null, AppError>>;
@@ -44,10 +41,8 @@ export interface BearerStrategy<TUser, TSignInInput = unknown> extends AuthStrat
 }
 
 /**
- * Creates the bearer-token strategy — the token lives in a {@link TokenStorage} delegate
- * (in-memory by default), `signIn` runs the credential exchange, and a bridged 401 clears the
- * token before the session flips to anonymous. Wire the api client with the returned
- * `getAuthToken`. Covers the secrets-vault shape.
+ * Creates the bearer-token strategy, with the token in a {@link TokenStorage}, in memory by default.
+ * @remarks Wire the api client with the returned `getAuthToken`; a bridged 401 clears the token.
  */
 export function createBearerStrategy<TUser, TSignInInput = unknown>(
   options: CreateBearerStrategyOptions<TUser, TSignInInput>,

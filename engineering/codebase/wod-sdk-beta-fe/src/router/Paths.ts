@@ -1,7 +1,4 @@
-// Typed path builder — the generic core of a route registry. An app declares its own `paths`
-// registry over `definePath` (`const paths = { project: definePath('/projects/:id'), … } as const`);
-// this module owns only the builder plus its inferred param types. Framework-agnostic (no vue /
-// vue-router imports), so it ports from the React package unchanged.
+// The typed path builder of a route registry, with no Vue or vue-router import.
 
 /** Defines the union of `:param` names inferred from a route template literal (`never` when it has none). */
 export type PathParamName<Template extends string> = Template extends `${string}:${infer Param}/${infer Rest}`

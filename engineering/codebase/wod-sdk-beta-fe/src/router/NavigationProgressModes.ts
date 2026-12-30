@@ -1,7 +1,4 @@
-// The `NavigationProgress` token pairs. React declared them inside `NavigationProgress.tsx`; they
-// live in their own module here because `@vue/compiler-sfc`'s prop-type resolver is narrower than
-// TypeScript's, and a prop annotated with a token type declared in the SAME SFC is the shape that
-// trips it. Imported named types (the `Size` / `Orientation` pattern) resolve cleanly.
+// Kept in their own module, since Vue's prop-type resolver cannot read them from the same SFC.
 
 /** Defines the visual form of the navigation indicator — a slim top bar or a pulsing heartbeat. */
 export const NavigationProgressVariant = {

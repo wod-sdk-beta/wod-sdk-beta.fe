@@ -1,3 +1,5 @@
+import { isRecord } from '../foundation/results/IsRecord';
+import { createListenerSet } from '../foundation/state/ListenerSet';
 import type { FlagProvider, FlagResolution } from './FlagProvider';
 import { staticFlagProvider } from './StaticFlagProvider';
 import {
@@ -14,26 +16,7 @@ import {
   type JsonObject,
 } from './FlagTypes';
 
-/*
- * The evaluator. One rule governs the whole file: EVERY EVALUATION IS TOTAL — it returns a value of
- * the type asked for and never throws, whatever the provider does. A flag read sits inside render
- * paths and hot code; a throwing flag read would take a screen down over a config typo, which is the
- * opposite of what a kill-switch is for. So every failure mode lands on the caller's `defaultValue`:
- *
- *   not configured        → reason 'default'   (no errorCode, NOT reported — normal during rollout)
- *   flag switched off     → reason 'disabled'  (no errorCode, not reported)
- *   wrong runtime type    → reason 'error'     errorCode 'type-mismatch'   → onError
- *   provider threw/failed → reason 'error'     errorCode 'provider-error'  → onError
- *
- * `onError` is therefore the ONLY channel that surfaces a fault — wire it to the feedback bus or a
- * logger. It is called outside a try/catch on purpose (as the feedback bus calls its listeners): a
- * throwing app callback is an app bug and must not be swallowed here.
- *
- * The runtime type check is not belt-and-braces over TypeScript — the provider's typed `resolve*`
- * signatures describe an untyped wire payload, so the check is the only thing that actually holds.
- * `number` additionally rejects `NaN` / `Infinity`: neither survives a JSON round-trip intact, so
- * either one means the payload is broken, not that the flag is set to a strange number.
- */
+/* The flag evaluator, whose every evaluation returns a typed value and never throws. */
 
 /** Defines the listener handed each evaluation fault — the reporting channel, evaluation has already fallen back. */
 export type FlagErrorListener = (error: FlagErrorInfo) => void;
@@ -53,13 +36,7 @@ export interface CreateFlagClientOptions {
   readonly onError?: FlagErrorListener;
 }
 
-/**
- * Defines the app-facing evaluation API. `get*` returns just the value — the everyday call; `evaluate*`
- * returns the full {@link FlagEvaluation} when the reason or variant matters (exposure logging,
- * debugging a rollout). Both are total: on any miss or fault the caller's `defaultValue` comes back.
- *
- * Each call takes an optional context that is merged over the client-wide one for that call only.
- */
+/** Defines the evaluation API; `get*` returns the value and `evaluate*` the reason and variant too. */
 export interface FlagClient {
   /** The flag source behind this client. */
   readonly provider: FlagProvider;
@@ -115,12 +92,7 @@ export interface FlagClient {
   /** Reads the current client-wide evaluation context. */
   getContext(): EvaluationContext;
 
-  /**
-   * Merges attributes into the client-wide evaluation context — an attribute set to `undefined` is
-   * removed. A merge that changes nothing is a no-op: no listener runs and the provider is not
-   * re-notified, so a context literal rebuilt on every parent render costs nothing (a remote adapter
-   * would otherwise refetch, and every flag consumer re-evaluate, once per parent render).
-   */
+  /** Merges into the client-wide context, removing `undefined`; an unchanged merge notifies nothing. */
   setContext(context: EvaluationContext): void;
 
   /** Subscribes to context changes; returns an unsubscribe. */
@@ -168,24 +140,11 @@ function mergeContext(base: EvaluationContext, patch: EvaluationContext): Evalua
   return Object.freeze(merged);
 }
 
-/**
- * Creates a flag client over a {@link FlagProvider} — one per app, module scope, shared by the Vue
- * seam ({@link FlagsProvider}) and any non-Vue caller (route guards, api-client wiring, sagas).
- *
- * ```ts
- * export const flags = createFlagClient({
- *   provider: staticFlagProvider({ newNav: { value: false, rules: [{ when: { plan: 'pro' }, value: true }] } }),
- *   onError: (error) => notify({ tone: NoticeTone.Warning, title: `flag ${error.key}: ${error.message}` }),
- * });
- *
- * flags.setContext({ targetingKey: user.id, plan: user.plan });
- * flags.getBoolean('newNav', false);
- * ```
- */
+/** Creates a flag client over a {@link FlagProvider}, one per app. */
 export function createFlagClient(options: CreateFlagClientOptions = {}): FlagClient {
   const provider = options.provider ?? staticFlagProvider();
   const onError = options.onError;
-  const listeners = new Set<FlagContextListener>();
+  const listeners = createListenerSet<[EvaluationContext]>();
   let currentContext: EvaluationContext = mergeContext({}, options.context ?? {});
 
   const report = (key: string, errorCode: FlagErrorCode, message: string, cause?: unknown): void => {
@@ -252,7 +211,8 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
     if (resolution === undefined) return { key, value: defaultValue, reason: FlagReason.Default };
 
     if (resolution.errorCode !== undefined) {
-      const message = `provider reported "${resolution.errorCode}" for "${key}"`;
+      const detail = resolution.errorMessage ? `: ${resolution.errorMessage}` : '';
+      const message = `provider reported "${resolution.errorCode}" for "${key}"${detail}`;
       report(key, resolution.errorCode, message, resolution.errorMessage);
       return {
         key,
@@ -282,8 +242,7 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
       };
     }
 
-    // The only cast in the evaluation path, and `isValid` is what earns it: the runtime type of the
-    // resolved value has just been checked against the type `TValue` was inferred from.
+    // The one cast, safe after `isValid` checked the runtime type.
     return {
       key,
       value: resolution.value as TValue,
@@ -295,8 +254,7 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
   const isBoolean = (value: FlagValue): boolean => typeof value === 'boolean';
   const isString = (value: FlagValue): boolean => typeof value === 'string';
   const isNumber = (value: FlagValue): boolean => typeof value === 'number' && Number.isFinite(value);
-  const isJsonObject = (value: FlagValue): boolean =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const isJsonObject = (value: FlagValue): boolean => isRecord(value);
 
   const evaluateBoolean = (key: string, defaultValue: boolean, context?: EvaluationContext): FlagEvaluation<boolean> =>
     core(key, defaultValue, context, (k, c) => provider.resolveBoolean(k, c), isBoolean, 'boolean');
@@ -376,9 +334,7 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
       if (pending !== undefined)
         void Promise.resolve(pending)
           .then(() => {
-            if (currentContext === context) {
-              for (const listener of [...listeners]) listener(context);
-            }
+            if (currentContext === context) listeners.emit(context);
           }, fail)
           .catch(fail);
     } catch (cause) {
@@ -393,8 +349,7 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
     getString: (key, defaultValue, context) => evaluateString(key, defaultValue, context).value,
     getNumber: (key, defaultValue, context) => evaluateNumber(key, defaultValue, context).value,
 
-    // Generic method shorthand, not an arrow: a non-generic arrow contextually typed by a generic
-    // signature widens `TValue` to its constraint and the return no longer narrows back.
+    // Method shorthand, since a contextual arrow would widen `TValue`.
     getObject<TValue extends JsonObject>(
       key: string,
       defaultValue: TValue,
@@ -427,13 +382,12 @@ export function createFlagClient(options: CreateFlagClientOptions = {}): FlagCli
       try {
         notifyProvider(next);
       } finally {
-        for (const listener of [...listeners]) listener(next);
+        listeners.emit(next);
       }
     },
 
     subscribe(listener: FlagContextListener): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return listeners.add(listener);
     },
   };
 }

@@ -14,26 +14,7 @@ import {
 import { createFlagClient, type FlagClient } from '../FlagClient';
 import type { FlagScalar, FlagScalarValue, FlagObjectDecoder, JsonObject, EvaluationContext } from '../FlagTypes';
 
-/*
- * The Vue seam over `FlagClient` — the provide/inject + composable pattern used by
- * `foundation/primitives`' `DirectionProvider`, including its standalone fallback: `useFlag` works
- * with no provider mounted (every flag returns the caller's default), so an SDK component may read
- * a flag without forcing every consuming app to wire one.
- *
- * NOTE ON NAMING: `FlagsProvider` (plural) is the Vue component in `FlagsProvider.vue`;
- * `FlagProvider` (singular, `FlagProvider.ts`) is the backend adapter it evaluates against. Same
- * split as OpenFeature.
- *
- * RE-EVALUATION ON CONTEXT CHANGE. The client is created once and never re-created — swapping it
- * mid-life would drop its subscribers — so a context change cannot propagate by client identity.
- * Instead the provider subscribes to the client and bumps a `revision` ref; every `useFlag` computed
- * reads that ref, so a context change invalidates all of them at once. Evaluation is a synchronous
- * map lookup, so the computed re-evaluates on read with no extra bookkeeping, and never goes stale.
- *
- * NARROWING. The revision is a ref read inside each `useFlag` computed rather than a value carried
- * by the context, so only the flags actually read are re-evaluated, and only the components that
- * depend on a CHANGED flag re-render — Vue's dependency graph does the narrowing.
- */
+/* The Vue bindings over `FlagClient`, which also work with no provider mounted. */
 
 /** The active client plus the counter that re-evaluates consumers when the evaluation context moves. */
 interface FlagsContextValue {
@@ -44,34 +25,24 @@ interface FlagsContextValue {
   readonly revision: Ref<number>;
 }
 
-/**
- * The injection key for the flags context; the standalone fallback is resolved at the injection
- * site. Deliberately NOT re-exported from `index.ts` — the context stays module-private.
- */
+/** Not exported from the barrel. */
 const FlagsKey: InjectionKey<FlagsContextValue> = Symbol('wod.flags');
 
-/**
- * Backs the composables when no `FlagsProvider` is mounted — an empty static provider, so every flag
- * returns the caller's default. Each injection fallback gets its own client, isolating app-root context.
- */
+/** Gives an app without a `FlagsProvider` an empty client of its own. */
 function standaloneContext(): FlagsContextValue {
   const client = createFlagClient();
   return { client: computed(() => client), revision: ref(0) };
 }
 
 /**
- * The provider half — used by `FlagsProvider`, and by any component that owns a flag client.
- * Subscribes to the client and re-subscribes if the active client is swapped, disposing the previous
- * subscription through the watcher's `onCleanup`.
- *
- * Pass `client` as a getter (`() => props.client ?? ownClient`) so the active client stays tracked.
+ * Provides a client to the subtree, re-subscribing when the active client is swapped.
+ * @remarks Pass a getter so the active client stays tracked.
  */
 export function provideFlags(client: MaybeRefOrGetter<FlagClient>): void {
   const active = computed(() => toValue(client));
   const revision = ref(0);
 
-  // A watcher owns the subscription and bumps `revision`. `immediate` is safe under SSR —
-  // `subscribe` only adds to a Set and touches no browser global.
+  // `subscribe` touches no browser global, so `immediate` is safe under SSR.
   watch(
     active,
     (current, _previous, onCleanup) => {
@@ -88,15 +59,7 @@ function resolveFlags(): FlagsContextValue {
   return inject(FlagsKey, standaloneContext, true);
 }
 
-/**
- * Reads the flag client. Works without a {@link FlagsProvider} — falls back to an empty one, where
- * every flag returns the caller's default.
- *
- * Returns a stable facade whose commands reach the current provider client. Use it for imperative reads
- * and `setContext`; for a value that
- * must re-evaluate when the evaluation context moves, use {@link useFlag}, whose computed is the
- * reactive path.
- */
+/** Reads the flag client; for a value that follows context changes use {@link useFlag}. */
 export function useFlags(): FlagClient {
   const { client } = resolveFlags();
   return {
@@ -149,13 +112,8 @@ export function useFlags(): FlagClient {
 }
 
 /**
- * Reads one flag's value, re-evaluating whenever the evaluation context changes. The typed path is
- * picked from `defaultValue`, which also types the result — `useFlag('newNav', false)` is
- * `ComputedRef<boolean>`. Object flags use useObjectFlag with an explicit decoder.
- *
- * Returns a `ComputedRef<TValue>` rather than a bare value, because a bare value could never
- * re-evaluate. `key` and `defaultValue` may each be a ref or getter — changing either re-evaluates
- * the flag.
+ * Reads one flag, re-evaluated on context, key or default changes, typed by `defaultValue`.
+ * @remarks Object flags use `useObjectFlag` with a decoder.
  */
 export function useFlag<TValue extends FlagScalar>(
   key: MaybeRefOrGetter<string>,
@@ -163,8 +121,7 @@ export function useFlag<TValue extends FlagScalar>(
 ): ComputedRef<FlagScalarValue<TValue>> {
   const { client, revision } = resolveFlags();
   return computed<FlagScalarValue<TValue>>(() => {
-    // `revision` is the dependency that re-evaluates this flag when the evaluation context moves.
-    // Read through `void` rather than discarded into a binding — the read IS the subscription.
+    // Reading `revision` subscribes this flag to context changes.
     void revision.value;
     return client.value.getValue(toValue(key), toValue(defaultValue));
   });

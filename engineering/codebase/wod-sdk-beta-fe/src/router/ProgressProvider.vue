@@ -9,15 +9,10 @@ export interface ProgressProviderProps {
 </script>
 
 <script setup lang="ts">
-// `NavigationProgressState` is already imported by the plain `<script>` block above — the two
-// blocks compile into ONE module, so importing it again here is a duplicate identifier.
+// `NavigationProgressState` is imported by the plain `<script>` block above.
 import { createNavigationProgress, provideNavigationProgress } from './hooks/UseNavigationProgress';
 
-/**
- * Renders no element of its own — the slot passes straight through — while providing the
- * navigation-progress state to that subtree, ref-counting the manual busy spans that
- * `<NavigationProgress mode="manual">` (and `QueryProgressBridge`) drive.
- */
+/** Provides the navigation-progress state to its subtree and renders no element of its own. */
 defineOptions({ name: 'ProgressProvider' });
 
 defineSlots<{

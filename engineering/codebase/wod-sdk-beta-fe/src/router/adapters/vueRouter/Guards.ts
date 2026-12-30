@@ -1,5 +1,4 @@
-// returnUrl round-trip — capture the page a user wanted before being bounced to sign-in,
-// then restore them there after auth.
+// Keeps the wanted page across the sign-in redirect and restores it afterwards.
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useRoute, type LocationQuery, type Router } from 'vue-router';
 
@@ -9,46 +8,29 @@ import type { GuardContext, GuardDecision, RouteGuard } from './RouteConfig';
 /** The shapes `resolveReturnUrl` reads a `returnUrl` out of — a query string, parsed params, or `route.query`. */
 export type ReturnUrlSource = URLSearchParams | string | LocationQuery;
 
-/**
- * Defines what `requireAuth` asks: whether the session is signed in, settled first. An `AuthBridge` fits as it is.
- * The signal is the navigation's; a wait that honours it ends when a newer navigation starts.
- */
+/** @internal The query key that holds the page wanted before a redirect to sign-in. */
+export const ReturnUrlKey = 'returnUrl';
+
+/** Defines what `requireAuth` asks, such as an `AuthBridge`: whether signed in, once settled. */
 export interface AuthGate {
   readonly isAuthenticated: (signal: AbortSignal) => boolean | Promise<boolean>;
 }
 
-/**
- * Builds a guard that allows a signed-in session and sends the rest to `{signInPath}?returnUrl=…`, with the attempted
- * path, search and hash captured for the post-sign-in restore.
- *
- * Takes a gate so the check stays app-owned — pass the bridge, whose `isAuthenticated` waits for the session to settle
- * and stops waiting when the navigation is superseded.
- *
- * @example
- * // { path: '/library', guard: requireAuth(bridge, '/sign-in'), lazy: … }
- */
+/** Builds a guard that sends a signed-out visitor to sign-in with the attempted path as `returnUrl`. */
 export function requireAuth(gate: AuthGate, signInPath = '/sign-in'): RouteGuard {
   return async (context: GuardContext): Promise<GuardDecision> => {
     if (await gate.isAuthenticated(context.signal)) return true;
-    // vue-router hands guards a normalized location, not a `Request` — `fullPath` is already
-    // `pathname + search + hash`.
+    // `fullPath` already holds the path, search and hash.
     return { redirect: buildSignInLocation(signInPath, context.to.fullPath) };
   };
 }
 
-/**
- * Builds a sign-in location (`{signInPath}?returnUrl=…`) encoding the attempted path, search and hash.
- * `returnUrl` accepts a full URL, which keeps its path onward, or a root-relative `fullPath`.
- */
+/** Builds `{signInPath}?returnUrl=…` from a full URL or a root-relative `fullPath`. */
 export function buildSignInLocation(signInPath: string, returnUrl: string): string {
-  return `${signInPath}?returnUrl=${encodeURIComponent(toLocalUrl(returnUrl))}`;
+  return `${signInPath}?${ReturnUrlKey}=${encodeURIComponent(toLocalUrl(returnUrl))}`;
 }
 
-/**
- * Creates a `bridge.subscribeExpired` listener that replaces the current route with `{signInPath}?returnUrl=…`.
- * Reads the router's own location, hash included, so a base path and memory history stay correct; restore with
- * `useReturnUrl`.
- */
+/** Creates a session-expiry listener that replaces the route with the sign-in location. */
 export function signInRedirect(router: Pick<Router, 'currentRoute' | 'replace'>, signInPath = '/sign-in'): () => void {
   return () => {
     const from = router.currentRoute.value;
@@ -65,11 +47,7 @@ export function resolveReturnUrl(search: ReturnUrlSource, fallback = '/'): strin
   return ReturnUrlExtensions.isLocal(target) ? target : fallback;
 }
 
-/**
- * Provides access to the safe post-sign-in return URL read from the current URL's `returnUrl` param.
- *
- * Returns a `ComputedRef`, not a bare string — the value has to track `route.query`.
- */
+/** The safe return URL from the current `returnUrl` parameter, following the route. */
 export function useReturnUrl(fallback: MaybeRefOrGetter<string> = '/'): ComputedRef<string> {
   const route = useRoute();
   return computed(() => resolveReturnUrl(route.query, toValue(fallback)));
@@ -77,9 +55,9 @@ export function useReturnUrl(fallback: MaybeRefOrGetter<string> = '/'): Computed
 
 /** @internal Reads the raw `returnUrl` value out of any supported source, or `null` when absent. */
 function readReturnUrl(search: ReturnUrlSource): string | null {
-  if (typeof search === 'string') return new URLSearchParams(search).get('returnUrl');
-  if (search instanceof URLSearchParams) return search.get('returnUrl');
-  const value = search.returnUrl;
+  if (typeof search === 'string') return new URLSearchParams(search).get(ReturnUrlKey);
+  if (search instanceof URLSearchParams) return search.get(ReturnUrlKey);
+  const value = search[ReturnUrlKey];
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
 }

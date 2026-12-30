@@ -1,15 +1,13 @@
-import { queryScope, withinQueryScope, assertQueryCurrent } from '../QueryLifetime';
-import type { RequestSnapshot } from '../../../../foundation/http/RequestScope';
-import { queryOutcome } from '../QueryOutcome';
-import { resolveQueryResult } from '../QueryOutcome';
-import type { Result } from '../../../../foundation/results';
-import { onScopeDispose, computed, type ComputedRef, type Ref } from 'vue';
+import type { ComputedRef, Ref } from 'vue';
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
+import type { Result } from '../../../../foundation/results';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
-import { toApiFailure } from '../QueryOutcome';
+import { assertQueryCurrent, withinQueryScope } from '../QueryLifetime';
+import { resolveQueryResult } from '../QueryOutcome';
+import { sessionMutationReturn, type SessionMutationInput } from '../SessionMutation';
 
 /** Defines options for `useAppMutation`. */
 export interface UseAppMutationOptions<TData, TVars> {
@@ -37,8 +35,8 @@ export interface UseAppMutationReturn<TData, TVars> {
   /** The last successful result. */
   readonly data: Ref<TData | undefined>;
 
-  /** True while the mutation is in flight. */
-  readonly loading: Ref<boolean>;
+  /** True from the call until the write and what follows it have settled. */
+  readonly isPending: Ref<boolean>;
 
   /** The failure coerced to `ApiFailure`, or `null`. */
   readonly error: ComputedRef<ApiFailure | null>;
@@ -47,10 +45,7 @@ export interface UseAppMutationReturn<TData, TVars> {
   readonly reset: () => void;
 }
 
-/**
- * Manages a passive mutation — reconciles the cache only from the backend-confirmed result; no
- * optimistic update, no rollback.
- */
+/** A mutation that reconciles the cache only from the confirmed result, with no optimistic update. */
 export function useAppMutation<TData, TVars>({
   mutationFn,
   invalidates,
@@ -59,8 +54,7 @@ export function useAppMutation<TData, TVars>({
 }: UseAppMutationOptions<TData, TVars>): UseAppMutationReturn<TData, TVars> {
   const queryClient = useQueryClient();
 
-  const scope = queryScope(queryClient);
-  const mutation = useMutation<TData, Error, { vars: TVars; origin: RequestSnapshot }>({
+  const mutation = useMutation<TData, Error, SessionMutationInput<TVars>>({
     mutationFn: ({ vars, origin }) =>
       withinQueryScope(origin, () => resolveQueryResult(mutationFn(vars, { signal: origin.signal }))),
     meta,
@@ -73,14 +67,5 @@ export function useAppMutation<TData, TVars>({
     },
   });
 
-  const unsubscribe = scope.subscribe(mutation.reset);
-  onScopeDispose(unsubscribe);
-  return {
-    mutate: (vars) => mutation.mutate({ vars, origin: scope.capture() }),
-    mutateAsync: (vars) => queryOutcome(() => mutation.mutateAsync({ vars, origin: scope.capture() })),
-    data: mutation.data,
-    loading: mutation.isPending,
-    error: computed(() => (mutation.error.value ? toApiFailure(mutation.error.value) : null)),
-    reset: mutation.reset,
-  };
+  return sessionMutationReturn(queryClient, mutation);
 }

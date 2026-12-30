@@ -2,7 +2,9 @@ import { createRequestScope, type RequestScope, type RequestSnapshot } from '../
 import { ReturnUrlExtensions } from '../foundation/http/ReturnUrlExtensions';
 import { AuthStatus, type AuthSession } from './AuthSession';
 
+/** Hears that the server refused the session. */
 export type UnauthorizedListener = (error?: unknown) => void;
+/** Hears every published session. */
 export type SessionListener<TUser = unknown> = (session: AuthSession<TUser>) => void;
 
 /** The one expiry of a signed-in session: the app signs out and asks for sign-in again. */
@@ -12,6 +14,7 @@ export interface SessionExpiry {
   /** The 401 failure, or the reason the auth module passed to `expire`. */
   readonly error?: unknown;
 }
+/** Hears the one expiry of a signed-in session. */
 export type SessionExpiredListener = (expiry: SessionExpiry) => void;
 
 /** The one writer of the session: a provider's lease or an app's own; an old owner cannot affect its replacement. */
@@ -23,10 +26,7 @@ export interface AuthBridgeOwner<TUser> {
 /** Explicit session wiring shared by HTTP, query clients, guards and the auth provider. */
 export interface AuthBridge<TUser = unknown> {
   readonly scope: RequestScope;
-  /**
-   * Takes the session: the returned owner is the one writer until it detaches or a newer `attach` replaces it. A
-   * provider attaches itself; an app without one attaches once and publishes through the owner.
-   */
+  /** Takes the session: the returned owner is the one writer until it detaches or a newer `attach` replaces it. */
   readonly attach: () => AuthBridgeOwner<TUser>;
   /** Routes a 401: a signed-in session expires once, an unsettled resolve settles anonymous, the rest is swallowed. */
   readonly onUnauthorized: (error?: unknown, origin?: RequestSnapshot) => void;
@@ -39,12 +39,9 @@ export interface AuthBridge<TUser = unknown> {
   /** Receives each expiry after the session settled anonymous and its scope was invalidated. */
   readonly subscribeExpired: (listener: SessionExpiredListener) => () => void;
 }
+/** Defines how the bridge tells one signed-in scope from the next. */
 export interface AuthBridgeOptions<TUser> {
-  /**
-   * The stable user-and-tenant key, compared by value. A re-read user with the same key keeps the scope -- its caches
-   * and in-flight writes; another key, or a sign-out, invalidates it once. BFF apps pass
-   * `BffSessionExtensions.identity`.
-   */
+  /** The user-and-tenant key; a re-read with the same key keeps the scope, another invalidates it once. */
   readonly getIdentity: (user: TUser) => string | number;
   readonly scope?: RequestScope;
   /** Reads the return location at expiry. Omitted reads `ReturnUrlExtensions.current()` (path, search, hash). */
@@ -74,7 +71,7 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
     const changed = !Object.is(identity, nextIdentity);
     identity = nextIdentity;
     session = next;
-    const failures: unknown[] = [];
+    const failures: Array<unknown> = [];
     if (changed && invalidate) {
       try {
         scope.invalidate();
@@ -83,13 +80,15 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
       }
     }
     for (const listener of [...sessionListeners]) {
+      // A listener that published again has already told the others the newer session.
+      if (session !== next) break;
       try {
         listener(next);
       } catch (error) {
         failures.push(error);
       }
     }
-    if (isSettled(next)) {
+    if (session === next && isSettled(next)) {
       for (const waiter of [...waiters]) waiter(next.status === AuthStatus.Authenticated);
       waiters.clear();
     }
@@ -101,7 +100,7 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
       unauthorizedListeners.delete(listener);
     };
   };
-  const fanOut = <T>(listeners: ReadonlySet<(value: T) => void>, value: T, failures: unknown[]): void => {
+  const fanOut = <T>(listeners: ReadonlySet<(value: T) => void>, value: T, failures: Array<unknown>): void => {
     for (const listener of [...listeners]) {
       try {
         listener(value);
@@ -110,13 +109,12 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
       }
     }
   };
-  // The identity latch makes expiry single-shot: the first call settles anonymous, later calls find no session;
-  // `expiring` holds the latch while listeners re-enter.
+  // Holds expiry to one shot while listeners re-enter.
   let expiring = false;
   const expire = (error?: unknown): void => {
     if (expiring || identity === anonymous) return;
     expiring = true;
-    const failures: unknown[] = [];
+    const failures: Array<unknown> = [];
     try {
       const returnUrl = (options.getReturnUrl ?? ReturnUrlExtensions.current)();
       // A provider clears strategy credentials and settles first; a bare bridge settles itself.
@@ -169,7 +167,7 @@ export function createAuthBridge<TUser = unknown>(options: AuthBridgeOptions<TUs
       if (origin && !origin.isCurrent()) return;
       if (identity !== anonymous) return expire(error);
       if (session.status === AuthStatus.Anonymous) return;
-      const failures: unknown[] = [];
+      const failures: Array<unknown> = [];
       fanOut(unauthorizedListeners, error, failures);
       // A provider's listener has settled the session by now; a bridge with no listening owner settles itself.
       if (!isSettled(session)) {

@@ -1,3 +1,4 @@
+import { HttpMethod } from '../foundation/http/HttpMethod';
 import type { IncidentReport, ReportReceipt } from './IncidentReport';
 
 /** Defines where a report goes — the seam between capture and a transport the app chooses. */
@@ -33,8 +34,8 @@ export interface HttpReportSinkOptions {
   readonly fetch?: typeof globalThis.fetch;
 }
 
-/** The body size under which a report travels `keepalive` and survives the page closing — browsers cap it at 64 KiB. */
-const KeepaliveLimit = 60_000;
+/** The bytes under which a report travels `keepalive` and survives the page closing — browsers cap it at 64 KiB. */
+const KeepaliveLimitBytes = 60_000;
 
 /** Reads the ingest's `{ id, url }` answer, tolerating any other body. */
 async function readReceipt(response: Response, fallbackId: string): Promise<ReportReceipt> {
@@ -53,10 +54,7 @@ async function readReceipt(response: Response, fallbackId: string): Promise<Repo
   return { id: fallbackId };
 }
 
-/**
- * Creates a sink that `POST`s each report as JSON to an ingest endpoint and reads back `{ id, url }`. A report
- * without a screenshot usually fits the `keepalive` budget, so it still arrives when the user leaves the page.
- */
+/** Creates a sink that posts each report as JSON and reads `{ id, url }` back. */
 export function httpReportSink(options: HttpReportSinkOptions): ReportSink {
   return {
     async send(report) {
@@ -66,10 +64,10 @@ export function httpReportSink(options: HttpReportSinkOptions): ReportSink {
       let response: Response;
       try {
         response = await (options.fetch ?? globalThis.fetch)(options.endpoint, {
-          method: 'POST',
+          method: HttpMethod.Post,
           headers,
           body,
-          keepalive: body.length < KeepaliveLimit,
+          keepalive: new TextEncoder().encode(body).byteLength < KeepaliveLimitBytes,
           ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
         });
       } catch (error) {
@@ -91,7 +89,7 @@ export interface MemoryReportSink extends ReportSink {
 
 /** Creates a sink that keeps every report in memory — the test double, and a preview before an ingest exists. */
 export function memoryReportSink(): MemoryReportSink {
-  let reports: IncidentReport[] = [];
+  let reports: Array<IncidentReport> = [];
   return {
     get reports() {
       return reports;

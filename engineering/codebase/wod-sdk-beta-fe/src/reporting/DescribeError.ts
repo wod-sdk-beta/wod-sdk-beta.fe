@@ -1,6 +1,7 @@
 import { isErrorLike, serializeError } from '../foundation/errors';
 import { ApiError, type ApiFailureRequest } from '../foundation/http';
 import { redactContext } from '../foundation/logger';
+import { isRecord } from '../foundation/results/IsRecord';
 import type { ReportedError } from './IncidentReport';
 
 /** The response headers a server's request id travels in, most specific first. */
@@ -48,10 +49,6 @@ function isFailureShape(value: unknown): value is FailureShape {
   return typeof type === 'string' && typeof message === 'string';
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function stringMember(source: Readonly<Record<string, unknown>> | undefined, key: string): string | undefined {
   const value = source?.[key];
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -87,10 +84,7 @@ function describeFailure(failure: FailureShape, redactKeys: ReadonlyArray<string
   };
 }
 
-/**
- * Normalizes whatever failed into a `ReportedError` — an `ApiError` or `ApiFailure` keeps its status, ids and
- * redacted problem details; a thrown error keeps its stack and `cause` chain. Never throws.
- */
+/** Normalizes a failure into a `ReportedError`, keeping status, ids, stack and causes; never throws. */
 export function describeError(error: unknown, redactKeys: ReadonlyArray<string>): ReportedError {
   try {
     if (error instanceof ApiError) return describeFailure(error.failure, redactKeys, error.stack);

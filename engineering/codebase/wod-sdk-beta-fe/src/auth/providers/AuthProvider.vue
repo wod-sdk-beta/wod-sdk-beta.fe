@@ -12,22 +12,14 @@ const AnonymousSession = { status: AuthStatus.Anonymous, user: null } as const;
 
 /** Defines the props for {@link AuthProvider}. */
 export interface AuthProviderProps<TUser = unknown, TSignInInput = unknown> {
-  /**
-   * The transport strategy (cookie / bearer / redirect factory, or bespoke delegates). Read live
-   * on every call. A swap cancels old work and re-resolves when canResolveOnMount is enabled.
-   */
+  /** The transport strategy, read on every call; a swap cancels old work and resolves again. */
   readonly strategy: AuthStrategy<TUser, TSignInInput>;
 
   /** The app-owned bridge wiring the non-Vue seams — api-client 401s flip this session; router guards read it. */
   readonly bridge?: AuthBridge<TUser>;
 
-  /**
-   * Whether to run the me-resolve on mount. Default `true`; with `false` the session stays
-   * `unknown` until `refresh()` or an action settles it.
-   */
+  /** Whether to resolve on mount (default true); false leaves `unknown` until `refresh` or an action. */
   readonly canResolveOnMount?: boolean;
-  /** @deprecated Use `canResolveOnMount`; this alias is removed next release. */
-  readonly resolveOnMount?: boolean;
 
   /** Fires after a bridged 401 flips the session to `anonymous`; route an expiry through `bridge.subscribeExpired`. */
   readonly onUnauthorized?: (error?: unknown) => void;
@@ -43,19 +35,13 @@ export interface AuthProviderProps<TUser = unknown, TSignInInput = unknown> {
 <script setup lang="ts" generic="TUser = unknown, TSignInInput = unknown">
 import { onMounted, onScopeDispose, provide, shallowRef, watch } from 'vue';
 
-// `AuthStatus` / `AuthSession` are already imported by the plain `<script>` block above — the two
-// blocks compile into ONE module, so importing them again here is a duplicate identifier.
+// Imported by the plain `<script>` block, which shares this module.
 import { AuthKey, type AuthApi } from './AuthContext';
 import { awaitRequest } from '../../foundation/http/RequestScope';
 import { AppErrorFactory, AppErrorType, ResultExtensions, type AppError, type Result } from '../../foundation/results';
+import { createListenerSet } from '../../foundation/state/ListenerSet';
 
-/**
- * Renders no element of its own — the slot passes straight through — while owning the app session state
- * machine (`unknown → resolving → authenticated | anonymous`). Superseded requests are cancelled.
- * Sign-in/out/refresh actions and the optional AuthBridge connect transport failures to the session;
- * 401s flip the session and router guards can await it. Headless: gates, splash screens, and login UI stay
- * app-side.
- */
+/** Owns the app's session state and renders no element of its own; superseded requests are cancelled. */
 defineOptions({ name: 'AuthProvider' });
 
 defineSlots<{
@@ -65,8 +51,7 @@ defineSlots<{
 
 const props = withDefaults(defineProps<AuthProviderProps<TUser, TSignInInput>>(), {
   bridge: undefined,
-  canResolveOnMount: undefined,
-  resolveOnMount: undefined,
+  canResolveOnMount: true,
   onUnauthorized: undefined,
   onResolveError: undefined,
   onSessionChange: undefined,
@@ -81,23 +66,40 @@ let controller: AbortController | null = null;
 let inflight: Promise<Result<TUser | null, AppError>> | null = null;
 let disposed = false;
 let mounted = false;
-// Sign-ins and sign-outs in flight: a background revalidation yields to them instead of cancelling them.
-let actions = 0;
+// The sign-in or sign-out in flight, resolved once applied: a background read and the mount read yield to it.
+let action: Promise<void> | null = null;
 // What a signed-out answer does to a signed-in session, for the read in flight; a joining `Settle` upgrades it.
 let inflightSignedOut: SignedOutAction = SignedOutAction.Expire;
-const hostListeners = new Set<(session: AuthSession<TUser>) => void>();
+const hostListeners = createListenerSet<[session: AuthSession<TUser>]>();
 
 function invalidate(): number {
   generation += 1;
   controller?.abort();
   controller = null;
   inflight = null;
+  action = null;
   return generation;
 }
 function begin(): { current: number; signal: AbortSignal } {
   const current = invalidate();
   controller = new AbortController();
   return { current, signal: controller.signal };
+}
+/** Begins a sign-in or sign-out; `end` runs once its outcome is applied. */
+function beginAction(): { current: number; signal: AbortSignal; end: () => void } {
+  const work = begin();
+  let finish!: () => void;
+  const own = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  action = own;
+  return {
+    ...work,
+    end: () => {
+      if (action === own) action = null;
+      finish();
+    },
+  };
 }
 function owns(current: number): boolean {
   return !disposed && current === generation;
@@ -113,6 +115,7 @@ watch(
     owner?.publishSession(session.value);
     const unsubscribe = owner?.subscribeUnauthorized((error) => {
       invalidate();
+      failure.value = null;
       try {
         props.strategy.onUnauthorized?.();
       } finally {
@@ -131,14 +134,15 @@ watch(
 watch(
   session,
   (current) => {
-    bridgeOwner?.publishSession(current);
-    props.onSessionChange?.(current);
-    // A strategy's observer must not break the session it watches.
-    for (const listener of [...hostListeners]) {
+    // An observer that changes the session again has already told the others the newer snapshot.
+    const isCurrent = (): boolean => session.value === current;
+    try {
+      bridgeOwner?.publishSession(current);
+    } finally {
       try {
-        listener(current);
-      } catch {
-        /* The strategy owns its listener's failures. */
+        if (isCurrent()) props.onSessionChange?.(current);
+      } finally {
+        if (isCurrent()) hostListeners.emit(current);
       }
     }
   },
@@ -204,7 +208,7 @@ function runResolve(options: {
     if (options.onSignedOut === SignedOutAction.Settle) inflightSignedOut = SignedOutAction.Settle;
     return inflight;
   }
-  if (options.background && actions > 0) return Promise.resolve(cancelled());
+  if (options.background && action) return Promise.resolve(cancelled());
   const { current, signal } = begin();
   inflightSignedOut = options.onSignedOut;
   const strategy = props.strategy;
@@ -232,16 +236,17 @@ function runResolve(options: {
 }
 const foreground = { background: false, onSignedOut: SignedOutAction.Expire } as const;
 async function resolveInitialSession(): Promise<void> {
-  if (props.canResolveOnMount ?? props.resolveOnMount ?? true) await runResolve(foreground);
+  if (!props.canResolveOnMount) return;
+  if (action) {
+    // A sign-in a child began in its own mount hook runs first; the read is owed only while it settled nothing.
+    while (action) await action;
+    if (disposed || session.value.status !== AuthStatus.Unknown) return;
+  }
+  await runResolve(foreground);
 }
 const host: AuthStrategyHost<TUser> = {
   getSession: () => session.value,
-  subscribe: (listener) => {
-    hostListeners.add(listener);
-    return () => {
-      hostListeners.delete(listener);
-    };
-  },
+  subscribe: hostListeners.add,
   revalidate: (options) =>
     runResolve({ background: true, onSignedOut: options?.onSignedOut ?? SignedOutAction.Expire }),
 };
@@ -258,7 +263,7 @@ onMounted(() => {
   return resolveInitialSession();
 });
 watch(
-  () => props.canResolveOnMount ?? props.resolveOnMount ?? true,
+  () => props.canResolveOnMount,
   (enabled) => {
     if (enabled) return resolveInitialSession();
   },
@@ -285,34 +290,31 @@ onScopeDispose(() => {
 async function signIn(input?: TSignInInput): Promise<Result<TUser | null, AppError>> {
   const strategy = props.strategy;
   if (!strategy.signIn) return ResultExtensions.fail(AppErrorFactory.unavailable());
-  const { current, signal } = begin();
-  if (session.value.status === AuthStatus.Resolving) session.value = AnonymousSession;
-  let outcome: Result<TUser | null | void, AppError>;
-  actions += 1;
+  const { current, signal, end } = beginAction();
   try {
-    outcome = await awaitRequest(() => strategy.signIn!(input as TSignInInput, { signal }), signal);
+    if (session.value.status === AuthStatus.Resolving) session.value = AnonymousSession;
+    const outcome = await awaitRequest(() => strategy.signIn!(input as TSignInInput, { signal }), signal);
+    if (!owns(current)) return cancelled();
+    if (!outcome.ok) return outcome;
+    const user = outcome.value ?? null;
+    if (user !== null) {
+      failure.value = null;
+      session.value = { status: AuthStatus.Authenticated, user };
+    }
+    return ResultExtensions.ok(user);
   } catch (error) {
     if (signal.aborted) return cancelled();
     throw error;
   } finally {
-    actions -= 1;
+    end();
   }
-  if (!owns(current)) return cancelled();
-  if (!outcome.ok) return outcome;
-  const user = outcome.value ?? null;
-  if (user !== null) {
-    failure.value = null;
-    session.value = { status: AuthStatus.Authenticated, user };
-  }
-  return ResultExtensions.ok(user);
 }
 async function signOut(): Promise<Result<void, AppError>> {
   const strategy = props.strategy;
-  const { current, signal } = begin();
-  actions += 1;
-  failure.value = null;
-  session.value = AnonymousSession;
+  const { current, signal, end } = beginAction();
   try {
+    failure.value = null;
+    session.value = AnonymousSession;
     const answer = (await awaitRequest(() => strategy.signOut?.({ signal }), signal)) ?? ResultExtensions.ok(undefined);
     // An `unauthorized` answer means the server session was already gone: signed out either way.
     return !answer.ok && answer.failure.type === AppErrorType.Unauthorized ? ResultExtensions.ok(undefined) : answer;
@@ -320,8 +322,8 @@ async function signOut(): Promise<Result<void, AppError>> {
     if (signal.aborted) return cancelled();
     throw error;
   } finally {
-    actions -= 1;
     if (owns(current)) session.value = AnonymousSession;
+    end();
   }
 }
 function setUser(user: TUser | null): void {
@@ -330,10 +332,7 @@ function setUser(user: TUser | null): void {
   session.value = user === null ? AnonymousSession : { status: AuthStatus.Authenticated, user };
 }
 
-// React rebuilt this object through `useMemo` on every session change so consumers saw fresh
-// values. Native getters over the `session` ref do it without rebuilding: each read tracks the ref,
-// so a template binding or a `computed` re-evaluates on transition. See `AuthApi` for why these are
-// getters rather than a `reactive()` wrapper — a proxy would break `user`'s identity.
+// Getters over the session ref, so reads stay live and `user` keeps its identity.
 const api: AuthApi<TUser, TSignInInput> = {
   get status() {
     return session.value.status;

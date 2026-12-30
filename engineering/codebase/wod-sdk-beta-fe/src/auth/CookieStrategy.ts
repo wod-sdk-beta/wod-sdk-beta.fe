@@ -1,5 +1,5 @@
 import { ResultExtensions, type AppError, type Result } from '../foundation/results';
-import { type ApiClient, type ApiDecoder } from '../foundation/http';
+import { HttpStatus, type ApiClient, type ApiDecoder } from '../foundation/http';
 
 import type { AuthResolveContext, AuthStrategy } from './AuthSession';
 
@@ -36,12 +36,7 @@ export interface CreateCookieStrategyOptions<TUser, TSignInInput = unknown> {
   ) => Promise<Result<TUser | null | void, AppError>> | Result<TUser | null | void, AppError>;
 }
 
-/**
- * Creates the cookie-session strategy — the session cookie is owned by the backend; the client
- * only resolves `GET {mePath}` on mount (401 → anonymous, other failures settle anonymous and are
- * reported) and posts `{signOutPath}` on sign-out. Covers the wheelhouse and smart-qr shapes; pair
- * with `isAnonymous`/`signIn` for guest gates, or use `createRedirectStrategy` for OAuth sign-in.
- */
+/** Creates the cookie-session strategy: `GET {mePath}` on mount and `{signOutPath}` on sign-out. */
 export function createCookieStrategy<TUser, TSignInInput = unknown>(
   options: CreateCookieStrategyOptions<TUser, TSignInInput>,
 ): AuthStrategy<TUser, TSignInInput> {
@@ -50,7 +45,7 @@ export function createCookieStrategy<TUser, TSignInInput = unknown>(
   const strategy: AuthStrategy<TUser, TSignInInput> = {
     async resolveUser(context: AuthResolveContext): Promise<Result<TUser | null, AppError>> {
       const outcome = await client.get(mePath, { ...context, decode: options.decodeUser });
-      if (!outcome.ok) return outcome.failure.status === 401 ? ResultExtensions.ok(null) : outcome;
+      if (!outcome.ok) return outcome.failure.status === HttpStatus.Unauthorized ? ResultExtensions.ok(null) : outcome;
       return ResultExtensions.ok(isAnonymous?.(outcome.value) ? null : outcome.value);
     },
     async signOut(context: AuthResolveContext): Promise<Result<void, AppError>> {

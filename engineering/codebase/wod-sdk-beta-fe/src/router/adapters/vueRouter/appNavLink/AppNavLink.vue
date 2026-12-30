@@ -3,20 +3,13 @@ import type { RouteLocationRaw } from 'vue-router';
 
 import type { LazyRoute } from '../RouteConfig';
 
-/**
- * Defines the props for {@link AppNavLink}.
- *
- * `aria-current` is NOT declared — a hyphenated prop would arrive as `props.ariaCurrent` and stop
- * being an attribute. `NavItem` sets `aria-current="page"` off the resolved active state instead.
- */
+/** Defines the props for {@link AppNavLink}; `aria-current` is left to `NavItem`. */
 export interface AppNavLinkProps {
   /** The destination — a path, or a full `RouteLocationRaw` (named route, params, query). */
   readonly to: RouteLocationRaw;
 
   /** Whether to match the destination exactly (no descendant paths) for the active state. */
   readonly isExact?: boolean;
-  /** @deprecated Use `isExact`; this alias is removed next release. */
-  readonly end?: boolean;
 
   /** Whether to replace the current history entry instead of pushing. */
   readonly replace?: boolean;
@@ -30,12 +23,12 @@ export interface AppNavLinkProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { RouterLink, useLink } from 'vue-router';
+import { useAttrs } from 'vue';
+import { RouterLink } from 'vue-router';
 
 import { NavItem } from '../../../../presentation/nav';
 
-import { prefetchProps } from '../hooks/UsePrefetch';
+import { useAppLink } from '../hooks/UseAppLink';
 
 /** Renders a nav row — `NavItem` chrome (`as-child`) forwarding to a `<RouterLink>`, active from the route match. */
 defineOptions({ name: 'AppNavLink', inheritAttrs: false });
@@ -51,14 +44,9 @@ defineSlots<{
   trailing?(): unknown;
 }>();
 
-/*
- * `isExact` / `end` / `replace` / `viewTransition` default to `undefined`, not `false`: an optional boolean prop
- * with no default is cast to `false`, which would pin `replace` off and forbid a consumer's own
- * fallthrough from ever reading as absent.
- */
+/* Undeclared means `undefined`, since a `false` cast would pin `replace` off and override fallthrough. */
 const props = withDefaults(defineProps<AppNavLinkProps>(), {
   isExact: undefined,
-  end: undefined,
   replace: undefined,
   viewTransition: undefined,
   prefetch: undefined,
@@ -66,17 +54,7 @@ const props = withDefaults(defineProps<AppNavLinkProps>(), {
 
 const attrs = useAttrs();
 
-// react-router resolved the active state with `useMatch({ path, end })`; `useLink` is the vue-router
-// counterpart and hands back both flags off one resolved location. `isExact` picks the exact one — the
-// same `end ?? false` default react-router had, since `isActive` already covers descendants.
-const link = useLink({
-  to: computed(() => props.to),
-  replace: computed(() => props.replace),
-});
-
-const isActive = computed(() => ((props.isExact ?? props.end) ? link.isExactActive.value : link.isActive.value));
-
-const intent = computed(() => (props.prefetch ? prefetchProps(props.prefetch) : undefined));
+const { isActive, intent } = useAppLink(props);
 </script>
 
 <template>

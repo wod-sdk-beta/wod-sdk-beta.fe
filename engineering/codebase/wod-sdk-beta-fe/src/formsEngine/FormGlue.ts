@@ -1,15 +1,12 @@
 import { computed, type Ref } from 'vue';
 
-import type { AppFieldApi, AppFormState } from './AppForm';
+import type { AppArrayApi, AppFieldApi, AppFormState } from './AppForm';
+import { ArrayOperationKind } from './enums/ArrayOperationKind';
+import type { ArrayOperation } from './Paths';
 
-/*
- * Engine-free field glue — the live-getter factories BOTH adapters build their reactive surface from: a getter reads
- * the engine's `shallowRef` and whoever reads the getter is subscribed. The chrome and the one `FormControlProvider`
- * per field belong to the presentation `Field`, which binds a field from `form.field(path)`; this module renders
- * nothing and never imports presentation.
- */
+/* Engine-free live-getter field glue for both adapters, which renders nothing. */
 
-/** The per-field read slice an engine hands back — both adapters' internal field states satisfy it. */
+/** The per-field slice `form.field(path)` reads — identity-stable while its members are unchanged. */
 export interface FieldSlice {
   readonly value: unknown;
   readonly errors: ReadonlyArray<string>;
@@ -26,21 +23,7 @@ export interface FieldOps {
   readonly isFormDisabled: () => boolean;
 }
 
-/**
- * Builds one path's field API — every member a live getter, so a read inside a template /
- * `computed` subscribes to exactly that field. `value` is writable, which is what makes
- * `v-model="field.value"` bind a control with no handler.
- *
- * EVERY READ GOES THROUGH ONE `computed`, and that is what makes the subscription per-FIELD rather
- * than per-form. An engine commits by replacing one state object, so a raw getter would wake every
- * reader in the form on any commit — the "form-wide re-render" the contract exists to avoid. A
- * `computed` only notifies when its value changes, and `ops.getState` hands back the SAME slice
- * object while nothing about the field moved (both engines cache per-path identity), so a control
- * re-renders on its own edits and sits still through everyone else's.
- *
- * Adapters memoize this per path: the object identity is then stable across commits, so a slot
- * payload does not churn.
- */
+/** Builds one path's field API, re-running only its readers when that field changes; `value` is writable. */
 export function createFieldApi(path: string, ops: FieldOps): AppFieldApi<unknown> {
   const slice = computed(() => ops.getState(path));
   return {
@@ -67,13 +50,78 @@ export function createFieldApi(path: string, ops: FieldOps): AppFieldApi<unknown
   };
 }
 
-/**
- * Builds the `form.state` view — live getters, each backed by its OWN `computed`, so a reader of
- * `state.isSubmitting` wakes when that flag flips and stays asleep through every unrelated commit.
- * `values` is one computed too: it re-emits when the values object is replaced (any field write),
- * which is the granularity a whole-values read can have — narrow further with a `computed` of your
- * own, or with `form.useFormState`.
- */
+/** Hands out one field API per path, so a slot payload keeps its identity. */
+export function createFieldApis(ops: FieldOps): (path: string) => AppFieldApi<unknown> {
+  const apis = new Map<string, AppFieldApi<unknown>>();
+  return (path) => {
+    const existing = apis.get(path);
+    if (existing) return existing;
+    const api = createFieldApi(path, ops);
+    apis.set(path, api);
+    return api;
+  };
+}
+
+/** Whether two slices say the same, message by message. */
+function isSameSlice(a: FieldSlice, b: FieldSlice): boolean {
+  return (
+    Object.is(a.value, b.value) &&
+    a.isDirty === b.isDirty &&
+    a.isTouched === b.isTouched &&
+    a.errors.length === b.errors.length &&
+    a.errors.every((message, index) => message === b.errors[index])
+  );
+}
+
+/** The field slices of an engine's current state. */
+export interface FieldSlices {
+  /** Reads a path's slice, built once per state; an unchanged one keeps the identity it had before. */
+  readonly read: (path: string, build: () => FieldSlice) => FieldSlice;
+
+  /** Starts over for a new state. */
+  readonly roll: () => void;
+}
+
+/** Caches field slices per engine state. */
+export function createFieldSlices(): FieldSlices {
+  let current = new Map<string, FieldSlice>();
+  let previous = new Map<string, FieldSlice>();
+  return {
+    read: (path, build) => {
+      const cached = current.get(path);
+      if (cached) return cached;
+      const built = build();
+      const before = previous.get(path);
+      const slice = before && isSameSlice(before, built) ? before : built;
+      current.set(path, slice);
+      return slice;
+    },
+    roll: () => {
+      previous = current;
+      current = new Map();
+    },
+  };
+}
+
+/** Builds the array helpers of one path over an engine's array operation. */
+export function createArrayApi(
+  path: string,
+  readKeys: (path: string) => ReadonlyArray<string>,
+  operate: (path: string, operation: ArrayOperation) => void,
+): AppArrayApi {
+  return {
+    get keys() {
+      return readKeys(path);
+    },
+    push: (value) => operate(path, { kind: ArrayOperationKind.Push, value }),
+    insert: (index, value) => operate(path, { kind: ArrayOperationKind.Insert, index, value }),
+    remove: (index) => operate(path, { kind: ArrayOperationKind.Remove, index }),
+    swap: (indexA, indexB) => operate(path, { kind: ArrayOperationKind.Swap, indexA, indexB }),
+    move: (fromIndex, toIndex) => operate(path, { kind: ArrayOperationKind.Move, fromIndex, toIndex }),
+  };
+}
+
+/** Builds `form.state` with each getter computed alone, so a reader wakes for its own member only. */
 export function createFormStateView<TValues extends object>(
   getFormState: () => AppFormState<TValues>,
 ): AppFormState<TValues> {
@@ -109,12 +157,7 @@ export function createFormStateView<TValues extends object>(
   };
 }
 
-/**
- * Builds `form.useFormState` — a selected slice as a `Ref`. Without `isEqual` it is a plain
- * `computed`. With one, the previous slice is HELD when the comparison says nothing changed:
- * `computed` only ever compares with `Object.is`, so a composite selector (`() => ({a, b})`)
- * would otherwise hand every downstream effect a fresh object on every store commit.
- */
+/** Builds `form.useFormState`, keeping the previous slice while `isEqual` says nothing changed. */
 export function createUseFormState<TValues extends object>(getFormState: () => AppFormState<TValues>) {
   return <TSlice>(
     selector: (state: AppFormState<TValues>) => TSlice,

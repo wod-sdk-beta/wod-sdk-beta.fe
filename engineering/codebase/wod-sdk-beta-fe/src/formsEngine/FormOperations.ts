@@ -5,8 +5,18 @@ import { focusFirstInvalid } from './FocusFirstInvalid';
 import { snapshotFormValues } from './FormSnapshot';
 import { parsePath } from './Paths';
 import { formParseFailure, parseStandardSchema } from './SchemaValidation';
-import type { ResolveValidationMessage } from '../foundation/validators';
-import type { StandardSchemaV1 } from './StandardSchema';
+import type { ResolveValidationMessage, StandardSchemaV1 } from '../foundation/validators';
+import { ValidateOn } from './enums/ValidateOn';
+
+/** Server or client messages keyed by form path. */
+export type ErrorMap = Readonly<Record<string, ReadonlyArray<string>>>;
+
+/** Copies an error map into a prototype-free one, so a field named `constructor` reads as data. */
+export function normalizeErrorMap(errors: Record<string, ReadonlyArray<string>>): ErrorMap {
+  const normalized: Record<string, ReadonlyArray<string>> = Object.create(null);
+  for (const [path, messages] of Object.entries(errors)) normalized[path] = [...messages];
+  return normalized;
+}
 
 /** Matches path segments, so selecting row 1 never selects row 10. Root errors always apply. */
 export function includesValidationPath(path: string, fields?: ReadonlyArray<string>): boolean {
@@ -27,16 +37,11 @@ export interface FieldMarks {
   readonly submitCount: number;
 }
 
-/**
- * Per-field error display, shared by every adapter. Validation runs form-wide, so a client error can
- * exist for a field the user has not reached; it displays only once that field was blurred, after a
- * submit attempt, or — under `validateOn: 'change'`, where every write validates — once it changed.
- * A path matches its own mark and its descendants' (a touched `rules` array touches its rows).
- */
+/** A field's client error shows once blurred, after a submit, or on change under `validateOn: change`. */
 export function resolveFieldDisplay(
   path: string,
   marks: FieldMarks,
-  validateOn: 'change' | 'blur' | 'submit' | undefined,
+  validateOn: ValidateOn | undefined,
 ): { readonly isTouched: boolean; readonly showsClientErrors: boolean } {
   const isMarked = (set: ReadonlySet<string>): boolean => {
     for (const mark of set) if (includesValidationPath(path, [mark])) return true;
@@ -44,7 +49,7 @@ export function resolveFieldDisplay(
   };
   // A submit attempt counts as touching everything.
   const isTouched = marks.submitCount > 0 || isMarked(marks.touched);
-  return { isTouched, showsClientErrors: isTouched || (validateOn === 'change' && isMarked(marks.changed)) };
+  return { isTouched, showsClientErrors: isTouched || (validateOn === ValidateOn.Change && isMarked(marks.changed)) };
 }
 
 /** Runs a display-only gate and filters issues without bypassing whole-form submit parsing. */

@@ -25,14 +25,7 @@ export type MountWithQueryOptions<T> = ComponentMountingOptions<T> & {
 /** Represents the `@vue/test-utils` wrapper augmented with the `QueryClient` it was mounted against. */
 export type MountWithQueryControls = VueWrapper & { readonly client: QueryClient };
 
-/**
- * Mounts `component` with a query client provided, for tests — returns the `@vue/test-utils` wrapper
- * plus the client used.
- *
- * `@testing-library/react` has no Vue counterpart in this repo; `@vue/test-utils` is the installed
- * equivalent, and it MOUNTS A COMPONENT rather than rendering an already-created element, which is
- * why this takes `(component, { props, slots, … })` where React took `(ui)`.
- */
+/** Mounts `component` with a query client provided, returning the wrapper and the client. */
 export function mountWithQuery<T>(
   component: T,
   options: MountWithQueryOptions<T> = {} as MountWithQueryOptions<T>,
@@ -48,17 +41,7 @@ export function mountWithQuery<T>(
   return Object.assign(wrapper, { client });
 }
 
-/** @deprecated Use {@link mountWithQuery} — same signature (component + mounting options). */
-export const renderWithQuery = mountWithQuery;
-
-/**
- * Builds the `@vue/test-utils` mounting options that provide a query client — spread into a `mount`
- * call: `mount(Component, createQueryWrapper(client))`.
- *
- * React returned a WRAPPER COMPONENT for `renderHook(fn, { wrapper })`. `@vue/test-utils` has no
- * `renderHook`, and providing a client is a mount option here rather than a wrapping component, so
- * that is the shape. For a composable with no component at all, reach for `runWithQuery`.
- */
+/** The mounting options that provide a query client, to spread into `mount`. */
 export function createQueryWrapper(client: QueryClient = createTestQueryClient()): {
   global: GlobalMountOptions;
 } {
@@ -80,12 +63,7 @@ export interface RunWithQueryControls<T> {
   readonly unmount: () => void;
 }
 
-/**
- * Runs a composable inside a throwaway app with a query client provided — the counterpart of React's
- * `renderHook` + wrapper, which `@vue/test-utils` does not ship.
- *
- * Mounts a renderless host into a detached element, so it needs a DOM environment.
- */
+/** Runs a composable in a throwaway app with a query client; needs a DOM. */
 export function runWithQuery<T>(
   composable: () => T,
   client: QueryClient = createTestQueryClient(),

@@ -1,18 +1,12 @@
-// @wod-sdk-beta/fe/reporting — headless incident reporting. The app keeps a trail of what the user did
-// (`wrapFetch` requests, `trackRouter` navigations, `captureClicks` clicks, `trackNotices` notices,
-// `captureErrors` uncaught errors, its own `record` steps); when something fails, `capture(error)` freezes an
-// incident — the trail so far, the request behind the failure with its trace and request ids, the page and the
-// user — and its `send` delivers an `IncidentReport` through a `ReportSink` in one call. A toast binds that send
-// to a Report action (`ToastOptions.report`), and `feedbackQueryErrors(bus, { reporter })` wires it for every
-// failed query. GWDNBM: nothing records until a tracker is wired, and nothing leaves the device until a user or
-// the app sends an incident. Peer-free and presentation-free: `foundation` only.
+// Headless incident reporting that records only what the app wires and sends only on request.
 
 // Wire contract — the report, the trail, and what a delivery hands back
 export {
   IncidentReportSchema,
   BreadcrumbCategory,
   BreadcrumbLevel,
-  type Breadcrumb,
+  RequestOutcome,
+  type ReportBreadcrumb,
   type BreadcrumbInput,
   type RecordedRequest,
   type ReportedError,

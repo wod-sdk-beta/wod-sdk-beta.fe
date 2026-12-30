@@ -1,5 +1,8 @@
+import { MaxTimerMs } from '../foundation/async/Sleep';
 import { createSyncChannel, type SyncChannel, type SyncChannelOptions } from '../foundation/channels';
-import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../foundation/results';
+import { DocumentVisibility } from '../foundation/dom/enums/DocumentVisibility';
+import { DomEvent } from '../foundation/dom/enums/DomEvent';
+import { AppErrorFactory, AppErrorType, ResultExtensions, type AppError, type Result } from '../foundation/results';
 import {
   AuthStatus,
   SignedOutAction,
@@ -9,13 +12,16 @@ import {
 } from './AuthSession';
 import { BffSessionExtensions, type BffUser } from './BffSession';
 
-/** Names what one tab tells the others. The message is a hint to re-read the session, never a credential. */
+/** Defines what one tab tells the others: a hint to re-read the session, never a credential. */
 export const BffSyncKind = {
+  /** Refers to a tab where a person signed in. */
   SignedIn: 'signed-in',
+  /** Refers to a tab where a person signed out: the others settle anonymous. */
   SignedOut: 'signed-out',
   /** Refers to a tab whose session expired: the others re-read it and expire too. */
   Expired: 'expired',
 } as const;
+
 export type BffSyncKind = (typeof BffSyncKind)[keyof typeof BffSyncKind];
 
 /** Defines the cross-tab message. A peer is another copy of the page: receivers re-read the server, not the message. */
@@ -53,14 +59,15 @@ export interface BffRefreshOptions {
 const DefaultChannelName = 'wod.auth.bff';
 const RefreshDefaults = { leadMs: 60_000, minIntervalMs: 15_000, staleAfterMs: 30_000, retryMs: 30_000, maxRetries: 5 };
 const MaxRetryDelayMs = 300_000;
-/** The longest `setTimeout` delay browsers honour (a 32-bit signed millisecond count). */
-const MaxTimerMs = 2_147_483_647;
 
 /** Defines the options of {@link connectBffSession}. */
 export interface BffSessionLinkOptions {
   readonly sync: BffSyncOptions | false;
   readonly refresh: BffRefreshOptions | false;
   readonly now: () => number;
+
+  /** Counts what the strategy has started; unchanged after a re-read means the re-read joined an older read. */
+  readonly getGeneration: () => number;
 }
 
 /** Defines the live connection of one strategy to its provider. */
@@ -70,8 +77,15 @@ export interface BffSessionLink {
   readonly dispose: () => void;
 }
 
-/** `lead`: the refresh before `expiresAt`; `expiry`: the one check at it. A stage never repeats for one `expiresAt`. */
-type Stage = 'lead' | 'expiry';
+/** Defines the timer-driven re-reads of one `expiresAt`; neither repeats for the same value. */
+const RefreshStage = {
+  /** Refers to the refresh ahead of `expiresAt`. */
+  Lead: 'lead',
+  /** Refers to the one check at `expiresAt`. */
+  Expiry: 'expiry',
+} as const;
+
+type RefreshStage = (typeof RefreshStage)[keyof typeof RefreshStage];
 
 const isHint = (message: unknown): message is BffSyncMessage =>
   typeof message === 'object' &&
@@ -80,17 +94,7 @@ const isHint = (message: unknown): message is BffSyncMessage =>
     (message as BffSyncMessage).kind === BffSyncKind.SignedOut ||
     (message as BffSyncMessage).kind === BffSyncKind.Expired);
 
-/**
- * Connects a BFF strategy to its provider for the life of a mounted app:
- *
- * - Tab sync: a sign-in here tells the other tabs, a sign-out or expiry here tells them, and a tab that hears a hint
- *   re-reads `GET /api/identity/session`. A peer's sign-out settles this tab anonymous, quietly; a peer's expiry
- *   expires it too. The hint carries no identity; a tab applying one never announces, so two tabs cannot ping-pong.
- * - Refresh: one timer per `expiresAt` fires at most twice (`lead`, then `expiry`) and never again for the same
- *   value, so a server that does not extend its session cannot make it loop; a new `expiresAt` earns a new pair, and
- *   `minIntervalMs` floors the pace. A failed refresh retries with doubling delay and stops after `maxRetries`.
- * - Wake: a focus or visibility change re-reads a session older than `staleAfterMs`, signed in or out.
- */
+/** Connects a BFF strategy for a mounted app: tab sync, one refresh before expiry and a wake re-read. */
 export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffSessionLinkOptions): BffSessionLink {
   const refresh = options.refresh === false ? null : { ...RefreshDefaults, ...options.refresh };
   const now = options.now;
@@ -102,7 +106,7 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
   let peerDepth = 0;
   let lastLoadedAt = Number.NEGATIVE_INFINITY;
   let lastFireAt = Number.NEGATIVE_INFINITY;
-  let fired: { readonly expiresAt: string | null; readonly stage: Stage } | null = null;
+  let fired: { readonly expiresAt: string | null; readonly stage: RefreshStage } | null = null;
   let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -114,10 +118,7 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
   }
 
   let pending: Promise<Result<BffUser | null, AppError>> | null = null;
-  /**
-   * Re-reads the session; callers that arrive mid-read share it, except a sign-out hint: the host upgrades the read it
-   * joins to `settle`. A throwing strategy counts as a failure, so a timer never leaks an unhandled rejection.
-   */
+  /** Re-reads the session, shared by concurrent callers except a sign-out hint; a throw counts as a failure. */
   function revalidate(options?: AuthRevalidateOptions): Promise<Result<BffUser | null, AppError>> {
     if (pending && options?.onSignedOut !== SignedOutAction.Settle) return pending;
     const read = (async (): Promise<Result<BffUser | null, AppError>> => {
@@ -141,7 +142,7 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
   }
 
   /** Arms the timer for `stage` at `target`, never sooner than `minIntervalMs` after the previous fire. */
-  function arm(stage: Stage, target: number): void {
+  function arm(stage: RefreshStage, target: number): void {
     clearTimer();
     if (!refresh || closed) return;
     const due = Math.max(target, lastFireAt + refresh.minIntervalMs);
@@ -162,12 +163,12 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
     const expiresAt = BffSessionExtensions.expiresAtMs(session.user);
     if (expiresAt === null) return;
     const done = fired?.expiresAt === session.user.expiresAt ? fired.stage : null;
-    if (done === 'expiry') return;
-    if (done === 'lead') arm('expiry', expiresAt);
-    else arm('lead', expiresAt - refresh.leadMs);
+    if (done === RefreshStage.Expiry) return;
+    if (done === RefreshStage.Lead) arm(RefreshStage.Expiry, expiresAt);
+    else arm(RefreshStage.Lead, expiresAt - refresh.leadMs);
   }
 
-  async function fire(stage: Stage): Promise<void> {
+  async function fire(stage: RefreshStage): Promise<void> {
     const session = host.getSession();
     if (session.status !== AuthStatus.Authenticated || session.user === null) return;
     const before = fired;
@@ -181,7 +182,7 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
       return;
     }
     // A cancelled read was superseded by a sign-in, sign-out or newer read, which reschedules on its own.
-    if (outcome.failure.type === 'cancelled') return;
+    if (outcome.failure.type === AppErrorType.Cancelled) return;
     fired = before;
     failures += 1;
     if (!refresh || failures > refresh.maxRetries) return;
@@ -216,11 +217,14 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
   async function applyHint(kind: BffSyncKind): Promise<void> {
     peerDepth += 1;
     failures = 0;
-    // A peer's sign-out was deliberate, so a signed-in tab that finds the session gone settles;
-    // any other hint expires it.
+    // A peer's sign-out settles this tab quietly; any other hint expires it.
     const onSignedOut = kind === BffSyncKind.SignedOut ? SignedOutAction.Settle : SignedOutAction.Expire;
+    const started = options.getGeneration();
     try {
-      await revalidate({ onSignedOut });
+      const outcome = await revalidate({ onSignedOut });
+      if (closed || !outcome.ok || options.getGeneration() !== started) return;
+      // An older read may answer with the session from before the peer's change: read once more.
+      if (kind === BffSyncKind.SignedIn || outcome.value !== null) await revalidate({ onSignedOut });
     } finally {
       peerDepth -= 1;
     }
@@ -241,13 +245,13 @@ export function connectBffSession(host: AuthStrategyHost<BffUser>, options: BffS
 
   if (refresh && typeof window !== 'undefined' && typeof document !== 'undefined') {
     const onVisibility = (): void => {
-      if (document.visibilityState === 'visible') wake();
+      if (document.visibilityState === DocumentVisibility.Visible) wake();
     };
     window.addEventListener('focus', wake);
-    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener(DomEvent.VisibilityChange, onVisibility);
     disposers.push(
       () => window.removeEventListener('focus', wake),
-      () => document.removeEventListener('visibilitychange', onVisibility),
+      () => document.removeEventListener(DomEvent.VisibilityChange, onVisibility),
     );
   }
 

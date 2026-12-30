@@ -1,24 +1,21 @@
-/*
- * Loose string-path utilities shared by the contract pipeline and the house engine.
- * Paths use dot + index notation (`rules[0].destination`); segments are property
- * names or non-negative array indices. Deep TYPED paths are deliberately out of
- * scope — loose paths are the documented contract gap.
- */
+/* Loose dot and index paths, such as `rules[0].destination`, without deep typing. */
+
+import { ArrayOperationKind } from './enums/ArrayOperationKind';
 
 /** A parsed path segment — a property name or an array index. */
 export type PathKey = string | number;
 
 /** An array mutation at a path — the vocabulary `AppArrayApi` compiles down to. */
 export type ArrayOperation =
-  | { readonly kind: 'push'; readonly value: unknown }
-  | { readonly kind: 'insert'; readonly index: number; readonly value: unknown }
-  | { readonly kind: 'remove'; readonly index: number }
-  | { readonly kind: 'swap'; readonly indexA: number; readonly indexB: number }
-  | { readonly kind: 'move'; readonly fromIndex: number; readonly toIndex: number };
+  | { readonly kind: typeof ArrayOperationKind.Push; readonly value: unknown }
+  | { readonly kind: typeof ArrayOperationKind.Insert; readonly index: number; readonly value: unknown }
+  | { readonly kind: typeof ArrayOperationKind.Remove; readonly index: number }
+  | { readonly kind: typeof ArrayOperationKind.Swap; readonly indexA: number; readonly indexB: number }
+  | { readonly kind: typeof ArrayOperationKind.Move; readonly fromIndex: number; readonly toIndex: number };
 
 /** Parses `'rules[0].destination'` into `['rules', 0, 'destination']`. Tolerant of empty segments; never throws. */
 export function parsePath(path: string): ReadonlyArray<PathKey> {
-  const segments: PathKey[] = [];
+  const segments: Array<PathKey> = [];
   let buffer = '';
   let index = 0;
   const flush = (): void => {
@@ -71,10 +68,7 @@ export function getPath(target: unknown, path: string): unknown {
   return current;
 }
 
-/**
- * Checks structural presence of a path — used to decide whether a mapped server
- * error path "matches a field". Array hops require the index to be in range.
- */
+/** Reports whether a path exists, with array indices in range. */
 export function hasPath(target: unknown, path: string): boolean {
   const segments = parsePath(path);
   if (segments.length === 0) return false;
@@ -101,7 +95,7 @@ function setAtDepth(current: unknown, segments: ReadonlyArray<PathKey>, depth: n
   const segment = segments[depth];
   if (segment === undefined) return value;
   if (typeof segment === 'number') {
-    const array: unknown[] = Array.isArray(current) ? [...(current as unknown[])] : [];
+    const array: Array<unknown> = Array.isArray(current) ? [...(current as Array<unknown>)] : [];
     array[segment] = setAtDepth(array[segment], segments, depth + 1, value);
     return array;
   }
@@ -120,24 +114,24 @@ function setAtDepth(current: unknown, segments: ReadonlyArray<PathKey>, depth: n
 }
 
 /** Applies an array operation to a row array in place (callers pass a fresh copy). Indices are assumed in range. */
-export function mutateRows(rows: unknown[], operation: ArrayOperation): void {
+export function mutateRows(rows: Array<unknown>, operation: ArrayOperation): void {
   switch (operation.kind) {
-    case 'push':
+    case ArrayOperationKind.Push:
       rows.push(operation.value);
       return;
-    case 'insert':
+    case ArrayOperationKind.Insert:
       rows.splice(operation.index, 0, operation.value);
       return;
-    case 'remove':
+    case ArrayOperationKind.Remove:
       rows.splice(operation.index, 1);
       return;
-    case 'swap': {
+    case ArrayOperationKind.Swap: {
       const valueA = rows[operation.indexA];
       rows[operation.indexA] = rows[operation.indexB];
       rows[operation.indexB] = valueA;
       return;
     }
-    case 'move': {
+    case ArrayOperationKind.Move: {
       const [moved] = rows.splice(operation.fromIndex, 1);
       rows.splice(operation.toIndex, 0, moved);
       return;
@@ -145,24 +139,21 @@ export function mutateRows(rows: unknown[], operation: ArrayOperation): void {
   }
 }
 
-/**
- * Remaps a row index through an array operation: `null` = the entry belongs to a
- * removed row and should be dropped; otherwise the index the row now lives at.
- */
+/** Returns a row's index after an array operation, or `null` for a removed row. */
 function remapRowIndex(index: number, operation: ArrayOperation): number | null {
   switch (operation.kind) {
-    case 'push':
+    case ArrayOperationKind.Push:
       return index;
-    case 'insert':
+    case ArrayOperationKind.Insert:
       return index >= operation.index ? index + 1 : index;
-    case 'remove':
+    case ArrayOperationKind.Remove:
       if (index === operation.index) return null;
       return index > operation.index ? index - 1 : index;
-    case 'swap':
+    case ArrayOperationKind.Swap:
       if (index === operation.indexA) return operation.indexB;
       if (index === operation.indexB) return operation.indexA;
       return index;
-    case 'move': {
+    case ArrayOperationKind.Move: {
       const { fromIndex, toIndex } = operation;
       if (index === fromIndex) return toIndex;
       if (fromIndex < toIndex && index > fromIndex && index <= toIndex) return index - 1;
@@ -172,11 +163,7 @@ function remapRowIndex(index: number, operation: ArrayOperation): number | null 
   }
 }
 
-/**
- * Remaps a single row-scoped path key (`rules[1].destination`) through an array
- * operation at `arrayPath`. Returns the key unchanged when it does not sit under
- * a row of that array, or `null` when its row was removed.
- */
+/** Remaps a row's path key after an array operation, or returns `null` for a removed row. */
 export function remapPathKey(key: string, arrayPath: string, operation: ArrayOperation): string | null {
   const keySegments = parsePath(key);
   const arraySegments = parsePath(arrayPath);

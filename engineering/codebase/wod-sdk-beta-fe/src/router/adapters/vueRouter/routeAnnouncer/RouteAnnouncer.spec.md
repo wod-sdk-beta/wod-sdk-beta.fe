@@ -10,7 +10,7 @@ The focused element becomes a programmatic focus target (`focusTarget` from `fou
 `tabindex="-1"` when it has no tabindex and `data-focus-target`, which the base styles render without a focus ring.
 It stays reachable by screen readers and is never a Tab stop.
 
-`canAnnounceInitial` defaults to `false`. Set it when the first client render must focus and announce (`skipInitial` is its inverted, deprecated alias).
+`canAnnounceInitial` defaults to `false`. Set it when the first client render must focus and announce.
 An app that mounts before its first navigation resolves (no `await router.isReady()`) mounts on `START_LOCATION`;
 that first navigation counts as the initial page, so by default it neither moves focus nor announces.
 The component performs no document work during server rendering.

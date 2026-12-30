@@ -1,31 +1,29 @@
 import { CancelledError, MutationCache, QueryCache, QueryClient } from '@tanstack/vue-query';
 
 import { isAbortError } from '../../../foundation/errors';
-import { ApiError, type ApiFailure } from '../../../foundation/http';
-
+import { ApiError, ApiFailureCode, type ApiFailure } from '../../../foundation/http';
+import type { RequestScope } from '../../../foundation/http/RequestScope';
 import { computeRetryDelay, DefaultRetryPolicy, shouldRetry, type RetryPolicy } from '../../../foundation/resilience';
 
-import { toApiFailure } from './QueryOutcome';
 import { queryScope } from './QueryLifetime';
-import type { RequestScope } from '../../../foundation/http/RequestScope';
+import { toApiFailure } from './QueryOutcome';
 
 const StaleTimeMs = 30_000;
 const GcTimeMs = 5 * 60_000;
+
+/** The failures a retry may answer; a body that breaks its contract never does. */
+const RetryableCodes: ReadonlyArray<ApiFailureCode> = [ApiFailureCode.Http, ApiFailureCode.Transport];
 
 /** Recognizes vendor cancellation and the transport cancellation failure bridge. */
 function isCancellation(error: unknown): boolean {
   return (
     error instanceof CancelledError ||
     isAbortError(error) ||
-    (error instanceof ApiError && error.failure.code === 'cancelled')
+    (error instanceof ApiError && error.failure.code === ApiFailureCode.Cancelled)
   );
 }
 
-/**
- * The metadata bag a hook's `meta` option attaches to its query/mutation — free-form keys read back
- * by the global error seam. `suppressGlobalError: true` keeps that call's failures out of the
- * global `onError` (per-query opt-out for polling / boundary-handled errors).
- */
+/** A query's or mutation's `meta`; `suppressGlobalError: true` keeps its failures from `onError`. */
 export type AppQueryMeta = Record<string, unknown>;
 
 /** Carries the failing query's / mutation's context into the global `onError`. */
@@ -38,30 +36,21 @@ export interface QueryErrorContext {
 export interface CreateQueryClientOptions {
   /** Optional auth/session lifetime. Invalidation clears private queries and invalidates late callbacks. */
   readonly scope?: RequestScope;
-  /**
-   * Emits a coerced `ApiFailure` whenever any query or mutation fails. Cancellations and calls whose
-   * `meta` sets `suppressGlobalError: true` are skipped; `context.meta` carries the call's `meta`.
-   */
+  /** Hears every query or mutation failure, except cancellations and suppressed ones. */
   readonly onError?: (error: ApiFailure, context: QueryErrorContext) => void;
 
-  /**
-   * The retry policy for transient query failures (backoff · jitter · retryable statuses). Default
-   * `DefaultRetryPolicy`. Mutations never retry; `onRetry` is transport-level only — the TanStack
-   * retry seam has no pre-retry hook, so it is not invoked here.
-   */
+  /** The retry policy of transient query failures, `DefaultRetryPolicy` by default; mutations never retry. */
   readonly retry?: RetryPolicy;
 }
 
-/**
- * Creates the app `QueryClient` — house defaults (30s stale · 5m gc · no focus-refetch · mutations
- * no-retry) + a configurable `RetryPolicy` + global error coercion to `ApiFailure`.
- */
+/** Creates the app `QueryClient`: house defaults, a retry policy and one error seam. */
 export interface AppQueryClient extends QueryClient {
   /** Clears this client and cancels its current operation generation. */
   readonly invalidateSession: () => void;
   /** Permanently releases this client and its external session subscription. */
   readonly dispose: () => void;
 }
+/** Builds the app's query client, with one global error seam and the SDK's retry policy. */
 export function createQueryClient(options: CreateQueryClientOptions = {}): AppQueryClient {
   const handleError = (error: unknown, meta: AppQueryMeta | undefined): void => {
     if (isCancellation(error)) return;
@@ -82,7 +71,7 @@ export function createQueryClient(options: CreateQueryClientOptions = {}): AppQu
         refetchOnWindowFocus: false,
         retry: (failureCount, error) =>
           error instanceof ApiError &&
-          ['http', 'transport'].includes(error.failure.code) &&
+          RetryableCodes.includes(error.failure.code) &&
           shouldRetry(policy, failureCount, error.status),
         retryDelay: (attemptIndex) => computeRetryDelay(policy, attemptIndex + 1),
       },

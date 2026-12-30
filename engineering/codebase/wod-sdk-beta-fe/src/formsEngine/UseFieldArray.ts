@@ -60,16 +60,7 @@ export interface FieldArray<TItem extends object> {
   readonly variant: <TVariant extends TItem>(guard: (item: TItem) => item is TVariant) => FieldArrayVariant<TVariant>;
 }
 
-/**
- * Row-render helper for the array at `path`. `TItem` is the row element type; row fields bind
- * one level deep (`keyof TItem`), typed, cast-free. Reuses `form.array(path)` for the ops
- * (row + error/touched reindexing stays in the adapter) and subscribes to its canonical row keys,
- * so containers re-render on structural changes but not on per-row field edits —
- * each `array.field(index, name)` is its own value subscription. Works identically on `house` + `tanstack`.
- *
- * `rows` / `length` are live getters, so `v-for="row in array.rows"` reads the current rows on
- * every render; destructuring the returned object takes a snapshot of both.
- */
+/** Typed rows of the array at `path` for a `v-for`, re-rendering on structural changes only. */
 export function useFieldArray<TItem extends object>(form: FieldArrayForm, path: string): FieldArray<TItem> {
   const ops = form.array(path);
 

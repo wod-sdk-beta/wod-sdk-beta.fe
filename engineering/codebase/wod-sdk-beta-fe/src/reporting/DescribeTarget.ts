@@ -1,7 +1,4 @@
-// A click breadcrumb names what the user pressed — `button "Save"`, `link "Settings"` — the way a person would
-// retell the steps. Only interactive elements are recorded: a click on bare text or a backdrop says nothing
-// about the flow. Values are never read — a checkbox is named by its label, never by its state or an input's
-// content — and `data-report-ignore` drops a subtree while `data-report-label` names an element explicitly.
+// A click breadcrumb names the control pressed, never its value, honoring the `data-report-*` attributes.
 
 /** The elements a click is recorded on — the native controls and the ARIA widget roles. */
 const Interactive = [
@@ -32,10 +29,7 @@ const MaxNameLength = 40;
 
 /** Defines the options for `Reporter.captureClicks`. */
 export interface ClickCaptureOptions {
-  /**
-   * Names a control by its visible text when it has no `aria-label` or `data-report-label`. Turn it off when
-   * button and link text can carry personal data. Default `true`.
-   */
+  /** Names a control by its visible text, true by default; turn off when text can hold personal data. */
   readonly isTextNamed?: boolean;
 }
 
@@ -70,10 +64,7 @@ function nameOf(element: Element, isTextNamed: boolean): string {
   return isTextNamed ? tidy(element.textContent) : tidy(element.getAttribute('title'));
 }
 
-/**
- * Describes the interactive element a click landed in — `button "Save"` — or `undefined` when the click hit no
- * control or landed under `data-report-ignore`. Never throws.
- */
+/** Describes the control a click landed in, or `undefined` outside one; never throws. */
 export function describeClickTarget(target: EventTarget | null, options: ClickCaptureOptions = {}): string | undefined {
   try {
     if (typeof Element === 'undefined' || !(target instanceof Element)) return undefined;

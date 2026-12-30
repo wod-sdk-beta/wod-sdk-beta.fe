@@ -9,13 +9,11 @@ export type RoutePageHeaderProps = PageHeaderProps;
 import { computed, useAttrs, useSlots } from 'vue';
 import { useRoute } from 'vue-router';
 
+import { HeadingSize } from '../../../../presentation/display/heading';
 import { PageHeader } from '../../../../presentation/layout/pageHeader';
 import { deepestHandleValue, resolveHandleValue } from '../RouteHandles';
 
-/**
- * Renders a `PageHeader` whose title and description follow the current route: the deepest matched `handle.title`,
- * and `handle.description` (else the route's meta description). A prop or slot overrides either.
- */
+/** A `PageHeader` following the route's `handle.title` and description, which a prop or slot overrides. */
 defineOptions({ name: 'RoutePageHeader', inheritAttrs: false });
 
 defineSlots<{
@@ -31,7 +29,7 @@ const props = withDefaults(defineProps<RoutePageHeaderProps>(), {
   title: undefined,
   description: undefined,
   level: 1,
-  size: 'xl',
+  size: HeadingSize.Xl,
 });
 
 const attrs = useAttrs();

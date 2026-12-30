@@ -1,25 +1,14 @@
 import { onScopeDispose, toValue } from 'vue';
 
-import type { AppFieldApi, AppForm, AppFormOptionsSource } from '../../AppForm';
+import type { AppForm, AppFormOptionsSource } from '../../AppForm';
 import { createFormArrayIdentity } from '../../FormArrayIdentity';
 import { submitWithFocus } from '../../FormOperations';
-import { createFieldApi, createFormStateView, createUseFormState } from '../../FormGlue';
+import { createArrayApi, createFieldApis, createFormStateView, createUseFormState } from '../../FormGlue';
+import type { ArrayOperation } from '../../Paths';
 
 import { createHouseFormEngine, type HouseFormEngine } from './HouseFormCore';
 
-/**
- * The house adapter's `useAppForm` — the facade contract over the zero-dependency
- * micro-store. The returned form object is stable for the owning scope's lifetime and every
- * state member on it is a live getter, so `form.values.title` / `form.state.isSubmitting` read
- * in a template ARE the subscription; `form.engine` exposes the native {@link HouseFormEngine}
- * (the 90/10 escape hatch — typed here, `unknown` on the shared contract).
- *
- * Pass a getter / ref when an option must stay live (see `AppFormOptionsSource`); a plain object
- * is read once, which is what `defaultValues` + a closure `onSubmit` want.
- *
- * Call it in `setup()`: the pending `submitOn: 'change'` timer is released on scope teardown,
- * which is the whole of React's unmount effect here.
- */
+/** The house `useAppForm` over the micro-store; call it in `setup`, with `form.engine` as the escape hatch. */
 export function useAppForm<TValues extends object, TOutput = TValues>(
   options: AppFormOptionsSource<TValues, TOutput>,
 ): AppForm<TValues, HouseFormEngine<TValues>> {
@@ -35,22 +24,14 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
     identity.reset();
   };
 
-  // One API object per path, so a slot payload keeps its identity across commits (React got this
-  // from `useMemo` inside the per-field hook; here the map outlives every render).
-  const fieldApis = new Map<string, AppFieldApi<unknown>>();
-  const fieldOps = {
-    getState: (path: string) => engine.getFieldState(path),
+  const getFieldApi = createFieldApis({
+    getState: (path) => engine.getFieldState(path),
     setValue,
-    blur: (path: string) => engine.blurField(path),
+    blur: (path) => engine.blurField(path),
     isFormDisabled: () => toValue(options).isDisabled ?? false,
-  };
-  const getFieldApi = (path: string): AppFieldApi<unknown> => {
-    const existing = fieldApis.get(path);
-    if (existing) return existing;
-    const api = createFieldApi(path, fieldOps);
-    fieldApis.set(path, api);
-    return api;
-  };
+  });
+  const arrayOperation = (path: string, operation: ArrayOperation): void =>
+    identity.operation(path, operation, () => engine.applyArrayOperation(path, operation));
 
   const state = createFormStateView<TValues>(engine.getFormState);
 
@@ -85,31 +66,7 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
       reset(next);
     },
     setValue,
-    array: (path: string) => ({
-      get keys() {
-        return identity.keys(path);
-      },
-      push: (value: unknown) =>
-        identity.operation(path, { kind: 'push', value }, () =>
-          engine.applyArrayOperation(path, { kind: 'push', value }),
-        ),
-      insert: (index: number, value: unknown) =>
-        identity.operation(path, { kind: 'insert', index, value }, () =>
-          engine.applyArrayOperation(path, { kind: 'insert', index, value }),
-        ),
-      remove: (index: number) =>
-        identity.operation(path, { kind: 'remove', index }, () =>
-          engine.applyArrayOperation(path, { kind: 'remove', index }),
-        ),
-      swap: (indexA: number, indexB: number) =>
-        identity.operation(path, { kind: 'swap', indexA, indexB }, () =>
-          engine.applyArrayOperation(path, { kind: 'swap', indexA, indexB }),
-        ),
-      move: (fromIndex: number, toIndex: number) =>
-        identity.operation(path, { kind: 'move', fromIndex, toIndex }, () =>
-          engine.applyArrayOperation(path, { kind: 'move', fromIndex, toIndex }),
-        ),
-    }),
+    array: (path) => createArrayApi(path, identity.keys, arrayOperation),
     reset: (next?: TValues) => {
       focusEpoch += 1;
       reset(next);

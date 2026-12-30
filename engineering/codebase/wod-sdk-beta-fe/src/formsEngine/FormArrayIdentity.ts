@@ -1,17 +1,18 @@
 import { shallowRef } from 'vue';
+import { ArrayOperationKind } from './enums/ArrayOperationKind';
 import { getPath, mutateRows, parsePath, remapPathKey, type ArrayOperation } from './Paths';
 
 /** Form-owned row identity shared by every binding and direct array operation. */
 export function createFormArrayIdentity(values: () => unknown) {
   let sequence = 0;
-  let entries = new Map<string, readonly string[]>();
+  let entries = new Map<string, ReadonlyArray<string>>();
   const revision = shallowRef(0);
   const fresh = (): string => `far-${sequence++}`;
   const size = (path: string): number => {
     const rows = getPath(values(), path);
     return Array.isArray(rows) ? rows.length : 0;
   };
-  const keys = (path: string): readonly string[] => {
+  const keys = (path: string): ReadonlyArray<string> => {
     void revision.value;
     let current = entries.get(path);
     if (!current) {
@@ -25,16 +26,19 @@ export function createFormArrayIdentity(values: () => unknown) {
     operation(path: string, operation: ArrayOperation, run: () => void): void {
       const length = size(path);
       const index = (value: number, end = length - 1): boolean => Number.isInteger(value) && value >= 0 && value <= end;
-      if (operation.kind === 'insert' && !index(operation.index, length)) return;
-      if (operation.kind === 'remove' && !index(operation.index)) return;
-      if (operation.kind === 'swap' && (!index(operation.indexA) || !index(operation.indexB))) return;
-      if (operation.kind === 'move' && (!index(operation.fromIndex) || !index(operation.toIndex))) return;
+      if (operation.kind === ArrayOperationKind.Insert && !index(operation.index, length)) return;
+      if (operation.kind === ArrayOperationKind.Remove && !index(operation.index)) return;
+      if (operation.kind === ArrayOperationKind.Swap && (!index(operation.indexA) || !index(operation.indexB))) return;
+      if (operation.kind === ArrayOperationKind.Move && (!index(operation.fromIndex) || !index(operation.toIndex)))
+        return;
       const next = [...keys(path)];
       mutateRows(
         next,
-        operation.kind === 'push' || operation.kind === 'insert' ? { ...operation, value: fresh() } : operation,
+        operation.kind === ArrayOperationKind.Push || operation.kind === ArrayOperationKind.Insert
+          ? { ...operation, value: fresh() }
+          : operation,
       );
-      const remapped = new Map<string, readonly string[]>();
+      const remapped = new Map<string, ReadonlyArray<string>>();
       for (const [key, value] of entries) {
         const target = remapPathKey(key, path, operation);
         if (target !== null) remapped.set(target, value);

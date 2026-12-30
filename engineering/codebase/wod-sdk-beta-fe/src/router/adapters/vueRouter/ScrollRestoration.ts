@@ -26,19 +26,12 @@ function isAt(region: HTMLElement, offset: ScrollOffset): boolean {
   return Math.abs(region.scrollTop - offset.top) <= 1 && Math.abs(region.scrollLeft - offset.left) <= 1;
 }
 
-/**
- * Whether a navigation stays on the page it leaves: the same path, only its query or hash changed, as a filter, a tab
- * or a scroll offset written to the address does. The start location matches nothing and is never the same page.
- */
+/** Whether only the query or hash changed; the start location is never the same page. */
 function isSamePage(to: RouteLocationNormalized, from: RouteLocationNormalized): boolean {
   return from.matched.length > 0 && to.path === from.path;
 }
 
-/**
- * The element whose id equals the fragment, or `null` for no fragment or no such element. vue-router has already
- * decoded `to.hash` once, so it is matched as it is: decoding it again would miss an id holding a `%` (`#100%25` is
- * the id `100%`). The hash is never used as a CSS selector: a fragment such as `#token=abc%2B…` is not one.
- */
+/** Finds the element by the decoded fragment, never as a CSS selector. */
 function findHashTarget(hash: string): HTMLElement | null {
   return hash.length < 2 ? null : document.getElementById(hash.slice(1));
 }
@@ -52,13 +45,8 @@ function scrollRegion(region: HTMLElement, offset: ScrollOffset): void {
 }
 
 /**
- * Builds the router's scroll policy. The window restores its saved position on back/forward, scrolls to the element
- * whose id equals the router's decoded hash (a hash naming no element is ignored, never read as a selector), and
- * returns to the top when the path changes. Every element marked with `ScrollRegionAttribute` (the main region of a
- * `region` AppShell) follows the same policy: its offset is saved when a history entry is left, restored when
- * back/forward revisits the entry, and reset to the top on a navigation to another path. A navigation that keeps the
- * path — only the query or hash changes, as a page writing its filters or scroll offset to the address does — leaves
- * every offset where it is, and scrolls only to a newly named hash target.
+ * Builds the scroll policy of the window and every `ScrollRegionAttribute` element.
+ * @remarks Back and forward restore offsets, a new path resets them and a query change keeps them.
  */
 export function createScrollRestoration(): ScrollRestoration {
   const offsets = new Map<string, ReadonlyArray<ScrollOffset>>();

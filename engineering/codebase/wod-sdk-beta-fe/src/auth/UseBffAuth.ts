@@ -3,11 +3,7 @@ import type { AuthStatus } from './AuthSession';
 import { BffSessionExtensions, type BffOrganization, type BffPerson, type BffUser } from './BffSession';
 import { useAuth } from './providers/AuthContext';
 
-/**
- * Defines the session API of a BFF app, returned by {@link useBffAuth}. Every member reads the provider's session
- * live, as `AuthApi` does — bind to the object (`bff.person`, `bff.hasPermission('x')`) in a template or a
- * `computed`; destructuring takes a one-time copy.
- */
+/** Defines the session API of {@link useBffAuth}; members read live, so never destructure it. */
 export interface BffAuthApi {
   readonly status: AuthStatus;
   readonly isAuthenticated: boolean;
@@ -23,7 +19,7 @@ export interface BffAuthApi {
   /** The role in the current organization; `null` while signed out or in no organization. */
   readonly role: string | null;
   /** The granted permissions; empty while signed out. */
-  readonly permissions: readonly string[];
+  readonly permissions: ReadonlyArray<string>;
   /** Whether the session grants `permission`. A UX decision only — the BFF authorizes every request. */
   hasPermission(permission: string): boolean;
   /** Navigates to the BFF sign-in with the current page (or `returnUrl`) as the destination. */

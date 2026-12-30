@@ -1,18 +1,15 @@
-import { queryScope, scopedQueryFn } from '../QueryLifetime';
-import { ResultExtensions, type Result } from '../../../../foundation/results';
 import { onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { ApiFailure } from '../../../../foundation/http';
+import { ResultExtensions, type Result } from '../../../../foundation/results';
 
 import type { AppQueryMeta } from '../CreateQueryClient';
 import type { Endpoint } from '../Endpoints';
-import { toApiFailure, queryOutcome } from '../QueryOutcome';
+import { queryScope, scopedQueryFn } from '../QueryLifetime';
+import { queryOutcome, toApiFailure } from '../QueryOutcome';
 
-/**
- * Defines options for `useAppLazyQuery` — `TRaw` first so it infers from the endpoint and `TData` defaults to it when
- * `map` is absent.
- */
+/** Defines options for `useAppLazyQuery`; `TData` defaults to the inferred `TRaw`. */
 export interface UseAppLazyQueryOptions<TRaw, TData = TRaw> {
   /** The read — an `Endpoint`, or a ref or getter that builds one; read at each `fetch()`, so a getter re-reads. */
   readonly endpoint: MaybeRefOrGetter<Endpoint<TRaw>>;
@@ -26,11 +23,11 @@ export interface UseAppLazyQueryOptions<TRaw, TData = TRaw> {
 
 /** Represents an imperative query's slice — state as refs, plus the two commands. */
 export interface UseAppLazyQueryReturn<TData> {
-  /** The mapped payload from the latest settled `fetch()`, or `undefined` while idle. */
+  /** The mapped payload of the latest successful `fetch()`, or `undefined` before one; a failure keeps it. */
   readonly data: Ref<TData | undefined>;
 
   /** True while a `fetch()` is in flight. */
-  readonly loading: Ref<boolean>;
+  readonly isFetching: Ref<boolean>;
 
   /** The latest failure coerced to `ApiFailure`, or `null`. */
   readonly error: Ref<ApiFailure | null>;
@@ -42,15 +39,7 @@ export interface UseAppLazyQueryReturn<TData> {
   readonly reset: () => void;
 }
 
-/**
- * Manages an imperative query — does not fetch on mount; `fetch()` runs the request on demand,
- * caching by the endpoint's key via the client (which dedupes concurrent calls and serves a still-fresh cache entry
- * without refetching — the client's `staleTime` window applies). Drives local `data`/`loading`/`error`
- * state with latest-call-wins semantics: a slower earlier `fetch()` (or one orphaned by `reset`) never
- * overwrites newer state, though every call's promise still settles with its own outcome. `fetch()`
- * returns the mapped success or expected failure, while `error` holds the coerced `ApiFailure`.
- * For fetch-on-submit / export-on-click flows. `reset` returns it to the idle state.
- */
+/** A query that fetches only on `fetch()`, cached by the endpoint key, where the latest call wins. */
 export function useAppLazyQuery<TRaw, TData = TRaw>({
   endpoint,
   map,
@@ -59,19 +48,16 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
   const client = useQueryClient();
 
   const data = shallowRef<TData | undefined>(undefined);
-  const loading = shallowRef(false);
+  const isFetching = shallowRef(false);
   const error = shallowRef<ApiFailure | null>(null);
 
-  // Sequences fetches so only the LATEST call writes state — a slow earlier fetch (or one orphaned
-  // by `reset`) settling late must not clobber newer data or resurrect a reset hook. The returned
-  // promise still settles with its own outcome for every caller. A plain local: never
-  // rendered, so reactivity would be waste.
+  // Only the latest call writes state, so a slow or reset one cannot overwrite it.
   let sequence = 0;
 
   const fetch = async (): Promise<Result<TData, ApiFailure>> => {
-    const current = ++sequence;
     const read = toValue(endpoint); // one evaluation: the key and the fetcher belong to the same arguments
-    loading.value = true;
+    const current = ++sequence;
+    isFetching.value = true;
     error.value = null;
     try {
       const outcome = await queryOutcome(() =>
@@ -84,7 +70,7 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
       if (!outcome.ok) {
         if (current === sequence) {
           error.value = outcome.failure;
-          loading.value = false;
+          isFetching.value = false;
         }
         return outcome;
       }
@@ -92,13 +78,13 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
       const mapped = map ? map(raw) : (raw as unknown as TData);
       if (current === sequence) {
         data.value = mapped;
-        loading.value = false;
+        isFetching.value = false;
       }
       return ResultExtensions.ok(mapped);
     } catch (caught) {
       if (current === sequence) {
         error.value = toApiFailure(caught);
-        loading.value = false;
+        isFetching.value = false;
       }
       throw caught;
     }
@@ -108,7 +94,7 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
     sequence += 1; // orphan any in-flight fetch — its late settle no longer writes state
     data.value = undefined;
     error.value = null;
-    loading.value = false;
+    isFetching.value = false;
   };
 
   const unsubscribe = queryScope(client).subscribe(reset);
@@ -116,5 +102,5 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
     unsubscribe();
     reset();
   });
-  return { data, loading, error, fetch, reset };
+  return { data, isFetching, error, fetch, reset };
 }

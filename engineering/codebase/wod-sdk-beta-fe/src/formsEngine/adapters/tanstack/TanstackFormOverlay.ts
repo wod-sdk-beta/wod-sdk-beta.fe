@@ -2,32 +2,11 @@ import { shallowRef, type ShallowRef } from 'vue';
 
 import type { AppError } from '../../../foundation/results';
 
+import { normalizeErrorMap, type ErrorMap } from '../../FormOperations';
 import { remapPathMap, remapPathSet, type ArrayOperation } from '../../Paths';
 import type { SubmitFailureResolution } from '../../SubmitErrors';
 
-/*
- * The adapter-owned overlay store — the contract state TanStack Form does not model
- * (docs/analysis/forms-engine.md §4/§5). TanStack has no client/server error merge, its
- * touched marks on change (contract: blur OR submit attempt), its dirty is sticky
- * per-field (contract: deep-compared against a resettable baseline), and its array
- * reindexing of field meta differs from the contract's remap rules. All four live here,
- * outside TanStack state, exactly like the house engine keeps them:
- *   - `serverErrors` — the server-error overlay, cleared per-path on the next change,
- *     replaced wholesale by `setFieldErrors`, remapped through array ops.
- *   - `baseline` — the dirty baseline `reset(next)` re-seeds.
- *   - `touched` — blur marks; `submitCount > 0` touches everything.
- *   - `changed` — paths a write reached; with `validateOn: 'change'` a changed field shows its
- *     client error (see `AppForm.spec.md` § Error display).
- *   - `isSubmitting` / `submitError` — the contract submit pipeline flags: `isSubmitting`
- *     wraps only the app's `onSubmit` call (not TanStack's validation window), and
- *     `submitError` holds the failure remainder no field could represent.
- *
- * The overlay is one immutable object in a `shallowRef`, so a read of `state.value` is the
- * subscription. TanStack's own store stays a `@tanstack/store` `Store` — the adapter bridges it
- * separately.
- */
-
-type ErrorMap = Readonly<Record<string, ReadonlyArray<string>>>;
+/* The contract state TanStack does not model: server errors, baseline, touched, changed and submit flags. */
 
 const EmptyMap: ErrorMap = Object.freeze(Object.create(null) as Record<string, ReadonlyArray<string>>);
 
@@ -79,16 +58,12 @@ export interface TanstackFormOverlay<TValues extends object> {
   readonly clearSubmitError: () => void;
   /** Clears everything and re-seeds the dirty baseline. */
   readonly reset: (baseline: TValues) => void;
-  /** Advances the saved baseline without replacing newer editing values. */
+  /** Shows a scoped gate's errors on `fields` over TanStack's own; `null` hands the display back to TanStack. */
   readonly setScope: (errors: ErrorMap | null, fields?: ReadonlyArray<string>) => void;
+  /** Brackets a scoped gate's schema run. */
   readonly setScopeValidating: (value: boolean) => void;
+  /** Advances the saved baseline without replacing newer editing values. */
   readonly setBaseline: (baseline: TValues) => void;
-}
-
-function normalizeErrorMap(errors: Record<string, ReadonlyArray<string>>): ErrorMap {
-  const normalized: Record<string, ReadonlyArray<string>> = Object.create(null);
-  for (const [path, messages] of Object.entries(errors)) normalized[path] = [...messages];
-  return normalized;
 }
 
 /** Creates the adapter-owned overlay store seeded with the initial dirty baseline. */

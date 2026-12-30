@@ -22,14 +22,8 @@ export interface CreateRedirectStrategyOptions<TUser> extends Omit<
 }
 
 /**
- * Creates the external-redirect OAuth strategy — a cookie session whose `signIn(returnUrl?)`
- * navigates the browser to the backend's sign-in challenge (`{signInPath}?{returnUrlParam}=…`);
- * the OAuth callback is handled server-side, which sets the cookie and redirects back. `returnUrl`
- * defaults to the current `pathname + search + hash`. Covers the wheelhouse shape.
- *
- * Construction is SSR-safe — every browser global is read inside `signIn`, never at factory time —
- * but `signIn` itself is a browser-only operation, and says so with a real message instead of a
- * bare `ReferenceError` if it is ever reached on the server.
+ * Creates the redirect OAuth strategy, whose `signIn` navigates to the backend's challenge.
+ * @remarks Safe to construct under SSR; `returnUrl` defaults to the current path, query and hash.
  */
 export function createRedirectStrategy<TUser>(
   options: CreateRedirectStrategyOptions<TUser>,
@@ -48,9 +42,7 @@ export function createRedirectStrategy<TUser>(
   const doNavigate =
     navigate ??
     ((url: string) => {
-      // A full-page redirect needs a browser. Reaching this on the server means `signIn` was called
-      // from a render rather than a user action — fail loudly, since silently dropping a sign-in
-      // leaves the session stuck with no signal at all. Pass `navigate` to drive it in a test.
+      // `signIn` on the server is a render calling it, so it throws; tests pass `navigate`.
       if (typeof window === 'undefined') {
         throw new Error(
           'createRedirectStrategy: signIn needs a browser to navigate. Pass `navigate` to drive it elsewhere.',

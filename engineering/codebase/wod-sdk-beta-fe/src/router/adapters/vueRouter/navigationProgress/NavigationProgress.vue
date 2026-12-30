@@ -2,12 +2,7 @@
 import { AriaAttribute } from '../../../../foundation/dom';
 import type { NavigationProgressMode, NavigationProgressVariant } from '../../../NavigationProgressModes';
 
-/**
- * Defines the props for {@link NavigationProgress}.
- *
- * `aria-label` is NOT declared: a hyphenated prop arrives as `props.ariaLabel` and stops being an
- * attribute, so it stays a fallthrough attr, read off `useAttrs()` and defaulted to `Loading`.
- */
+/** Defines the props for {@link NavigationProgress}; `aria-label` falls through, `Loading` by default. */
 export interface NavigationProgressProps {
   /** The visual form — a slim top bar (default) or a pulsing heartbeat. */
   readonly variant?: NavigationProgressVariant;
@@ -15,18 +10,13 @@ export interface NavigationProgressProps {
   /** The busy sources that toggle visibility — route (default), manual (backend), or both. */
   readonly mode?: NavigationProgressMode;
 }
-
-/** Attrs this component places by hand — everything else falls through untouched. */
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
 </script>
 
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue';
-import { cn } from '../../../../foundation/styles';
+import { useRootAttrs } from '../../../../foundation/styles';
 
-// `NavigationProgressMode` / `NavigationProgressVariant` are already imported as TYPES by the plain
-// `<script>` block above; the two blocks compile into ONE module, so the VALUES come in under local
-// aliases rather than re-importing the same identifiers.
+// The types are imported by the plain `<script>` block, so the values come in under aliases.
 import {
   NavigationProgressMode as ModeToken,
   NavigationProgressVariant as VariantToken,
@@ -42,14 +32,20 @@ const props = withDefaults(defineProps<NavigationProgressProps>(), {
   mode: ModeToken.Auto,
 });
 
-const attrs = useAttrs();
+const isHeartbeat = computed(() => props.variant === VariantToken.Heartbeat);
 
-// `useRouteNavigating` covers lazy-chunk + async-guard waits (react-router's `useNavigation`); the
-// optional injected state covers app data fetches. Neither requires the other to be present.
+const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(
+  () =>
+    isHeartbeat.value
+      ? 'fixed right-4 top-4 z-toast inline-flex h-3 w-3 items-center justify-center'
+      : 'fixed inset-x-0 top-0 z-toast h-0.5 overflow-hidden',
+  [AriaAttribute.Label],
+);
+
+// Route waits come from `useRouteNavigating` and data fetches from the optional injected state.
 const routeBusy = useRouteNavigating();
 const progress = useOptionalNavigationProgress();
-
-const isHeartbeat = computed(() => props.variant === VariantToken.Heartbeat);
 
 const isActive = computed(() => {
   const manualBusy = progress?.isBusy ?? false;
@@ -59,18 +55,6 @@ const isActive = computed(() => {
 });
 
 const ariaLabel = computed(() => (attrs[AriaAttribute.Label] as string | undefined) ?? 'Loading');
-
-const classes = computed(() =>
-  cn(
-    isHeartbeat.value
-      ? 'fixed right-4 top-4 z-toast inline-flex h-3 w-3 items-center justify-center'
-      : 'fixed inset-x-0 top-0 z-toast h-0.5 overflow-hidden',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything this component does not place itself — `class` folds through `cn`, `aria-label` through its default. */
-const rest = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))));
 </script>
 
 <template>

@@ -17,15 +17,7 @@ export interface PageViewTrackerOptions {
   readonly onPageView: (view: PageView) => void;
 }
 
-/**
- * Emits a page-view (pathname + matched `handle.title`) on every completed navigation. Returns the
- * unregister function.
- *
- * React's null-rendering `<PageViewTracker>` becomes an `afterEach` hook. It also needed a
- * `location.key` guard against StrictMode's double-invoked effect and against revalidations; neither
- * exists here — `afterEach` fires exactly once per settled navigation. A navigation that failed
- * (aborted / redirected away / cancelled) is skipped, so only pages actually shown are reported.
- */
+/** Reports a page view on every completed navigation, skipping failed ones. */
 export function installPageViewTracker(router: Router, options: PageViewTrackerOptions): () => void {
   const { onPageView } = options;
 

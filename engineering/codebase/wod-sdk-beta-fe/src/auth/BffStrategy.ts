@@ -1,9 +1,11 @@
 import {
   createApiClient,
+  HttpStatus,
   ReturnUrlExtensions,
   type ApiAntiforgeryOptions,
   type ApiClientOptions,
 } from '../foundation/http';
+import { joinUrl } from '../foundation/http/JoinUrl';
 import { AppErrorFactory, ResultExtensions, type AppError, type Result } from '../foundation/results';
 import type { SessionExpiredListener } from './AuthBridge';
 import type { AuthResolveContext, AuthStrategy, AuthStrategyHost } from './AuthSession';
@@ -48,10 +50,7 @@ export interface CreateBffStrategyOptions {
 
 /** Defines the BFF strategy — an {@link AuthStrategy} plus the pieces the rest of the app wires. */
 export interface BffStrategy extends AuthStrategy<BffUser, string | undefined> {
-  /**
-   * Feeds `createApiClient({ antiforgery })`, so every unsafe request echoes the session's CSRF token. The token
-   * is read per request, so a refreshed session and a sign-out take effect at once.
-   */
+  /** For `createApiClient({ antiforgery })`; the CSRF token is read per request. */
   readonly antiforgery: ApiAntiforgeryOptions;
 
   /** Reads the current CSRF token; `null` while signed out. */
@@ -60,21 +59,13 @@ export interface BffStrategy extends AuthStrategy<BffUser, string | undefined> {
   /** Builds `{prefix}/sign-in?returnUrl=…` for a local path; a path that is not local falls back to `/`. */
   readonly signInUrl: (returnUrl?: string) => string;
 
-  /**
-   * Sends the person to sign-in with the page they were on. Subscribe it to the bridge:
-   * `bridge.subscribeExpired(bff.redirectToSignIn)`.
-   */
+  /** Sends the person to sign-in from their page; subscribe it with `bridge.subscribeExpired`. */
   readonly redirectToSignIn: SessionExpiredListener;
 }
 
 /**
- * Creates the BFF session strategy for an SPA served on its BFF's origin. The BFF owns the session cookie; the SPA
- * reads `GET {prefix}/session`, signs in by navigating to `{prefix}/sign-in?returnUrl=…`, and signs out with
- * `POST {prefix}/sign-out`, then navigates to the returned `endSessionUrl`.
- *
- * Its own HTTP client carries the auth calls, with no request scope — a sign-out must not cancel itself. The app's
- * client takes {@link BffStrategy.antiforgery} so its writes carry the CSRF token. Pair it with
- * `createAuthBridge({ getIdentity: BffSessionExtensions.identity })`.
+ * Creates the BFF session strategy for an SPA on its BFF's origin, over the BFF's session routes.
+ * @remarks Give the app's client {@link BffStrategy.antiforgery} so its writes carry the CSRF token.
  */
 export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffStrategy {
   const {
@@ -109,8 +100,10 @@ export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffSt
       }
       window.location.assign(url);
     });
+  // Joined as the HTTP client joins its paths, so sign-in and the session read share one address.
+  const signInRoute = joinUrl(baseUrl, `${root}/sign-in`);
   const signInUrl = (returnUrl: string = ReturnUrlExtensions.current()): string =>
-    `${baseUrl}${root}/sign-in?returnUrl=${encodeURIComponent(ReturnUrlExtensions.isLocal(returnUrl) ? returnUrl : '/')}`;
+    `${signInRoute}?returnUrl=${encodeURIComponent(ReturnUrlExtensions.isLocal(returnUrl) ? returnUrl : '/')}`;
 
   return {
     antiforgery,
@@ -124,7 +117,7 @@ export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffSt
       if (current !== generation || context.signal?.aborted) return cancelled();
       if (!outcome.ok) {
         // A BFF answers a signed-out `GET /session` with 200; a 401 from a proxy in front still means signed out.
-        if (outcome.failure.status !== 401) return outcome;
+        if (outcome.failure.status !== HttpStatus.Unauthorized) return outcome;
         csrfToken = null;
         return ResultExtensions.ok(null);
       }
@@ -149,7 +142,7 @@ export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffSt
         const outcome = await client.post(`${root}/sign-out`, { ...context, decode: decodeBffSignOut });
         if (!outcome.ok) {
           // A 401 means the server session was already gone: signed out either way, with no provider session to end.
-          return outcome.failure.status === 401 ? ResultExtensions.ok(undefined) : outcome;
+          return outcome.failure.status === HttpStatus.Unauthorized ? ResultExtensions.ok(undefined) : outcome;
         }
         navigate(outcome.value.endSessionUrl);
         return ResultExtensions.ok(undefined);
@@ -169,7 +162,7 @@ export function createBffStrategy(options: CreateBffStrategyOptions = {}): BffSt
 
     connect(host: AuthStrategyHost<BffUser>): () => void {
       link?.dispose();
-      const own = connectBffSession(host, { sync, refresh, now });
+      const own = connectBffSession(host, { sync, refresh, now, getGeneration: () => generation });
       link = own;
       return () => {
         own.dispose();

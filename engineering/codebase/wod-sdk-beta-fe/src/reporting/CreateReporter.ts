@@ -1,32 +1,20 @@
-// The reporter every app talks to. One contract dominates: CAPTURE NEVER THROWS. `record`, `capture`, the
-// recording fetch and every tracker run inside request paths, click handlers and error handlers — a failure
-// raised out of one would mask the error being reported, or break the request being recorded. Their own
-// failures route to `onError`. Only `send` rejects, because a surface must offer a retry when delivery fails.
-//
-// Decisions worth stating:
-//
-// - **An incident freezes at capture, not at send.** The trail, the request, the page and the user are copied
-//   when the failure happens; the screenshot and the note are taken when the user clicks Report. A user who
-//   reads the toast for five seconds must not push the steps that led to the failure out of the trail.
-// - **One delivery per incident.** `send` hands back the same promise while it is in flight or once it
-//   succeeded, so a double click never files the incident twice; a failed delivery clears, so Retry sends again.
-// - **Redaction on the way in.** Every URL passes `redactUrl` and every structured field `redactContext` before
-//   it is stored; the `redact` hook is the app's last pass over the finished report, and a throw there fails
-//   the send closed rather than shipping an unscrubbed report.
-// - **Nothing is wired automatically.** `wrapFetch`, `trackRouter`, `trackNotices`, `captureClicks` and
-//   `captureErrors` are each an explicit opt-in the app states (GWDNBM); with none, the trail holds only what
-//   the app records itself.
+// The app's reporter: capture never throws, and only `send` rejects, so a surface can offer a retry.
 
 import { isAbortError } from '../foundation/errors';
+import { readFileAsDataUrl } from '../foundation/files/ReadFile';
+import { HttpMethod } from '../foundation/http/HttpMethod';
+import { HttpStatus } from '../foundation/http/HttpStatus';
 import { Guid } from '../foundation/identifiers';
 import { DefaultRedactKeys, DefaultRedactUrlParams, redactContext, redactUrl } from '../foundation/logger';
+import { Severity } from '../foundation/styles/enums/Severity';
 import { describeError, failureRequest, readRequestId, readTraceId } from './DescribeError';
 import { describeClickTarget, type ClickCaptureOptions } from './DescribeTarget';
 import {
   BreadcrumbCategory,
   BreadcrumbLevel,
   IncidentReportSchema,
-  type Breadcrumb,
+  RequestOutcome,
+  type ReportBreadcrumb,
   type BreadcrumbInput,
   type IncidentReport,
   type RecordedRequest,
@@ -87,10 +75,7 @@ export interface ReporterOptions {
   readonly redactUrlParams?: ReadonlyArray<string>;
   /** The app's last pass over a finished report; a throw fails the send rather than shipping it unscrubbed. */
   readonly redact?: (report: IncidentReport) => IncidentReport;
-  /**
-   * Captures the screen when the user sends a report — the browser has no native DOM capture, so the app
-   * supplies one (a DOM-to-image library, lazily imported). Omitted, reports carry no screenshot.
-   */
+  /** Captures the screen at send time, supplied by the app; without it reports have no screenshot. */
   readonly screenshot?: ScreenshotCapture;
   /** How long a send waits for the screenshot. Default {@link DefaultScreenshotTimeoutMs}. */
   readonly screenshotTimeoutMs?: number;
@@ -120,11 +105,7 @@ export interface Reporter {
   capture(error?: unknown): CapturedIncident;
   /** Captures and sends in one call — for a report the app files itself. */
   report(error?: unknown, options?: ReportSendOptions): Promise<ReportReceipt>;
-  /**
-   * Wraps a fetch so every request lands on the trail — method, redacted URL, status, duration and the server's
-   * ids; never a body or a request header. Pass it to `createApiClient({ fetch })`. Default `globalThis.fetch`,
-   * read once here, so a wrapped fetch installed globally never calls itself.
-   */
+  /** Wraps a fetch to record each request's method, redacted URL, status and ids, never bodies. */
   wrapFetch(fetch?: typeof globalThis.fetch): typeof globalThis.fetch;
   /** Records every completed navigation; returns the unhook. */
   trackRouter(router: NavigationSource): () => void;
@@ -139,7 +120,7 @@ export interface Reporter {
   /** Sets a tag every later capture carries; `null` removes it. */
   setTag(key: string, value: string | null): void;
   /** Reads the trail, oldest first. */
-  breadcrumbs(): ReadonlyArray<Breadcrumb>;
+  breadcrumbs(): ReadonlyArray<ReportBreadcrumb>;
 }
 
 function truncate(text: string, limit: number): string {
@@ -185,18 +166,9 @@ function readClient(): ReportClient | undefined {
   };
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('The screenshot could not be read.'));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function readMethod(input: RequestInfo | URL, init: RequestInit | undefined): string {
   const fromRequest = typeof Request !== 'undefined' && input instanceof Request ? input.method : undefined;
-  return (init?.method ?? fromRequest ?? 'GET').toUpperCase();
+  return (init?.method ?? fromRequest ?? HttpMethod.Get).toUpperCase();
 }
 
 function readUrl(input: RequestInfo | URL): string {
@@ -206,21 +178,18 @@ function readUrl(input: RequestInfo | URL): string {
 }
 
 function requestLevel(status: number): BreadcrumbLevel {
-  if (status === 0 || status >= 500) return BreadcrumbLevel.Error;
-  return status >= 400 ? BreadcrumbLevel.Warning : BreadcrumbLevel.Info;
+  if (status === 0 || status >= HttpStatus.InternalServerError) return BreadcrumbLevel.Error;
+  return status >= HttpStatus.BadRequest ? BreadcrumbLevel.Warning : BreadcrumbLevel.Info;
 }
 
-/**
- * Creates the app's reporter. Nothing is recorded until the app wires a tracker or calls `record`, and nothing
- * leaves the device until a captured incident is sent.
- */
+/** Creates the reporter; nothing is recorded until wired and nothing leaves until sent. */
 export function createReporter(options: ReporterOptions): Reporter {
   const now = options.now ?? Date.now;
   const redactKeys = options.redactKeys ?? DefaultRedactKeys;
   const urlParams = options.redactUrlParams ?? DefaultRedactUrlParams;
   const maxBreadcrumbs = Math.max(1, options.maxBreadcrumbs ?? DefaultMaxBreadcrumbs);
-  const trail: Breadcrumb[] = [];
-  const requests: RecordedRequest[] = [];
+  const trail: Array<ReportBreadcrumb> = [];
+  const requests: Array<RecordedRequest> = [];
   const tags: Record<string, string> = {};
   let user: ReportUser | undefined;
 
@@ -264,10 +233,7 @@ export function createReporter(options: ReporterOptions): Reporter {
     });
   };
 
-  /**
-   * The request behind a failure — the latest recorded one at the endpoint the failure names (a failure names
-   * no query), else the latest with its status.
-   */
+  /** The latest request at the failing endpoint, else the latest with its status. */
   const matchRequest = (error: unknown, described: ReportedError): RecordedRequest | undefined => {
     const named = failureRequest(error);
     const latest = [...requests].reverse();
@@ -296,7 +262,7 @@ export function createReporter(options: ReporterOptions): Reporter {
         const type = /^data:([^;,]+)/u.exec(shot)?.[1];
         return type ? { type, dataUrl: shot } : undefined;
       }
-      return { type: shot.type || 'image/png', dataUrl: await blobToDataUrl(shot) };
+      return { type: shot.type || 'image/png', dataUrl: await readFileAsDataUrl(shot) };
     } catch (error) {
       fail(error);
       return undefined;
@@ -385,7 +351,7 @@ export function createReporter(options: ReporterOptions): Reporter {
     const target = fetch ?? globalThis.fetch;
     return async (input, init) => {
       const startedMs = now();
-      let method = 'GET';
+      let method: string = HttpMethod.Get;
       let url = '';
       try {
         method = readMethod(input, init);
@@ -404,7 +370,7 @@ export function createReporter(options: ReporterOptions): Reporter {
             url,
             status: 0,
             durationMs: now() - startedMs,
-            outcome: isAbortError(error) ? 'aborted' : 'network',
+            outcome: isAbortError(error) ? RequestOutcome.Aborted : RequestOutcome.Network,
           });
         } catch (failure) {
           fail(failure);
@@ -446,9 +412,9 @@ export function createReporter(options: ReporterOptions): Reporter {
       record({
         category: BreadcrumbCategory.Notice,
         level:
-          notice.tone === 'danger'
+          notice.tone === Severity.Danger
             ? BreadcrumbLevel.Error
-            : notice.tone === 'warning'
+            : notice.tone === Severity.Warning
               ? BreadcrumbLevel.Warning
               : BreadcrumbLevel.Info,
         message: typeof notice.title === 'string' ? notice.title : '(notice)',

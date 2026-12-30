@@ -1,25 +1,4 @@
-// @wod-sdk-beta/fe/flags — headless feature-flag evaluation, OpenFeature-SHAPED but dependency-free
-// (the vocabulary is mirrored structurally, exactly as `forms-engine/StandardSchema.ts` vendors the
-// Standard Schema spec — see FlagTypes.ts for the three deliberate divergences).
-//
-// `createFlagClient({ provider })` evaluates boolean / string / number / JSON-object flags against a
-// `FlagProvider` — the one seam a backend adapter implements. Every evaluation is TOTAL: it returns
-// the type asked for and never throws, falling back to the caller's `defaultValue` on a miss
-// ('default'), an off switch ('disabled'), a wrong wire type ('error' + 'type-mismatch') or a
-// throwing provider ('error' + 'provider-error'); `onError` is the only channel that surfaces a
-// fault. `staticFlagProvider(flags)` ships in the box as the test double and local-dev default, with
-// rule-based variants so targeting is exercised without a flag service. `FlagsProvider` + `useFlag`
-// mirror the provide/inject seam of `foundation/primitives`' `DirectionProvider`, standalone
-// fallback included — a flag read works with no provider mounted. This subpath carries NO peer
-// dependency (plain Vue) and NO UI: gates, banners, and admin panels stay app-side.
-//
-// Naming, once: `FlagProvider` (singular) = the backend adapter · `FlagsProvider` (plural) = the
-// Vue component. Same split as the spec.
-//
-// PORT NOTE: `useFlag` returns a `ComputedRef<TValue>` where React returned a bare `TValue`, and
-// accepts its `key` / `defaultValue` as `MaybeRefOrGetter` — a bare value could never re-evaluate,
-// and the reactive params are what let a flag read follow a changing key. `useFlags()` still returns
-// the plain `FlagClient`. Everything below the seam is framework-free and byte-identical to React.
+// Dependency-free feature flags whose evaluation never throws, with no peer dependency and no UI.
 
 // Vocabulary — value types, evaluation result, targeting context
 export {

@@ -1,14 +1,11 @@
 // @wod-sdk-beta/fe/feedback — headless feedback bus: publishers call `notify`, a presentation adapter renders.
 
-// Bus — notice model, hub factory, default singleton
+// Notice model
 export {
   NoticeTone,
   NoticePriority,
   NoticePriorityRank,
   NoticeCategory,
-  createFeedbackBus,
-  feedbackBus,
-  notify,
   type NoticeNode,
   type NoticeCompactCopy,
   type NoticeGroup,
@@ -21,15 +18,21 @@ export {
   type NoticeListener,
   type RetainedNoticeListener,
   type NoticeDismissListener,
+  ToastPause,
   type ToastPauseUntil,
   type FeedbackNotificationState,
   type NotificationStateListener,
-  type FeedbackBus,
-  type FeedbackTrackNotices,
-  type FeedbackBusOptions,
-  type FeedbackErrorContext,
-  type FeedbackErrorHandler,
-} from './FeedbackBus';
+} from './FeedbackNotice';
+
+// Bus — contract, hub factory, default singleton
+export type {
+  FeedbackBus,
+  FeedbackTrackNotices,
+  FeedbackBusOptions,
+  FeedbackErrorContext,
+  FeedbackErrorHandler,
+} from './FeedbackBusModels';
+export { createFeedbackBus, feedbackBus, notify } from './FeedbackBus';
 
 // Query bridge — plugs the bus into `createQueryClient({ onError })`, optionally with one-click reports
 export {

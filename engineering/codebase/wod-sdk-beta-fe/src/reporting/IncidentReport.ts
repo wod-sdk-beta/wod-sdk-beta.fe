@@ -34,7 +34,7 @@ export const BreadcrumbLevel = {
 export type BreadcrumbLevel = (typeof BreadcrumbLevel)[keyof typeof BreadcrumbLevel];
 
 /** Defines one step on the trail — what happened, when, and how much it mattered. */
-export interface Breadcrumb {
+export interface ReportBreadcrumb {
   /** When it happened, ISO 8601. */
   readonly at: string;
   readonly category: BreadcrumbCategory;
@@ -55,6 +55,16 @@ export interface BreadcrumbInput {
   readonly data?: Readonly<Record<string, unknown>>;
 }
 
+/** Defines why a recorded request got no response. */
+export const RequestOutcome = {
+  /** Refers to a request the page cancelled. */
+  Aborted: 'aborted',
+  /** Refers to a request that failed on the way: offline, refused or blocked. */
+  Network: 'network',
+} as const;
+
+export type RequestOutcome = (typeof RequestOutcome)[keyof typeof RequestOutcome];
+
 /** Defines an HTTP request as the recording fetch saw it — never a body, never a request header. */
 export interface RecordedRequest {
   /** When it was sent, ISO 8601. */
@@ -71,8 +81,8 @@ export interface RecordedRequest {
   readonly requestId?: string;
   /** The W3C trace id, read from the response headers. */
   readonly traceId?: string;
-  /** Why no response arrived — `aborted` or `network`. Present only when `status` is `0`. */
-  readonly outcome?: string;
+  /** Why no response arrived; present only when `status` is `0`. */
+  readonly outcome?: RequestOutcome;
 }
 
 /** Defines the failure a report is about — normalized from an `ApiFailure`, an `AppError` or a thrown value. */
@@ -143,11 +153,7 @@ export interface ReportScreenshot {
   readonly dataUrl: string;
 }
 
-/**
- * Defines the incident report — the wire payload a sink delivers and the triage app ingests. The trail,
- * the request and the error are frozen when the incident is captured; the page, the note and the
- * screenshot are taken when the user sends it.
- */
+/** Defines the report a sink delivers: the trail frozen at capture, the page and note at send. */
 export interface IncidentReport {
   readonly schema: typeof IncidentReportSchema;
   /** The client-generated id (UUID v7) — the reference the user sees until the ingest returns its own. */
@@ -167,7 +173,7 @@ export interface IncidentReport {
   /** The request behind the failure, when one can be named. */
   readonly request?: RecordedRequest;
   /** The trail up to the failure, oldest first. */
-  readonly breadcrumbs: ReadonlyArray<Breadcrumb>;
+  readonly breadcrumbs: ReadonlyArray<ReportBreadcrumb>;
   /** The user's own words, when a surface asked for them. */
   readonly note?: string;
   readonly screenshot?: ReportScreenshot;
@@ -187,8 +193,5 @@ export interface ReportSendOptions {
   readonly note?: string;
 }
 
-/**
- * Defines the one-click send a surface binds to its Report action. Resolves with the receipt; rejects when
- * delivery fails, so the surface can offer a retry.
- */
+/** Defines the one-click send; rejects when delivery fails, so the surface can retry. */
 export type ReportSend = (options?: ReportSendOptions) => Promise<ReportReceipt>;

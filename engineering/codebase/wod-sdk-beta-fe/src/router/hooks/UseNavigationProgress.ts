@@ -1,12 +1,6 @@
 import { inject, provide, shallowRef, type InjectionKey } from 'vue';
 
-/**
- * Defines the navigation-progress controls plus the ref-counted manual busy flag exposed to app code.
- *
- * `isBusy` is a REACTIVE PROPERTY — a native getter over the internal ref, the same shape `auth`'s
- * `AuthApi` uses. Read it in a template, a `computed`, or a `watch` and it re-evaluates; destructuring
- * (`const { isBusy } = useNavigationProgress()`) takes a one-time copy and will not update.
- */
+/** Defines the progress controls; `isBusy` is a live getter, so never destructure it. */
 export interface NavigationProgressState {
   /** The ref-counted busy flag — true while at least one manual span is in flight. */
   readonly isBusy: boolean;
@@ -24,11 +18,7 @@ export interface NavigationProgressState {
 /** The injection key backing `ProgressProvider` — React's `createContext(null)` counterpart. */
 export const NavigationProgressKey: InjectionKey<NavigationProgressState> = Symbol('wod.navigation-progress');
 
-/**
- * Creates a standalone navigation-progress state — ref-counts manual busy spans. Headless and
- * component-free, so a plain module (a store, a test) can drive the indicator without mounting a
- * provider. `ProgressProvider` is this factory plus a `provide`.
- */
+/** Creates a progress state that counts manual busy spans, usable without a provider. */
 export function createNavigationProgress(): NavigationProgressState {
   const count = shallowRef(0);
 
@@ -51,8 +41,7 @@ export function createNavigationProgress(): NavigationProgressState {
     return promise.finally(done);
   };
 
-  // Native getter over the counter ref — a read inside a template / computed / watch tracks it,
-  // so no re-created object is needed on each transition (React rebuilt the value via `useMemo`).
+  // A getter over the counter, so reads are tracked.
   return {
     get isBusy() {
       return count.value > 0;

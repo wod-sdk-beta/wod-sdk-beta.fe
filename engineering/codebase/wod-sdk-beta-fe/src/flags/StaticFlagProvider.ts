@@ -1,5 +1,7 @@
+import { isRecord } from '../foundation/results/IsRecord';
 import type { FlagProvider, FlagResolution } from './FlagProvider';
 import {
+  FlagErrorCode,
   FlagReason,
   type ContextAttribute,
   type EvaluationContext,
@@ -7,25 +9,9 @@ import {
   type JsonObject,
 } from './FlagTypes';
 
-/*
- * The in-memory provider: the test double AND the local-dev default (`createFlagClient()` with no
- * provider runs an empty one, so every flag cleanly returns the caller's default).
- *
- * A flag is either a bare value (`{ newNav: true }`) or a definition carrying variants, targeting
- * rules and the disabled gate. Rules are evaluated top-down, first match wins — deliberately no
- * rule algebra: this is a local stand-in for a real flag service's targeting, not a rules engine.
- *
- * NOT VALIDATED ON PURPOSE: the typed `resolve*` methods cast their entry rather than checking it,
- * so a map declaring `{ newNav: 'yes' }` really does hand a string to `getBoolean` — which is what
- * makes this provider a faithful double for the type-mismatch path the client guards.
- */
+/* The in-memory provider for tests and local development; it casts entries unchecked on purpose. */
 
-/**
- * Defines a targeting condition. Either an attribute map — every entry must match, an array value
- * meaning "is one of" — or a predicate for anything more involved.
- *
- * `{ plan: 'pro' }` · `{ plan: ['pro', 'team'], region: 'eu' }` · `(ctx) => ctx.seats > 50`
- */
+/** Defines a targeting condition: an attribute map, where an array means "one of", or a predicate. */
 export type StaticFlagCondition =
   | Readonly<Record<string, ContextAttribute | ReadonlyArray<ContextAttribute>>>
   | ((context: EvaluationContext) => boolean);
@@ -50,19 +36,14 @@ export interface StaticFlagDefinition<TValue extends FlagValue> {
   /** The variant name reported alongside `value`. */
   readonly variant?: string;
 
-  /** Whether the flag is off; every evaluation returns the caller's default, `reason: 'disabled'`, rules skipped. */
-  readonly disabled?: boolean;
+  /** Default `true`; `false` serves every evaluation the caller's default, `reason: 'disabled'`, rules skipped. */
+  readonly isEnabled?: boolean;
 
   /** The targeting rules, evaluated top-down; the first match wins. */
   readonly rules?: ReadonlyArray<StaticFlagRule<TValue>>;
 }
 
-/**
- * Defines one entry of a static flag map — a bare value or a {@link StaticFlagDefinition}.
- *
- * The two are told apart by the presence of a `value` property, so an object flag whose payload
- * itself has a `value` key must use the long form (`{ value: { value: 1 } }`).
- */
+/** Defines a flag entry: a bare value or a definition, told apart by a `value` property. */
 export type StaticFlagEntry = boolean | string | number | JsonObject | StaticFlagDefinition<FlagValue>;
 
 /** Defines the `key → flag` map backing a {@link staticFlagProvider}. */
@@ -92,22 +73,36 @@ function conditionMatches(condition: StaticFlagCondition, context: EvaluationCon
 
 /** Reports whether a map entry is the long form — an object carrying a `value` property. */
 function isDefinition(entry: StaticFlagEntry): entry is StaticFlagDefinition<FlagValue> {
-  return typeof entry === 'object' && entry !== null && !Array.isArray(entry) && Object.hasOwn(entry, 'value');
+  return isRecord(entry) && Object.hasOwn(entry, 'value');
 }
 
-/**
- * Creates an in-memory {@link FlagProvider} over a `key → flag` map — the test double, the
- * local-dev default, and the fallback used when a client is created without a provider.
- *
- * An entry is a bare value or a {@link StaticFlagDefinition}; a disabled one hands back the caller's default.
- */
+/** The keys a definition may carry; the type fails to compile when it misses or invents one. */
+const DefinitionKeys: Readonly<Record<keyof StaticFlagDefinition<FlagValue>, true>> = {
+  value: true,
+  variant: true,
+  isEnabled: true,
+  rules: true,
+};
+
+/** Lists the keys of a definition nothing reads, such as a misspelt off switch in a map parsed from JSON. */
+function unknownKeys(definition: StaticFlagDefinition<FlagValue>): ReadonlyArray<string> {
+  return Object.keys(definition).filter((key) => !Object.hasOwn(DefinitionKeys, key));
+}
+
+/** Creates an in-memory {@link FlagProvider} over a map of key to flag. */
 export function staticFlagProvider(flags: StaticFlags = {}): FlagProvider {
   const resolve = (key: string, context: EvaluationContext): FlagResolution<FlagValue> | undefined => {
     const entry = Object.hasOwn(flags, key) ? flags[key] : undefined;
     if (entry === undefined) return undefined; // not configured — the client uses the caller's default
 
     const definition: StaticFlagDefinition<FlagValue> = isDefinition(entry) ? entry : { value: entry };
-    if (definition.disabled === true) {
+    const unknown = unknownKeys(definition);
+    if (unknown.length > 0) {
+      // Serving the value could turn on a flag its author switched off under a key this provider does not read.
+      const errorMessage = `unknown definition key ${unknown.map((name) => `"${name}"`).join(', ')}`;
+      return { value: definition.value, errorCode: FlagErrorCode.ProviderError, errorMessage };
+    }
+    if (definition.isEnabled === false) {
       return { value: definition.value, reason: FlagReason.Disabled, variant: definition.variant };
     }
 
@@ -120,8 +115,7 @@ export function staticFlagProvider(flags: StaticFlags = {}): FlagProvider {
     return { value: definition.value, reason: FlagReason.Static, variant: definition.variant };
   };
 
-  // Each typed method casts rather than validates — a mistyped map must reach the client's
-  // runtime type check, which is the behaviour under test.
+  // Casts without validating, so a mistyped map reaches the client's runtime check.
   return {
     name: 'static',
     resolveBoolean: (key, context) => resolve(key, context) as FlagResolution<boolean> | undefined,

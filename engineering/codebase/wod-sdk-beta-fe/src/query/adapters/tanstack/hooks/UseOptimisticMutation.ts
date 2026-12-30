@@ -1,15 +1,14 @@
-import { queryScope, withinQueryScope, assertQueryCurrent } from '../QueryLifetime';
-import type { RequestSnapshot } from '../../../../foundation/http/RequestScope';
-import { runOptimisticTransaction } from '../OptimisticTransactions';
-import { queryOutcome } from '../QueryOutcome';
-import { resolveQueryResult } from '../QueryOutcome';
+import { hashKey, useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/vue-query';
+
 import type { ApiFailure } from '../../../../foundation/http';
 import type { Result } from '../../../../foundation/results';
-import { onScopeDispose, computed } from 'vue';
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
+import type { AppQueryMeta } from '../CreateQueryClient';
 import type { Endpoint } from '../Endpoints';
-import { toApiFailure } from '../QueryOutcome';
+import { runOptimisticTransaction } from '../OptimisticTransactions';
+import { assertQueryCurrent, withinQueryScope } from '../QueryLifetime';
+import { resolveQueryResult } from '../QueryOutcome';
+import { sessionMutationReturn, type SessionMutationInput } from '../SessionMutation';
 import type { UseAppMutationReturn } from './UseAppMutation';
 
 /** Defines one cached query an optimistic mutation patches — where it lives and how it changes. */
@@ -17,13 +16,8 @@ export interface OptimisticTarget<TVars, TCached = unknown> {
   /** Locates the cached entry to patch — a query key, or an endpoint def (patched at its `key`). */
   readonly key: QueryKey | Endpoint<TCached>;
 
-  /**
-   * Produces the next cached value from the current one and the mutation vars — pure, no side effects.
-   * `current` is `undefined` when the key holds no data yet; returning a value then seeds the entry
-   * (and rollback removes the seed).
-   */
-  // Method syntax on purpose: its bivariant parameters let targets of different `TCached` shapes
-  // (each annotating its own `current`) share one `targets` array typed `ReadonlyArray<OptimisticTarget<TVars>>`.
+  /** Produces the next cached value; `current` is `undefined` for an empty key, and rollback removes a seed. */
+  // Method syntax, so targets with different `TCached` shapes share one array.
   apply(current: TCached | undefined, vars: TVars): TCached;
 }
 
@@ -32,23 +26,25 @@ export interface UseOptimisticMutationOptions<TData, TVars> {
   /** Performs the mutation against the backend. */
   readonly mutationFn: (vars: TVars, context: { readonly signal: AbortSignal }) => Promise<Result<TData, ApiFailure>>;
 
-  /**
-   * The cached queries this mutation patches — each is cancelled, snapshotted, and applied before
-   * the request fires, then rolled back on error.
-   */
+  /** The cached queries to patch: cancelled, snapshotted and applied, then rolled back on error. */
   readonly targets: ReadonlyArray<OptimisticTarget<TVars>>;
 
-  /**
-   * Invalidates every target key once the mutation settles (success or error) so the server truth
-   * reconciles the patch — `true` when omitted.
-   */
+  /** Whether to invalidate every target key once settled, true by default. */
   readonly invalidateOnSettle?: boolean;
+
+  /** Metadata for the global `onError` seam — `suppressGlobalError: true` keeps this mutation's failures out. */
+  readonly meta?: AppQueryMeta;
 }
 
-/** A per-target snapshot taken before the patch — the unit of rollback. */
+/** A patched entry — the unit of rollback. */
 interface TargetSnapshot {
   readonly queryKey: QueryKey;
+
+  /** The data before the first patch, `undefined` for a seeded entry. */
   readonly previous: unknown;
+
+  /** The data after the last patch: an entry that no longer holds it was written by someone else. */
+  readonly written: unknown;
 }
 
 /** Resolves a target locator to its query key — unwraps an endpoint def, passes a bare key through. */
@@ -56,21 +52,30 @@ function resolveKey(key: QueryKey | Endpoint<unknown>): QueryKey {
   return 'queryFn' in key ? key.key : key;
 }
 
+/** Puts one entry back, unless a newer write replaced the patch. */
+function rollBack(client: QueryClient, { queryKey, previous, written }: TargetSnapshot): void {
+  const query = client.getQueryCache().find({ queryKey, exact: true });
+  if (!query || query.state.data !== written) return;
+  if (previous !== undefined) client.setQueryData(queryKey, () => previous);
+  // Removing an entry a mounted read shows would leave the seed on its screen: empty it and read it again.
+  else if (query.getObserversCount() > 0) void client.resetQueries({ queryKey, exact: true });
+  else client.removeQueries({ queryKey, exact: true });
+}
+
 /**
- * Manages an optimistic mutation — cancel + snapshot + patch every target on mutate, roll the
- * patches back on error, reconcile with the server on settle. Transactions serialize per client
- * through reconciliation, preventing an older rollback from erasing a later write. Independent
- * clients remain independent. Target apply functions must be pure; `useAppMutation` is the passive default.
+ * Patches targets before the request, rolls back on error and reconciles on settle.
+ * @remarks Transactions on one client serialize, so a rollback never erases a later write.
  */
 export function useOptimisticMutation<TData, TVars>({
   mutationFn,
   targets,
   invalidateOnSettle = true,
+  meta,
 }: UseOptimisticMutationOptions<TData, TVars>): UseAppMutationReturn<TData, TVars> {
   const queryClient = useQueryClient();
 
-  const scope = queryScope(queryClient);
-  const mutation = useMutation<TData, Error, { vars: TVars; origin: RequestSnapshot }>({
+  const mutation = useMutation<TData, Error, SessionMutationInput<TVars>>({
+    meta,
     mutationFn: ({ vars, origin }) =>
       withinQueryScope(origin, () =>
         runOptimisticTransaction(queryClient, async () => {
@@ -78,24 +83,22 @@ export function useOptimisticMutation<TData, TVars>({
           const keys = targets.map((target) => resolveKey(target.key));
           await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey, exact: true })));
           assertQueryCurrent(origin);
-          const snapshots: TargetSnapshot[] = [];
+          // By entry, not by target: two targets may name one entry, and it rolls back to where it started.
+          const snapshots = new Map<string, TargetSnapshot>();
           try {
             for (const target of targets) {
               const queryKey = resolveKey(target.key);
-              const previous = queryClient.getQueryData(queryKey);
-              snapshots.push({ queryKey, previous });
-              queryClient.setQueryData(queryKey, () => target.apply(previous, vars));
+              const hash = hashKey(queryKey);
+              const current = queryClient.getQueryData(queryKey);
+              const previous = snapshots.has(hash) ? snapshots.get(hash)!.previous : current;
+              queryClient.setQueryData(queryKey, () => target.apply(current, vars));
+              snapshots.set(hash, { queryKey, previous, written: queryClient.getQueryData(queryKey) });
             }
             return await withinQueryScope(origin, () =>
               resolveQueryResult(mutationFn(vars, { signal: origin.signal })),
             );
           } catch (error) {
-            // Reverse order also restores duplicate targets to the transaction's initial value.
-            if (!origin.isCurrent()) throw error;
-            for (const { queryKey, previous } of [...snapshots].reverse()) {
-              if (previous === undefined) queryClient.removeQueries({ queryKey, exact: true });
-              else queryClient.setQueryData(queryKey, () => previous);
-            }
+            if (origin.isCurrent()) for (const snapshot of snapshots.values()) rollBack(queryClient, snapshot);
             throw error;
           } finally {
             // The transaction stays locked through reconciliation; the next snapshot sees settled data.
@@ -106,14 +109,5 @@ export function useOptimisticMutation<TData, TVars>({
       ),
   });
 
-  const unsubscribe = scope.subscribe(mutation.reset);
-  onScopeDispose(unsubscribe);
-  return {
-    mutate: (vars) => mutation.mutate({ vars, origin: scope.capture() }),
-    mutateAsync: (vars) => queryOutcome(() => mutation.mutateAsync({ vars, origin: scope.capture() })),
-    data: mutation.data,
-    loading: mutation.isPending,
-    error: computed(() => (mutation.error.value ? toApiFailure(mutation.error.value) : null)),
-    reset: mutation.reset,
-  };
+  return sessionMutationReturn(queryClient, mutation);
 }

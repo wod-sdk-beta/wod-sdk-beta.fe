@@ -15,12 +15,7 @@ export function prefetch(importer: LazyRoute): void {
     });
 }
 
-/**
- * Defines the hover/focus listeners to `v-bind` onto a `<RouterLink>` for intent prefetch.
- *
- * `onMouseenter`, not React's `onMouseEnter`: Vue derives the DOM event name with `hyphenate()`, so
- * a camel-humped `onMouseEnter` key would bind a `mouse-enter` event that never fires.
- */
+/** Defines the intent listeners to `v-bind` on a `<RouterLink>`; the casing is Vue's event naming. */
 export interface PrefetchProps {
   /** Warms the target chunk when the pointer enters the link. */
   readonly onMouseenter: () => void;

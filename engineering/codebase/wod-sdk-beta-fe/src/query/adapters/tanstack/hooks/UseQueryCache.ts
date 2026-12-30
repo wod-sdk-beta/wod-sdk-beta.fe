@@ -1,7 +1,7 @@
-import { scopedQueryFn } from '../QueryLifetime';
 import { useQueryClient, type QueryKey } from '@tanstack/vue-query';
 
 import type { Endpoint } from '../Endpoints';
+import { warmQuery } from './UsePrefetchQuery';
 
 /** Defines the imperative cache accessor returned by `useQueryCache`. */
 export interface QueryCacheApi {
@@ -17,17 +17,11 @@ export interface QueryCacheApi {
   /** Removes the queries under `key` from the cache. */
   readonly remove: (key: QueryKey) => void;
 
-  /** Warms the endpoint's key in the background — deduped against a live query. */
+  /** Warms the endpoint's key in the background; its failure reaches `onError` only when a read shows the key. */
   readonly prefetch: (endpoint: Endpoint<unknown>) => Promise<void>;
 }
 
-/**
- * Provides access to the query cache — imperative get/set/invalidate/remove/prefetch by key,
- * wrapping the active `QueryClient`.
- *
- * Returns a plain object. There is nothing reactive here: every member is a command, and the client
- * is stable for the component's lifetime.
- */
+/** Get, set, invalidate, remove and prefetch by key on the active client; nothing is reactive. */
 export function useQueryCache(): QueryCacheApi {
   const client = useQueryClient();
 
@@ -40,7 +34,6 @@ export function useQueryCache(): QueryCacheApi {
     remove: (key: QueryKey): void => {
       client.removeQueries({ queryKey: key });
     },
-    prefetch: ({ key, queryFn }: Endpoint<unknown>): Promise<void> =>
-      client.prefetchQuery({ queryKey: key, queryFn: scopedQueryFn(client, queryFn) }),
+    prefetch: (endpoint: Endpoint<unknown>): Promise<void> => warmQuery(client, endpoint),
   };
 }

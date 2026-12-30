@@ -14,8 +14,6 @@ export interface AppLinkProps extends /* @vue-ignore */ AppLinkAttributes {
 
   /** Whether only the exact destination, not its descendant paths, marks the link active. */
   readonly isExact?: boolean;
-  /** @deprecated Use `isExact`; this alias is removed next release. */
-  readonly end?: boolean;
 
   /** Whether to replace the current history entry instead of pushing. */
   readonly replace?: boolean;
@@ -29,21 +27,16 @@ export interface AppLinkProps extends /* @vue-ignore */ AppLinkAttributes {
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { RouterLink, useLink } from 'vue-router';
+import { RouterLink } from 'vue-router';
 
-import { prefetchProps } from '../hooks/UsePrefetch';
+import { dataAttr } from '../../../../foundation/dom';
+import { useAppLink } from '../hooks/UseAppLink';
 
-/**
- * Renders a plain in-app link — a `<RouterLink>` anchor with no chrome of its own, marked `data-active` while its
- * route matches and warming its page on intent. Use it for text links and `Button as-child` targets; `AppNavLink`
- * stays the navigation row.
- */
+/** A plain in-app link, marked `data-active` and warming its page on intent. */
 defineOptions({ name: 'AppLink' });
 
 const props = withDefaults(defineProps<AppLinkProps>(), {
   isExact: undefined,
-  end: undefined,
   replace: undefined,
   viewTransition: undefined,
   prefetch: undefined,
@@ -54,14 +47,7 @@ defineSlots<{
   default(): unknown;
 }>();
 
-const link = useLink({
-  to: computed(() => props.to),
-  replace: computed(() => props.replace),
-});
-
-const isActive = computed(() => ((props.isExact ?? props.end) ? link.isExactActive.value : link.isActive.value));
-
-const intent = computed(() => (props.prefetch ? prefetchProps(props.prefetch) : undefined));
+const { isActive, intent } = useAppLink(props);
 </script>
 
 <template>
@@ -69,7 +55,7 @@ const intent = computed(() => (props.prefetch ? prefetchProps(props.prefetch) : 
     :to="props.to"
     :replace="props.replace"
     :view-transition="props.viewTransition"
-    :data-active="isActive ? '' : undefined"
+    :data-active="dataAttr(isActive)"
     v-bind="intent"
   >
     <slot />

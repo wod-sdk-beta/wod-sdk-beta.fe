@@ -4,10 +4,10 @@ import type { Result } from '../results';
 
 /** The reactive state of one abortable call that runs when asked. */
 export interface AbortableRequest<T, F, TArgs extends Array<unknown> = []> {
-  /** The last successful value, kept while a newer run goes; `null` before the first success. */
+  /** The last successful value, kept through a later run and its failure; `null` before the first success. */
   readonly value: Readonly<ShallowRef<T | null>>;
 
-  /** The failure of the latest run, or `null` once it succeeds or while it goes. */
+  /** The failure of the last settled run, kept while the next one goes; a success sets it back to `null`. */
   readonly failure: Readonly<ShallowRef<F | null>>;
 
   /** Whether the latest run is still going. */
@@ -31,7 +31,6 @@ export function useAbortableRequest<T, F, TArgs extends Array<unknown> = []>(
     const own = new AbortController();
     controller = own;
     isPending.value = true;
-    failure.value = null;
 
     let result: Result<T, F>;
     try {
@@ -46,6 +45,7 @@ export function useAbortableRequest<T, F, TArgs extends Array<unknown> = []>(
     if (own.signal.aborted) return null;
     isPending.value = false;
     if (result.ok) {
+      failure.value = null;
       value.value = result.value;
       return result.value;
     }

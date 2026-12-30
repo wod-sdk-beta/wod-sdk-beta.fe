@@ -29,7 +29,7 @@ export interface UseAppLazyQueryReturn<TData> {
   /** True while a `fetch()` is in flight. */
   readonly isFetching: Ref<boolean>;
 
-  /** The latest failure coerced to `ApiFailure`, or `null`. */
+  /** The failure of the last settled `fetch()`, kept while the next goes; a success or `reset` clears it. */
   readonly error: Ref<ApiFailure | null>;
 
   /** Runs the request on demand; returns the mapped success or expected failure. */
@@ -58,7 +58,6 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
     const read = toValue(endpoint); // one evaluation: the key and the fetcher belong to the same arguments
     const current = ++sequence;
     isFetching.value = true;
-    error.value = null;
     try {
       const outcome = await queryOutcome(() =>
         client.fetchQuery<TRaw, Error, TRaw, QueryKey>({
@@ -77,6 +76,7 @@ export function useAppLazyQuery<TRaw, TData = TRaw>({
       const raw = outcome.value;
       const mapped = map ? map(raw) : (raw as unknown as TData);
       if (current === sequence) {
+        error.value = null;
         data.value = mapped;
         isFetching.value = false;
       }

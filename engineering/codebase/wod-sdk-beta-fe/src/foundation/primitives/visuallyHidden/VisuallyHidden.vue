@@ -2,7 +2,8 @@
 import type { HTMLAttributes } from 'vue';
 
 /** Defines the props of `VisuallyHidden`. */
-export type VisuallyHiddenProps = HTMLAttributes;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the attributes it takes.
+export interface VisuallyHiddenProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {}
 </script>
 
 <script setup lang="ts">
@@ -10,6 +11,8 @@ import { useRootAttrs } from '../../styles/hooks/UseRootAttrs';
 
 /** Hides the slot visually while screen readers still read it; a caller's `class` merges through `cn`. */
 defineOptions({ name: 'VisuallyHidden', inheritAttrs: false });
+
+defineProps<VisuallyHiddenProps>();
 
 defineSlots<{
   /** The content announced to screen readers but hidden from view. */

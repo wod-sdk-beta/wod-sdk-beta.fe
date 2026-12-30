@@ -1,4 +1,5 @@
 import { inject, toValue, watch, type InjectionKey, type MaybeRefOrGetter } from 'vue';
+import type { ReportUnreadable } from './FieldBinding';
 
 /** Defines the parts that name or describe a form control. */
 export const FormControlChromeKind = {
@@ -30,6 +31,8 @@ export interface FormControlContextValue {
   readonly isReadOnly: boolean;
   /** Registers a chrome node (label/helper/error); returns the unregister. Called by {@link useFormControlChrome}. */
   readonly registerChrome: (kind: FormControlChromeKind) => () => void;
+  /** Tells the bound form field of text the control cannot read; `undefined` outside a bound field. */
+  readonly reportUnreadable?: ReportUnreadable;
 }
 
 /** Identifies the form-control context. */

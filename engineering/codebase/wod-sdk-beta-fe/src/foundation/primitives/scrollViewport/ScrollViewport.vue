@@ -2,7 +2,7 @@
 import type { HTMLAttributes } from 'vue';
 
 /** Defines the props of `ScrollViewport`. */
-export interface ScrollViewportProps extends /* @vue-ignore */ HTMLAttributes {
+export interface ScrollViewportProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {
   /** The fixed height, a pixel number or a CSS length; omit to size to the container. */
   readonly height?: number | string;
 
@@ -32,15 +32,7 @@ import { useScrollActivity } from '../../dom/hooks/UseScrollActivity';
 /** A scroll container with a stable scrollbar gutter, exposing its node as `el`. */
 defineOptions({ name: 'ScrollViewport', inheritAttrs: false });
 
-const props = withDefaults(
-  defineProps<{
-    height?: number | string;
-    maxHeight?: number | string;
-    isAnimated?: boolean;
-    hasAutoHideScrollbar?: boolean;
-  }>(),
-  { hasAutoHideScrollbar: false },
-);
+const props = withDefaults(defineProps<ScrollViewportProps>(), { hasAutoHideScrollbar: false });
 
 defineSlots<{
   /** The scrollable content inside the viewport. */

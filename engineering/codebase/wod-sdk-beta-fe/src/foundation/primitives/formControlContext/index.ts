@@ -1,4 +1,4 @@
-export type { FieldBinding } from './FieldBinding';
+export type { FieldBinding, ReportUnreadable, UnreadableText } from './FieldBinding';
 export { default as FormControlProvider, type FormControlProviderProps } from './FormControlProvider.vue';
 export {
   useFormControl,

@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { ReportUnreadable } from './FieldBinding';
 import type { FormControlChromeKind } from './FormControlContext';
 
 /** Defines the props of `FormControlProvider`. */
@@ -11,6 +12,8 @@ export interface FormControlProviderProps {
   readonly isDisabled?: boolean;
   readonly isRequired?: boolean;
   readonly isReadOnly?: boolean;
+  /** The bound form field's ear for text the control cannot read. */
+  readonly reportUnreadable?: ReportUnreadable;
 }
 
 type ChromeCounts = Record<FormControlChromeKind, number>;
@@ -89,6 +92,9 @@ const context: FormControlContextValue = {
     return props.isReadOnly;
   },
   registerChrome,
+  get reportUnreadable() {
+    return props.reportUnreadable;
+  },
 };
 
 provide(FormControlKey, context);

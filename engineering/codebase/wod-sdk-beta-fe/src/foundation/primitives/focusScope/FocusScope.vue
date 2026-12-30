@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { HTMLAttributes } from 'vue';
+
 /** Defines props for a region that owns keyboard focus. */
-export interface FocusScopeProps {
+export interface FocusScopeProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {
   /** Wrap Tab and Shift+Tab at the scope edges. Default false. */
   readonly canLoop?: boolean;
 

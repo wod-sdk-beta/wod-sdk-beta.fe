@@ -16,10 +16,23 @@ Both take a `Result`-returning call that gets an `AbortSignal` first (the resour
 
 ## State
 
-- `value` -- the last successful value; a newer run keeps it on screen, a failure too.
-- `failure` -- the latest run's failure; `null` once it succeeds, and while it goes. A rejection that is not an abort
-  arrives as thrown.
+`value` and `failure` change only when a run settles, but for a new source; `isPending` alone tells that a run goes.
+
+| The latest run           | `value`   | `failure`   |
+| ------------------------ | --------- | ----------- |
+| succeeds                 | its value | `null`      |
+| fails                    | unchanged | its failure |
+| is aborted or superseded | unchanged | unchanged   |
+| starts for a new source  | unchanged | `null`      |
+
+- `value` -- the last successful value; a later run keeps it, a failure too.
+- `failure` -- the failure of the last settled run, so it stays on screen while the retry goes. A rejection that is
+  not an abort arrives as thrown.
 - `isPending` -- whether the latest run is going.
+- In a template test `failure` before `value` (`v-if="failure"`, `v-else-if="value"`): the other order shows the older
+  value over a newer failure.
+- `reload()` of the resource follows the same rule. A change of its source clears `failure` at once: it told of the older
+  source. `value` stays until the new one settles.
 
 - A server render of a component sends no request: the resource holds `value` and `failure` `null` and `isPending`
   `true`, which is what the client renders before the first answer, so hydration matches.

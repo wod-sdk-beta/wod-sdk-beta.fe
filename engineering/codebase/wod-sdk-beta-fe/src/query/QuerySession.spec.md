@@ -65,6 +65,11 @@ One set of names. A read is in flight or not; a write is pending or not.
 for a read that never started, so a `null` endpoint would wait forever. `isPending` of a write stays true until its
 invalidations have refetched, so a list is fresh when a form closes.
 
+A failure stays while the same data is read again. `useAppLazyQuery` keeps `error` until that `fetch()` settles, or
+`reset()`; a TanStack read that holds data for its key keeps it too. A key with no data has its `error` cleared by
+TanStack when it is read again, so `useAppPaginatedQuery`, and `useAppQuery` with `keepPreviousData`, show the previous
+key's data while a failed key is retried, marked `isPreviousData`.
+
 A failed prefetch reaches no `onError`: nobody asked for that data yet, and the read that needs it asks again and
 reports its own failure. A key that a mounted read already shows is the read's: TanStack writes a prefetch's `meta` onto
 the shared query, so the prefetch leaves the read's `meta` in place, and a failure there is reported as the read's own.

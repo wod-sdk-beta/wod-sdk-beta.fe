@@ -12,7 +12,7 @@ export const Politeness = {
 export type Politeness = (typeof Politeness)[keyof typeof Politeness];
 
 /** Defines the props of `Announce`. */
-export interface AnnounceProps extends /* @vue-ignore */ HTMLAttributes {
+export interface AnnounceProps extends /* @vue-ignore */ Omit<HTMLAttributes, 'class' | 'style'> {
   /** The live-region urgency — `polite` → `role="status"`, `assertive` → `role="alert"`. Default `polite`. */
   readonly politeness?: Politeness;
 }
@@ -25,7 +25,7 @@ import { useRootAttrs } from '../../styles/hooks/UseRootAttrs';
 /** A visually hidden live region that announces its slot whenever it changes. */
 defineOptions({ name: 'Announce', inheritAttrs: false });
 
-const props = withDefaults(defineProps<{ politeness?: Politeness }>(), {
+const props = withDefaults(defineProps<AnnounceProps>(), {
   politeness: Politeness.Polite,
 });
 

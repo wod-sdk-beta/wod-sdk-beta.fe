@@ -15,7 +15,7 @@ describe('LosslessJson', () => {
     const source =
       '{"array":[0,-0,123.4500,1E+0009,-9223372036854775808,9223372036854775807,0.1234567890123456789012345678,1e999999999999999999999999],"nested":{"value":2},"text":"123.4500","bool":true,"nil":null}';
     const value = ok(LosslessJson.parse(source)) as Record<string, unknown>;
-    expect((value.array as unknown[]).every(ExactNumber.isExactNumber)).toBe(true);
+    expect((value.array as Array<unknown>).every(ExactNumber.isExactNumber)).toBe(true);
     expect(value.text).toBe('123.4500');
     expect(ok(LosslessJson.stringify(value))).toBe(source);
     expect(Object.getPrototypeOf(value)).toBe(null);
@@ -70,7 +70,7 @@ describe('LosslessJson', () => {
     '{"x":1,"\\u0078":1}',
     '{"__proto__":1,"__proto__":1}',
   ])('rejects every duplicate key including equal values %s', (source) => {
-    expect(LosslessJson.parse(source)).toMatchObject({ ok: false, failure: { code: 'DuplicateKey' } });
+    expect(LosslessJson.parse(source)).toMatchObject({ ok: false, failure: { code: JsonFailureCode.DuplicateKey } });
   });
   it('preserves prototype and vendor-special names as own data keys', () => {
     const source =
@@ -110,14 +110,23 @@ describe('LosslessJson', () => {
       new Map(),
       /x/,
     ]) {
-      expect(LosslessJson.stringify({ value })).toMatchObject({ ok: false, failure: { code: 'UnsupportedValue' } });
+      expect(LosslessJson.stringify({ value })).toMatchObject({
+        ok: false,
+        failure: { code: JsonFailureCode.UnsupportedValue },
+      });
     }
   });
   it('rejects cycles, sparse arrays, accessors and unrepresentable properties without invoking hooks', () => {
-    const cycle: unknown[] = [];
+    const cycle: Array<unknown> = [];
     cycle.push(cycle);
-    expect(LosslessJson.stringify(cycle)).toMatchObject({ ok: false, failure: { code: 'CircularReference' } });
-    expect(LosslessJson.stringify(new Array(2))).toMatchObject({ ok: false, failure: { code: 'UnsupportedValue' } });
+    expect(LosslessJson.stringify(cycle)).toMatchObject({
+      ok: false,
+      failure: { code: JsonFailureCode.CircularReference },
+    });
+    expect(LosslessJson.stringify(new Array(2))).toMatchObject({
+      ok: false,
+      failure: { code: JsonFailureCode.UnsupportedValue },
+    });
     const accessor = Object.defineProperty({}, 'x', {
       enumerable: true,
       get() {
@@ -152,22 +161,22 @@ describe('LosslessJson', () => {
   it('bounds text, nesting, tokens and huge arrays before allocating or recursive parsing', () => {
     expect(LosslessJson.parse(' '.repeat(JsonLimits.maxCharacters + 1))).toMatchObject({
       ok: false,
-      failure: { code: 'ResourceLimit' },
+      failure: { code: JsonFailureCode.ResourceLimit },
     });
     expect(LosslessJson.parse('['.repeat(JsonLimits.maxDepth + 1) + '0' + ']'.repeat(JsonLimits.maxDepth + 1)).ok).toBe(
       false,
     );
     expect(LosslessJson.parse('[' + '0,'.repeat(JsonLimits.maxTokens) + '0]')).toMatchObject({
       ok: false,
-      failure: { code: 'ResourceLimit' },
+      failure: { code: JsonFailureCode.ResourceLimit },
     });
     expect(LosslessJson.stringify(new Array(2 ** 32 - 1))).toMatchObject({
       ok: false,
-      failure: { code: 'ResourceLimit' },
+      failure: { code: JsonFailureCode.ResourceLimit },
     });
     let deep: unknown = 0;
     for (let i = 0; i <= JsonLimits.maxDepth; i++) deep = [deep];
-    expect(LosslessJson.stringify(deep)).toMatchObject({ ok: false, failure: { code: 'ResourceLimit' } });
+    expect(LosslessJson.stringify(deep)).toMatchObject({ ok: false, failure: { code: JsonFailureCode.ResourceLimit } });
     expect(LosslessJson.stringify('x'.repeat(JsonLimits.maxCharacters)).ok).toBe(false);
     expect(LosslessJson.stringify('\u0000'.repeat(Math.ceil(JsonLimits.maxCharacters / 6))).ok).toBe(false);
     expect(LosslessJson.stringify({ ['\u0000'.repeat(Math.ceil(JsonLimits.maxCharacters / 6))]: 1 }).ok).toBe(false);

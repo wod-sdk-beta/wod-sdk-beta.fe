@@ -1,16 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { BackToTopButton } from '@src/presentation/actions';
 
 let wrapper: VueWrapper | null = null;
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = null;
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
 async function scrolledDown(props: Record<string, unknown> = {}, slots?: () => unknown): Promise<HTMLButtonElement> {
   document.body.innerHTML = '<main id="content">Page</main><a id="first" href="#x">First</a>';
   Object.defineProperty(window, 'scrollY', { configurable: true, value: 800 });

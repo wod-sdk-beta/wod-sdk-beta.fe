@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import {
   AlertModal,
   AlertModalContent,
@@ -16,18 +16,16 @@ import {
   ModalTrigger,
 } from '@src/presentation/overlays';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  document.body.innerHTML = '';
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
-
 const escape = (): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 };
+/** Runs the exit and focus timers on the fake clock. */
 const settle = async (): Promise<void> => {
   await nextTick();
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await vi.advanceTimersByTimeAsync(300);
   await nextTick();
 };
 const dialog = (): HTMLElement | null => document.querySelector<HTMLElement>('[role=dialog], [role=alertdialog]');
@@ -35,16 +33,14 @@ const dialog = (): HTMLElement | null => document.querySelector<HTMLElement>('[r
 describe('AlertModal escape flag', () => {
   function mountAlert(props: Record<string, unknown>): { readonly onOpen: ReturnType<typeof vi.fn> } {
     const onOpen = vi.fn();
-    wrappers.push(
-      mount(
-        {
-          render: () =>
-            h(AlertModal, { defaultOpen: true, 'onUpdate:open': onOpen, ...props }, () =>
-              h(AlertModalContent, null, () => 'Sure?'),
-            ),
-        },
-        { attachTo: document.body },
-      ),
+    mount(
+      {
+        render: () =>
+          h(AlertModal, { defaultOpen: true, 'onUpdate:open': onOpen, ...props }, () =>
+            h(AlertModalContent, null, () => 'Sure?'),
+          ),
+      },
+      { attachTo: document.body },
     );
     return { onOpen };
   }
@@ -71,11 +67,9 @@ describe('focus returns to the trigger', () => {
     ['Modal', Modal, ModalTrigger, ModalContent],
     ['Drawer', Drawer, DrawerTrigger, DrawerContent],
   ] as const)('%s hands focus back to a trigger that never held it', async (_name, Root, Trigger, Content) => {
-    wrappers.push(
-      mount(
-        { render: () => h(Root, null, () => [h(Trigger, null, () => 'Open'), h(Content, null, () => 'Body')]) },
-        { attachTo: document.body },
-      ),
+    mount(
+      { render: () => h(Root, null, () => [h(Trigger, null, () => 'Open'), h(Content, null, () => 'Body')]) },
+      { attachTo: document.body },
     );
     const trigger = [...document.body.querySelectorAll('button')].find((button) => button.textContent === 'Open')!;
     /* `click()` does not focus the button, as a click in Safari does not: focus is on the body at open. */
@@ -98,26 +92,22 @@ describe('dialog name and description ids', () => {
   ] as const)(
     '%s names the dialog only by parts that are mounted',
     async (_name, Root, Content, Title, Description) => {
-      wrappers.push(
-        mount(
-          { render: () => h(Root, { defaultOpen: true }, () => h(Content, null, () => 'Bare body')) },
-          { attachTo: document.body },
-        ),
+      mount(
+        { render: () => h(Root, { defaultOpen: true }, () => h(Content, null, () => 'Bare body')) },
+        { attachTo: document.body },
       );
       await nextTick();
       expect(dialog()!.hasAttribute('aria-labelledby')).toBe(false);
       expect(dialog()!.hasAttribute('aria-describedby')).toBe(false);
 
-      wrappers.push(
-        mount(
-          {
-            render: () =>
-              h(Root, { defaultOpen: true }, () =>
-                h(Content, null, () => [h(Title, null, () => 'Title'), h(Description, null, () => 'About')]),
-              ),
-          },
-          { attachTo: document.body },
-        ),
+      mount(
+        {
+          render: () =>
+            h(Root, { defaultOpen: true }, () =>
+              h(Content, null, () => [h(Title, null, () => 'Title'), h(Description, null, () => 'About')]),
+            ),
+        },
+        { attachTo: document.body },
       );
       await nextTick();
       await nextTick();

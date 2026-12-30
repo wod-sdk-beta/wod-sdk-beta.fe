@@ -10,7 +10,7 @@ interface BoardCard {
 interface BoardColumn {
   readonly key: string;
   readonly title: string;
-  readonly cards: BoardCard[];
+  readonly cards: Array<BoardCard>;
 }
 
 /** A board that owns its columns and applies every requested move, the way a caller would. */
@@ -19,7 +19,7 @@ export const KanbanBoardHarness = defineComponent({
   props: { isLocked: { type: Boolean as PropType<boolean>, default: false } },
   emits: { applied: (move: KanbanMove) => Boolean(move) },
   setup(props, { emit }) {
-    const columns = ref<BoardColumn[]>([
+    const columns = ref<Array<BoardColumn>>([
       {
         key: 'todo',
         title: 'To do',

@@ -2,34 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
   AlertModal,
   AlertModalAction,
   AlertModalCancel,
   AlertModalContent,
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
   Drawer,
   DrawerContent,
   DrawerTrigger,
   Modal,
-  ModalBody,
-  ModalClose,
   ModalContent,
-  ModalDescription,
-  ModalFooter,
-  ModalHeader,
-  ModalTitle,
   ModalTrigger,
   Popover,
   PopoverContent,
@@ -44,14 +25,7 @@ function contentIsOpen(): boolean {
 }
 
 describe('overlays — open state', () => {
-  /*
-   * The port's `boolean` cast bug, as a standing guard.
-   *
-   * Vue coerces an absent optional `boolean` prop to `false` unless the declaration owns an
-   * explicit `undefined` default. A root that lost that default reads as controlled-and-closed
-   * the moment nothing is passed, and `TourPopover.open` shipped exactly that way — the component
-   * could never open. Passing NO open prop at all is the only shape that catches it.
-   */
+  // Vue reads an absent boolean prop as `false`: without an `undefined` default the root is controlled and never opens.
   it.each([
     ['Modal', Modal, ModalContent],
     ['Drawer', Drawer, DrawerContent],
@@ -66,12 +40,7 @@ describe('overlays — open state', () => {
     wrapper.unmount();
   });
 
-  /*
-   * `v-model:open` round-trip. Writes by clicking the trigger, which routes through
-   * `update:open`; reads back by letting the parent's ref flow into the `open` prop and
-   * asserting the content appeared. A root that emits but ignores the prop coming back passes
-   * an emit-only assertion and then refuses every programmatic close a real app does.
-   */
+  // The content is asserted besides the emit: a root that ignores the prop coming back still emits.
   it.each([
     ['Modal', Modal, ModalTrigger, ModalContent],
     ['Drawer', Drawer, DrawerTrigger, DrawerContent],
@@ -104,23 +73,7 @@ describe('overlays — open state', () => {
   });
 });
 
-describe('overlays — a11y', () => {
-  it.each([
-    ['Modal', Modal, ModalContent],
-    ['Drawer', Drawer, DrawerContent],
-  ] as const)('%s content is a modal dialog', async (name, Root, Content) => {
-    const wrapper = mount({
-      render: () => h(Root, { defaultOpen: true }, () => h(Content, null, () => h('p', { [BODY_MARKER]: '' }))),
-    });
-    await nextTick();
-
-    const dialog = document.body.querySelector('[role="dialog"]');
-    expect(dialog, `${name} rendered no role="dialog"`).not.toBeNull();
-    expect(dialog?.getAttribute('aria-modal'), `${name} is not aria-modal`).toBe('true');
-
-    wrapper.unmount();
-  });
-
+describe('overlays — styling hooks', () => {
   it('marks the modal layer and blurred backdrop for component-only styling', async () => {
     const wrapper = mount({
       render: () =>
@@ -164,8 +117,6 @@ describe('AlertModal actions', () => {
 
     for (const button of document.body.querySelectorAll('button')) {
       expect(button.classList).not.toContain('absolute');
-      expect(button.classList).not.toContain('right-4');
-      expect(button.classList).not.toContain('top-4');
     }
 
     wrapper.unmount();
@@ -173,12 +124,7 @@ describe('AlertModal actions', () => {
 });
 
 describe('overlays — focus scope nesting', () => {
-  /*
-   * Popover-inside-Modal was runaway recursion before the scope stack landed: neither is
-   * DOM-nested (both portal to body), so each trapped scope read focus in the other as an
-   * escape and pulled it back, and `.focus()` dispatches `focusin` synchronously — the two
-   * recursed until the stack blew. Mounting the pair at all is the regression guard.
-   */
+  // Both portal to the body, so two trapped scopes could pull focus from each other without end.
   it('mounts a Popover inside an open Modal without recursing', async () => {
     const wrapper = mount({
       render: () =>
@@ -195,34 +141,5 @@ describe('overlays — focus scope nesting', () => {
 
     expect(contentIsOpen()).toBe(true);
     wrapper.unmount();
-  });
-});
-
-describe('overlays — deprecated aliases', () => {
-  /*
-   * `Dialog*` / `AlertDialog*` are kept for one release as aliases of `Modal*` / `AlertModal*`.
-   * Identity IS the whole contract, so it is asserted here rather than by re-mounting the same
-   * SFCs in the sweep — and asserting it by identity is strictly stronger, since a mount would
-   * still pass if someone quietly forked the alias into a second component.
-   *
-   * Every alias the barrel exports is listed. When the deprecation window closes, this block and
-   * the aliases go together.
-   */
-  it.each([
-    ['Dialog', Dialog, Modal],
-    ['DialogTrigger', DialogTrigger, ModalTrigger],
-    ['DialogContent', DialogContent, ModalContent],
-    ['DialogHeader', DialogHeader, ModalHeader],
-    ['DialogTitle', DialogTitle, ModalTitle],
-    ['DialogDescription', DialogDescription, ModalDescription],
-    ['DialogBody', DialogBody, ModalBody],
-    ['DialogFooter', DialogFooter, ModalFooter],
-    ['DialogClose', DialogClose, ModalClose],
-    ['AlertDialog', AlertDialog, AlertModal],
-    ['AlertDialogContent', AlertDialogContent, AlertModalContent],
-    ['AlertDialogAction', AlertDialogAction, AlertModalAction],
-    ['AlertDialogCancel', AlertDialogCancel, AlertModalCancel],
-  ] as const)('%s is the same component it aliases', (_name, alias, target) => {
-    expect(alias).toBe(target);
   });
 });

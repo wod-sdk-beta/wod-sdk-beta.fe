@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h, type Component } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { DirectionProvider } from '@src/foundation/primitives';
 import { SpeedDialGroup, SpeedDialGroupAction, SpeedDialGroupTrigger } from '@src/presentation/actions';
 
@@ -10,15 +10,8 @@ import { SpeedDialGroup, SpeedDialGroupAction, SpeedDialGroupTrigger } from '@sr
  * which the flex row mirrors by itself in RTL.
  */
 
-let wrapper: VueWrapper | null = null;
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = null;
-  document.body.innerHTML = '';
-});
-
 function dial(dir: 'ltr' | 'rtl', direction: string): HTMLElement {
-  wrapper = mount(
+  mount(
     () =>
       h(DirectionProvider as Component, { dir }, () =>
         h(SpeedDialGroup as Component, { defaultOpen: true, direction }, () => [
@@ -31,7 +24,7 @@ function dial(dir: 'ltr' | 'rtl', direction: string): HTMLElement {
   return document.querySelector<HTMLElement>('li[data-side]')!;
 }
 
-const order = (item: HTMLElement): string[] => [...item.children].map((child) => child.tagName);
+const order = (item: HTMLElement): Array<string> => [...item.children].map((child) => child.tagName);
 
 describe('SpeedDialGroupAction tooltip side', () => {
   it.each([

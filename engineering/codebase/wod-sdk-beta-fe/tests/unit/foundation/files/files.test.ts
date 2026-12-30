@@ -73,6 +73,11 @@ describe('filename helpers', () => {
   it('preserves the extension when truncating', () => {
     expect(safeFileName('a'.repeat(400) + '.pdf', { maxLength: 20 })).toMatch(/\.pdf$/);
   });
+
+  it('never cuts an emoji in half', () => {
+    expect(safeFileName('abc😀def.pdf', { maxLength: 8 })).toBe('abc.pdf');
+    expect(safeFileName('abc😀def', { maxLength: 4 })).toBe('abc');
+  });
 });
 
 it('keeps sanitized filenames within the chosen length even with long extensions', () => {

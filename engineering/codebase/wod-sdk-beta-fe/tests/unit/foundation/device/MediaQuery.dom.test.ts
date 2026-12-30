@@ -21,7 +21,7 @@ function answer(matches: boolean): void {
 describe('useMediaQuery', () => {
   it.each([true, false])('renders the initial value first and reads the browser on mount: %s', async (matches) => {
     answer(matches);
-    const seen: boolean[] = [];
+    const seen: Array<boolean> = [];
     const wrapper = mount(
       defineComponent({
         setup() {

@@ -48,6 +48,37 @@ describe('useRunningVersion', () => {
     wrapper.unmount();
   });
 
+  it('drops an older read that answers after a newer one', async () => {
+    let answerFirst!: (version: string) => void;
+    const load = vi
+      .fn<RunningVersionSource>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce('0.5.0');
+    const { wrapper, handle } = host(load);
+    await vi.advanceTimersByTimeAsync(0);
+    await handle.refresh();
+    expect(handle.version.value).toBe('0.5.0');
+    answerFirst('0.4.2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handle.version.value).toBe('0.5.0');
+    wrapper.unmount();
+  });
+
+  it('keeps an older read when the newer one fails', async () => {
+    let answerFirst!: (version: string) => void;
+    const load = vi
+      .fn<RunningVersionSource>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+      .mockRejectedValueOnce(new Error('offline'));
+    const { wrapper, handle } = host(load);
+    await vi.advanceTimersByTimeAsync(0);
+    await handle.refresh();
+    answerFirst('0.4.2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handle.version.value).toBe('0.4.2');
+    wrapper.unmount();
+  });
+
   it('keeps the last version when the answer is empty or null', async () => {
     const load = vi.fn<RunningVersionSource>().mockResolvedValueOnce('0.4.2');
     const { wrapper, handle } = host(load);

@@ -1,29 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick, reactive } from 'vue';
+import { h, reactive } from 'vue';
 import { Drawer, DrawerContent, DrawerTitle } from '@src/presentation/overlays/drawer';
+import { settle } from '../../../support/Async';
 
 /*
  * The bottom Drawer as a sheet: `snapPoints` give it rests, a handle, and a drag between them; a close-only handle
  * without snap points; and the ignored non-bottom sides.
  */
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 function dialog(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=dialog]');
 }
@@ -52,7 +40,6 @@ function mountSheet(
     },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return Object.assign(wrapper, { sheet });
 }
 
@@ -167,7 +154,7 @@ describe('DrawerContent without snap points', () => {
   });
 
   it('ignores snap points on a side drawer', async () => {
-    mountSheet({ canDragToDismiss: true }, { side: 'right' });
+    mountSheet({ canDragToDismiss: true }, { side: 'end' });
     await settle();
     expect(handle()).toBeNull();
     expect(dialog()!.hasAttribute('data-snap')).toBe(false);
@@ -175,13 +162,13 @@ describe('DrawerContent without snap points', () => {
 });
 
 describe('DrawerContent dev warnings', () => {
-  function warnings(spy: { mock: { calls: unknown[][] } }): string[] {
+  function warnings(spy: { mock: { calls: Array<Array<unknown>> } }): Array<string> {
     return spy.mock.calls.map((call) => String(call[0])).filter((text) => text.includes('[DrawerContent]'));
   }
 
   it('warns once when snapPoints sit on a side drawer', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    mountSheet({}, { side: 'right' });
+    mountSheet({}, { side: 'end' });
     await settle();
     expect(warnings(warn)).toHaveLength(1);
     expect(warnings(warn)[0]).toContain('side="bottom"');

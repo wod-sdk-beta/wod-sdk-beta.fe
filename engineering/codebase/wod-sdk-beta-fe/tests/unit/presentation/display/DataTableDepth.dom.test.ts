@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, type Component } from 'vue';
+import { defineComponent, h, nextTick, ref, type Component } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { DataTable, type DataTableColumn } from '@src/presentation/display';
 
@@ -22,7 +22,7 @@ const columns: ReadonlyArray<DataTableColumn<Person>> = [
   { key: 'age', header: 'Age', accessor: (row) => row.age },
 ];
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -30,7 +30,7 @@ afterEach(() => {
 
 function mountTable(props: Record<string, unknown> = {}, slots: Record<string, unknown> = {}): VueWrapper {
   const wrapper = mount(DataTable as unknown as Component, {
-    props: { columns, data: people, rowKey: (row: Person) => row.id, ...props },
+    props: { columns, data: people, getKey: (row: Person) => row.id, ...props },
     slots,
     attachTo: document.body,
   });
@@ -38,7 +38,7 @@ function mountTable(props: Record<string, unknown> = {}, slots: Record<string, u
   return wrapper;
 }
 
-function bodyRows(wrapper: VueWrapper): HTMLTableRowElement[] {
+function bodyRows(wrapper: VueWrapper): Array<HTMLTableRowElement> {
   return [...(wrapper.element as HTMLElement).querySelectorAll<HTMLTableRowElement>('tbody tr')].filter(
     (row) => !row.hasAttribute('data-detail-row'),
   );
@@ -86,7 +86,7 @@ describe('DataTable selection', () => {
     expect(bodyRows(wrapper).map((row) => row.textContent)).toEqual(['Ada36', 'Bo29', 'Cleo41', 'Dev52']);
     await press(rowCheckbox(wrapper, 0));
     await press(rowCheckbox(wrapper, 2), { shiftKey: true });
-    expect(new Set(lastSelection(wrapper) as string[])).toEqual(new Set(['p2', 'p3', 'p1']));
+    expect(new Set(lastSelection(wrapper) as Array<string>)).toEqual(new Set(['p2', 'p3', 'p1']));
   });
 
   it('keeps unselectable rows out of select-all and replaces the pick in single mode', async () => {
@@ -103,9 +103,9 @@ describe('DataTable selection', () => {
     expect(lastSelection(single)).toEqual([]);
   });
 
-  it('keys rows by their data index without a rowKey, so sorting keeps identities', async () => {
+  it('keys rows by their data index without a getKey, so sorting keeps identities', async () => {
     const wrapper = mountTable({
-      rowKey: undefined,
+      getKey: undefined,
       selectionMode: 'multiple',
       defaultSortBy: { columnKey: 'name', direction: 'asc' },
     });
@@ -140,14 +140,41 @@ describe('DataTable expansion, pinning and loading', () => {
     expect(wrapper.get('thead th').text()).toBe('Details');
   });
 
-  it('pins the header and sizes the scroll container', () => {
-    const wrapper = mountTable({ hasStickyHeader: true, containerClassName: 'max-h-60' });
-    expect(wrapper.get('thead').classes()).toEqual(expect.arrayContaining(['sticky', 'top-0']));
-    expect(wrapper.element.querySelector('table')!.parentElement!.classList.contains('max-h-60')).toBe(true);
+  it('adds and drops the expand column with a slot that comes and goes after mount', async () => {
+    const canExpand = ref(false);
+    const wrapper = mount(
+      defineComponent({
+        components: { DataTable: DataTable as unknown as Component },
+        setup: () => ({ canExpand, columns, data: people, getKey: (row: Person) => row.id }),
+        template: `
+          <DataTable :columns="columns" :data="data" :get-key="getKey" :default-expanded="['p1']">
+            <template v-if="canExpand" #expanded="{ row }">Profile of {{ row.name }}</template>
+          </DataTable>`,
+      }),
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    const shape = (): Array<number> =>
+      ['thead th', 'button[aria-expanded]', '[data-detail-row]'].map((selector) => wrapper.findAll(selector).length);
+    expect(shape()).toEqual([2, 0, 0]);
+    canExpand.value = true;
+    await nextTick();
+    expect(shape()).toEqual([3, 4, 1]);
+    expect(wrapper.get('[data-detail-row] td').attributes('colspan')).toBe('3');
+    canExpand.value = false;
+    await nextTick();
+    expect(shape()).toEqual([2, 0, 0]);
+  });
+
+  it('puts the container class on the scroll container', () => {
+    const wrapper = mountTable({ containerClass: ['max-h-60', { 'overscroll-contain': true }] });
+    expect([...wrapper.element.querySelector('table')!.parentElement!.classList]).toEqual(
+      expect.arrayContaining(['max-h-60', 'overscroll-contain']),
+    );
   });
 
   it('draws skeleton rows while an empty table loads and keeps rows while a full one refreshes', async () => {
-    const wrapper = mountTable({ data: [], isLoading: true, loadingRowCount: 3 });
+    const wrapper = mountTable({ data: [], isLoading: true, skeletonRows: 3 });
     expect(wrapper.element.querySelectorAll('[data-skeleton-row]')).toHaveLength(3);
     expect(wrapper.element.querySelector('table')!.getAttribute('aria-busy')).toBe('true');
     expect(wrapper.text()).not.toContain('No results.');
@@ -161,7 +188,7 @@ describe('DataTable expansion, pinning and loading', () => {
   it('shapes skeleton cells like their columns', () => {
     const aligned = [
       { key: 'name', header: 'Name' },
-      { key: 'age', header: 'Age', align: 'right', skeletonWidth: '3ch' },
+      { key: 'age', header: 'Age', align: 'end', skeletonWidth: '3ch' },
     ];
     const wrapper = mountTable({
       columns: aligned,
@@ -185,9 +212,13 @@ describe('DataTable expansion, pinning and loading', () => {
     expect(nameLine.style.paddingInlineEnd).not.toBe(nextRowLine.style.paddingInlineEnd);
   });
 
-  it('keeps the deprecated row-count alias for one release', () => {
-    const wrapper = mountTable({ data: [], isLoading: true, loadingRowCount: 3 });
-    expect(wrapper.element.querySelectorAll('[data-skeleton-row]')).toHaveLength(3);
+  it('reads a numeric column width and skeleton width as pixels', () => {
+    const sized = [{ key: 'name', header: 'Name', width: 120, skeletonWidth: 48 }];
+    const wrapper = mountTable({ columns: sized, data: [], isLoading: true, skeletonRows: 1 });
+    const root = wrapper.element as HTMLElement;
+    expect(root.querySelector<HTMLElement>('thead th')!.style.width).toBe('120px');
+    const line = root.querySelector<HTMLElement>('[data-skeleton-row] [data-skeleton-line]')!;
+    expect(line.style.paddingInlineEnd).toBe('48px');
   });
 
   it('localizes the control column labels', () => {
@@ -200,7 +231,7 @@ describe('DataTable expansion, pinning and loading', () => {
             () =>
               h(
                 DataTable as unknown as Component,
-                { columns, data: people, rowKey: (row: Person) => row.id, selectionMode: 'multiple' },
+                { columns, data: people, getKey: (row: Person) => row.id, selectionMode: 'multiple' },
                 { expanded: () => 'detail' },
               ),
           ),
@@ -225,12 +256,12 @@ describe('DataTable ordering', () => {
       { key: 'name', header: 'Name', accessor: (row: (typeof scored)[number]) => row.name },
       { key: 'age', header: 'Age', accessor: (row: (typeof scored)[number]) => row.age, isSortable: true },
     ];
-    const names = (direction: 'asc' | 'desc'): string[] =>
+    const names = (direction: 'asc' | 'desc'): Array<string> =>
       bodyRows(
         mountTable({
           data: scored,
           columns: ageColumns,
-          rowKey: (row: (typeof scored)[number]) => row.id,
+          getKey: (row: (typeof scored)[number]) => row.id,
           defaultSortBy: { columnKey: 'age', direction },
         }),
       ).map((row) => row.cells[0]!.textContent?.trim() ?? '');

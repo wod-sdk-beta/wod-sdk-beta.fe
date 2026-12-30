@@ -116,3 +116,12 @@ it('selection imports temporal-polyfill only as types', () => {
   );
   expect(valueImports).toEqual([]);
 });
+
+it.each(['formatters', 'http'])('the %s entry loads neither vue nor bignumber.js', (capability) => {
+  const reached = [...reachableFrom(resolve(SourceRoot, `foundation/${capability}/index.ts`))];
+  expect(reached.length).toBeGreaterThan(1);
+  const heavy = reached.filter((file) =>
+    /^(?:import|export)\s+(?!type\b)[^;]*?\sfrom\s+['"](?:vue|bignumber\.js)['"]/mu.test(readFileSync(file, 'utf8')),
+  );
+  expect(heavy.map((file) => file.slice(SourceRoot.length))).toEqual([]);
+});

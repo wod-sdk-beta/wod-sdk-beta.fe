@@ -2,14 +2,16 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
+import { FormControlProvider } from '@src/foundation/primitives';
 import { RowsField, type RowsFieldColumn, type RowsFieldRow } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-const columns: RowsFieldColumn[] = [
-  { key: 'service', label: 'Service' },
-  { key: 'path', label: 'Path' },
+const columns: Array<RowsFieldColumn> = [
+  { key: 'service', header: 'Service' },
+  { key: 'path', header: 'Path' },
 ];
 
-const rowsOf = (count: number): RowsFieldRow[] =>
+const rowsOf = (count: number): Array<RowsFieldRow> =>
   Array.from({ length: count }, (_, index) => ({ key: `r${index}`, index }));
 
 function render(props: Record<string, unknown> = {}) {
@@ -86,6 +88,34 @@ describe('RowsField', () => {
     expect(wrapper.findAll('input').map((input) => input.attributes('data-row'))).toEqual(['r1', 'r2']);
   });
 
+  it('keeps the keyboard when the row that holds it is removed', async () => {
+    const wrapper = render({ rows: rowsOf(3) });
+    document.body.append(wrapper.element);
+    const without = (key: string) =>
+      (wrapper.props('rows') as Array<RowsFieldRow>)
+        .filter((row) => row.key !== key)
+        .map((row, index) => ({ ...row, index }));
+    const focused = () => {
+      const node = document.activeElement;
+      return node?.getAttribute('aria-label') ?? node?.textContent?.trim();
+    };
+
+    (wrapper.findAll('button')[1]!.element as HTMLElement).focus();
+    await wrapper.setProps({ rows: without('r1') });
+    await settle();
+    expect(focused()).toBe('Remove row 2');
+    await wrapper.setProps({ rows: without('r2') });
+    await settle();
+    expect(focused()).toBe('Add row');
+    // A row removed elsewhere leaves the focus where it is.
+    await wrapper.setProps({ rows: rowsOf(3) });
+    wrapper.findAll('input')[0]!.element.focus();
+    await wrapper.setProps({ rows: without('r2') });
+    await settle();
+    expect(focused()).toBe('Service 1');
+    wrapper.unmount();
+  });
+
   it('disables both controls and takes localized text', () => {
     const wrapper = mount(
       defineComponent({
@@ -101,5 +131,21 @@ describe('RowsField', () => {
     expect(buttons.map((button) => button.attributes('disabled') !== undefined)).toEqual([true, true]);
     expect(buttons[0]!.attributes('aria-label')).toBe('Убрать 1');
     expect(buttons[1]!.text()).toBe('Добавить');
+  });
+
+  it.each([
+    ['disabled', { isDisabled: true }],
+    ['read-only', { isReadOnly: true }],
+  ])('adds and removes nothing in a %s form', (_name, locks) => {
+    const wrapper = mount({
+      render: () =>
+        h(FormControlProvider, locks, () =>
+          h(RowsField, { label: 'x', columns, rows: rowsOf(1) }, { cell: () => h('input') }),
+        ),
+    });
+    expect(wrapper.findAll('button').map((button) => button.attributes('disabled') !== undefined)).toEqual([
+      true,
+      true,
+    ]);
   });
 });

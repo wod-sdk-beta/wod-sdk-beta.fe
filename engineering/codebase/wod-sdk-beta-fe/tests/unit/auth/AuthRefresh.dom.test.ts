@@ -38,8 +38,8 @@ function setup(options: { canResolveOnMount?: boolean } = {}) {
   bridge.subscribeExpired(expired);
   const invalidated = vi.fn();
   bridge.scope.subscribe(invalidated);
-  const statuses: AuthStatus[] = [];
-  const resolveErrors: unknown[] = [];
+  const statuses: Array<AuthStatus> = [];
+  const resolveErrors: Array<unknown> = [];
   let auth!: AuthApi<string, string>;
   const Child = defineComponent({
     setup() {

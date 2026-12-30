@@ -19,7 +19,7 @@ interface Profile {
   readonly slug: string;
 }
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();

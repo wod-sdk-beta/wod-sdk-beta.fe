@@ -17,14 +17,14 @@ import {
  */
 
 /** Subscribes to `bus` and returns the list every published notice lands in. */
-export const record = (bus: FeedbackBus): PublishedNotice[] => {
-  const seen: PublishedNotice[] = [];
+export const record = (bus: FeedbackBus): Array<PublishedNotice> => {
+  const seen: Array<PublishedNotice> = [];
   bus.subscribe((notice) => seen.push(notice));
   return seen;
 };
 
 /** A fresh bus with one recording subscriber. */
-export const watch = (options?: FeedbackBusOptions): { bus: FeedbackBus; seen: PublishedNotice[] } => {
+export const watch = (options?: FeedbackBusOptions): { bus: FeedbackBus; seen: Array<PublishedNotice> } => {
   const bus = createFeedbackBus(options);
   return { bus, seen: record(bus) };
 };
@@ -39,7 +39,7 @@ export const keep = (id: string, extra: Partial<FeedbackNotice> = {}): FeedbackN
 });
 
 /** The retained ids, newest first. */
-export const ids = (bus: FeedbackBus): string[] => bus.retained().map((notice) => notice.id);
+export const ids = (bus: FeedbackBus): Array<string> => bus.retained().map((notice) => notice.id);
 
 /** A promise settled from outside. */
 export const deferred = <T>() => {
@@ -54,7 +54,7 @@ export const deferred = <T>() => {
 
 /** A reminder scheduler that never completes on its own and records the notice id of every aborted request. */
 export const abortableSchedule = () => {
-  const aborted: string[] = [];
+  const aborted: Array<string> = [];
   const schedule = vi.fn<FeedbackReminderOptions['schedule']>(
     (request, signal) =>
       new Promise<void>((_resolve, reject) => {

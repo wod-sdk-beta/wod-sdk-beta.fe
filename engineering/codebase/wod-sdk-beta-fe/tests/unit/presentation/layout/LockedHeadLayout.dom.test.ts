@@ -1,21 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick, ref, type Ref } from 'vue';
+import { h, ref, type Ref } from 'vue';
 import { ScrollRegionAttribute } from '@src/foundation/dom';
 import { AppFrame, LockedHeadLayout } from '@src/presentation/layout';
-
-const wrappers: VueWrapper[] = [];
+import { settle } from '../../../support/Async';
 
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat the drawer's links as hidden.
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
-});
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  localStorage.clear();
-  vi.restoreAllMocks();
 });
 
 /** Answers the `md` and `lg` min-width queries, so the frame takes its phone, tablet or desktop surface. */
@@ -39,10 +31,6 @@ const Desktop = { md: true, lg: true };
 const Tablet = { md: true, lg: false };
 const Phone = { md: false, lg: false };
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-}
-
 /** A frame whose page is a `LockedHeadLayout` while `shown` holds, else plain text. */
 async function frame(shown: Ref<boolean>, props: Record<string, unknown> = {}): Promise<VueWrapper> {
   const wrapper = mount(AppFrame, {
@@ -55,7 +43,6 @@ async function frame(shown: Ref<boolean>, props: Record<string, unknown> = {}): 
     },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   await settle();
   return wrapper;
 }
@@ -135,7 +122,6 @@ describe('LockedHeadLayout in an AppFrame', () => {
 describe('LockedHeadLayout outside a frame', () => {
   it('flows and marks no scroll region', async () => {
     const wrapper = mount(LockedHeadLayout, { slots: { head: () => 'Head', default: () => 'Body' } });
-    wrappers.push(wrapper);
     await settle();
     expect(wrapper.find('[data-locked-body]').attributes(ScrollRegionAttribute)).toBeUndefined();
     expect(wrapper.classes()).toEqual([]);

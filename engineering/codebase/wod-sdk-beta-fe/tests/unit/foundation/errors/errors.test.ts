@@ -9,6 +9,9 @@ import {
   serializeError,
   toError,
 } from '@src/foundation/errors';
+import { readMember } from '@src/foundation/errors/ErrorLike';
+import { readErrorName } from '@src/foundation/errors/ErrorRecognizers';
+import { readErrorStatus } from '@src/foundation/errors/ErrorStatus';
 
 /*
  * Smoke depth, `unit` project (node). The slice's premise is TOTALITY: a `catch` block receives
@@ -17,7 +20,7 @@ import {
  * assertions cover — the shapes, not the formatting.
  */
 
-const THROWN: readonly unknown[] = ['a string', 42, null, undefined, { code: 'X' }, new Error('real')];
+const THROWN: ReadonlyArray<unknown> = ['a string', 42, null, undefined, { code: 'X' }, new Error('real')];
 
 describe('totality', () => {
   it('never throws, whatever it is handed', () => {
@@ -83,5 +86,40 @@ describe('serializeError', () => {
 
     expect(serialized.message).toBe('boom');
     expect(() => JSON.stringify(serialized)).not.toThrow();
+  });
+});
+
+describe('guarded reads', () => {
+  const hostile = new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error('trap');
+      },
+    },
+  );
+
+  it('reads a member of an object or a function and nothing off a primitive', () => {
+    expect(readMember({ name: 'x' }, 'name')).toBe('x');
+    expect(readMember(function named() {}, 'name')).toBe('named');
+    expect(readMember('text', 'length')).toBeUndefined();
+    expect(readMember(null, 'name')).toBeUndefined();
+    expect(readMember(hostile, 'name')).toBeUndefined();
+  });
+
+  it('reads a string name only', () => {
+    expect(readErrorName(new RangeError('x'))).toBe('RangeError');
+    expect(readErrorName({ name: 1 })).toBeUndefined();
+    expect(readErrorName(hostile)).toBeUndefined();
+  });
+
+  it('reads a finite numeric status, else 0', () => {
+    expect(readErrorStatus(Object.assign(new Error('api'), { status: 429 }))).toBe(429);
+    expect(readErrorStatus({ status: 503 })).toBe(503);
+    expect(readErrorStatus({ status: 'nope' })).toBe(0);
+    expect(readErrorStatus({ status: Number.NaN })).toBe(0);
+    expect(readErrorStatus(new Error('plain'))).toBe(0);
+    expect(readErrorStatus(undefined)).toBe(0);
+    expect(readErrorStatus(hostile)).toBe(0);
   });
 });

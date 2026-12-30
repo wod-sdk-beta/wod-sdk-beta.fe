@@ -15,7 +15,7 @@ function drag(type: string, target: Element, clientY: number, transfer: DataTran
   target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientY, dataTransfer: transfer }));
 }
 
-function titles(key: string): string[] {
+function titles(key: string): Array<string> {
   return [...document.querySelectorAll(`[data-column-key=${key}] [data-item-key]`)].map(
     (card) => card.textContent?.trim() ?? '',
   );

@@ -1,26 +1,22 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h, nextTick, ref } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import {
   SkeletonState,
   SkeletonStateGroup,
   SkeletonStateSlot,
   SkeletonStateText,
 } from '@src/presentation/feedback/skeletonState';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
+import { SkeletonStateLine } from '@src/presentation/feedback/skeletonState/SkeletonStateLine';
 
 function render(isLoading: boolean, slot: () => unknown, extra: Record<string, unknown> = {}) {
   const wrapper = mount(SkeletonStateGroup, { props: { isLoading, ...extra }, slots: { default: slot } });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
 describe('skeleton slots keep the region shape', () => {
   it('shows the value as it is outside a loading region', () => {
     const wrapper = mount(SkeletonStateSlot, { slots: { default: () => '42%' } });
-    wrappers.push(wrapper);
     expect(wrapper.text()).toBe('42%');
     expect(wrapper.classes()).not.toContain('bg-muted');
     expect(wrapper.attributes('aria-hidden')).toBeUndefined();
@@ -36,7 +32,7 @@ describe('skeleton slots keep the region shape', () => {
     expect(value.text()).toBe('42%');
     expect(value.classes()).toEqual(expect.arrayContaining(['bg-muted', 'text-transparent', 'inline-block']));
     expect(value.attributes('aria-hidden')).toBe('true');
-    expect(value.attributes('data-loading')).toBe('true');
+    expect(value.attributes('data-loading')).toBe('');
   });
 
   it('announces the region once while it loads and clears the announcement after', async () => {
@@ -48,7 +44,6 @@ describe('skeleton slots keep the region shape', () => {
           h(SkeletonStateSlot, null, () => 'b'),
         ]),
     });
-    wrappers.push(wrapper);
     expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
     expect(wrapper.get('[role="status"]').text()).toBe('Loading vitals');
     expect(wrapper.get('[aria-busy]').attributes('aria-busy')).toBe('true');
@@ -82,10 +77,27 @@ describe('skeleton slots keep the region shape', () => {
 
   it('sketches a paragraph with a shorter last line', () => {
     const wrapper = mount(SkeletonStateText, { props: { lines: 3, lastLineWidth: '40%' } });
-    wrappers.push(wrapper);
-    const lines = [...wrapper.element.children] as HTMLElement[];
+    const lines = [...wrapper.element.children] as Array<HTMLElement>;
     expect(lines).toHaveLength(3);
     expect(lines[2]!.style.width).toBe('40%');
     expect(lines[0]!.getAttribute('style')).toBeNull();
+  });
+
+  it('reads a number as px, for the last line and for one bar', () => {
+    const text = mount(SkeletonStateText, { props: { lines: 2, lastLineWidth: 120 } });
+    expect((text.element.lastElementChild as HTMLElement).style.width).toBe('120px');
+    const line = mount(SkeletonStateLine, { props: { isSkeleton: true, width: 40 } });
+    expect((line.element as HTMLElement).style.paddingInlineEnd).toBe('40px');
+  });
+
+  it('merges a caller class over the paragraph and the region, and passes their attributes on', () => {
+    const attrs = { class: 'gap-4', 'data-testid': 'copy' };
+    const text = mount(SkeletonStateText, { attrs });
+    expect(text.classes()).toEqual(expect.arrayContaining(['flex', 'gap-4']));
+    expect(text.classes()).not.toContain('gap-2');
+    expect(text.attributes('data-testid')).toBe('copy');
+    const region = mount(SkeletonStateGroup, { props: { isLoading: true }, attrs });
+    expect(region.classes()).toEqual(['gap-4']);
+    expect(region.attributes('data-testid')).toBe('copy');
   });
 });

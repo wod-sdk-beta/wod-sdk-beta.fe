@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { Breakpoint, ListDetailLayout } from '@src/presentation/layout';
+import { Breakpoint } from '@src/foundation/device';
+import { ListDetailLayout } from '@src/presentation/layout';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
 });

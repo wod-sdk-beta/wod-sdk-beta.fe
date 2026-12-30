@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 const Root = fileURLToPath(new URL('../../../../src/', import.meta.url));
 
-function sfcs(directory: string): string[] {
+function sfcs(directory: string): Array<string> {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sfcs(path);

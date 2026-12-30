@@ -7,7 +7,7 @@ import { mountHost, unmountAfterEach, unmountNow } from '../../../support/ReadOn
 /*
  * FE3-15 measured: `md:` is a viewport query, so the stacking only shows with a real viewport. At 320px the aside and
  * the main column each take the whole width, one above the other; from md they sit side by side and the aside keeps
- * its own width. The dom test reads the classes; this one reads the boxes.
+ * its own width.
  */
 
 unmountAfterEach();
@@ -36,7 +36,7 @@ async function mountLayout(props: Record<string, unknown> = {}): Promise<{
     ]),
   );
   const layout = host.querySelector<HTMLElement>('[data-layout]')!;
-  const [aside, main] = Array.from(layout.children) as HTMLElement[];
+  const [aside, main] = Array.from(layout.children) as Array<HTMLElement>;
   return {
     layout: layout.getBoundingClientRect(),
     aside: aside!.getBoundingClientRect(),
@@ -57,7 +57,7 @@ describe('TwoColumnLayout', () => {
     expect(main.top).toBeGreaterThanOrEqual(aside.bottom - Tolerance);
   });
 
-  it('sits side by side from md: the aside keeps its w-64, the main column takes the rest', async () => {
+  it('sits side by side from md: the aside keeps its width, the main column takes the rest', async () => {
     await page.viewport(1024, 768);
     const { layout, aside, main } = await mountLayout();
 

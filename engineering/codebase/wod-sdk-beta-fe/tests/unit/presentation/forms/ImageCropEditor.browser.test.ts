@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { ImageCropEditor } from '@src/presentation/forms/imageCropEditor';
@@ -33,7 +33,7 @@ async function decode(url: string): Promise<HTMLImageElement> {
 
 it('drags a square crop onto the blue half and renders exactly those pixels', async () => {
   wrapper = mount(ImageCropEditor, {
-    props: { src: halves(), aspectRatio: 1 },
+    props: { src: halves(), ratio: 1 },
     attrs: { style: 'width: 400px' },
     attachTo: document.body,
   });
@@ -61,7 +61,11 @@ it('drags a square crop onto the blue half and renders exactly those pixels', as
   send('pointerup', start.left + 5 + 60 / scale);
   await nextTick();
   expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual({ x: 100, y: 0, width: 100, height: 100 });
-  const cropped = await decode((wrapper.vm as unknown as { toDataURL: () => string }).toDataURL());
+  const canvas = vi.spyOn(document, 'createElement');
+  const url = (wrapper.vm as unknown as { toDataURL: () => string }).toDataURL();
+  expect((canvas.mock.results[0]!.value as HTMLCanvasElement).width, 'the bitmap is released').toBe(0);
+  canvas.mockRestore();
+  const cropped = await decode(url);
   expect([cropped.naturalWidth, cropped.naturalHeight]).toEqual([100, 100]);
   const probe = document.createElement('canvas').getContext('2d')!;
   probe.drawImage(cropped, 0, 0);
@@ -90,4 +94,27 @@ it('keeps its size inside a shrink-wrapping parent and lays the crop over the re
   expect(crop.width).toBeCloseTo(imageBox.width * 0.8, 0);
   expect(crop.left).toBeCloseTo(imageBox.left + imageBox.width * 0.1, 0);
   expect(crop.top).toBeCloseTo(imageBox.top + imageBox.height * 0.1, 0);
+});
+
+it('sets each handle on the side it resizes, right to left too', async () => {
+  wrapper = mount(ImageCropEditor, {
+    props: { src: halves(), defaultValue: { x: 50, y: 20, width: 100, height: 60 } },
+    attrs: { dir: 'rtl', style: 'width: 400px' },
+    attachTo: document.body,
+  });
+  const box = wrapper.get('[data-crop-box]').element as HTMLElement;
+  await expect.poll(() => Math.round(box.getBoundingClientRect().width)).toBe(100);
+  const crop = box.getBoundingClientRect();
+  const centre = (handle: string): [number, number] => {
+    const { left, top, width, height } = wrapper!.get(`[data-handle=${handle}]`).element.getBoundingClientRect();
+    return [Math.round(left + width / 2 - crop.left), Math.round(top + height / 2 - crop.top)];
+  };
+  expect([centre('nw'), centre('n'), centre('ne'), centre('e'), centre('se'), centre('w')]).toEqual([
+    [0, 0],
+    [50, 0],
+    [100, 0],
+    [100, 30],
+    [100, 60],
+    [0, 30],
+  ]);
 });

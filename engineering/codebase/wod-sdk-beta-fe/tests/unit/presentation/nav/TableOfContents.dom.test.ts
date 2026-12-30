@@ -1,20 +1,8 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { TableOfContents } from '@src/presentation/nav';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 3; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
+import { settle } from '../../../support/Async';
 
 const Items = [
   { id: 'intro', label: 'Intro' },
@@ -25,9 +13,7 @@ function mountOutline(props: Record<string, unknown> = {}): VueWrapper {
   const article = document.createElement('article');
   article.innerHTML = '<h2 id="intro">Intro</h2><h3 id="usage">Usage</h3>';
   document.body.append(article);
-  const wrapper = mount({ render: () => h(TableOfContents, { items: Items, ...props }) }, { attachTo: document.body });
-  wrappers.push(wrapper);
-  return wrapper;
+  return mount({ render: () => h(TableOfContents, { items: Items, ...props }) }, { attachTo: document.body });
 }
 
 function link(wrapper: VueWrapper, id: string): HTMLAnchorElement {
@@ -38,7 +24,7 @@ describe('TableOfContents', () => {
   it('lists entries as hash links indented by depth', () => {
     const wrapper = mountOutline();
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Table of contents');
-    expect(link(wrapper, 'usage').parentElement!.style.paddingLeft).toBe('12px');
+    expect(link(wrapper, 'usage').parentElement!.style.paddingInlineStart).toBe('12px');
   });
 
   it('leaves a plain link alone by default', async () => {

@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref, type MaybeRefOrGetter, type ShallowRef } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePermissionState, type PermissionQueryName, type PermissionQueryState } from '@src/foundation/device';
+import { deferred } from '../../../support/Async';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,14 +25,6 @@ function change(status: FakeStatus, state: string): void {
 
 function stubPermissions(query: (descriptor: { name: string }) => Promise<unknown>): void {
   vi.stubGlobal('navigator', { permissions: { query } });
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
-  return { promise, resolve };
 }
 
 /** Mounts a component that calls `usePermissionState(name)` and hands back the state ref it returned. */

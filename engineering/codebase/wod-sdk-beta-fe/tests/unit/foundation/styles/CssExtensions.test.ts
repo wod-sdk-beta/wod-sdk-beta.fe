@@ -18,8 +18,10 @@ describe('foundation/styles keeps no restyle resolver', () => {
     expect(name in styles).toBe(false);
   });
 
-  it('keeps ColorTone and SizePreset', () => {
-    expect(styles.ColorTone.Primary).toBe('primary');
-    expect(styles.SizePreset.Xxl).toBe('2xl');
+  it('keeps `Tone` and `Size` as the one tone and size vocabulary', () => {
+    expect('ColorTone' in styles).toBe(false);
+    expect(styles.Tone.Primary).toBe('primary');
+    expect(styles.Size.Xl).toBe('xl');
+    expect('SizePreset' in styles).toBe(false);
   });
 });

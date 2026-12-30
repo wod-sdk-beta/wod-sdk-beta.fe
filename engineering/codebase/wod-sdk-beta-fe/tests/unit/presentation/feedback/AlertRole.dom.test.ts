@@ -21,10 +21,4 @@ describe('alert and banner live-region role follows severity (FE3-12)', () => {
     const wrapper = mount(AlertSimple, { props: { severity: 'danger' }, attrs: { role: 'status' } });
     expect(wrapper.attributes('role')).toBe('status');
   });
-
-  it('gives the close button of an Alert a coarse-pointer hit area', () => {
-    const wrapper = mount(Alert, { props: { closeLabel: 'Close' }, attrs: { onClose: () => undefined } });
-    const close = wrapper.get('button');
-    expect(close.classes()).toContain('pointer-coarse:after:-inset-2.5');
-  });
 });

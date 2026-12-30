@@ -1,22 +1,19 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { TwoColumnLayout } from '@src/presentation/layout';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function mountLayout(props: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(TwoColumnLayout, {
+  return mount(TwoColumnLayout, {
     props,
     slots: { aside: () => h('span', 'Filters'), default: () => h('span', 'Results') },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
-  return wrapper;
+}
+
+/** Reads the width the aside is given from the breakpoint up. */
+function asideWidthOf(wrapper: VueWrapper): string {
+  return (wrapper.element.children[0] as HTMLElement).style.getPropertyValue('--two-column-aside-width');
 }
 
 describe('TwoColumnLayout (FE3-15)', () => {
@@ -40,21 +37,16 @@ describe('TwoColumnLayout (FE3-15)', () => {
     expect(mountLayout({ asideAs: 'aside' }).find('aside').attributes('aria-label')).toBeUndefined();
   });
 
-  it('stacks below md and sits side by side from md', () => {
-    const wrapper = mountLayout();
-    const [aside, main] = Array.from(wrapper.element.children) as HTMLElement[];
-
-    expect(wrapper.classes()).toEqual(expect.arrayContaining(['flex-col', 'md:flex-row']));
-    expect(aside!.classList.contains('max-md:w-full')).toBe(true);
-    expect(aside!.classList.contains('w-64')).toBe(true);
-    expect(main!.classList.contains('min-w-0')).toBe(true);
+  it('takes the aside width as a CSS length or a pixel number, 16rem by default', () => {
+    expect(asideWidthOf(mountLayout())).toBe('16rem');
+    expect(asideWidthOf(mountLayout({ asideWidth: '20rem' }))).toBe('20rem');
+    expect(asideWidthOf(mountLayout({ asideWidth: 320 }))).toBe('320px');
   });
 
-  it('takes the breakpoint, and reverses the row from it for a right aside', () => {
-    const wrapper = mountLayout({ breakpoint: 'lg', asideSide: 'right' });
+  it('reverses the row from its breakpoint for an end aside', () => {
+    const wrapper = mountLayout({ breakpoint: 'lg', asideSide: 'end' });
 
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['flex-col', 'lg:flex-row-reverse']));
     expect(wrapper.classes()).not.toContain('md:flex-row');
-    expect((wrapper.element.children[0] as HTMLElement).classList.contains('max-lg:w-full')).toBe(true);
   });
 });

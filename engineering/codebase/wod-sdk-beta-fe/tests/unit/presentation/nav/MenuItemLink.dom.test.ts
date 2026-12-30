@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref, type VNode } from 'vue';
+import { mount } from '@vue/test-utils';
+import { defineComponent, h, ref, type VNode } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { Menu, MenuItem } from '@src/presentation/nav/menu';
 import { AppLink } from '@src/router';
-
-const wrappers: VueWrapper[] = [];
+import { settle } from '../../../support/Async';
 
 /** Every anchor click that reached the document — prevented there, so happy-dom never navigates the test page. */
-let followed: string[] = [];
+let followed: Array<string> = [];
 
 function stopNavigation(event: MouseEvent): void {
   const anchor = (event.target as Element | null)?.closest('a');
@@ -26,25 +25,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.removeEventListener('click', stopNavigation);
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
 });
 
-/** Settles Portal, Presence and FocusScope, then waits for the clock so Vue's invoker accepts the next event. */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
-}
-
 /** Mounts an open menu around `rows`; `events` records every `update:open`. */
-function mountMenu(rows: () => VNode[], messages?: Record<string, string>): { events: boolean[] } {
+function mountMenu(rows: () => Array<VNode>, messages?: Record<string, string>): { events: Array<boolean> } {
   const anchor = document.createElement('button');
   document.body.append(anchor);
   const open = ref(true);
-  const events: boolean[] = [];
+  const events: Array<boolean> = [];
   const menu = (): VNode =>
     h(
       Menu,
@@ -58,13 +47,11 @@ function mountMenu(rows: () => VNode[], messages?: Record<string, string>): { ev
       },
       rows,
     );
-  wrappers.push(
-    mount(
-      defineComponent({
-        setup: () => () => (messages ? h(LocaleProvider, { messages }, menu) : menu()),
-      }),
-      { attachTo: document.body },
-    ),
+  mount(
+    defineComponent({
+      setup: () => () => (messages ? h(LocaleProvider, { messages }, menu) : menu()),
+    }),
+    { attachTo: document.body },
   );
   return { events };
 }
@@ -114,23 +101,18 @@ describe('a MenuItem with an href', () => {
     expect(settings.querySelector('.sr-only')).toBeNull();
   });
 
-  it('follows the link once on Enter and on Space, emits select and closes the menu', async () => {
-    for (const name of ['Enter', ' ']) {
-      followed = [];
-      const selected: string[] = [];
-      const { events } = mountMenu(() => [
-        h(MenuItem, { href: '/settings', onSelect: () => selected.push('Settings') }, () => 'Settings'),
-      ]);
-      await settle();
-      const link = row('Settings');
-      const event = key(link, name);
-      expect(event.defaultPrevented).toBe(true);
-      expect(followed).toEqual(['/settings']);
-      expect(selected).toEqual(['Settings']);
-      expect(events).toEqual([false]);
-      for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-      document.body.innerHTML = '';
-    }
+  it.each(['Enter', ' '])('follows the link once on the %j key, emits select and closes the menu', async (name) => {
+    const selected: Array<string> = [];
+    const { events } = mountMenu(() => [
+      h(MenuItem, { href: '/settings', onSelect: () => selected.push('Settings') }, () => 'Settings'),
+    ]);
+    await settle();
+    const link = row('Settings');
+    const event = key(link, name);
+    expect(event.defaultPrevented).toBe(true);
+    expect(followed).toEqual(['/settings']);
+    expect(selected).toEqual(['Settings']);
+    expect(events).toEqual([false]);
   });
 
   it('closes on a click a router prevented, and stays open when asked to', async () => {
@@ -162,7 +144,7 @@ describe('a MenuItem with an href', () => {
   });
 
   it('keeps a disabled link inert', async () => {
-    const selected: string[] = [];
+    const selected: Array<string> = [];
     const { events } = mountMenu(() => [
       h(MenuItem, { href: '/off', isDisabled: true, onSelect: () => selected.push('Off') }, () => 'Off'),
     ]);
@@ -201,7 +183,7 @@ describe('a MenuItem with an href', () => {
 
 describe('a MenuItem as a child link', () => {
   it('makes the caller element the row and closes after a router-style click', async () => {
-    const navigated: string[] = [];
+    const navigated: Array<string> = [];
     const { events } = mountMenu(() => [
       h(MenuItem, { asChild: true }, () =>
         h(
@@ -240,26 +222,24 @@ describe('a MenuItem as a child link', () => {
     const anchor = document.createElement('button');
     document.body.append(anchor);
     const open = ref(true);
-    const events: boolean[] = [];
-    wrappers.push(
-      mount(
-        defineComponent({
-          setup: () => () =>
-            h(
-              Menu,
-              {
-                open: open.value,
-                anchor,
-                'onUpdate:open': (next: boolean) => {
-                  events.push(next);
-                  open.value = next;
-                },
+    const events: Array<boolean> = [];
+    mount(
+      defineComponent({
+        setup: () => () =>
+          h(
+            Menu,
+            {
+              open: open.value,
+              anchor,
+              'onUpdate:open': (next: boolean) => {
+                events.push(next);
+                open.value = next;
               },
-              () => [h(MenuItem, { asChild: true }, () => h(AppLink, { to: '/settings' }, () => 'Settings'))],
-            ),
-        }),
-        { attachTo: document.body, global: { plugins: [router] } },
-      ),
+            },
+            () => [h(MenuItem, { asChild: true }, () => h(AppLink, { to: '/settings' }, () => 'Settings'))],
+          ),
+      }),
+      { attachTo: document.body, global: { plugins: [router] } },
     );
     await settle();
     const link = row('Settings');

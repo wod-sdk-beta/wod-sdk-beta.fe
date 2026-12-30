@@ -26,7 +26,7 @@ import { generatedSeed, installTheme, isDark, themeId } from '../../../apps/atla
 /* Mount-level coverage for the atlas: every page renders from a route, the lab and studio keep their state in the
    link, and each real-component screen does the one job its archetype promises. */
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -304,7 +304,7 @@ describe('atlas screens', () => {
   it('keeps one tool pressed and folds the canvas inspector away', async () => {
     const wrapper = render(CanvasScreen);
     await settle();
-    const tools = (): string[] =>
+    const tools = (): Array<string> =>
       wrapper.findAll('[role=toolbar] button').map((tool) => tool.attributes('aria-pressed') ?? '');
     expect(tools()).toEqual(['true', 'false', 'false', 'false']);
     await wrapper.findAll('[role=toolbar] button')[2]!.trigger('click');

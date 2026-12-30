@@ -3,15 +3,15 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The styles convention: a component never writes `black` / `white` with an alpha (`bg-black/45`) or a `backdrop-blur-*`
+// The styles convention: a component never writes `black` / `white` with an alpha (`bg-black/45`) or `backdrop-blur-*`
 // of its own. The wash is a palette step (`bg-shade-45`, `text-frost-70`), the pane is a named style (`surface-tint`)
 // and the blur is its own axis (`surface-blur-md`), all from `src/index.css`. A raw wash that comes back fails here.
 
 const presentation = fileURLToPath(new URL('../../../../src/presentation', import.meta.url));
 const root = fileURLToPath(new URL('../../../..', import.meta.url));
 
-/** The raw forms: a colour utility on black or white with an alpha, a Tailwind backdrop blur, a literal black or white rgb with an alpha. */
-const rawForms: { name: string; pattern: RegExp }[] = [
+/** The raw forms: black or white with an alpha as a colour utility or a literal rgb, and a Tailwind backdrop blur. */
+const rawForms: Array<{ name: string; pattern: RegExp }> = [
   {
     name: 'black or white with an alpha (use a `shade-N` / `frost-N` step)',
     pattern:
@@ -29,20 +29,20 @@ const rawForms: { name: string; pattern: RegExp }[] = [
 ];
 
 /** The justified exceptions: a path (relative to the package) and the raw form it may keep, with the reason. */
-const allowed: { file: string; form: RegExp; reason: string }[] = [
+const allowed: Array<{ file: string; form: RegExp; reason: string }> = [
   {
-    file: 'src/presentation/display/kbdText/KbdText.vue',
+    file: 'src/presentation/display/kbdText/KbdText.variants.ts',
     form: /^rgba?\(/,
     reason: "A key cap's inset shadow is black at an alpha, Tailwind's own shadow recipe, not a wash over media.",
   },
   {
-    file: 'src/presentation/feedback/toast/Toast.vue',
+    file: 'src/presentation/feedback/toast/Toast.variants.ts',
     form: /^rgba?\(/,
     reason: "The glass toast's fallback drop shadow is Tailwind's `shadow-md` (black at 10%), not a wash over media.",
   },
 ];
 
-function sources(dir: string): string[] {
+function sources(dir: string): Array<string> {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(vue|ts|css)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));
@@ -50,7 +50,7 @@ function sources(dir: string): string[] {
 
 describe('presentation draws no raw wash or blur', () => {
   it('finds no `bg-black/NN`, `text-white/NN`, `backdrop-blur-*`, raw rgb alpha or `backdrop-filter` in src/presentation', () => {
-    const found: string[] = [];
+    const found: Array<string> = [];
     for (const file of sources(presentation)) {
       const path = relative(root, file);
       readFileSync(file, 'utf8')

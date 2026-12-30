@@ -1,22 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { mount } from '@vue/test-utils';
 import { Temporal } from 'temporal-polyfill';
 import { DateRangePicker } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-let wrapper: VueWrapper | null = null;
 afterEach(() => {
-  wrapper?.unmount();
-  wrapper = null;
-  document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 function day(date: string): HTMLElement {
   return document.querySelector<HTMLElement>(`[data-date="${date}"]`)!;
@@ -24,7 +14,7 @@ function day(date: string): HTMLElement {
 
 it('opens over a saved range, then picks a start and an end day and closes', async () => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
-  wrapper = mount(DateRangePicker, {
+  const wrapper = mount(DateRangePicker, {
     props: {
       defaultValue: {
         start: Temporal.PlainDate.from('2026-09-01'),

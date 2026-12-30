@@ -11,8 +11,8 @@ import { ToastHost, toastHost } from '@src/presentation/feedback/toastHost';
  * `toastHost` store, and put back the clock, spies and `HTMLElement.prototype.animate`.
  */
 
-const wrappers: VueWrapper[] = [];
-const originalAnimate = HTMLElement.prototype.animate;
+const wrappers: Array<VueWrapper> = [];
+const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
 
 /** Lets a store change reach the stack: one tick for the store, one for the render it schedules. */
 export const settle = async (): Promise<void> => {
@@ -29,7 +29,7 @@ export const attach = (component: Component, options: Parameters<typeof mount>[1
 
 /** A `ToastHost` with a 5 s default lifetime unless the props say otherwise. */
 export const host = (props: Record<string, unknown> = {}): VueWrapper =>
-  attach(ToastHost, { props: { defaultDuration: 5000, ...props } });
+  attach(ToastHost, { props: { defaultDurationMs: 5000, ...props } });
 
 /** A `FeedbackToastHost` fed by `bus`. */
 export const feedbackHost = (bus: FeedbackBus, props: Record<string, unknown> = {}): VueWrapper =>
@@ -39,7 +39,9 @@ export const feedbackHost = (bus: FeedbackBus, props: Record<string, unknown> = 
 export const resetToasts = (): void => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   toastHost.dismissAll();
-  HTMLElement.prototype.animate = originalAnimate;
+  // An assignment would leave an own `animate` where the prototype had none, for every later file of the worker.
+  if (originalAnimate) Object.defineProperty(HTMLElement.prototype, 'animate', originalAnimate);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   vi.useRealTimers();
   vi.restoreAllMocks();
   document.body.innerHTML = '';
@@ -63,7 +65,7 @@ export const useFakeClock = ({ frames = false } = {}): void => {
 export const stack = (): HTMLElement => document.querySelector<HTMLElement>('[role="region"][data-toast-position]')!;
 
 /** The cards on screen, in DOM order, without the ones playing their exit. */
-export const cards = (): HTMLElement[] => [
+export const cards = (): Array<HTMLElement> => [
   ...document.querySelectorAll<HTMLElement>('[data-toast-id]:not([data-toast-exiting])'),
 ];
 
@@ -108,8 +110,8 @@ interface FakeAnimation {
 
 /** Replaces `animate` with a recorder; `highlights` counts the update highlights among the animated elements. */
 export const fakeAnimations = () => {
-  const created: FakeAnimation[] = [];
-  const animate = vi.fn<(keyframes: Keyframe[], options: KeyframeAnimationOptions) => Animation>(() => {
+  const created: Array<FakeAnimation> = [];
+  const animate = vi.fn<(keyframes: Array<Keyframe>, options: KeyframeAnimationOptions) => Animation>(() => {
     const animation = Object.assign(new EventTarget(), { pause: vi.fn(), play: vi.fn(), cancel: vi.fn() });
     created.push(animation);
     return animation as unknown as Animation;

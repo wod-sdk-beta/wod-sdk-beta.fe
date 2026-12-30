@@ -34,8 +34,8 @@ afterEach(() => {
  */
 function device(initial: Environment) {
   let current = { ...initial };
-  const asked: string[] = [];
-  const lists: { query: string; last: boolean; listeners: Set<(event: { matches: boolean }) => void> }[] = [];
+  const asked: Array<string> = [];
+  const lists: Array<{ query: string; last: boolean; listeners: Set<(event: { matches: boolean }) => void> }> = [];
 
   const evaluate = (query: string): boolean => {
     const min = /\(min-width: (\d+)px\)/.exec(query);
@@ -149,7 +149,7 @@ describe('useDeviceClass', () => {
 
   it('serves a class the product does not declare with the nearest declared one', async () => {
     device({ width: 820, height: 1180, pointer: Coarse });
-    const targets = shallowRef<readonly DeviceClass[] | undefined>([Phone, Desktop]);
+    const targets = shallowRef<ReadonlyArray<DeviceClass> | undefined>([Phone, Desktop]);
     const { result } = await readAfterMount(() => useDeviceClass({ scale: TailwindBreakpoints, targets }));
     expect(view(result)).toBe('tablet/phone');
     targets.value = [Desktop];
@@ -207,8 +207,9 @@ describe('useDeviceClass', () => {
         defineComponent({
           setup() {
             useDeviceClass();
-            return () => h('span');
           },
+          // Read after the setup threw: without a render function Vue also warns about that.
+          render: () => h('span'),
         }),
       );
     };
@@ -218,8 +219,8 @@ describe('useDeviceClass', () => {
 
 describe('provideDeviceTargets', () => {
   /** An app root that declares `targets` and a child that reads the app's class with no options. */
-  function mountApp(targets: readonly DeviceClass[] | undefined) {
-    const states: DeviceClassState[] = [];
+  function mountApp(targets: ReadonlyArray<DeviceClass> | undefined) {
+    const states: Array<DeviceClassState> = [];
     const Child = defineComponent({
       setup() {
         const state = useDeviceClass();

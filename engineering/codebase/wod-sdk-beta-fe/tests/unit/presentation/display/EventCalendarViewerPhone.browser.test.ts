@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { page } from 'vitest/browser';
 import { Temporal } from 'temporal-polyfill';
@@ -13,7 +13,7 @@ const Desktop = { width: 1440, height: 900 } as const;
 const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(text + '[UTC]');
 const event = (id: string, start: string, end: string, color?: string): EventCalendarViewerEvent => ({
   id,
-  title: id,
+  label: id,
   start: at(start),
   end: at(end),
   ...(color ? { color } : {}),
@@ -37,12 +37,12 @@ function mountViewer(props: Record<string, unknown> = {}): VueWrapper {
   return wrapper;
 }
 
-/** A `toolbar-extra` fixture control, sized like the toolbar's own buttons: 40px on a phone, 28px from `sm` up. */
+/** A `toolbarExtra` fixture control, sized like the toolbar's own buttons: 40px on a phone, 28px from `sm` up. */
 function mountViewerWithToolbarExtra(props: Record<string, unknown> = {}): VueWrapper {
   wrapper = mount(EventCalendarViewer, {
     props: { events: [], date: focus, ...props },
     slots: {
-      'toolbar-extra': () =>
+      toolbarExtra: () =>
         h('button', { type: 'button', 'data-test-slot-btn': '', class: 'h-10 px-2 sm:h-7' }, 'Region'),
     },
     attachTo: document.body,
@@ -248,11 +248,51 @@ describe('EventCalendarViewer all-day strip and zero-length events (1440×900)',
     expect(rowTops.size).toBeLessThanOrEqual(3);
   });
 
+  it('shows the pills it folded away once the strip has room for them', async () => {
+    const pills = Array.from({ length: 12 }, (_, i) => ({
+      ...event(`AllDay${i}`, '2026-09-23T00:00Z', '2026-09-24T00:00Z'),
+      isAllDay: true,
+    }));
+    const drawn = (): number => document.querySelectorAll('[data-all-day-cell] button').length;
+    mountViewer({ view: 'week', events: pills });
+    await untilFrames(() => document.querySelector('[data-allday-more]') !== null);
+    const folded = drawn();
+    expect(folded).toBeLessThan(12);
+
+    await page.viewport(3200, Desktop.height);
+    await untilFrames(() => drawn() === 12);
+    expect(drawn()).toBe(12);
+    expect(document.querySelector('[data-allday-more]')).toBeNull();
+
+    await page.viewport(Desktop.width, Desktop.height);
+    await untilFrames(() => drawn() === folded);
+    expect(drawn()).toBe(folded);
+  });
+
+  it.each([
+    ['no all-day event', 0],
+    ['one all-day event', 1],
+    ['more all-day events than fit', 12],
+  ])('keeps each hour label level with its hour under %s', async (_name, count) => {
+    const allDay = Array.from({ length: count }, (_, i) => ({
+      ...event(`AllDay${i}`, '2026-09-23T00:00Z', '2026-09-24T00:00Z'),
+      isAllDay: true,
+    }));
+    mountViewer({ view: 'week', events: allDay });
+    await untilFrames(() => count < 12 || document.querySelector('[data-allday-more]') !== null);
+    const label = [...document.querySelectorAll('[data-time-grid] div')].find(
+      (node) => node.textContent!.trim() === '09:00',
+    )!;
+    const slot = document.querySelector('[data-time-grid] button[aria-label$="at 09:00"]')!;
+    expect(label.getBoundingClientRect().top).toBeCloseTo(slot.getBoundingClientRect().top, 0);
+  });
+
   it('keeps the now-line inside the hour grid only, never drawn across the all-day strip', async () => {
-    // Not pinned to UTC: `isToday` compares against the system zone's `today()`, so the probe must match it.
-    const now = Temporal.Now.zonedDateTimeISO();
-    mountViewer({ view: 'day', date: now });
-    await expect.poll(() => document.querySelector('[data-now-line]') !== null).toBe(true);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-25T00:00:00Z'));
+    mountViewer({ view: 'day' });
+    await untilFrames(() => document.querySelector('[data-now-line]') !== null);
+    vi.useRealTimers();
     const nowLine = document.querySelector('[data-now-line]')!;
     const allDayCell = document.querySelector('[data-all-day-cell]')!;
     expect(nowLine.getBoundingClientRect().top).toBeGreaterThanOrEqual(allDayCell.getBoundingClientRect().bottom - 1);
@@ -293,7 +333,7 @@ it('opens hidden month events through the desktop overflow button', async () => 
   await expect.element(more).toHaveFocus();
 });
 
-describe('EventCalendarViewer toolbar-extra slot', () => {
+describe('EventCalendarViewer toolbarExtra slot', () => {
   afterEach(async () => {
     await page.viewport(Desktop.width, Desktop.height);
   });

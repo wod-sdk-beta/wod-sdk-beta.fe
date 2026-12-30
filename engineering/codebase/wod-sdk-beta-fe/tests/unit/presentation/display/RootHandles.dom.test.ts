@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { StepCard, TabsGroup, TabsGroupList } from '@src/presentation/display';
+import { FeatureCard, TabsGroup, TabsGroupList } from '@src/presentation/display';
 import { measureRect } from '@src/foundation/animation';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
@@ -21,10 +21,10 @@ function inspectHandle(element: HTMLElement | null): HTMLElement {
 
 describe('public component root handles', () => {
   it('forwards a nested Card DOM handle for focus/measurement and releases it on unmount', () => {
-    const target = ref<InstanceType<typeof StepCard> | null>(null);
+    const target = ref<InstanceType<typeof FeatureCard> | null>(null);
     const wrapper = mount(
       defineComponent({
-        setup: () => () => h(StepCard, { ref: target, step: 1, title: 'First step', tabindex: 0 }),
+        setup: () => () => h(FeatureCard, { ref: target, step: 1, title: 'First step', tabindex: 0 }),
       }),
       { attachTo: document.body },
     );

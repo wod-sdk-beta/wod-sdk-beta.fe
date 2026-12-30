@@ -41,7 +41,7 @@ export async function frames(count = 3): Promise<void> {
 
 export function mountLoadMore(options: HarnessOptions = {}) {
   const { total = 1000, holds = false, cardSize, withButtons = false, queryRef, ...hook } = options;
-  const requests: LoadMoreRequest<number>[] = [];
+  const requests: Array<LoadMoreRequest<number>> = [];
   const held: Array<() => void> = [];
   let inFlight = 0;
   let maxInFlight = 0;

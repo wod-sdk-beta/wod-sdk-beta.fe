@@ -23,7 +23,7 @@ const invoices: ReadonlyArray<Invoice> = Array.from({ length: 12 }, (_, index) =
 const columns: ReadonlyArray<DataTableColumn<Invoice>> = [
   { key: 'customer', header: 'Customer', accessor: (row) => row.customer, isSortable: true },
   { key: 'region', header: 'Region', accessor: (row) => row.region },
-  { key: 'amount', header: 'Amount', accessor: (row) => row.amount, align: 'right' },
+  { key: 'amount', header: 'Amount', accessor: (row) => row.amount, align: 'end' },
 ];
 
 let wrapper: VueWrapper | null = null;
@@ -69,13 +69,13 @@ function mountRaw(props: Record<string, unknown> = {}): HTMLElement {
 
 function mountData(props: Record<string, unknown> = {}): HTMLElement {
   wrapper = mount(DataTable as unknown as Component, {
-    props: { columns, data: invoices, rowKey: (row: Invoice) => row.id, ...props },
+    props: { columns, data: invoices, getKey: (row: Invoice) => row.id, ...props },
     attachTo: document.body,
   });
   return wrapper.element as HTMLElement;
 }
 
-const rows = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('tbody > tr')];
+const rows = (root: HTMLElement): Array<HTMLElement> => [...root.querySelectorAll<HTMLElement>('tbody > tr')];
 
 /** Where a cell's own text starts — past its label column when the label renders. */
 function textLeft(cell: HTMLElement): number {
@@ -135,7 +135,7 @@ describe('below the stack breakpoint', () => {
   });
 
   it('pins the control bar while the cards scroll under it', async () => {
-    const root = mountData({ hasStickyHeader: true, containerClassName: 'max-h-80 overflow-y-auto' });
+    const root = mountData({ hasStickyHeader: true, containerClass: 'max-h-80 overflow-y-auto' });
     await nextTick();
     const head = root.querySelector<HTMLElement>('thead')!;
     root.scrollTop = 400;

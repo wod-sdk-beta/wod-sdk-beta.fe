@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  localStorageStorageBroker,
-  memoryStorageBroker,
+  localStorageBroker,
+  memoryBroker,
   namespacedBroker,
-  sessionStorageStorageBroker,
+  sessionStorageBroker,
+  useRecentItems,
 } from '@src/foundation/storage';
 
 /*
@@ -11,14 +12,14 @@ import {
  * a broker round-trips JSON and answers `null` rather than throwing on a miss; and the namespaced
  * wrapper actually prefixes.
  *
- * The node environment is load-bearing for the `localStorageStorageBroker` case: with no
+ * The node environment is load-bearing for the `localStorageBroker` case: with no
  * ambient `Storage`, a broker that forgot its SSR guard would throw on the first read, which is
  * exactly the shape that takes down a server render.
  */
 
-describe('memoryStorageBroker', () => {
+describe('memoryBroker', () => {
   it('round-trips a value and answers null for a key it never held', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     expect(broker.write('user', { id: 7, name: 'ada' })).toBe(true);
 
     expect(broker.read<{ id: number; name: string }>('user')).toEqual({ id: 7, name: 'ada' });
@@ -26,21 +27,21 @@ describe('memoryStorageBroker', () => {
   });
 
   it('forgets a removed key', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('k', 1);
     expect(broker.remove('k')).toBe(true);
     expect(broker.read('k')).toBeNull();
   });
 
   it('keeps two brokers independent', () => {
-    const first = memoryStorageBroker();
-    const second = memoryStorageBroker();
+    const first = memoryBroker();
+    const second = memoryBroker();
     first.write('k', 1);
     expect(second.read('k')).toBeNull();
   });
 
   it('reports serialization failure without throwing', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     const circular: { self?: unknown } = {};
     circular.self = circular;
     expect(broker.write('circular', circular)).toBe(false);
@@ -48,12 +49,12 @@ describe('memoryStorageBroker', () => {
   });
 });
 
-describe('localStorageStorageBroker', () => {
+describe('localStorageBroker', () => {
   /* The SSR guard. Without it every read here throws, and so does every server render. */
   it('degrades to a no-op when no ambient Storage exists', () => {
-    expect(localStorageStorageBroker.write('k', 1)).toBe(false);
-    expect(localStorageStorageBroker.read('k')).toBeNull();
-    expect(localStorageStorageBroker.remove('k')).toBe(false);
+    expect(localStorageBroker.write('k', 1)).toBe(false);
+    expect(localStorageBroker.read('k')).toBeNull();
+    expect(localStorageBroker.remove('k')).toBe(false);
   });
 });
 
@@ -77,16 +78,16 @@ function fakeStorage(options: { failWrites?: boolean } = {}): Storage {
   };
 }
 
-describe('sessionStorageStorageBroker', () => {
+describe('sessionStorageBroker', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
   /* The SSR guard, as for the local broker. */
   it('degrades to a no-op when no ambient Storage exists', () => {
-    expect(sessionStorageStorageBroker.write('k', 1)).toBe(false);
-    expect(sessionStorageStorageBroker.read('k')).toBeNull();
-    expect(sessionStorageStorageBroker.remove('k')).toBe(false);
+    expect(sessionStorageBroker.write('k', 1)).toBe(false);
+    expect(sessionStorageBroker.read('k')).toBeNull();
+    expect(sessionStorageBroker.remove('k')).toBe(false);
   });
 
   it("round-trips JSON through the tab's sessionStorage and never touches localStorage", () => {
@@ -94,14 +95,14 @@ describe('sessionStorageStorageBroker', () => {
     const local = fakeStorage();
     vi.stubGlobal('window', { sessionStorage: session, localStorage: local });
 
-    expect(sessionStorageStorageBroker.write('draft', { step: 2, tags: ['a'] })).toBe(true);
+    expect(sessionStorageBroker.write('draft', { step: 2, tags: ['a'] })).toBe(true);
     expect(session.getItem('draft')).toBe('{"step":2,"tags":["a"]}');
     expect(local.length).toBe(0);
-    expect(localStorageStorageBroker.read('draft')).toBeNull();
-    expect(sessionStorageStorageBroker.read<{ step: number }>('draft')).toEqual({ step: 2, tags: ['a'] });
+    expect(localStorageBroker.read('draft')).toBeNull();
+    expect(sessionStorageBroker.read<{ step: number }>('draft')).toEqual({ step: 2, tags: ['a'] });
 
-    expect(sessionStorageStorageBroker.remove('draft')).toBe(true);
-    expect(sessionStorageStorageBroker.read('draft')).toBeNull();
+    expect(sessionStorageBroker.remove('draft')).toBe(true);
+    expect(sessionStorageBroker.read('draft')).toBeNull();
   });
 
   it('reads a malformed value as a miss and refuses a value JSON cannot carry', () => {
@@ -111,14 +112,14 @@ describe('sessionStorageStorageBroker', () => {
     const circular: { self?: unknown } = {};
     circular.self = circular;
 
-    expect(sessionStorageStorageBroker.read('raw')).toBeNull();
-    expect(sessionStorageStorageBroker.write('fn', () => 1)).toBe(false);
-    expect(sessionStorageStorageBroker.write('circular', circular)).toBe(false);
+    expect(sessionStorageBroker.read('raw')).toBeNull();
+    expect(sessionStorageBroker.write('fn', () => 1)).toBe(false);
+    expect(sessionStorageBroker.write('circular', circular)).toBe(false);
   });
 
   it('swallows a full quota instead of throwing', () => {
     vi.stubGlobal('window', { sessionStorage: fakeStorage({ failWrites: true }) });
-    expect(sessionStorageStorageBroker.write('k', 'big')).toBe(false);
+    expect(sessionStorageBroker.write('k', 'big')).toBe(false);
   });
 
   /* Safari private mode, a sandboxed iframe and blocked site data throw from the getter itself. */
@@ -128,22 +129,22 @@ describe('sessionStorageStorageBroker', () => {
         throw new DOMException('Access is denied for this document.', 'SecurityError');
       },
     });
-    expect(sessionStorageStorageBroker.read('k')).toBeNull();
-    expect(sessionStorageStorageBroker.write('k', 1)).toBe(false);
-    expect(sessionStorageStorageBroker.remove('k')).toBe(false);
+    expect(sessionStorageBroker.read('k')).toBeNull();
+    expect(sessionStorageBroker.write('k', 1)).toBe(false);
+    expect(sessionStorageBroker.remove('k')).toBe(false);
   });
 
   it('resolves the store per call, so storage granted later is used', () => {
-    expect(sessionStorageStorageBroker.write('k', 1)).toBe(false);
+    expect(sessionStorageBroker.write('k', 1)).toBe(false);
     vi.stubGlobal('window', { sessionStorage: fakeStorage() });
-    expect(sessionStorageStorageBroker.write('k', 1)).toBe(true);
-    expect(sessionStorageStorageBroker.read('k')).toBe(1);
+    expect(sessionStorageBroker.write('k', 1)).toBe(true);
+    expect(sessionStorageBroker.read('k')).toBe(1);
   });
 });
 
 describe('namespacedBroker', () => {
   it('writes under the prefixed key, so two namespaces cannot collide', () => {
-    const inner = memoryStorageBroker();
+    const inner = memoryBroker();
     const alpha = namespacedBroker(inner, 'alpha');
     const beta = namespacedBroker(inner, 'beta');
 
@@ -156,5 +157,17 @@ describe('namespacedBroker', () => {
     expect(inner.read('token')).toBeNull();
     expect(alpha.remove('token')).toBe(true);
     expect(alpha.read('token')).toBeNull();
+  });
+});
+
+describe('useRecentItems', () => {
+  it('keeps the newest `maxItems` entries, each identity once', () => {
+    const list = useRecentItems<string>('recents', {
+      identify: (item) => item,
+      maxItems: 2,
+      broker: memoryBroker(),
+    });
+    for (const item of ['a', 'b', 'a', 'c']) list.push(item);
+    expect(list.recents.value).toEqual(['c', 'a']);
   });
 });

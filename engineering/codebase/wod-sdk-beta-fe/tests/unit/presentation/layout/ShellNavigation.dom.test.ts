@@ -12,14 +12,14 @@ import {
   type AppShellContextValue,
 } from '@src/presentation/layout';
 import { NavItem } from '@src/presentation/nav';
+import { stubMediaQueries } from '../../../support/Viewport';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
-function shell(props: Record<string, unknown>, children: () => unknown[]) {
-  const wrapper = mount(AppShell, { props, slots: { default: children }, attachTo: document.body });
-  wrappers.push(wrapper);
-  return wrapper;
+function shell(props: Record<string, unknown>, children: () => Array<unknown>) {
+  return mount(AppShell, { props, slots: { default: children }, attachTo: document.body });
 }
 
 /** The shell root is the first element; a dev-build leading comment may sit before it. */
@@ -61,66 +61,33 @@ describe('app shell scrolling', () => {
 
   it('places a sidebar column when the children include one, or when told to', async () => {
     // Every breakpoint query answers "wide", so the sidebar sits in the grid instead of a drawer.
-    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: true,
-          media: query,
-          onchange: null,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-          addListener: () => undefined,
-          removeListener: () => undefined,
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
-    try {
-      const withSidebar = shell({}, () => [
-        h(AppShellHeader, null, () => 'Top'),
-        h(AppShellSidebar, null, () => 'Nav'),
-        h(AppShellMain, null, () => 'Body'),
-      ]);
-      const explicit = shell({ navigation: 'vertical' }, () => [h(AppShellMain, null, () => 'Body')]);
-      const forcedTop = shell({ navigation: 'horizontal' }, () => [
-        h(AppShellSidebar, null, () => 'Nav'),
-        h(AppShellMain, null, () => 'Body'),
-      ]);
-      await nextTick();
-      expect(root(withSidebar).style.gridTemplate).toContain('sidebar');
-      expect(root(explicit).style.gridTemplate).toContain('sidebar');
-      expect(root(forcedTop).style.gridTemplate).not.toContain('sidebar');
-    } finally {
-      matchMedia.mockRestore();
-    }
+    stubMediaQueries(() => true);
+    const withSidebar = shell({}, () => [
+      h(AppShellHeader, null, () => 'Top'),
+      h(AppShellSidebar, null, () => 'Nav'),
+      h(AppShellMain, null, () => 'Body'),
+    ]);
+    const explicit = shell({ navigation: 'vertical' }, () => [h(AppShellMain, null, () => 'Body')]);
+    const forcedTop = shell({ navigation: 'horizontal' }, () => [
+      h(AppShellSidebar, null, () => 'Nav'),
+      h(AppShellMain, null, () => 'Body'),
+    ]);
+    await nextTick();
+    expect(root(withSidebar).style.gridTemplate).toContain('sidebar');
+    expect(root(explicit).style.gridTemplate).toContain('sidebar');
+    expect(root(forcedTop).style.gridTemplate).not.toContain('sidebar');
   });
 
   it('lets the main region render outside a shell with document scrolling', () => {
     const wrapper = mount(AppShellMain, { attrs: { class: 'loose' }, slots: { default: () => 'Body' } });
-    wrappers.push(wrapper);
     expect(wrapper.get('main').classes()).not.toContain('overflow-y-scroll');
   });
 });
 
 describe('app shell sidebar collapse', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   /** Answers every media query alike, so the viewport is wide past every breakpoint or narrow under all of them. */
   function viewport(isWide: boolean): void {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query: string) =>
-        ({
-          matches: isWide,
-          media: query,
-          onchange: null,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-          addListener: () => undefined,
-          removeListener: () => undefined,
-          dispatchEvent: () => false,
-        }) as MediaQueryList,
-    );
+    stubMediaQueries(() => isWide);
   }
 
   /** Mounts a shell with a sidebar and a probe that reads the context the sidebar reads. */
@@ -182,7 +149,6 @@ describe('navbar orientations', () => {
     const wrapper = mount(Navbar, {
       slots: { start: () => h(NavItem, { class: 'item', isActive: true }, () => 'Deployments') },
     });
-    wrappers.push(wrapper);
     const bar = wrapper.get('header');
     expect(bar.classes()).toEqual(expect.arrayContaining(['w-full', 'border-b', 'bg-card']));
     expect(wrapper.get('.item').classes()).toEqual(expect.arrayContaining(['w-auto', 'whitespace-nowrap']));
@@ -198,7 +164,6 @@ describe('navbar orientations', () => {
         end: () => 'Account',
       },
     });
-    wrappers.push(wrapper);
     const bar = wrapper.get('header');
     expect(bar.classes()).toEqual(expect.arrayContaining(['h-full', 'flex-col', 'border-e']));
     expect(bar.classes()).not.toContain('h-14');
@@ -209,7 +174,6 @@ describe('navbar orientations', () => {
   it('paints the requested surface, and a tone still wins', () => {
     const glass = mount(Navbar, { props: { variant: 'glass' }, slots: { start: () => 'Brand' } });
     const bare = mount(Navbar, { props: { variant: 'transparent' }, slots: { start: () => 'Brand' } });
-    wrappers.push(glass, bare);
     expect(glass.get('header').classes()).toEqual(
       expect.arrayContaining(['surface-glass', 'surface-blur', 'border-glass-edge', 'shadow-(--glass-shadow)']),
     );
@@ -218,7 +182,6 @@ describe('navbar orientations', () => {
 
   it('keeps a sidebar item full width outside any navbar', () => {
     const wrapper = mount(NavItem, { slots: { default: () => 'Secrets' } });
-    wrappers.push(wrapper);
     expect(wrapper.get('a').classes()).toContain('w-full');
   });
 });

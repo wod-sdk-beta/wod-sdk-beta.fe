@@ -1,24 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { ScrollIdleDelay, ScrollingAttribute, useScrollActivity } from '@src/foundation/dom';
 import { ScrollViewport } from '@src/foundation/primitives';
 import { AppShell, AppShellMain, ScrollArea, VirtualScrollArea } from '@src/presentation/layout';
 
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
-
 beforeEach(() => {
   vi.useFakeTimers();
-});
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.useRealTimers();
 });
 
 /** Delivers one scroll event, as a wheel or a touch drag would. */
@@ -67,7 +55,7 @@ describe('scrollbar auto-hide', () => {
     ],
   ] as const)('%s', (_name, render, areaOf) => {
     it('keeps the scrollbar visible by default', async () => {
-      const wrapper = track(render({}));
+      const wrapper = render({});
       await nextTick();
       const area = areaOf(wrapper);
       expect(area.classList.contains('scrollbar-auto-hide')).toBe(false);
@@ -76,13 +64,13 @@ describe('scrollbar auto-hide', () => {
     });
 
     it('opts in with hasAutoHideScrollbar', async () => {
-      const wrapper = track(render({ hasAutoHideScrollbar: true }));
+      const wrapper = render({ hasAutoHideScrollbar: true });
       await nextTick();
       expect(areaOf(wrapper).classList.contains('scrollbar-auto-hide')).toBe(true);
     });
 
     it('marks the area while it scrolls and clears the mark once it is idle', async () => {
-      const wrapper = track(render({ hasAutoHideScrollbar: true }));
+      const wrapper = render({ hasAutoHideScrollbar: true });
       await nextTick();
       const area = areaOf(wrapper);
       expect(area.hasAttribute(ScrollingAttribute)).toBe(false);
@@ -97,7 +85,7 @@ describe('scrollbar auto-hide', () => {
     });
 
     it('drops the class and the mark when the prop turns off', async () => {
-      const wrapper = track(render({ hasAutoHideScrollbar: true }));
+      const wrapper = render({ hasAutoHideScrollbar: true });
       await nextTick();
       const area = areaOf(wrapper);
       scrollOn(area);
@@ -109,13 +97,11 @@ describe('scrollbar auto-hide', () => {
   });
 
   it('leaves a document shell alone: only the region scrolls', async () => {
-    const wrapper = track(
-      mount(AppShell, {
-        props: { scroll: 'document' },
-        slots: { default: () => h(AppShellMain, { hasAutoHideScrollbar: true }, () => 'Content') },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(AppShell, {
+      props: { scroll: 'document' },
+      slots: { default: () => h(AppShellMain, { hasAutoHideScrollbar: true }, () => 'Content') },
+      attachTo: document.body,
+    });
     await nextTick();
     const main = wrapper.get('main').element;
     expect(main.classList.contains('scrollbar-auto-hide')).toBe(false);
@@ -132,7 +118,7 @@ describe('scrollbar auto-hide', () => {
         return () => h('div', { ref: el, class: 'scrollbar-auto-hide' }, 'Content');
       },
     });
-    const wrapper = track(mount(Host, { attachTo: document.body }));
+    const wrapper = mount(Host, { attachTo: document.body });
     await nextTick();
     const area = wrapper.element as HTMLElement;
     scrollOn(area);

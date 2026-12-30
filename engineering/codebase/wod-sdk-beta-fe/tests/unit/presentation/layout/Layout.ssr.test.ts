@@ -1,4 +1,7 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { ResizablePanel, ResizablePanelsLayout, ResizableSeparator } from '@src/presentation/layout';
 import { layoutCases } from './LayoutCases';
 import { assertRendersOnServer } from '../../../support/Smoke';
 
@@ -18,4 +21,19 @@ describe('presentation/layout — server render', () => {
       await assertRendersOnServer(testCase);
     });
   }
+
+  it('ResizablePanelsLayout gives each pane its share in the server page', async () => {
+    const page = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(ResizablePanelsLayout, { defaultSizes: [30, 70] }, () => [
+            h(ResizablePanel),
+            h(ResizableSeparator),
+            h(ResizablePanel),
+          ]),
+      }),
+    );
+    expect(page.match(/width:\d+%/g)).toEqual(['width:30%', 'width:70%']);
+    expect(page).toContain('aria-valuenow="30"');
+  });
 });

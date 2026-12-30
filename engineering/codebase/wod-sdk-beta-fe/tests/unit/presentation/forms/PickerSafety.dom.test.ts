@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref, type Component } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef, type Component } from 'vue';
 import { Temporal } from 'temporal-polyfill';
 import ColorPicker from '@src/presentation/forms/colorPicker/ColorPicker.vue';
 import ColorSliderInput from '@src/presentation/forms/colorSliderInput/ColorSliderInput.vue';
@@ -24,7 +24,7 @@ import ListboxPicker from '@src/presentation/forms/listboxPicker/ListboxPicker.v
 import ListboxPickerItem from '@src/presentation/forms/listboxPicker/ListboxPickerItem.vue';
 import { FormControlProvider } from '@src/foundation/primitives';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 const track = <T extends VueWrapper>(wrapper: T): T => {
   wrappers.push(wrapper);
   return wrapper;
@@ -144,7 +144,7 @@ describe('compound picker lifetime', () => {
         slots: {
           default: () =>
             h(ListboxPicker as Component, {}, () =>
-              h(SelectPickerItem, { itemKey: 'a', label: 'A', 'data-marker': 'option', onClick: () => clicks++ }),
+              h(SelectPickerItem, { value: 'a', label: 'A', 'data-marker': 'option', onClick: () => clicks++ }),
             ),
         },
       }),
@@ -152,10 +152,11 @@ describe('compound picker lifetime', () => {
     await wrapper.get('[data-marker=option]').trigger('click');
     expect(clicks).toBe(1);
   });
-  it('unregisters object keys and caches their distinct labels independently of serialization', async () => {
+  it('unregisters object values and remembers their distinct labels', async () => {
     const show = ref(true);
     const a = { id: 1 },
       b = { id: 2 };
+    const picked = shallowRef(a);
     let context!: ReturnType<typeof useSelectContext>;
     const Probe = defineComponent({
       setup() {
@@ -167,11 +168,11 @@ describe('compound picker lifetime', () => {
       mount(
         defineComponent({
           setup: () => () =>
-            h(SelectPicker as Component, {}, () => [
+            h(SelectPicker as Component, { modelValue: picked.value }, () => [
               h(Probe),
               h(ListboxPicker as Component, {}, () =>
                 show.value
-                  ? [h(SelectPickerItem, { itemKey: a, label: 'A' }), h(SelectPickerItem, { itemKey: b, label: 'B' })]
+                  ? [h(SelectPickerItem, { value: a, label: 'A' }), h(SelectPickerItem, { value: b, label: 'B' })]
                   : [],
               ),
             ]),
@@ -182,8 +183,10 @@ describe('compound picker lifetime', () => {
     show.value = false;
     await nextTick();
     expect(context.items).toHaveLength(0);
-    expect(context.getCachedLabel(a)).toBe('A');
-    expect(context.getCachedLabel(b)).toBe('B');
+    expect(context.selectedLabel).toBe('A');
+    picked.value = b;
+    await nextTick();
+    expect(context.selectedLabel).toBe('B');
   });
   it('blocks disabled, loading and read-only selection changes after opening', async () => {
     for (const inactive of ['isDisabled', 'isLoading', 'isReadOnly']) {
@@ -193,7 +196,7 @@ describe('compound picker lifetime', () => {
           slots: {
             default: () => [
               h(SelectPickerTrigger),
-              h(SelectPickerContent, {}, () => h(SelectPickerItem, { itemKey: 'a', label: 'A' })),
+              h(SelectPickerContent, {}, () => h(SelectPickerItem, { value: 'a', label: 'A' })),
             ],
           },
           global: { stubs: panel },
@@ -246,7 +249,7 @@ it('keeps disabled mirrors out of native submission and respects external form a
             h(DateTimeInput, {
               form: 'external',
               name: 'date',
-              disabled: true,
+              isDisabled: true,
               modelValue: Temporal.PlainDateTime.from('2026-09-25T10:00'),
             }),
             h(ColorPicker, { form: 'external', name: 'color', isDisabled: true, modelValue: '#ff0000' }),

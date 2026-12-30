@@ -85,7 +85,7 @@ function mountFrame(
             currentApp: 'console',
           }
         : {}),
-      crumbs: [{ label: 'Operations', href: '/ops' }, { label: 'Release 42' }],
+      trail: [{ label: 'Operations', href: '/ops' }, { label: 'Release 42' }],
     },
     global: options.effective ? { provide: { [DeviceClassKey as symbol]: deviceState(options.effective) } } : {},
     slots: {
@@ -128,7 +128,7 @@ function mountFrame(
         ),
       default: () => 'Page',
       ...(options.hasPhoneNav
-        ? { 'phone-nav': () => h('nav', { 'data-test': 'bottom-nav', class: 'flex h-14 items-center' }, 'Bottom') }
+        ? { phoneNav: () => h('nav', { 'data-test': 'bottom-nav', class: 'flex h-14 items-center' }, 'Bottom') }
         : {}),
     },
     attachTo: document.body,
@@ -241,7 +241,7 @@ describe('AppFrame brand cell', () => {
   const RunningVersion = 'v0.3-local.1234567';
   const Widths = [1024, 1280, 1440] as const;
 
-  const badge = (): HTMLElement => brand().querySelector<HTMLElement>('[data-version-badge]')!;
+  const badge = (): HTMLElement => brand().querySelector<HTMLElement>('[data-version-pill]')!;
 
   /** Whether the badge's box lies inside the cell's box, edge to edge. */
   function badgeInsideCell(): boolean {
@@ -290,8 +290,8 @@ describe('AppFrame rail', () => {
     await page.viewport(414, 896);
   });
 
-  const links = (): HTMLElement[] => Array.from(sidebar().querySelectorAll<HTMLElement>('a[href]'));
-  const dividers = (): HTMLElement[] =>
+  const links = (): Array<HTMLElement> => Array.from(sidebar().querySelectorAll<HTMLElement>('a[href]'));
+  const dividers = (): Array<HTMLElement> =>
     Array.from(sidebar().querySelectorAll<HTMLElement>('li > div > span[aria-hidden="true"]')).filter(
       (divider) => getComputedStyle(divider).display !== 'none',
     );
@@ -300,13 +300,19 @@ describe('AppFrame rail', () => {
     return rect.left + rect.width / 2;
   };
 
+  /** Waits until every running transition, such as a section row's height, has reached its end. */
+  async function transitionsEnd(): Promise<void> {
+    const running = document.getAnimations().filter((animation) => animation instanceof CSSTransition);
+    await Promise.allSettled(running.map((animation) => animation.finished));
+  }
+
   /** Collapses a desktop frame and waits until the rail and its section rows have settled. */
   async function collapse(): Promise<void> {
     await expect.poll(() => width(sidebar()), Settled).toBe(248);
     document.querySelector<HTMLButtonElement>('[data-app-frame-toggle]')!.click();
     await expect.poll(() => width(sidebar()), Settled).toBe(64);
     await expect.poll(() => width(brand()), Settled).toBe(64);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await transitionsEnd();
   }
 
   it('centres the brand mark over the rail at 1440px', { timeout: 30_000 }, async () => {
@@ -355,18 +361,18 @@ describe('AppFrame rail', () => {
     await page.viewport(1440, 900);
     mountFrame({ logo: true, wordmark: true, sections: Sections, isHomeUnlabelled: true });
     /* The brand link's first child is its symbol; a menu link's first child is its leading icon box. */
-    const marks = (): HTMLElement[] =>
+    const marks = (): Array<HTMLElement> =>
       [brand().querySelector('a')!, ...links()].map((link) => link.firstElementChild as HTMLElement);
-    const boxes = (): number[][] =>
+    const boxes = (): Array<Array<number>> =>
       marks().map((mark) => {
         const rect = mark.getBoundingClientRect();
         return [rect.left, rect.top, rect.width, rect.height];
       });
-    const largestShift = (from: number[][], to: number[][]): number =>
+    const largestShift = (from: Array<Array<number>>, to: Array<Array<number>>): number =>
       Math.max(...from.flatMap((box, index) => box.map((value, side) => Math.abs(value - to[index]![side]!))));
 
     await expect.poll(() => width(sidebar()), Settled).toBe(248);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await transitionsEnd();
     const expanded = boxes();
     expect(expanded).toHaveLength(1 + Sections.flat().length);
 
@@ -375,7 +381,7 @@ describe('AppFrame rail', () => {
 
     document.querySelector<HTMLButtonElement>('[data-app-frame-toggle]')!.click();
     await expect.poll(() => width(sidebar()), Settled).toBe(248);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await transitionsEnd();
     expect(largestShift(expanded, boxes())).toBeLessThanOrEqual(0.5);
   });
 

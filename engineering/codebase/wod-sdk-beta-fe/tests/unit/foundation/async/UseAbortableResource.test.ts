@@ -5,7 +5,7 @@ import { ResultExtensions, type Result } from '@src/foundation/results';
 
 /** One pending load the test settles by hand. */
 function loader() {
-  const calls: { source: number; signal: AbortSignal; settle: (result: Result<string, string>) => void }[] = [];
+  const calls: Array<{ source: number; signal: AbortSignal; settle: (result: Result<string, string>) => void }> = [];
   const load = (source: number, signal: AbortSignal): Promise<Result<string, string>> => {
     const pending = deferred<Result<string, string>>();
     calls.push({ source, signal, settle: pending.resolve });
@@ -19,13 +19,13 @@ describe('useAbortableResource', () => {
     const { calls, load } = loader();
     const scope = effectScope();
     const resource = scope.run(() => useAbortableResource(() => 1, load))!;
-    expect(resource.pending.value).toBe(true);
+    expect(resource.isPending.value).toBe(true);
     expect(calls[0]!.source).toBe(1);
 
     calls[0]!.settle(ResultExtensions.ok('one'));
     await nextTick();
     expect(resource.value.value).toBe('one');
-    expect(resource.pending.value).toBe(false);
+    expect(resource.isPending.value).toBe(false);
     scope.stop();
   });
 
@@ -73,7 +73,7 @@ describe('useAbortableResource', () => {
     const resource = scope.run(() => useAbortableResource(() => 1, load))!;
     scope.stop();
     expect(calls[0]!.signal.aborted).toBe(true);
-    expect(resource.pending.value).toBe(false);
+    expect(resource.isPending.value).toBe(false);
 
     calls[0]!.settle(ResultExtensions.ok('late'));
     await nextTick();

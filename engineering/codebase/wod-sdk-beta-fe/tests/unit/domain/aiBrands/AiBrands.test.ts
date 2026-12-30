@@ -198,7 +198,7 @@ describe('the brand tables', () => {
 });
 
 describe('the generated mark data', () => {
-  const withColor: AiBrand[] = [
+  const withColor: Array<AiBrand> = [
     'claude',
     'gemini',
     'google',
@@ -211,7 +211,7 @@ describe('the generated mark data', () => {
     'perplexity',
     'azure',
   ];
-  const monoOnly: AiBrand[] = ['anthropic', 'openai', 'chatgpt', 'grok', 'xai', 'groq', 'ollama'];
+  const monoOnly: Array<AiBrand> = ['anthropic', 'openai', 'chatgpt', 'grok', 'xai', 'groq', 'ollama'];
 
   it('has a mono mark for every brand and a color mark where the source has one', () => {
     for (const id of AiBrandIds) {

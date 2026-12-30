@@ -25,7 +25,7 @@ async function mountTable(hasStickyHeader: boolean): Promise<{ head: HTMLElement
   wrapper = mount(
     {
       render: () =>
-        h(Table, { hasStickyHeader, containerClassName: 'max-h-40 overflow-y-auto' }, () => [
+        h(Table, { hasStickyHeader, containerClass: 'max-h-40 overflow-y-auto' }, () => [
           h(TableHead, null, () => h(TableRow, null, () => h(TableHeaderCell, null, () => 'Name'))),
           h(TableBody, null, () =>
             Array.from({ length: 30 }, (_, index) =>

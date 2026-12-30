@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { Presence } from '@src/foundation/primitives';
@@ -17,8 +17,10 @@ import { Presence } from '@src/foundation/primitives';
  * them — which is what a hidden document does — and assert that both halves still complete.
  */
 
-/** Waits real time; the fallback path is timer-driven, so fake timers would test nothing. */
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Advances the fake clock: every fallback of `Presence` is a `setTimeout`, which it drives. */
+const wait = async (ms: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
 
 /** Longer than the two-frame fallback (32ms) and the exit safety timer (duration + 100ms). */
 const SETTLE_MS = 320;
@@ -31,6 +33,11 @@ function suspendAnimationFrames(): void {
   globalThis.requestAnimationFrame = (() => 1) as typeof globalThis.requestAnimationFrame;
   globalThis.cancelAnimationFrame = (() => undefined) as typeof globalThis.cancelAnimationFrame;
 }
+
+/* Only the timers are faked: the frame tests below keep happy-dom's own `requestAnimationFrame`. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
 
 afterEach(() => {
   globalThis.requestAnimationFrame = originalRaf;

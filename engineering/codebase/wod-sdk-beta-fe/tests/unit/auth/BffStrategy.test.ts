@@ -307,6 +307,22 @@ describe('401 sends the person to sign-in', () => {
     expect(bff.signInUrl('/a?b=1')).toBe('https://bff.test/identity/sign-in?returnUrl=%2Fa%3Fb%3D1');
   });
 
+  it.each(['https://bff.test', 'https://bff.test/', 'https://bff.test//'])(
+    'joins the sign-in path onto the base %s with one slash, as the client does',
+    (baseUrl) => {
+      const { bff } = setup({ baseUrl });
+      expect(bff.signInUrl('/a')).toBe('https://bff.test/api/identity/sign-in?returnUrl=%2Fa');
+    },
+  );
+
+  it.each([
+    ['identity', 'https://bff.test/identity/sign-in?returnUrl=%2Fa'],
+    ['/', 'https://bff.test/sign-in?returnUrl=%2Fa'],
+  ])('keeps one slash between a slashed base and the prefix %s', (prefix, expected) => {
+    const { bff } = setup({ prefix, baseUrl: 'https://bff.test/' });
+    expect(bff.signInUrl('/a')).toBe(expected);
+  });
+
   it('signInUrl with no argument keeps the hash', () => {
     vi.stubGlobal('window', { location: { pathname: '/a', search: '?b=1', hash: '#c' } });
     try {

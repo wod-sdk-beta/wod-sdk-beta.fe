@@ -1,4 +1,4 @@
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, onMounted } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -65,18 +65,21 @@ function fakeStrategy() {
   };
 }
 
-function setup() {
+function setup(onChildMounted?: (auth: AuthApi<string, string>) => void) {
   const fake = fakeStrategy();
   const bridge = createAuthBridge<string>({ getIdentity: (user) => user });
   const expired = vi.fn();
   bridge.subscribeExpired(expired);
   const invalidated = vi.fn();
   bridge.scope.subscribe(invalidated);
-  const resolveErrors: unknown[] = [];
+  const resolveErrors: Array<unknown> = [];
+  const statuses: Array<AuthStatus> = [];
+  const handled: Array<unknown> = [];
   let auth!: AuthApi<string, string>;
   const Child = defineComponent({
     setup() {
       auth = useAuth<string, string>();
+      if (onChildMounted) onMounted(() => onChildMounted(auth));
       return () => h('p', auth.user ?? '');
     },
   });
@@ -85,8 +88,10 @@ function setup() {
       strategy: fake.strategy,
       bridge,
       onResolveError: (error) => resolveErrors.push(error),
+      onSessionChange: (session) => statuses.push(session.status),
     },
     slots: { default: () => h(Child) },
+    global: { config: { errorHandler: (error) => handled.push(error) } },
   });
   unmounts.push(() => wrapper.unmount());
   /** Answers the nth read and lets the provider apply it. */
@@ -99,7 +104,7 @@ function setup() {
     await wrapper.setProps({ strategy: next });
     await flushPromises();
   };
-  return { ...fake, auth, answerRead, swap, expired, invalidated, resolveErrors };
+  return { ...fake, auth, bridge, answerRead, swap, expired, invalidated, resolveErrors, statuses, handled };
 }
 
 /** A tab that has resolved `alice` already; the spies start clean. */
@@ -176,6 +181,101 @@ describe('failure is cleared by', () => {
     expect(app.auth.failure).toBeNull();
     expect(app.auth.isDenied).toBe(false);
     expect(app.expired).toHaveBeenCalledTimes(expiries);
+  });
+});
+
+describe('an expiry', () => {
+  it('clears the failure an earlier read left behind', async () => {
+    const app = await signedInApp();
+    const failed = app.auth.refresh();
+    await app.answerRead(1, R.fail(AppErrorFactory.unavailable()));
+    await failed;
+    expect(app.auth.failure?.type).toBe('unavailable');
+
+    app.bridge.onUnauthorized();
+
+    expect(app.auth.status).toBe(AuthStatus.Anonymous);
+    expect(app.expired).toHaveBeenCalledOnce();
+    expect(app.auth.failure).toBeNull();
+  });
+});
+
+describe('an action a child starts in its own mount hook', () => {
+  it('is not cancelled by the mount read, which is no longer needed once it signs in', async () => {
+    let signedIn!: Promise<Read>;
+    const app = setup((auth) => (signedIn = auth.signIn('bob')));
+    await flushPromises();
+    expect(app.signIns).toHaveLength(1);
+
+    app.signIns[0]!.resolve(R.ok('bob'));
+    expect(await signedIn).toEqual(R.ok('bob'));
+    await flushPromises();
+
+    expect(app.auth.user).toBe('bob');
+    expect(app.reads).toHaveLength(0);
+  });
+
+  it('is followed by the mount read when it settled nothing', async () => {
+    let signedIn!: Promise<Read>;
+    const app = setup((auth) => (signedIn = auth.signIn('bob')));
+    await flushPromises();
+
+    app.signIns[0]!.resolve(R.fail(AppErrorFactory.unavailable()));
+    expect(await signedIn).toMatchObject({ ok: false, failure: { type: 'unavailable' } });
+    await app.answerRead(0, R.ok('alice'));
+
+    expect(app.auth.user).toBe('alice');
+  });
+
+  it('reaches the server when it is a sign-out', async () => {
+    let signedOut!: Promise<Result<void, AppError>>;
+    const app = setup((auth) => (signedOut = auth.signOut()));
+    await flushPromises();
+    expect(app.signOuts).toHaveLength(1);
+
+    app.signOuts[0]!.resolve(R.ok(undefined));
+    expect(await signedOut).toEqual(R.ok(undefined));
+    await flushPromises();
+
+    expect(app.auth.status).toBe(AuthStatus.Anonymous);
+    expect(app.reads).toHaveLength(0);
+  });
+});
+
+describe('a bridge listener', () => {
+  it('that throws keeps the session from no other observer', async () => {
+    const app = await signedInApp();
+    const heard: Array<AuthStatus> = [];
+    app.host().subscribe((session) => heard.push(session.status));
+    app.statuses.length = 0;
+    app.bridge.subscribeSession(() => {
+      throw new Error('listener bug');
+    });
+
+    app.auth.setUser(null);
+
+    expect(app.handled).toHaveLength(1);
+    expect(app.statuses).toEqual([AuthStatus.Anonymous]);
+    expect(heard).toEqual([AuthStatus.Anonymous]);
+  });
+
+  it('that changes the session again leaves the newest one last for every observer', async () => {
+    const app = setup();
+    const later: Array<AuthStatus> = [];
+    const heard: Array<AuthStatus> = [];
+    app.bridge.subscribeSession((session) => {
+      if (session.user === 'alice') app.auth.setUser(null);
+    });
+    app.bridge.subscribeSession((session) => later.push(session.status));
+    app.host().subscribe((session) => heard.push(session.status));
+
+    await app.answerRead(0, R.ok('alice'));
+
+    expect(app.auth.status).toBe(AuthStatus.Anonymous);
+    expect(app.bridge.getSession().status).toBe(AuthStatus.Anonymous);
+    expect(later.at(-1)).toBe(AuthStatus.Anonymous);
+    expect(app.statuses.at(-1)).toBe(AuthStatus.Anonymous);
+    expect(heard.at(-1)).toBe(AuthStatus.Anonymous);
   });
 });
 

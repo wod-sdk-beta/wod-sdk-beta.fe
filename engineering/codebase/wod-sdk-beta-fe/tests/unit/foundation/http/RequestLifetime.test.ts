@@ -3,22 +3,13 @@ import { createApiClient, createRequestScope, type ApiFailure, type ApiResponseV
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 import { LosslessJson } from '@src/foundation/json';
 import { DefaultRetryPolicy } from '@src/foundation/resilience';
+import { deferred } from '../../../support/Async';
 
 const response = (value: unknown, status = 200) =>
   new Response(JSON.stringify({ data: value }), {
     status,
     headers: { 'content-type': 'application/json', etag: 'v2', 'x-request-id': 'request-2' },
   });
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
-
 describe('request lifetime and response metadata', () => {
   it('keeps scope revisions isolated and makes disposal permanent', () => {
     const a = createRequestScope();

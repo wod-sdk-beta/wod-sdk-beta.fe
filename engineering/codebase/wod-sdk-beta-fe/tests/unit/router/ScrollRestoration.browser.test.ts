@@ -124,7 +124,7 @@ async function mountScrolledDocument() {
   const router = await mountShell('document');
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const failures: unknown[] = [];
+  const failures: Array<unknown> = [];
   router.onError((failure) => failures.push(failure));
   window.scrollTo(0, 600);
   await expect.poll(() => Math.round(window.scrollY)).toBe(600);

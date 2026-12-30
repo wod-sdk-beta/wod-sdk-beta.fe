@@ -39,22 +39,22 @@ describe('capability failures carry a code', () => {
     expect(await getCurrentPosition()).toEqual({ ok: false, failure: { code: 'denied' } });
   });
 
-  it('fullscreen rejection with a gesture message carries code requires-gesture', async () => {
+  it('fullscreen rejection with a gesture message carries code requiresGesture', async () => {
     vi.stubGlobal('document', {});
     const refused = new TypeError('Fullscreen request denied: requires transient activation');
     const element = { requestFullscreen: vi.fn().mockRejectedValue(refused) } as unknown as Element;
     expect(await enterFullscreen(element)).toEqual({
       ok: false,
-      failure: { code: 'requires-gesture', error: refused },
+      failure: { code: 'requiresGesture', error: refused },
     });
   });
 
-  it('orientation lock without fullscreen carries code requires-fullscreen', async () => {
+  it('orientation lock without fullscreen carries code requiresFullscreen', async () => {
     const refused = Object.assign(new Error('The page needs to be fullscreen'), { name: 'SecurityError' });
     vi.stubGlobal('screen', { orientation: { lock: vi.fn().mockRejectedValue(refused) } });
     expect(await lockOrientation('landscape')).toEqual({
       ok: false,
-      failure: { code: 'requires-fullscreen', error: refused },
+      failure: { code: 'requiresFullscreen', error: refused },
     });
   });
 

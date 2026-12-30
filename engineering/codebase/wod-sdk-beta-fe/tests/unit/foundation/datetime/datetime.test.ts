@@ -5,8 +5,10 @@ import {
   clampDate,
   differenceInDays,
   endOfDay,
+  isBetween,
   isSameDay,
   maxDate,
+  overlaps,
   startOfDay,
   startOfMonth,
 } from '@src/foundation/datetime';
@@ -57,6 +59,15 @@ describe('comparison', () => {
   it('counts signed calendar days from the first date to the second', () => {
     expect(differenceInDays(new Date(2026, 7, 13), new Date(2026, 7, 20))).toBe(7);
     expect(differenceInDays(new Date(2026, 7, 20), new Date(2026, 7, 13))).toBe(-7);
+  });
+
+  it('counts a bound as inside only when asked to include it', () => {
+    const [start, middle, end] = [new Date(2026, 0, 1), new Date(2026, 0, 2), new Date(2026, 0, 3)];
+
+    expect(isBetween(start, start, end)).toBe(true);
+    expect(isBetween(start, start, end, { isInclusive: false })).toBe(false);
+    expect(overlaps({ start, end: middle }, { start: middle, end })).toBe(false);
+    expect(overlaps({ start, end: middle }, { start: middle, end }, { isInclusive: true })).toBe(true);
   });
 
   it('picks the later date and clamps into a range', () => {

@@ -1,17 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { Temporal } from 'temporal-polyfill';
 import { DurationInput } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function mountDuration(props: Record<string, unknown> = {}): VueWrapper {
   const wrapper = mount(DurationInput, { props, attrs: { 'aria-label': 'Length' }, attachTo: document.body });
-  wrappers.push(wrapper);
   return wrapper;
 }
 

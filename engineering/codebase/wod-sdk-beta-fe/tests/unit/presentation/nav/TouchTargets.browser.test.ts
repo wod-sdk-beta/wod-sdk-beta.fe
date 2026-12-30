@@ -13,9 +13,15 @@ import {
   MenuSubContent,
   MenuSubTrigger,
 } from '@src/presentation/nav/menu';
+import { AccountMenu } from '@src/presentation/nav/accountMenu';
 import { SidebarMenu, SidebarMenuGroup, SidebarMenuItem } from '@src/presentation/nav/sidebarMenu';
 import { canEmulateCoarsePointer, useCoarsePointer, useFinePointer } from '../../../support/CoarsePointer';
 import '@src/index.css';
+
+const Languages = [
+  { value: 'en', label: 'English' },
+  { value: 'de', label: 'Deutsch' },
+];
 
 let wrapper: VueWrapper | null = null;
 
@@ -57,7 +63,7 @@ function mountMenu(): void {
 }
 
 /* The rows, measured by layout (`offsetHeight`): the open menu zooms in, and a bounding box would carry the scale. */
-async function menuRows(): Promise<HTMLElement[]> {
+async function menuRows(): Promise<Array<HTMLElement>> {
   await expect.poll(() => document.querySelectorAll('[role^=menuitem]').length).toBe(5);
   return [...document.querySelectorAll<HTMLElement>('[role^=menuitem]')];
 }
@@ -77,7 +83,7 @@ function mountSidebar(): void {
   );
 }
 
-const sidebarRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('nav a')];
+const sidebarRows = (): Array<HTMLElement> => [...document.querySelectorAll<HTMLElement>('nav a')];
 
 /** A sidebar whose one group is open, so its toggle row and a nested destination both show. */
 function mountSidebarWithGroup(): void {
@@ -143,6 +149,17 @@ describe.skipIf(!canEmulateCoarsePointer)('menu rows and sidebar rows under a co
         expect(row.offsetHeight).toBeGreaterThanOrEqual(44);
         expect(row.offsetWidth).toBeGreaterThanOrEqual(44);
       }
+    });
+
+    it(`gives an account menu's rows the same 44px at ${size.width}px`, async () => {
+      await page.viewport(size.width, size.height);
+      wrapper = mount(AccountMenu, {
+        props: { open: true, locales: Languages, locale: 'en', onSignOut: () => undefined },
+        attachTo: document.body,
+      });
+      await expect.poll(() => document.querySelectorAll('[role^=menuitem]').length).toBe(3);
+      const rows = [...document.querySelectorAll<HTMLElement>('[role^=menuitem]')];
+      expect(rows.map((row) => row.offsetHeight)).toEqual([44, 44, 44]);
     });
 
     it(`gives every sidebar row a 44px-wide reach at ${size.width}px`, async () => {

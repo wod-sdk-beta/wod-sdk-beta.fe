@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { computed, defineComponent, h, nextTick, onMounted, provide, ref, toRaw, type Ref } from 'vue';
+import { defineComponent, h, onMounted, provide, ref, toRaw, type Ref } from 'vue';
 import { Package } from 'lucide-vue-next';
-import { DeviceClass, DeviceClassKey, type DeviceClassState } from '@src/foundation/device';
+import { DeviceClass, DeviceClassKey } from '@src/foundation/device';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { AppSwitcherKind, AppSwitcherMenu, type AppSwitcherItem } from '@src/presentation/nav';
 import { AppSwitcherMenuExtensions } from '@src/presentation/nav/appSwitcherMenu/AppSwitcherMenuExtensions';
+import { settle } from '../../../support/Async';
+import { deviceState, stubMediaQueries } from '../../../support/Viewport';
 
 interface Destination extends AppSwitcherItem {
   readonly team: string;
 }
 
-const Items: readonly Destination[] = [
+const Items: ReadonlyArray<Destination> = [
   {
     key: 'desk',
     label: 'Desk',
@@ -33,57 +35,25 @@ const Items: readonly Destination[] = [
   { key: 'blog', label: 'Blog', href: 'https://blog.example.com/', kind: AppSwitcherKind.Site, team: 'marketing' },
 ];
 
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
-
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat the tiles as hidden and focus nothing.
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
 
 afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
 
 /** Answers every media query with `matches`, so the menu takes its phone or wide surface. */
 function viewport(matches: boolean): void {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({
-        matches,
-        media: query,
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false,
-      }) as MediaQueryList,
-  );
-}
-
-/**
- * Settles the Portal teleport and mount focus, then lets the clock advance: Vue's event invoker skips
- * an event stamped in the millisecond its listener was attached.
- */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
+  stubMediaQueries(() => matches);
 }
 
 function menu(props: Record<string, unknown> = {}): VueWrapper {
-  return track(
-    mount(AppSwitcherMenu, {
-      props: { items: Items, current: 'desk', subtitle: 'Northwind', ...props },
-      attachTo: document.body,
-    }),
-  );
+  return mount(AppSwitcherMenu, {
+    props: { items: Items, current: 'desk', subtitle: 'Northwind', ...props },
+    attachTo: document.body,
+  });
 }
 
 function trigger(): HTMLButtonElement {
@@ -134,16 +104,14 @@ describe('AppSwitcherMenu trigger', () => {
 
   it('takes a brand mark, an explicit name and caller attributes', async () => {
     viewport(true);
-    track(
-      mount(AppSwitcherMenu, {
-        props: { items: Items, current: 'desk', label: 'Front desk', class: 'ms-2', 'data-testid': 'switcher' },
-        slots: {
-          mark: ({ current }: { current: AppSwitcherItem | undefined }) =>
-            h('b', (current as Destination | undefined)?.team),
-        },
-        attachTo: document.body,
-      }),
-    );
+    mount(AppSwitcherMenu, {
+      props: { items: Items, current: 'desk', label: 'Front desk', class: 'ms-2', 'data-testid': 'switcher' },
+      slots: {
+        mark: ({ current }: { current: AppSwitcherItem | undefined }) =>
+          h('b', (current as Destination | undefined)?.team),
+      },
+      attachTo: document.body,
+    });
     await settle();
     const button = trigger();
     expect(button.getAttribute('aria-label')).toBe('Front desk — switch app');
@@ -278,25 +246,13 @@ describe('AppSwitcherMenu below md', () => {
   });
 });
 
-/** What an app root's `provideDeviceTargets` would provide, with the effective class held in the given ref. */
-function deviceState(effective: Ref<DeviceClass>): DeviceClassState {
-  return {
-    detected: computed(() => effective.value),
-    effective: computed(() => effective.value),
-    isShortHeight: computed(() => false),
-    isCoarsePointer: computed(() => false),
-  };
-}
-
 /** Mounts the menu below an app root that provides `effective`. */
 function menuUnder(effective: Ref<DeviceClass>, props: Record<string, unknown> = {}): VueWrapper {
-  return track(
-    mount(AppSwitcherMenu, {
-      props: { items: Items, current: 'desk', subtitle: 'Northwind', ...props },
-      global: { provide: { [DeviceClassKey as symbol]: deviceState(effective) } },
-      attachTo: document.body,
-    }),
-  );
+  return mount(AppSwitcherMenu, {
+    props: { items: Items, current: 'desk', subtitle: 'Northwind', ...props },
+    global: { provide: { [DeviceClassKey as symbol]: deviceState(effective) } },
+    attachTo: document.body,
+  });
 }
 
 /* `viewport(true)` makes every media query match, a viewport at or above every breakpoint; `viewport(false)` one
@@ -326,9 +282,9 @@ describe('AppSwitcherMenu under a provided device class', () => {
 
   it('splits at lg by class: a tablet class takes the dialog, a desktop class the popover', async () => {
     viewport(true);
-    menuUnder(ref(DeviceClass.Tablet), { breakpoint: 'lg' });
+    const tablet = menuUnder(ref(DeviceClass.Tablet), { breakpoint: 'lg' });
     expect((await open()).getAttribute('aria-modal')).toBe('true');
-    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    tablet.unmount();
     await closed();
 
     viewport(false);
@@ -368,7 +324,7 @@ describe('AppSwitcherMenu under a provided device class', () => {
         return () => h(AppSwitcherMenu, { items: Items, current: 'desk', defaultOpen: true });
       },
     });
-    track(mount(Root, { attachTo: document.body }));
+    mount(Root, { attachTo: document.body });
     await settle();
     expect(dialog()?.getAttribute('aria-modal')).toBe('true');
     expect(trigger().getAttribute('aria-expanded')).toBe('true');
@@ -384,7 +340,7 @@ describe('AppSwitcherMenu under a provided device class', () => {
 describe('AppSwitcherMenu destinations', () => {
   it('drops hrefs that are not plain HTTPS URLs and keeps the current entry', async () => {
     viewport(true);
-    const items: AppSwitcherItem[] = [
+    const items: Array<AppSwitcherItem> = [
       { key: 'here', label: 'Here', href: 'not a url', kind: 'app' },
       { key: 'plain', label: 'Plain', href: 'http://plain.example.com/', kind: 'app' },
       { key: 'creds', label: 'Creds', href: 'https://user:pass@creds.example.com/', kind: 'app' },
@@ -428,14 +384,12 @@ describe('AppSwitcherMenu labels', () => {
   };
 
   function localized(messages: Record<string, string>, props: Record<string, unknown> = {}): VueWrapper {
-    return track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(LocaleProvider, { messages }, () => h(AppSwitcherMenu, { items: Items, current: 'desk', ...props })),
-        }),
-        { attachTo: document.body },
-      ),
+    return mount(
+      defineComponent({
+        render: () =>
+          h(LocaleProvider, { messages }, () => h(AppSwitcherMenu, { items: Items, current: 'desk', ...props })),
+      }),
+      { attachTo: document.body },
     );
   }
 

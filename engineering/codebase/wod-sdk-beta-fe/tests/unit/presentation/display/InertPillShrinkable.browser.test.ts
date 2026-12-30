@@ -21,7 +21,7 @@ afterEach(() => {
 const LongLabel = 'contemporary exhibitions, installations and performance art';
 
 /** A flex row that never wraps, `width` px wide, holding `pills`. */
-function mountRow(width: number, pills: () => VNode[]): HTMLElement {
+function mountRow(width: number, pills: () => Array<VNode>): HTMLElement {
   wrapper = mount(
     {
       render: () =>
@@ -79,7 +79,7 @@ describe('a shrinkable pill in a narrow row', () => {
       pill({ variant: 'tint' }, 'event'),
       pill({ variant: 'glassSuccess', isShrinkable: true }, LongLabel),
     ]);
-    const [first, second] = [...row.children] as HTMLElement[];
+    const [first, second] = [...row.children] as Array<HTMLElement>;
     const firstLabel = part(first!, '[data-pill-label]');
     const secondLabel = part(second!, '[data-pill-label]');
     expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
@@ -103,7 +103,7 @@ describe.skipIf(isForcedColors)('tint pills over imagery', () => {
         h(InertPill, { variant: 'tint' }, () => 'tint'),
         h(InertPill, { variant: 'glassSuccess', blur: SurfaceBlur.Md }, () => 'success'),
       ]);
-      const [tint, success] = [...row.children] as HTMLElement[];
+      const [tint, success] = [...row.children] as Array<HTMLElement>;
       expect(getComputedStyle(tint!).color).toBe('rgb(255, 255, 255)');
       expect(getComputedStyle(success!).color).toBe('rgb(240, 253, 244)');
       const sample = document.createElement('canvas').getContext('2d')!;
@@ -125,7 +125,7 @@ describe.skipIf(isForcedColors)('tint pills over imagery', () => {
       h(InertPill, { variant: 'glassSuccess', borderStyle: 'dashed' }, () => 'ok'),
       h(InertPill, { variant: 'frost', detail: '4K' }, () => 'HDR'),
     ]);
-    const [tint, success, frost] = [...row.children] as HTMLElement[];
+    const [tint, success, frost] = [...row.children] as Array<HTMLElement>;
     for (const detail of row.querySelectorAll('[data-detail]')) {
       expect(detail.classList.contains('text-muted-foreground')).toBe(false);
     }

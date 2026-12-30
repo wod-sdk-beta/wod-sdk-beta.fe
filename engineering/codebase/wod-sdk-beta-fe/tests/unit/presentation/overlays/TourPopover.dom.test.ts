@@ -1,16 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref, shallowRef } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
+import { Side } from '@src/foundation/styles';
 import { Popover, PopoverContent, PopoverTrigger, TourPopover, type TourPopoverStep } from '@src/presentation/overlays';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  document.body.innerHTML = '';
-});
-
-const steps: readonly TourPopoverStep[] = [
-  { target: '#anchor', title: 'First', body: 'Body one.' },
+const steps: ReadonlyArray<TourPopoverStep> = [
+  { target: '#anchor', title: 'First', description: 'Body one.' },
   { target: '#anchor', title: 'Second' },
 ];
 
@@ -28,10 +23,8 @@ async function frames(count = 1): Promise<void> {
   }
 }
 
-function openTour(props: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount({ render: () => h(TourPopover, { steps, defaultOpen: true, ...props }) });
-  wrappers.push(wrapper);
-  return wrapper;
+function openTour(props: Record<string, unknown> = {}): void {
+  mount({ render: () => h(TourPopover, { steps, defaultOpen: true, ...props }) });
 }
 
 const panel = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-tour-popover]');
@@ -89,9 +82,8 @@ describe('TourPopover — steps re-rendered by the parent', () => {
     const scrollIntoView = vi.fn();
     anchor.scrollIntoView = scrollIntoView;
     const bystander = document.body.appendChild(document.createElement('input'));
-    const current = shallowRef<readonly TourPopoverStep[]>(steps);
-    const wrapper = mount({ render: () => h(TourPopover, { steps: current.value, defaultOpen: true }) });
-    wrappers.push(wrapper);
+    const current = shallowRef<ReadonlyArray<TourPopoverStep>>(steps);
+    mount({ render: () => h(TourPopover, { steps: current.value, defaultOpen: true }) });
     await frames(3);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     bystander.focus();
@@ -108,8 +100,8 @@ describe('TourPopover — steps re-rendered by the parent', () => {
     const second = document.body.appendChild(document.createElement('button'));
     second.id = 'second';
     second.getBoundingClientRect = () => ({ top: 300, left: 10, width: 40, height: 20 }) as DOMRect;
-    const current = shallowRef<readonly TourPopoverStep[]>([{ target: '#anchor', title: 'One' }]);
-    wrappers.push(mount({ render: () => h(TourPopover, { steps: current.value, defaultOpen: true }) }));
+    const current = shallowRef<ReadonlyArray<TourPopoverStep>>([{ target: '#anchor', title: 'One' }]);
+    mount({ render: () => h(TourPopover, { steps: current.value, defaultOpen: true }) });
     await frames(3);
     const highlight = (): HTMLElement => document.body.querySelector<HTMLElement>('[class*="border-primary"]')!;
     expect(highlight().style.top).toBe('92px');
@@ -125,7 +117,7 @@ describe('TourPopover — steps re-rendered by the parent', () => {
 
 describe('TourPopover — target that never resolves', () => {
   it('shows the panel centred, without a spotlight, once the target is given up on', async () => {
-    openTour({ steps: [{ target: '#missing', title: 'Lost', body: 'No target.' }] });
+    openTour({ steps: [{ target: '#missing', title: 'Lost', description: 'No target.' }] });
     await frames(16);
 
     expect(panel()).not.toBeNull();
@@ -150,9 +142,14 @@ describe('TourPopover — target that never resolves', () => {
   });
 
   it('does not hold Next behind a task whose target is missing', async () => {
-    openTour({ steps: [{ target: '#missing', title: 'Lost', completeOn: 'target-click' as const }] });
+    const onComplete = vi.fn();
+    openTour({ steps: [{ target: '#missing', title: 'Lost', isCompletedByTargetClick: true }], onComplete });
     await frames(16);
     expect(buttonNamed('Done')!.disabled).toBe(false);
+
+    buttonNamed('Done')!.click();
+    await nextTick();
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -175,17 +172,15 @@ describe('TourPopover — Escape', () => {
     openTour({ onSkip });
     await frames(3);
     const open = ref(false);
-    wrappers.push(
-      mount(
-        {
-          render: () =>
-            h(Popover, { open: open.value, 'onUpdate:open': (value: boolean) => (open.value = value) }, () => [
-              h(PopoverTrigger, null, () => 'More'),
-              h(PopoverContent, null, () => 'Popover body'),
-            ]),
-        },
-        { attachTo: document.body },
-      ),
+    mount(
+      {
+        render: () =>
+          h(Popover, { open: open.value, 'onUpdate:open': (value: boolean) => (open.value = value) }, () => [
+            h(PopoverTrigger, null, () => 'More'),
+            h(PopoverContent, null, () => 'Popover body'),
+          ]),
+      },
+      { attachTo: document.body },
     );
     open.value = true;
     await frames(2);
@@ -197,6 +192,67 @@ describe('TourPopover — Escape', () => {
     expect(open.value).toBe(false);
     expect(onSkip).not.toHaveBeenCalled();
     expect(panel()).not.toBeNull();
+  });
+});
+
+describe('TourPopover — exit', () => {
+  it('leaves the document within a few frames of closing when nothing animates', async () => {
+    addAnchor();
+    openTour();
+    await frames(3);
+
+    buttonNamed('Skip')!.click();
+    await frames(5);
+
+    expect(panel()).toBeNull();
+    expect(document.body.querySelector('[class*="bg-shade-55"]')).toBeNull();
+    expect(document.body.querySelector('[role=status]')).toBeNull();
+  });
+});
+
+describe('TourPopover — rich steps', () => {
+  it('hands the step to the description slot, which describes the panel', async () => {
+    addAnchor();
+    mount({
+      render: () =>
+        h(
+          TourPopover,
+          { steps, defaultOpen: true },
+          {
+            description: ({ step, index }: { step: TourPopoverStep; index: number }) =>
+              h('a', { href: '#help' }, `${index}: read about ${step.title}`),
+          },
+        ),
+    });
+    await frames(3);
+
+    const describedBy = panel()!.getAttribute('aria-describedby')!;
+    expect(document.getElementById(describedBy)!.querySelector('a')!.textContent).toBe('0: read about First');
+    expect(panel()!.textContent).not.toContain('Body one.');
+
+    buttonNamed('Next')!.click();
+    await frames(3);
+    expect(panel()!.textContent).toContain('1: read about Second');
+  });
+});
+
+describe('TourPopover — plain steps', () => {
+  it('describes the panel with the plain text of the step', async () => {
+    addAnchor();
+    openTour();
+    await frames(3);
+
+    const describedBy = panel()!.getAttribute('aria-describedby')!;
+    expect(document.getElementById(describedBy)!.textContent!.trim()).toBe('Body one.');
+  });
+
+  it('sits on the side of the target that the step names', async () => {
+    addAnchor();
+    openTour({ steps: [{ target: '#anchor', title: 'Beside', side: Side.Right }] });
+    await frames(3);
+
+    // The anchor ends at x 240, and the panel keeps 12px from it.
+    expect(panel()!.style.left).toBe('252px');
   });
 });
 
@@ -220,7 +276,7 @@ describe('TourPopover — labels', () => {
       nextLabel: 'Weiter',
       doneLabel: 'Fertig',
       skipLabel: 'Überspringen',
-      backLabel: 'Zurück',
+      prevLabel: 'Zurück',
       stepLabel: 'Schritt {current} von {total}: {title}',
     });
     await frames(3);
@@ -234,17 +290,114 @@ describe('TourPopover — labels', () => {
   });
 });
 
-describe('TourPopover — styling', () => {
-  it('styles the scrim, highlight and panel with named tokens and no stylesheet classes', async () => {
+describe('TourPopover — attributes', () => {
+  it('puts the caller class and attributes on the panel, beside its own', async () => {
+    addAnchor();
+    openTour({ class: 'w-96 tour-wide', 'data-testid': 'intro-tour', 'aria-describedby': 'own-help' });
+    await frames(3);
+
+    expect(panel()!.getAttribute('data-testid')).toBe('intro-tour');
+    expect(panel()!.classList).toContain('tour-wide');
+    // The caller's width replaces the panel's: the classes merge, they do not pile up.
+    expect(panel()!.classList).toContain('w-96');
+    expect(panel()!.classList).not.toContain('w-72');
+    expect(panel()!.getAttribute('role')).toBe('dialog');
+    expect(panel()!.getAttribute('aria-describedby')).toBe('own-help');
+    expect(document.querySelectorAll('[data-testid=intro-tour]')).toHaveLength(1);
+  });
+});
+
+describe('TourPopover — open state', () => {
+  /*
+   * `open` is an optional boolean, and Vue reads an absent one as `false` unless its default is `undefined`.
+   * Only a mount that passes no `open` at all shows that: the tour would then never open.
+   */
+  it('opens through `defaultOpen` with no `open` passed', async () => {
     addAnchor();
     openTour();
     await frames(3);
+    expect(panel()!.textContent).toContain('First');
+  });
 
-    const scrim = document.body.querySelector<HTMLElement>('[class*="bg-shade-55"]');
-    expect(scrim?.className).toContain('fixed');
-    expect(scrim?.className).toContain('z-overlay');
-    expect(document.body.querySelector('[class*="border-primary"]')?.className).toContain('z-overlay');
-    expect(panel()!.className).toContain('z-popover');
-    expect(document.body.innerHTML).not.toMatch(/tour-popover-/);
+  it('stays closed when neither `open` nor `defaultOpen` is passed', async () => {
+    addAnchor();
+    mount({ render: () => h(TourPopover, { steps }) });
+    await frames(3);
+    expect(panel()).toBeNull();
+  });
+
+  it('opens on a controlled `open`', async () => {
+    addAnchor();
+    mount({ render: () => h(TourPopover, { steps, open: true }) });
+    await frames(3);
+    expect(panel()!.textContent).toContain('First');
+  });
+});
+
+describe('TourPopover — tasks', () => {
+  it('holds Done until the reader clicks the target', async () => {
+    const anchor = addAnchor();
+    openTour({
+      steps: [{ target: '#anchor', title: 'Choose', isCompletedByTargetClick: true, taskHint: 'Choose this control.' }],
+    });
+    await frames();
+    expect(buttonNamed('Done')!.disabled).toBe(true);
+
+    anchor.click();
+    await nextTick();
+    expect(buttonNamed('Done')!.disabled).toBe(false);
+  });
+
+  it('finds a task target that mounts after the tour opens', async () => {
+    openTour({ steps: [{ target: '#late-target', title: 'Delayed', isCompletedByTargetClick: true }] });
+    await frames();
+    const target = document.body.appendChild(document.createElement('button'));
+    target.id = 'late-target';
+    await frames(2);
+    expect(panel()!.textContent).toContain('Delayed');
+
+    target.click();
+    await nextTick();
+    expect(buttonNamed('Done')!.disabled).toBe(false);
+  });
+
+  it('moves focus through a task and restores it when closing without an animation event', async () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const anchor = addAnchor();
+    const open = ref(true);
+    mount({
+      render: () =>
+        h(TourPopover, {
+          steps: [{ target: '#anchor', title: 'Task', isCompletedByTargetClick: true }],
+          open: open.value,
+          'onUpdate:open': (value: boolean) => (open.value = value),
+        }),
+    });
+    await frames();
+    expect(document.activeElement).toBe(anchor);
+
+    anchor.click();
+    await nextTick();
+    const done = buttonNamed('Done')!;
+    expect(document.activeElement).toBe(done);
+
+    done.click();
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(opener);
+    await vi.waitFor(() => expect(panel()).toBeNull());
+  });
+});
+
+describe('TourPopover — narrow viewport', () => {
+  it('clamps the panel inside a 320px viewport', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(320);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(640);
+    addAnchor().getBoundingClientRect = () =>
+      ({ top: 100, left: 290, right: 310, bottom: 120, width: 20, height: 20 }) as DOMRect;
+    openTour();
+    await frames();
+    expect(panel()!.style.left).toBe('20px');
   });
 });

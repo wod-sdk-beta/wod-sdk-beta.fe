@@ -18,7 +18,7 @@ import '@src/index.css';
 const Phone = { width: 390, height: 844 } as const;
 
 let wrapper: VueWrapper | null = null;
-let changes: boolean[] = [];
+let changes: Array<boolean> = [];
 
 beforeAll(async () => {
   await page.viewport(Phone.width, Phone.height);
@@ -284,7 +284,7 @@ describe('Drawer sheet heights', () => {
 describe('Drawer', () => {
   it('closes on a click outside the panel, and not on one inside it', async () => {
     wrapper = mount(Drawer, {
-      props: { open: true, side: 'left', 'onUpdate:open': (value: boolean) => changes.push(value) },
+      props: { open: true, side: 'start', 'onUpdate:open': (value: boolean) => changes.push(value) },
       slots: {
         default: () =>
           h(DrawerContent, { style: 'width: 280px' }, () => [

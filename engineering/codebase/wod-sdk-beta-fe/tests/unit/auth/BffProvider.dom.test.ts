@@ -35,8 +35,8 @@ interface Tab {
   readonly http: ReturnType<typeof createApiClient>;
   readonly navigate: ReturnType<typeof vi.fn>;
   readonly expired: ReturnType<typeof vi.fn>;
-  readonly statuses: AuthStatus[];
-  readonly resolveErrors: unknown[];
+  readonly statuses: Array<AuthStatus>;
+  readonly resolveErrors: Array<unknown>;
   readonly invalidated: ReturnType<typeof vi.fn>;
   readonly unmount: () => void;
   readonly setStrategy: (strategy: BffStrategy) => Promise<void>;
@@ -76,8 +76,8 @@ async function openTab(
     onUnauthorized: bridge.onUnauthorized,
     antiforgery: bff.antiforgery,
   });
-  const statuses: AuthStatus[] = [];
-  const resolveErrors: unknown[] = [];
+  const statuses: Array<AuthStatus> = [];
+  const resolveErrors: Array<unknown> = [];
   let api!: BffAuthApi;
   const Probe = defineComponent({
     setup() {
@@ -467,5 +467,56 @@ describe('lifetime', () => {
     expect(tab.api.isAuthenticated).toBe(true);
     expect(replacement.getCsrfToken()).toBe('csrf-1');
     expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it.each([
+    [
+      'a sign-out',
+      (server: FakeBff) => server.signIn(),
+      async (a: Tab) => void (await a.api.signOut()),
+      AuthStatus.Anonymous,
+    ],
+    [
+      'a sign-in',
+      () => undefined,
+      async (a: Tab, server: FakeBff) => {
+        server.signIn();
+        await a.api.refresh();
+      },
+      AuthStatus.Authenticated,
+    ],
+  ])('%s made while a read was already answered is read again', async (_name, before, act, status) => {
+    const hub = memorySyncHub();
+    const server = createFakeBff();
+    before(server);
+    const a = await openTab(server, { hub });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let isGated = false;
+    const b = await openTab(server, {
+      hub,
+      strategy: (bff) => ({
+        ...bff,
+        // The answer is on its way back: the server read the session before the other tab changed it.
+        resolveUser: async (context) => {
+          const answer = await bff.resolveUser(context);
+          if (isGated) await gate;
+          return answer;
+        },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(31_000);
+    isGated = true;
+    focus();
+    await settle();
+
+    await act(a, server);
+    await settle();
+    isGated = false;
+    release();
+    await settle();
+
+    expect(b.api.status).toBe(status);
+    expect(b.expired).not.toHaveBeenCalled();
   });
 });

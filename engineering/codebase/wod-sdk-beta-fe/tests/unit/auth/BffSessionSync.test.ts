@@ -23,7 +23,7 @@ const transportFailure = (): Result<BffUser | null, AppError> => R.fail(AppError
 function connect(
   host: FakeHost,
   options: {
-    sync?: false | { open: (name: string) => SyncChannel<BffSyncMessage> };
+    sync?: false | { channelName?: string; open: (name: string) => SyncChannel<BffSyncMessage> };
     refresh?: false | BffRefreshOptions;
   } = {},
 ) {
@@ -31,6 +31,7 @@ function connect(
     sync: options.sync ?? false,
     refresh: options.refresh ?? false,
     now: Date.now,
+    getGeneration: () => host.revalidate.mock.calls.length,
   });
 }
 
@@ -184,6 +185,28 @@ describe('tab sync', () => {
     release();
   });
 
+  it('reads once more for the hints that joined an older read, and only once', async () => {
+    const { make } = tabs();
+    const a = make(signedIn(user(30 * Minute)));
+    const b = make(signedIn(user(30 * Minute)));
+    await vi.advanceTimersByTimeAsync(0);
+    let release!: () => void;
+    b.host.revalidate.mockClear();
+    b.host.revalidate.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(R.ok(b.host.getSession().user)))),
+    );
+
+    a.link.announce(BffSyncKind.Expired);
+    a.link.announce(BffSyncKind.SignedIn);
+    a.link.announce(BffSyncKind.SignedIn);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(b.host.revalidate).toHaveBeenCalledTimes(1);
+    release();
+    await vi.advanceTimersByTimeAsync(10 * Minute);
+
+    expect(b.host.revalidate).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores a message that is not a known hint', async () => {
     const hub = memorySyncHub();
     const host = fakeHost(Anonymous);
@@ -198,13 +221,13 @@ describe('tab sync', () => {
 
   it('uses the configured channel name and stops listening once disposed', async () => {
     const hub = memorySyncHub();
-    const names: string[] = [];
+    const names: Array<string> = [];
     const open = (name: string) => {
       names.push(name);
       return hub.channel<BffSyncMessage>(name);
     };
     const host = fakeHost(Anonymous);
-    const link = connectBffSession(host, { sync: { channelName: 'shop.auth', open }, refresh: false, now: Date.now });
+    const link = connect(host, { sync: { channelName: 'shop.auth', open } });
     expect(names).toEqual(['shop.auth']);
     expect(hub.openCount).toBe(1);
 

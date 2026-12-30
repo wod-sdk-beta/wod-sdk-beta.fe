@@ -30,6 +30,15 @@ describe('useSelection uncontrolled', () => {
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
+  it('reports nothing when only the anchor moves, and still extends from it', () => {
+    const onSelectionChange = vi.fn();
+    const controls = useSelection<string>({ defaultSelectedKeys: ['a', 'c'], onSelectionChange });
+    controls.select('c');
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    controls.extend('e', Rows);
+    expect(onSelectionChange.mock.calls).toEqual([[['a', 'c', 'd', 'e']]]);
+  });
+
   it('applies the mode to the state: single replaces, none ignores every write', () => {
     const mode = ref<'single' | 'none' | 'multiple'>('single');
     const onSelectionChange = vi.fn();

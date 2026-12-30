@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { ColorModeProvider } from '@src/foundation/primitives';
 import {
@@ -10,29 +10,24 @@ import {
   type AccountMenuOrganization,
   type AccountMenuVersion,
 } from '@src/presentation/nav';
+import { settle } from '../../../support/Async';
 
-const Locales: readonly AccountMenuLocale[] = [
+const Locales: ReadonlyArray<AccountMenuLocale> = [
   { value: 'uz', label: 'O‘zbekcha' },
   { value: 'ru', label: 'Русский' },
   { value: 'en', label: 'English' },
 ];
 
-const Organizations: readonly AccountMenuOrganization[] = [
+const Organizations: ReadonlyArray<AccountMenuOrganization> = [
   { id: 'northwind', label: 'Northwind', description: 'Owner' },
   { id: 'contoso', label: 'Contoso', description: 'Editor' },
   { id: 'fabrikam', label: 'Fabrikam' },
 ];
 
-const Versions: readonly AccountMenuVersion[] = [
+const Versions: ReadonlyArray<AccountMenuVersion> = [
   { label: 'Catalogue', version: '0.1.3' },
   { label: 'API', version: '0.1.4', commit: 'abc1234def5678' },
 ];
-
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
 
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat every row as hidden and focus nothing.
@@ -40,32 +35,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
   document.documentElement.classList.remove('dark');
   document.documentElement.style.removeProperty('color-scheme');
-  vi.restoreAllMocks();
 });
-
-/**
- * Settles the Portal teleport and mount focus, then lets the clock advance: Vue's event invoker skips
- * an event stamped in the millisecond its listener was attached.
- */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
-}
 
 /** Mounts the menu inside a colour-mode provider that persists nothing. */
 function menu(props: Record<string, unknown> = {}, slots: Record<string, () => unknown> = {}): VueWrapper {
-  return track(
-    mount(
-      defineComponent({
-        render: () => h(ColorModeProvider, { storageKey: null }, () => h(AccountMenu, props, slots)),
-      }),
-      { attachTo: document.body },
-    ),
+  return mount(
+    defineComponent({
+      render: () => h(ColorModeProvider, { storageKey: null }, () => h(AccountMenu, props, slots)),
+    }),
+    { attachTo: document.body },
   );
 }
 
@@ -100,7 +80,7 @@ async function closed(): Promise<void> {
   await vi.waitFor(() => expect(surface()).toBeNull());
 }
 
-function rows(): HTMLButtonElement[] {
+function rows(): Array<HTMLButtonElement> {
   return [...document.querySelectorAll<HTMLButtonElement>('[role=menu] [role^=menuitem]')];
 }
 
@@ -147,16 +127,14 @@ describe('AccountMenu trigger', () => {
 
   it('shows the session picture, and the initials once it fails or turns null', async () => {
     const picture = ref<string | null>('https://cdn.app.test/jane.png');
-    track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(ColorModeProvider, { storageKey: null }, () =>
-              h(AccountMenu, { name: 'Jane Doe', avatarSrc: picture.value }),
-            ),
-        }),
-        { attachTo: document.body },
-      ),
+    mount(
+      defineComponent({
+        render: () =>
+          h(ColorModeProvider, { storageKey: null }, () =>
+            h(AccountMenu, { name: 'Jane Doe', avatarSrc: picture.value }),
+          ),
+      }),
+      { attachTo: document.body },
     );
     await settle();
     const avatar = (): HTMLElement => trigger().querySelector<HTMLElement>('[data-account-menu-avatar]')!;
@@ -200,7 +178,6 @@ describe('AccountMenu trigger', () => {
     expect(trigger().querySelector('[data-account-menu-avatar]')?.textContent?.trim()).toBe('JD');
 
     named.unmount();
-    wrappers.splice(wrappers.indexOf(named), 1);
     menu({ avatarSrc: '  ' });
     await settle();
     expect(trigger().querySelector('img')).toBeNull();
@@ -214,22 +191,20 @@ describe('AccountMenu trigger', () => {
     expect(trigger().dataset.testid).toBe('account');
   });
 
-  it('refuses to open while disabled or busy, and closes an open menu that turns busy', async () => {
-    const isBusy = ref(false);
+  it('refuses to open while disabled or loading, and closes an open menu that starts loading', async () => {
+    const isLoading = ref(false);
     const isDisabled = ref(true);
-    track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(AccountMenu, {
-              name: 'Jane Doe',
-              isBusy: isBusy.value,
-              isDisabled: isDisabled.value,
-              versions: Versions,
-            }),
-        }),
-        { attachTo: document.body },
-      ),
+    mount(
+      defineComponent({
+        render: () =>
+          h(AccountMenu, {
+            name: 'Jane Doe',
+            isLoading: isLoading.value,
+            isDisabled: isDisabled.value,
+            versions: Versions,
+          }),
+      }),
+      { attachTo: document.body },
     );
     await settle();
     expect(trigger().disabled).toBe(true);
@@ -243,13 +218,23 @@ describe('AccountMenu trigger', () => {
     await open();
     expect(surface()).not.toBeNull();
 
-    isBusy.value = true;
+    isLoading.value = true;
     await settle();
     await closed();
     expect(trigger().disabled).toBe(true);
     expect(trigger().getAttribute('aria-busy')).toBe('true');
-    expect(trigger().dataset.busy).toBe('');
+    expect(trigger().dataset.loading).toBe('');
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('asks its owner to close it when it is opened while blocked', async () => {
+    const wrapper = mount(AccountMenu, { props: { open: false, isLoading: true }, attachTo: document.body });
+    await wrapper.setProps({ open: true });
+    expect(wrapper.emitted('update:open')).toEqual([[false]]);
+
+    mount(AccountMenu, { props: { defaultOpen: true, isDisabled: true }, attachTo: document.body });
+    await settle();
+    expect(document.querySelectorAll('[role=menu]')).toHaveLength(1);
   });
 });
 
@@ -291,9 +276,10 @@ describe('AccountMenu keyboard', () => {
   });
 
   it('follows v-model:open', async () => {
-    const wrapper = track(
-      mount(AccountMenu, { props: { name: 'Jane Doe', versions: Versions, open: true }, attachTo: document.body }),
-    );
+    const wrapper = mount(AccountMenu, {
+      props: { name: 'Jane Doe', versions: Versions, open: true },
+      attachTo: document.body,
+    });
     await settle();
     expect(surface()).not.toBeNull();
     await wrapper.setProps({ open: false });
@@ -367,13 +353,12 @@ describe('AccountMenu appearance', () => {
   });
 
   it('hides with showAppearance off, and without a colour-mode provider', async () => {
-    menu({ name: 'Jane Doe', showAppearance: false, versions: Versions });
+    const hidden = menu({ name: 'Jane Doe', showAppearance: false, versions: Versions });
     await open();
     expect(group('Appearance')).toBeNull();
-    for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-    document.body.innerHTML = '';
+    hidden.unmount();
 
-    track(mount(AccountMenu, { props: { name: 'Jane Doe', versions: Versions }, attachTo: document.body }));
+    mount(AccountMenu, { props: { name: 'Jane Doe', versions: Versions }, attachTo: document.body });
     await settle();
     await open();
     expect(group('Appearance')).toBeNull();
@@ -514,17 +499,16 @@ describe('AccountMenu versions and sign out', () => {
 });
 
 describe('AccountMenu surface', () => {
-  it('paints the menu glass on the surface and keeps panelClass on the scrolling panel', async () => {
-    menu({ name: 'Jane Doe', variant: 'glass-menu', panelClass: 'gap-1' });
-    const surfaceNode = await open();
-    for (const name of ['surface-glass-menu', 'border-glass-edge', 'shadow-(--glass-menu-shadow)']) {
-      expect(surfaceNode.classList.contains(name), name).toBe(true);
-    }
-    expect(surfaceNode.classList.contains('bg-popover')).toBe(false);
-    const scroller = surfaceNode.firstElementChild!;
-    expect(scroller.classList.contains('gap-1')).toBe(true);
-    expect(scroller.classList.contains('overflow-y-auto')).toBe(true);
-    expect(scroller.classList.contains('surface-glass-menu')).toBe(false);
+  it('paints the menu glass and panelClass on the surface, which scrolls itself', async () => {
+    menu({ name: 'Jane Doe', variant: 'glassMenu', panelClass: 'gap-1' });
+    const { classList } = await open();
+    const expected = [
+      ...['surface-glass-menu', 'border-glass-edge', 'shadow-(--glass-menu-shadow)'],
+      ...['gap-1', 'overflow-y-auto', 'max-h-[calc(100dvh-5rem)]'],
+    ];
+    expect([...classList]).toEqual(expect.arrayContaining(expected));
+    expect([...classList]).not.toContain('bg-popover');
+    expect([...classList]).not.toContain('gap-0.5');
   });
 });
 
@@ -544,26 +528,24 @@ describe('AccountMenu labels', () => {
   };
 
   function localized(props: Record<string, unknown>): VueWrapper {
-    return track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(LocaleProvider, { messages: Uzbek }, () =>
-              h(ColorModeProvider, { storageKey: null }, () =>
-                h(AccountMenu, {
-                  organizations: Organizations,
-                  organization: 'northwind',
-                  locales: Locales,
-                  locale: 'uz',
-                  versions: Versions,
-                  onSignOut: () => undefined,
-                  ...props,
-                }),
-              ),
+    return mount(
+      defineComponent({
+        render: () =>
+          h(LocaleProvider, { messages: Uzbek }, () =>
+            h(ColorModeProvider, { storageKey: null }, () =>
+              h(AccountMenu, {
+                organizations: Organizations,
+                organization: 'northwind',
+                locales: Locales,
+                locale: 'uz',
+                versions: Versions,
+                onSignOut: () => undefined,
+                ...props,
+              }),
             ),
-        }),
-        { attachTo: document.body },
-      ),
+          ),
+      }),
+      { attachTo: document.body },
     );
   }
 

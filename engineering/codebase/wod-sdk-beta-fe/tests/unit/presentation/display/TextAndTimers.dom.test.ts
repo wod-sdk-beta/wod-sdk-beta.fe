@@ -5,7 +5,7 @@ import { Temporal } from 'temporal-polyfill';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { CountdownText, TruncatedText } from '@src/presentation/display';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 const track = <T extends VueWrapper>(wrapper: T): T => {
   wrappers.push(wrapper);
   return wrapper;
@@ -58,8 +58,8 @@ describe('TruncatedText', () => {
         props: { open: false },
         slots: {
           default: () => 'Long copy.',
-          toggle: ({ open, toggle }: { open: boolean; toggle: () => void }) =>
-            h('a', { href: '#', 'data-custom': '', onClick: toggle }, open ? 'less' : 'more'),
+          toggle: ({ isOpen, toggle }: { isOpen: boolean; toggle: () => void }) =>
+            h('a', { href: '#', 'data-custom': '', onClick: toggle }, isOpen ? 'less' : 'more'),
         },
       }),
     );
@@ -125,6 +125,31 @@ describe('CountdownText', () => {
     expect(wrapper.text()).toBe('00:10');
     await wrapper.setProps({ isPaused: false });
     expect(wrapper.text()).toBe('00:06');
+  });
+
+  it('shows a new target from the time it arrives, also while paused', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(start);
+    const wrapper = track(mount(CountdownText, { props: { to: start + 10_000, isPaused: true } }));
+    await vi.advanceTimersByTimeAsync(4000);
+    await wrapper.setProps({ to: start + 64_000 });
+    expect(wrapper.text()).toBe('01:00');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(wrapper.text()).toBe('01:00');
+  });
+
+  it('completes once at zero when its timers slept past the target', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(start);
+    const wrapper = track(mount(CountdownText, { props: { to: start + 65_000 } }));
+    // A hidden tab may run no timer for minutes: the clock moves on and the pending tick comes late.
+    vi.setSystemTime(start + 600_000);
+    expect(wrapper.emitted('complete')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(wrapper.text()).toBe('00:00');
+    expect(wrapper.get('time').attributes('datetime')).toBe('PT0H0M0S');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(wrapper.emitted('complete')).toHaveLength(1);
   });
 
   it('completes on mount for a passed target and restarts for a new one', async () => {

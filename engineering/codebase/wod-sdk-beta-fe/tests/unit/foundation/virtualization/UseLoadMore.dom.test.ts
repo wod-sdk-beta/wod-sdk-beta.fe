@@ -26,8 +26,8 @@ const item = (id: number, name = `item ${id}`): Item => ({ id, name });
 const range = (from: number, count: number) => Array.from({ length: count }, (_, index) => item(from + index));
 
 /** A cursor source over `rows`, recording each request; `fail` makes the next reads fail. */
-function server(rows: () => Item[]) {
-  const requests: LoadMoreRequest<number>[] = [];
+function server(rows: () => Array<Item>) {
+  const requests: Array<LoadMoreRequest<number>> = [];
   const control = { fail: 0, failure: { code: 'unknown', message: 'down' } as Failure };
   const source = cursorPaging<Item, number, undefined, Failure>(async (request) => {
     requests.push(request);
@@ -44,7 +44,7 @@ function server(rows: () => Item[]) {
   return { source, requests, control };
 }
 
-const wrappers: { unmount(): void }[] = [];
+const wrappers: Array<{ unmount(): void }> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
@@ -264,7 +264,7 @@ describe('useLoadMore live data', () => {
 
   it('shifts the offset on arrivals and removals, so the next read neither repeats nor skips', async () => {
     let rows = range(0, 50);
-    const offsets: number[] = [];
+    const offsets: Array<number> = [];
     const source = offsetPaging<Item, undefined, Failure>(async ({ offset, limit }) => {
       offsets.push(offset);
       return { ok: true, value: { items: rows.slice(offset, offset + limit), total: rows.length } };
@@ -284,6 +284,29 @@ describe('useLoadMore live data', () => {
         .map((e) => e.id)
         .filter((id) => id !== 3),
     ]);
+  });
+
+  it('skips no row when one is removed while the next page is in flight', async () => {
+    let rows = range(0, 60);
+    let held: Promise<void> | undefined;
+    let release = () => {};
+    const source = offsetPaging<Item, undefined, Failure>(async ({ offset, limit }) => {
+      const items = rows.slice(offset, offset + limit);
+      await held;
+      return { ok: true, value: { items, total: rows.length } };
+    });
+    const { loader } = await mountLoader({ source, pageSizes: { minimum: 10, maximum: 10 } });
+    await flushPromises();
+    held = new Promise<void>((resolve) => (release = resolve));
+    const pressing = loader.showMore();
+    rows = rows.filter((entry) => entry.id !== 3);
+    loader.remove(3);
+    release();
+    held = undefined;
+    await pressing;
+    for (let page = 0; page < 6; page++) await loader.showMore();
+    expect(loader.state.value).toBe(LoadMoreState.End);
+    expect(loader.items.value.map((entry) => entry.id)).toEqual(rows.map((entry) => entry.id));
   });
 });
 
@@ -305,8 +328,26 @@ describe('useLoadMore snapshot', () => {
     expect(other.loader.state.value).toBe(LoadMoreState.Gated);
   });
 
+  it('loads the first page for a snapshot taken before one had loaded', async () => {
+    const { source, control } = server(() => range(0, 100));
+    const left = await mountLoader({ source, query: 'x' });
+    const firstLoad = left.loader.snapshot();
+    control.fail = 1;
+    const failed = await mountLoader({ source, query: 'x', onFailure: () => {} });
+    await flushPromises();
+    const unavailable = failed.loader.snapshot();
+    expect([firstLoad.state, unavailable.state]).toEqual([LoadMoreState.FirstLoad, LoadMoreState.Unavailable]);
+
+    for (const initial of [firstLoad, unavailable]) {
+      const { loader } = await mountLoader({ source, query: 'x', initial });
+      await flushPromises();
+      expect(loader.items.value).toHaveLength(10);
+      expect(loader.state.value).toBe(LoadMoreState.Gated);
+    }
+  });
+
   it('aborts on unmount and drops the late answer', async () => {
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     let answer!: () => void;
     const source = cursorPaging<Item, number, undefined, Failure>(
       ({ signal }) =>

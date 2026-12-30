@@ -12,16 +12,16 @@ import { SwapTransition, SwapTransitionAttribute } from '@src/foundation/primiti
 
 interface FakeAnimation {
   readonly element: HTMLElement;
-  readonly keyframes: Keyframe[];
+  readonly keyframes: Array<Keyframe>;
   readonly options: KeyframeAnimationOptions;
   isSettled: boolean;
   finish(): void;
   cancel(): void;
 }
 
-let animations: FakeAnimation[] = [];
+let animations: Array<FakeAnimation> = [];
 let isReducedMotion = false;
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 function heightOf(element: Element): number {
   const html = element as HTMLElement;
@@ -47,7 +47,7 @@ beforeEach(() => {
   );
   Object.defineProperty(HTMLElement.prototype, 'animate', {
     configurable: true,
-    value(this: HTMLElement, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+    value(this: HTMLElement, keyframes: Array<Keyframe>, options: KeyframeAnimationOptions) {
       const listeners = new Map<string, Array<() => void>>();
       const settle = (type: string): void => {
         if (animation.isSettled) return;
@@ -113,7 +113,7 @@ async function finishRunning(): Promise<FakeAnimation> {
   return running[0]!;
 }
 
-function paneShown(box: HTMLElement): string[] {
+function paneShown(box: HTMLElement): Array<string> {
   return Array.from(box.querySelectorAll<HTMLElement>('[data-pane]')).map((pane) => pane.dataset.pane!);
 }
 
@@ -166,7 +166,7 @@ describe('SwapTransition', () => {
   });
 
   it('takes its phase lengths and easing from the props', async () => {
-    const { pane } = mountSwap({ duration: 320, fadeDuration: 60, easing: 'linear' });
+    const { pane } = mountSwap({ durationMs: 320, fadeDurationMs: 60, easing: 'linear' });
     pane.value = 'b';
     await nextTick();
     const fadeOut = await finishRunning();

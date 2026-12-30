@@ -276,4 +276,27 @@ describe('track', () => {
     expect(seen).toHaveLength(1);
     expect(success).not.toHaveBeenCalled();
   });
+
+  it('publishes nothing into the next session when the bus is reset while the work runs', async () => {
+    const { bus, seen } = watch();
+    const work = deferred<number>();
+    const success = vi.fn(() => done);
+    let reportProgress!: (progress: NoticeProgress) => void;
+    const result = bus.track(
+      (report) => {
+        reportProgress = report;
+        return work.promise;
+      },
+      { running, success, failure: failed },
+    );
+    bus.reset();
+    bus.notify({ tone: NoticeTone.Info, title: 'Welcome, Bob' });
+
+    reportProgress({ value: 1 });
+    work.resolve(5);
+
+    await expect(result).resolves.toBe(5);
+    expect(seen.map((notice) => notice.title)).toEqual(['Uploading', 'Welcome, Bob']);
+    expect(success).not.toHaveBeenCalled();
+  });
 });

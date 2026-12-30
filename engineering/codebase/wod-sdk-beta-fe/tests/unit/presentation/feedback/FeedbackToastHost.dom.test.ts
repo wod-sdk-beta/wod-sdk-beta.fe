@@ -70,7 +70,7 @@ describe('bus-fed toasts', () => {
 
   it('deletes a retained notice directly from its toast, and shows one toast per stable id', async () => {
     const bus = createFeedbackBus();
-    feedbackHost(bus, { defaultDuration: Infinity });
+    feedbackHost(bus, { defaultDurationMs: Infinity });
     attach(NotificationCenterGroup, { props: { bus } });
     bus.notify({ ...retained, id: 'same', title: 'Original' });
     bus.notify({ ...retained, id: 'same', title: 'Updated', tone: NoticeTone.Success });
@@ -116,7 +116,7 @@ describe('bus-fed toasts', () => {
 
   it.each([
     { name: 'the severity table', tone: NoticeTone.Danger, priorities: [undefined, undefined], lifetime: 15_000 },
-    { name: 'defaultDuration', tone: NoticeTone.Info, priorities: [undefined, undefined], lifetime: 3000 },
+    { name: 'defaultDurationMs', tone: NoticeTone.Info, priorities: [undefined, undefined], lifetime: 3000 },
     {
       name: 'the highest explicit member priority',
       tone: NoticeTone.Info,
@@ -126,7 +126,7 @@ describe('bus-fed toasts', () => {
   ])('times a grouped card by $name', async ({ tone, priorities, lifetime }) => {
     useFakeClock();
     const bus = createFeedbackBus();
-    feedbackHost(bus, { defaultDuration: 3000, durations: { danger: 15_000 } });
+    feedbackHost(bus, { defaultDurationMs: 3000, durationsMs: { danger: 15_000 } });
     const group = { key: 'imports', title: 'Imports' };
     priorities.forEach((priority, index) => bus.notify({ tone, title: `Import ${index}`, group, priority }));
     await settle();
@@ -155,10 +155,10 @@ describe('bus-fed toasts', () => {
   it('resets only its own toasts and unsubscribes on bus change or unmount', async () => {
     const first = createFeedbackBus();
     const second = createFeedbackBus();
-    const host = feedbackHost(first, { defaultDuration: Infinity });
+    const host = feedbackHost(first, { defaultDurationMs: Infinity });
     const center = attach(NotificationCenterGroup, { props: { bus: first } });
     first.notify({ ...retained, title: 'Scoped' });
-    toastHost.toast({ title: 'Unrelated', duration: Infinity });
+    toastHost.toast({ title: 'Unrelated', durationMs: Infinity });
     await settle();
     first.reset();
     await settle();

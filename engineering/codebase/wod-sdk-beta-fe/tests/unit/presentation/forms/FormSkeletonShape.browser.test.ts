@@ -48,7 +48,7 @@ describe('form fields keep their loaded box as skeletons', () => {
       () =>
         h(SelectPicker as Component, { defaultValue: 'a' }, () => [
           h(SelectPickerTrigger, { class: 'trigger', 'aria-label': 'Kind' }, () => h(SelectPickerValue)),
-          h(SelectPickerContent, null, () => h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'All hosts' })),
+          h(SelectPickerContent, null, () => h(SelectPickerItem, { value: 'a', label: 'All hosts' })),
         ]),
       ['.trigger'],
     );

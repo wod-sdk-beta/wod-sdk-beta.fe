@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, ref } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 import { userEvent } from 'vitest/browser';
 import { TruncatedText } from '@src/presentation/display/truncatedText';
 import { StickyLayout } from '@src/presentation/layout/stickyLayout';
@@ -41,7 +41,9 @@ it('shows no toggle for copy that fits', async () => {
     slots: { default: () => 'Short.' },
     attachTo: document.body,
   });
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  /* An observer that starts later reports later, so the text has measured itself by then. */
+  await new Promise<void>((resolve) => new ResizeObserver(() => resolve()).observe(wrapper!.element as Element));
+  await nextTick();
   expect(wrapper.find('button').exists()).toBe(false);
 });
 
@@ -74,7 +76,7 @@ it('windows ten thousand rows and reports the end after a real scroll', async ()
 
 it('reports a real pin once its sentinel scrolls past the top edge', async () => {
   const root = ref<HTMLElement | null>(null);
-  const pins: boolean[] = [];
+  const pins: Array<boolean> = [];
   wrapper = mount(
     defineComponent({
       setup: () => () =>

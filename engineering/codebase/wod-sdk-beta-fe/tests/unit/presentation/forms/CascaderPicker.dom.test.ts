@@ -1,16 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
-import { CascaderPicker, type CascaderOption } from '@src/presentation/forms';
+import { h } from 'vue';
+import { CascaderPicker } from '@src/presentation/forms/cascaderPicker';
+import { Field } from '@src/presentation/forms/field';
+import type { PickerOptionNode } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-const regions: ReadonlyArray<CascaderOption> = [
+const regions: ReadonlyArray<PickerOptionNode> = [
   {
     value: 'europe',
     label: 'Europe',
@@ -30,12 +26,6 @@ const regions: ReadonlyArray<CascaderOption> = [
   { value: 'antarctica', label: 'Antarctica' },
 ];
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 function mountPicker(props: Record<string, unknown> = {}): VueWrapper {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
   const wrapper = mount(CascaderPicker, {
@@ -43,7 +33,6 @@ function mountPicker(props: Record<string, unknown> = {}): VueWrapper {
     attrs: { 'aria-label': 'Region' },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -52,7 +41,7 @@ async function open(wrapper: VueWrapper): Promise<void> {
   await settle();
 }
 
-function columns(): string[][] {
+function columns(): Array<Array<string>> {
   return [...document.querySelectorAll('[role=listbox][data-column]')].map((column) =>
     [...column.querySelectorAll('[role=option]')].map((option) => option.textContent?.trim() ?? ''),
   );
@@ -127,6 +116,20 @@ describe('CascaderPicker', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[['europe', 'spain', 'madrid']]]);
   });
 
+  it('submits its name with an empty value while nothing is picked, and nothing while disabled', () => {
+    const wrapper = mount(
+      {
+        render: () =>
+          h('form', [
+            h(CascaderPicker, { options: regions, name: 'region' }),
+            h(CascaderPicker, { options: regions, name: 'locked', isDisabled: true }),
+          ]),
+      },
+      { attachTo: document.body },
+    );
+    expect([...new FormData(wrapper.get('form').element as HTMLFormElement)]).toEqual([['region', '']]);
+  });
+
   it('ships every path value and keeps a read-only trigger focusable but inert', async () => {
     const named = mountPicker({ defaultValue: ['europe', 'france', 'lyon'], name: 'region' });
     expect(named.findAll('input[name=region]').map((input) => input.attributes('value'))).toEqual([
@@ -146,5 +149,22 @@ describe('CascaderPicker', () => {
     expect(mountPicker({ isDisabled: true }).get<HTMLButtonElement>('[aria-label="Region"]').element.disabled).toBe(
       true,
     );
+  });
+
+  it('names its panel and its first column after the field, and the next column after its branch', async () => {
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
+    const wrapper = mount(
+      { render: () => h(Field, { label: 'Region' }, () => h(CascaderPicker, { options: regions })) },
+      { attachTo: document.body },
+    );
+    wrapper.get('button').element.click();
+    await settle();
+    option('Europe').click();
+    await settle();
+    const label = wrapper.get('label').attributes('id');
+    const [first, second] = [...document.querySelectorAll('[role=listbox]')];
+    expect(document.querySelector('[role=dialog]')!.getAttribute('aria-labelledby')).toBe(label);
+    expect([first!.getAttribute('aria-labelledby'), first!.getAttribute('aria-label')]).toEqual([label, null]);
+    expect([second!.getAttribute('aria-labelledby'), second!.getAttribute('aria-label')]).toEqual([null, 'Europe']);
   });
 });

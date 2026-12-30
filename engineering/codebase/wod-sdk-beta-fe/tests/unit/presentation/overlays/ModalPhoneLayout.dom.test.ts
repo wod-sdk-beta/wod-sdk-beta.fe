@@ -1,21 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h, nextTick, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { AlertModal, AlertModalContent, Modal, ModalContent, ModalPhoneLayout } from '@src/presentation/overlays';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  document.body.innerHTML = '';
-});
+let opened: VueWrapper | undefined;
 
+/** Opens a dialog in place of the one opened before it, and returns its panel. */
 async function openPanel(root: Component, content: Component, props: Record<string, unknown>): Promise<HTMLElement> {
-  const wrapper = mount(root, {
+  opened?.unmount();
+  opened = mount(root, {
     props: { open: true },
     slots: { default: () => h(content, props, () => 'Body') },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   await nextTick();
   return document.querySelector<HTMLElement>('.ui-modal-content')!;
 }
@@ -49,17 +46,15 @@ describe('modal phone layout', () => {
       const animations = panel.className.split(/\s+/).filter((name) => name.includes('animate-'));
       expect(animations.length).toBeGreaterThan(0);
       expect(animations.every((name) => name.includes('motion-safe:'))).toBe(true);
-      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     }
   });
 
   it('reserves the safe areas only for the phone layouts that reach the edges', async () => {
-    const spacers = async (phoneLayout: ModalPhoneLayout): Promise<string[]> => {
+    const spacers = async (phoneLayout: ModalPhoneLayout): Promise<Array<string>> => {
       const panel = await openPanel(Modal, ModalContent, { phoneLayout });
       const found = [...panel.querySelectorAll<HTMLElement>('[aria-hidden="true"]')]
         .map((node) => node.className)
         .filter((name) => name.includes('safe-area'));
-      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
       return found;
     };
     expect(await spacers(ModalPhoneLayout.Fullscreen)).toHaveLength(2);
@@ -71,7 +66,6 @@ describe('modal phone layout', () => {
     const handle = async (props: Record<string, unknown>): Promise<boolean> => {
       const panel = await openPanel(Modal, ModalContent, props);
       const found = panel.querySelector('[data-sheet-handle]');
-      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
       return found !== null && found.getAttribute('aria-hidden') === 'true';
     };
     expect(await handle({ phoneLayout: 'sheet', canDragToDismiss: true })).toBe(true);
@@ -83,7 +77,6 @@ describe('modal phone layout', () => {
     const handle = async (props: Record<string, unknown>): Promise<boolean> => {
       const panel = await openPanel(AlertModal, AlertModalContent, props);
       const found = panel.querySelector('[data-sheet-handle]') !== null;
-      wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
       return found;
     };
     expect(await handle({})).toBe(false);

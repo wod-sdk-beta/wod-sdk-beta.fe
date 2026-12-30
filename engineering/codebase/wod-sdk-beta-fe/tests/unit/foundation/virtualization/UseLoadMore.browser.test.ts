@@ -69,7 +69,7 @@ describe('useLoadMore in a real layout', () => {
   it('reads the maximum on a fast fling, one at a time, with a bounded non-empty window', async () => {
     const view = harness({ total: 5000, initial: restored(100, true) });
     await frames();
-    const counts: number[] = [];
+    const counts: Array<number> = [];
     for (let step = 0; step < 18; step++) {
       view.scroller().scrollTop += 1100;
       await frames(1);

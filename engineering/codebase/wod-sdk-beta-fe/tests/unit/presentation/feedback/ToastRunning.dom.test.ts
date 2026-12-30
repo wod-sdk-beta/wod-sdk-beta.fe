@@ -134,7 +134,7 @@ describe('running toasts on the host', () => {
 
   it('stay up with no countdown, timer or Pin while the operation runs', async () => {
     useFakeClock();
-    const wrapper = host({ timer: ToastTimer.Seconds, canPauseOnHover: false, defaultDuration: 3000 });
+    const wrapper = host({ timer: ToastTimer.Seconds, canPauseOnHover: false, defaultDurationMs: 3000 });
     const dismissed = vi.fn();
     const id = toastHost.toast({ title: 'Uploading', progress: { value: 0.2 }, onDismiss: dismissed });
     await settle();
@@ -153,7 +153,7 @@ describe('running toasts on the host', () => {
 
   it('drops a pin while running and starts a fresh countdown at the full duration on completion', async () => {
     useFakeClock();
-    host({ timer: ToastTimer.Seconds, canPauseOnHover: false, defaultDuration: 3000 });
+    host({ timer: ToastTimer.Seconds, canPauseOnHover: false, defaultDurationMs: 3000 });
     const dismissed = vi.fn();
     const id = toastHost.toast({ title: 'Upload queued', onDismiss: dismissed });
     await settle();
@@ -194,7 +194,7 @@ describe('bus-fed toast progress', () => {
   it('maps progress onto the toast options, clears it on settle, and keeps a running group sticky', async () => {
     const bus = createFeedbackBus();
     feedbackHost(bus);
-    let entries: ReadonlyArray<{ id: string; progress?: unknown; duration?: number }> = [];
+    let entries: ReadonlyArray<{ id: string; progress?: unknown; durationMs?: number }> = [];
     const stop = toastHost.subscribe((items) => (entries = items));
     const progress = { value: 0.3, max: 2, label: 'Step 1' };
     bus.notify({ id: 'solo', tone: NoticeTone.Info, title: 'Solo', progress });
@@ -214,13 +214,13 @@ describe('bus-fed toast progress', () => {
     bus.notify({ id: 'g2', tone: NoticeTone.Info, title: 'Two', group, progress: {} });
     await settle();
     expect(groupCard().progress).toBeUndefined();
-    expect(groupCard().duration).toBe(Infinity);
+    expect(groupCard().durationMs).toBe(Infinity);
     bus.notify({ id: 'g1', tone: NoticeTone.Success, title: 'One', group });
     await settle();
-    expect(groupCard().duration).toBe(Infinity);
+    expect(groupCard().durationMs).toBe(Infinity);
     bus.notify({ id: 'g2', tone: NoticeTone.Success, title: 'Two', group });
     await settle();
-    expect(groupCard().duration).toBeUndefined();
+    expect(groupCard().durationMs).toBeUndefined();
     stop();
   });
 
@@ -262,7 +262,7 @@ describe('bus-fed toast progress', () => {
   it('shows each grouped row’s progress, keeps the card up while one runs, and releases it after', async () => {
     useFakeClock();
     const bus = createFeedbackBus();
-    feedbackHost(bus, { priorityDurations: { [NoticePriority.Normal]: 1000 }, canPauseOnHover: false });
+    feedbackHost(bus, { priorityDurationsMs: { [NoticePriority.Normal]: 1000 }, canPauseOnHover: false });
     const group = { key: 'uploads', title: 'Uploads' };
     const running = (id: string, title: string, value: number) =>
       bus.notify({ id, tone: NoticeTone.Info, title, group, progress: { value, label: `${value * 100}%` } });

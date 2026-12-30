@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIsoDate } from '../../../../src/foundation/datetime/IsoDate';
-import {
-  parsePlainDate,
-  parsePlainDateTime,
-  parsePlainTime,
-} from '../../../../src/foundation/datetime/TemporalExtensions';
+import { parsePlainDate, parsePlainDateTime } from '../../../../src/foundation/datetime/TemporalExtensions';
 
 /*
  * One reader per ISO text shape, two constructors on top of it: `parseIsoDate` builds a `Date`, the
@@ -70,21 +66,18 @@ describe('one reader for a calendar day', () => {
   it('answers an absent value with null', () => {
     expect(parsePlainDate(null)).toBeNull();
     expect(parsePlainDate(undefined)).toBeNull();
-    expect(parsePlainTime(null)).toBeNull();
     expect(parsePlainDateTime(undefined)).toBeNull();
     expect(parseIsoDate(null as unknown as string)).toBeNull();
   });
 });
 
 describe('one reader for a clock time', () => {
-  it.each(RealTimes)('accepts %s in a Plain time and in both date-time parsers', (time) => {
-    expect(parsePlainTime(time)?.toString({ smallestUnit: 'minute' }).slice(0, 5)).toBe(time.slice(0, 5));
+  it.each(RealTimes)('accepts %s in both date-time parsers', (time) => {
     expect(parsePlainDateTime(`2026-03-15T${time}`)).not.toBeNull();
     expect(parseIsoDate(`2026-03-15T${time}`)).not.toBeNull();
   });
 
   it.each(NotTimes)('rejects %j everywhere', (time) => {
-    expect(parsePlainTime(time)).toBeNull();
     expect(parsePlainDateTime(`2026-03-15T${time}`)).toBeNull();
     expect(parseIsoDate(`2026-03-15T${time}`)).toBeNull();
   });
@@ -105,7 +98,6 @@ describe('what the Temporal parsers keep from before', () => {
 
   it('does not trim: the caller decides what a stray space means', () => {
     expect(parsePlainDate(' 2026-03-15')).toBeNull();
-    expect(parsePlainTime('09:05 ')).toBeNull();
     expect(parsePlainDateTime('2026-03-15T09:05 ')).toBeNull();
   });
 
@@ -166,8 +158,6 @@ describe('what parseIsoDate keeps from before', () => {
  */
 describe('where the old parsers disagreed, the strict reading wins', () => {
   it('rejects a leap second instead of clamping it to :59', () => {
-    expect(parsePlainTime('12:00:60')).toBeNull();
-    expect(parsePlainTime('23:59:60')).toBeNull();
     expect(parsePlainDateTime('2026-03-15T12:00:60')).toBeNull();
   });
 

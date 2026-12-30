@@ -1,29 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, type Component } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Component } from 'vue';
+import { mount } from '@vue/test-utils';
 import { InlineSpinner, LoadingOverlay, LoadingState, Spinner } from '@src/presentation/feedback';
+import { settle } from '../../../support/Async';
 
 /*
  * FE3-13: a loading surface is one live region that says "Loading" once. The spinner inside it is decorative, so the
  * region's own visible text (or one hidden fallback when the caller blanks it) is the only announcement.
  */
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-}
-
-async function render(component: Component, props: Record<string, unknown> = {}): Promise<HTMLElement[]> {
-  wrappers.push(mount(component, { props, attachTo: document.body }));
+async function render(component: Component, props: Record<string, unknown> = {}): Promise<Array<HTMLElement>> {
+  mount(component, { props, attachTo: document.body });
   await settle();
   return [...document.body.querySelectorAll<HTMLElement>('[role=status]')];
 }
@@ -57,7 +48,7 @@ describe('loading surfaces', () => {
   });
 
   it('InlineSpinner names the region by its own text', async () => {
-    wrappers.push(mount(InlineSpinner, { slots: { default: 'Saving' }, attachTo: document.body }));
+    mount(InlineSpinner, { slots: { default: 'Saving' }, attachTo: document.body });
     await settle();
     const regions = document.body.querySelectorAll('[role=status]');
     expect(regions).toHaveLength(1);
@@ -74,7 +65,6 @@ describe('loading surfaces', () => {
 describe('Spinner', () => {
   it('a decorative Spinner renders no role and no hidden label', () => {
     const wrapper = mount(Spinner as Component, { props: { isDecorative: true, label: 'Working' } });
-    wrappers.push(wrapper);
     expect(wrapper.attributes('role')).toBeUndefined();
     expect(wrapper.find('.sr-only').exists()).toBe(false);
     expect(wrapper.text()).toBe('');
@@ -82,7 +72,6 @@ describe('Spinner', () => {
 
   it('a plain Spinner is still one status with its label', () => {
     const wrapper = mount(Spinner as Component, { props: { label: 'Working' } });
-    wrappers.push(wrapper);
     expect(wrapper.attributes('role')).toBe('status');
     expect(wrapper.get('.sr-only').text()).toBe('Working');
   });

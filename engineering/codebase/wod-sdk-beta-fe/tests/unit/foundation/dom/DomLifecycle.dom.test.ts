@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, nextTick, reactive } from 'vue';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { useEventListener } from '@src/foundation/dom/hooks/UseEventListener';
-import { useOutsideClick } from '@src/foundation/dom/hooks/UseOutsideClick';
 import { useScrollLock } from '@src/foundation/dom/hooks/UseScrollLock';
+import { useDirectionChange } from '@src/foundation/dom/hooks/UseDirectionChange';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   vi.restoreAllMocks();
@@ -38,6 +38,65 @@ it('adds scrollbar compensation to existing padding and restores nested locks', 
   expect(document.body.style.overflow).toBe('');
 });
 
+it('keeps a listener in line, and a spent `once` one spent, when its getters re-run with the same answer', async () => {
+  const tick = ref(0);
+  const calls: Array<string> = [];
+  const once = vi.fn();
+  const target = () => (tick.value < 0 ? null : document.body);
+  const type = () => (tick.value < 0 ? 'keyup' : 'click');
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        useEventListener(
+          type,
+          () => calls.push('first'),
+          target,
+          () => ({ passive: tick.value >= 0 }),
+        );
+        useEventListener('click', once, target, () => ({ once: tick.value >= 0 }));
+        return () => null;
+      },
+    }),
+  );
+  wrappers.push(wrapper);
+  await nextTick();
+  const second = () => calls.push('second');
+  document.body.addEventListener('click', second);
+  document.body.click();
+  tick.value = 1;
+  await nextTick();
+  document.body.click();
+  document.body.removeEventListener('click', second);
+  expect(calls).toEqual(['first', 'second', 'first', 'second']);
+  expect(once).toHaveBeenCalledOnce();
+});
+
+it('reports a direction flip that lands as the target getter re-runs with the same element', async () => {
+  const tick = ref(0);
+  const element = document.body.appendChild(document.createElement('div'));
+  const flipped = vi.fn();
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        useDirectionChange(() => (tick.value < 0 ? null : element), flipped);
+        return () => null;
+      },
+    }),
+  );
+  wrappers.push(wrapper);
+  await nextTick();
+  // The update is queued first, so it runs before the observer reports the flip.
+  tick.value = 1;
+  document.documentElement.style.direction = 'rtl';
+  document.documentElement.setAttribute('dir', 'rtl');
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve));
+  document.documentElement.removeAttribute('dir');
+  document.documentElement.style.direction = '';
+  element.remove();
+  expect(flipped).toHaveBeenCalledOnce();
+});
+
 it('removes the original listener when a mutable capture option changes', async () => {
   const options = reactive({ capture: false });
   const listener = vi.fn();
@@ -59,60 +118,4 @@ it('removes the original listener when a mutable capture option changes', async 
   wrappers.splice(wrappers.indexOf(wrapper), 1);
   document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(listener).toHaveBeenCalledOnce();
-});
-
-it('recognizes clicks inside an open shadow root as inside its target', async () => {
-  const host = document.createElement('div');
-  const shadow = host.attachShadow({ mode: 'open' });
-  const button = document.createElement('button');
-  shadow.append(button);
-  document.body.append(host);
-  const outside = vi.fn();
-  const wrapper = mount(
-    defineComponent({
-      setup() {
-        useOutsideClick(button, outside);
-        return () => null;
-      },
-    }),
-  );
-  wrappers.push(wrapper);
-  try {
-    await nextTick();
-    button.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
-    expect(outside).not.toHaveBeenCalled();
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(outside).toHaveBeenCalledOnce();
-  } finally {
-    host.remove();
-  }
-});
-
-it('observes outside clicks in the target document and cleans up on disposal', async () => {
-  const iframe = document.createElement('iframe');
-  document.body.append(iframe);
-  const owner = iframe.contentDocument!;
-  const target = owner.createElement('button');
-  owner.body.append(target);
-  const outside = vi.fn();
-  const wrapper = mount(
-    defineComponent({
-      setup() {
-        useOutsideClick(target, outside);
-        return () => null;
-      },
-    }),
-  );
-  wrappers.push(wrapper);
-  try {
-    await nextTick();
-    owner.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(outside).toHaveBeenCalledOnce();
-    wrapper.unmount();
-    wrappers.splice(wrappers.indexOf(wrapper), 1);
-    owner.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    expect(outside).toHaveBeenCalledOnce();
-  } finally {
-    iframe.remove();
-  }
 });

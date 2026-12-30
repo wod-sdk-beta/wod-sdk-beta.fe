@@ -82,14 +82,13 @@ const cases = [
 ];
 
 describe.skipIf(isForcedColors)('a pill with a leading icon', () => {
-  it.each(cases)('balances the icon side against the text side: $name', ({ name, props, icon }) => {
+  it.each(cases)('balances the icon side against the text side: $name', ({ props, icon }) => {
     const gaps = measure(props, icon);
-    console.info(
-      `[pill-balance] ${name}: icon side ${gaps.iconSide.toFixed(2)}px, text side ${gaps.textSide.toFixed(2)}px, ` +
-        `icon to text ${gaps.between.toFixed(2)}px`,
-    );
+    const measured =
+      `icon side ${gaps.iconSide.toFixed(2)}px, text side ${gaps.textSide.toFixed(2)}px, ` +
+      `icon to text ${gaps.between.toFixed(2)}px`;
 
-    expect(Math.abs(gaps.iconSide - gaps.textSide)).toBeLessThanOrEqual(1);
-    expect(gaps.between).toBeLessThan(gaps.iconSide);
+    expect(Math.abs(gaps.iconSide - gaps.textSide), measured).toBeLessThanOrEqual(1);
+    expect(gaps.between, measured).toBeLessThan(gaps.iconSide);
   });
 });

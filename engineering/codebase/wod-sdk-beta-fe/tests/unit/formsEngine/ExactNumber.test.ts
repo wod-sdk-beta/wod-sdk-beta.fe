@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ExactNumber } from '@src/foundation/numbers';
 import { LosslessJson } from '@src/foundation/json';
-import { deepEqual } from '@src/formsEngine/DeepEqual';
+import { deepEqual } from '@src/foundation/collections';
 import { snapshotFormValues } from '@src/formsEngine/FormSnapshot';
 
 function exact(token: string): ExactNumber {

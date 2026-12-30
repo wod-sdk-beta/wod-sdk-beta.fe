@@ -150,7 +150,7 @@ describe('session expiry', () => {
 describe('session expiry feedback', () => {
   it('keeps 401 and cancellation out of query error toasts', () => {
     const bus = createFeedbackBus();
-    const received: PublishedNotice[] = [];
+    const received: Array<PublishedNotice> = [];
     bus.subscribe((notice) => received.push(notice));
     const onError = feedbackQueryErrors(bus);
 
@@ -164,7 +164,7 @@ describe('session expiry feedback', () => {
 
   it('publishes the one neutral expiry notice under a fixed id', () => {
     const bus = createFeedbackBus();
-    const received: PublishedNotice[] = [];
+    const received: Array<PublishedNotice> = [];
     bus.subscribe((notice) => received.push(notice));
 
     feedbackSessionExpiry(bus)();

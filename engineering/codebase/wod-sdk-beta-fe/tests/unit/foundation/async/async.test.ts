@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { allSettledValues, deferred, pLimit, sequential, TimeoutError, withTimeout } from '@src/foundation/async';
 
 /*
- * Smoke depth, `unit` project (node). Real timers, tiny delays — the assertions are about which
- * promise settles and how many run at once, never about wall-clock precision.
+ * Smoke depth, `unit` project (node). The assertions are about which promise settles and how many run at once, never
+ * about wall-clock precision.
  */
-
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('deferred', () => {
   it('resolves from the outside', async () => {
@@ -28,12 +26,12 @@ describe('withTimeout', () => {
   });
 
   it('rejects with a TimeoutError when it does not', async () => {
-    await expect(withTimeout(wait(100), 5)).rejects.toBeInstanceOf(TimeoutError);
+    await expect(withTimeout(new Promise(() => {}), 5)).rejects.toBeInstanceOf(TimeoutError);
   });
 });
 
 describe('pLimit', () => {
-  it('never runs more than `concurrency` tasks at once', async () => {
+  it('runs `concurrency` tasks at once and never more', async () => {
     const limit = pLimit(2);
     let running = 0;
     let peak = 0;
@@ -41,13 +39,13 @@ describe('pLimit', () => {
     const task = async (): Promise<void> => {
       running += 1;
       peak = Math.max(peak, running);
-      await wait(5);
+      await Promise.resolve();
       running -= 1;
     };
 
     await Promise.all([limit.run(task), limit.run(task), limit.run(task), limit.run(task), limit.run(task)]);
 
-    expect(peak).toBeLessThanOrEqual(2);
+    expect(peak).toBe(2);
     expect(limit.activeCount()).toBe(0);
     expect(limit.pendingCount()).toBe(0);
   });
@@ -55,10 +53,10 @@ describe('pLimit', () => {
 
 describe('combinators', () => {
   it('sequential runs tasks one after another, in order', async () => {
-    const order: number[] = [];
+    const order: Array<number> = [];
     const results = await sequential([
       async () => {
-        await wait(10);
+        await Promise.resolve();
         order.push(1);
         return 'a';
       },

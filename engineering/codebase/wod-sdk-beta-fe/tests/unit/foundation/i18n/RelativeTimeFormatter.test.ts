@@ -8,7 +8,7 @@ const RealRelativeTimeFormat = Intl.RelativeTimeFormat;
 /** Answers `Intl.RelativeTimeFormat` with `render` for the locales it names; every other locale reaches the runtime. */
 function stubRuntime(render: (locale: string) => Render | undefined) {
   return vi.spyOn(Intl, 'RelativeTimeFormat').mockImplementation(function (
-    locale?: string | string[],
+    locale?: string | Array<string>,
     options?: Intl.RelativeTimeFormatOptions,
   ) {
     const custom = typeof locale === 'string' ? render(locale) : undefined;

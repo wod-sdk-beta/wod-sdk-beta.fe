@@ -18,7 +18,7 @@ const AriaRules = [
 ];
 
 /** Runs the ARIA validity rules over a subtree; each entry names the rule, the element and the reason. */
-export async function ariaViolations(root: Element): Promise<string[]> {
+export async function ariaViolations(root: Element): Promise<Array<string>> {
   const result = await axe.run(root, { runOnly: { type: 'rule', values: AriaRules }, resultTypes: ['violations'] });
   return result.violations.flatMap((violation) =>
     violation.nodes.map((node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary ?? ''}`.trim()),

@@ -67,7 +67,7 @@ describe('sink isolation', () => {
   /* A broken sink is never worth an app crash — the whole reason `onError` exists. */
   it('does not let a throwing sink reach the caller', () => {
     const good = memoryLogSink();
-    const failures: unknown[] = [];
+    const failures: Array<unknown> = [];
     const logger = createLogger({
       level: LogLevel.Trace,
       sinks: [

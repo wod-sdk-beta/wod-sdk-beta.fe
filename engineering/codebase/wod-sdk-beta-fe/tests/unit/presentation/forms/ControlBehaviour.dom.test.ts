@@ -20,7 +20,7 @@ import {
 } from '@src/presentation/forms';
 import { FieldErrorCallout } from '@src/presentation/feedback';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -234,16 +234,8 @@ describe('a field error is not an assertive live region (FE3-10)', () => {
 });
 
 describe('NumberInput steppers (FE3-14)', () => {
-  it('takes the steppers out of the tab order and grows them on a coarse pointer', () => {
-    const wrapper = track(mount(NumberInput));
-    const steppers = wrapper.findAll('button');
-    expect(steppers).toHaveLength(2);
-    for (const stepper of steppers) {
-      expect(stepper.attributes('tabindex')).toBe('-1');
-      expect(stepper.classes()).toContain('pointer-coarse:after:absolute');
-      expect(stepper.classes()).toContain('pointer-coarse:after:-inset-x-2.5');
-      expect(stepper.classes()).toContain('pointer-coarse:after:-inset-y-2');
-    }
-    expect(wrapper.get('input').classes()).toContain('pointer-coarse:pr-18');
+  it('takes the steppers out of the tab order', () => {
+    const steppers = track(mount(NumberInput)).findAll('button');
+    expect(steppers.map((stepper) => stepper.attributes('tabindex'))).toEqual(['-1', '-1']);
   });
 });

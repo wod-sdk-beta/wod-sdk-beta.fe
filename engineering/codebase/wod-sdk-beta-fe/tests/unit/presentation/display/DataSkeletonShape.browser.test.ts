@@ -36,7 +36,7 @@ const hosts: ReadonlyArray<Host> = [
 const columns: ReadonlyArray<DataTableColumn<Host>> = [
   { key: 'name', header: 'Host', accessor: (row) => row.name },
   { key: 'region', header: 'Region', accessor: (row) => row.region },
-  { key: 'uptime', header: 'Uptime', accessor: (row) => `${row.uptime}%`, align: 'right' },
+  { key: 'uptime', header: 'Uptime', accessor: (row) => `${row.uptime}%`, align: 'end' },
 ];
 
 describe('metrics keep their loaded box as skeletons', () => {
@@ -50,7 +50,7 @@ describe('metrics keep their loaded box as skeletons', () => {
           trend: { value: 0.4, label: 'vs last week' },
           helper: 'Across every region',
         }),
-        h(MeterBar, { class: 'meter', value: 62, label: 'Disk', isLabelVisible: true, valueLabel: '62 of 100 GB' }),
+        h(MeterBar, { class: 'meter', value: 62, label: 'Disk', showLabel: true, valueLabel: '62 of 100 GB' }),
         h(Sparkline, { class: 'spark', data: [3, 5, 4, 8, 6], width: 120, height: 32 }),
       ],
       ['.stat', '.meter', '.spark'],
@@ -82,7 +82,7 @@ describe('collections keep their rows as skeletons', () => {
             class: 'hosts',
             columns,
             data: hosts,
-            rowKey: (row: Host) => row.id,
+            getKey: (row: Host) => row.id,
             selectionMode: 'multiple',
             skeletonRows: hosts.length,
           },

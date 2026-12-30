@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import CanvasArea, { type CanvasViewport } from '@src/presentation/layout/canvasArea/CanvasArea.vue';
+import { LocaleProvider } from '@src/foundation/i18n';
+import CanvasArea from '@src/presentation/layout/canvasArea/CanvasArea.vue';
+import type { CanvasViewport } from '@src/presentation/layout/canvasArea/CanvasModels';
 import {
   clampToContent,
   fitViewport,
@@ -9,6 +11,7 @@ import {
   wheelZoomFactor,
   zoomAt,
 } from '@src/presentation/layout/canvasArea/CanvasMath';
+import { settle } from '../../../support/Async';
 
 /** The measured sizes every mounted area reports: the area box, and the plane's untransformed content. */
 const sizes = { area: { width: 400, height: 300 }, plane: { width: 800, height: 600 } };
@@ -24,25 +27,17 @@ function measureAs(property: 'clientWidth' | 'clientHeight' | 'offsetWidth' | 'o
   });
 }
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   sizes.area = { width: 400, height: 300 };
   sizes.plane = { width: 800, height: 600 };
   for (const property of ['clientWidth', 'clientHeight', 'offsetWidth', 'offsetHeight'] as const) measureAs(property);
 });
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  vi.restoreAllMocks();
-});
-
 function render(props: Record<string, unknown> = {}) {
-  const wrapper = mount(CanvasArea, {
+  return mount(CanvasArea, {
     props,
     slots: { default: () => h('button', { type: 'button', class: 'node' }, 'Service') },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 /** Reads the plane's rendered translate and scale back out of its inline transform. */
@@ -142,7 +137,6 @@ describe('canvas area viewport ownership', () => {
           { default: () => h('div', 'plane') },
         ),
     });
-    wrappers.push(outer);
     await nextTick();
     const area = outer.findComponent(CanvasArea);
     expect(rendered(area)).toEqual({ x: -100, y: -50, zoom: 1 });
@@ -166,10 +160,33 @@ describe('canvas area viewport ownership', () => {
           h('button', { type: 'button', class: 'custom', onClick: controls.fit }, `${controls.percent}`),
       },
     });
-    wrappers.push(wrapper);
     await nextTick();
     expect(wrapper.find('[aria-label="Zoom in"]').exists()).toBe(false);
     expect(wrapper.get('.custom').text()).toBe('100');
+  });
+  it('draws no controls when `showControls` is off', async () => {
+    const wrapper = render({ showControls: false });
+    await nextTick();
+    expect(wrapper.find('[aria-label="Zoom in"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Fit to view"]').exists()).toBe(false);
+  });
+});
+
+describe('canvas area words', () => {
+  it('speaks the language of the app, and a label of its own over it', async () => {
+    const messages = {
+      'CanvasArea.canvas': 'холст',
+      'CanvasArea.controls': 'Масштаб',
+      'CanvasArea.zoomIn': 'Крупнее',
+      'CanvasArea.zoomOut': 'Мельче',
+      'CanvasArea.reset': 'сбросить',
+      'CanvasArea.fit': 'Показать всё',
+    };
+    const wrapper = mount(() => h(LocaleProvider, { messages }, () => h(CanvasArea, { labels: { fit: 'Вся схема' } })));
+    await nextTick();
+    const names = wrapper.findAll('[aria-label]').map((node) => node.attributes('aria-label'));
+    expect(names).toEqual(['Масштаб', 'Мельче', '100%, сбросить', 'Крупнее', 'Вся схема']);
+    expect(wrapper.get('[aria-roledescription]').attributes('aria-roledescription')).toBe('холст');
   });
 });
 
@@ -212,8 +229,7 @@ describe('canvas area input', () => {
       slots: { default: () => h('button', { type: 'button', class: 'node', onClick: clicks }, 'Service') },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
-    await nextTick();
+    await settle();
     const node = wrapper.get('.node').element;
     node.dispatchEvent(pointer('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 }));
     node.dispatchEvent(pointer('pointermove', { pointerId: 1, clientX: 101, clientY: 101 }));
@@ -245,7 +261,6 @@ describe('canvas area input', () => {
       slots: { default: () => h('input', { class: 'field' }) },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
     await nextTick();
     await wrapper.trigger('keydown', { key: '+' });
     expect(lastEmitted(wrapper)?.zoom).toBeCloseTo(1.25);
@@ -274,7 +289,6 @@ describe('canvas area input', () => {
     await nextTick();
     const remove = vi.spyOn(wrapper.element, 'removeEventListener');
     wrapper.unmount();
-    wrappers.splice(wrappers.indexOf(wrapper), 1);
     expect(remove).toHaveBeenCalledWith('wheel', expect.any(Function));
   });
 });

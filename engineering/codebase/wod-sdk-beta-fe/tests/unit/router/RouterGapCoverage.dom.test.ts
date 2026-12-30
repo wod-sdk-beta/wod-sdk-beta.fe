@@ -26,7 +26,7 @@ function memoryRouter(routes: Parameters<typeof createAppRouter>[0] = [], routeP
       { path: '/sign-in', component: Page },
       ...routes,
     ],
-    { history: RouterHistoryMode.Memory, scrollRestoration: false, routePersistence },
+    { history: RouterHistoryMode.Memory, restoreScroll: false, routePersistence },
   );
 }
 
@@ -92,6 +92,16 @@ describe('route persistence restore guard', () => {
     await router.push('/');
 
     expect(router.currentRoute.value.fullPath).toBe(restored);
+  });
+});
+
+describe('scroll restoration', () => {
+  it('is installed unless the app turns it off', () => {
+    const routes = [{ path: '/', component: Page }];
+    const history = RouterHistoryMode.Memory;
+
+    expect(createAppRouter(routes, { history }).options.scrollBehavior).toBeTypeOf('function');
+    expect(createAppRouter(routes, { history, restoreScroll: false }).options.scrollBehavior).toBeUndefined();
   });
 });
 

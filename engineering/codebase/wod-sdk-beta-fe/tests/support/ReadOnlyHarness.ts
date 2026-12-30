@@ -1,4 +1,5 @@
-import { afterEach, expect } from 'vitest';
+import { afterEach, expect, it, onTestFinished } from 'vitest';
+import { server } from 'vitest/browser';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, type VNode } from 'vue';
 import { Field } from '@src/presentation/forms/field';
@@ -14,11 +15,42 @@ import '@src/index.css';
 /** Forced colours replace every fill and border with a system colour; structure, focus and cursor still apply. */
 export const isForcedColors = matchMedia('(forced-colors: active)').matches;
 
+/** A test forced colours change nothing about: under them only the focus indicator is read. */
+export const itOutsideForcedColors: ReturnType<typeof it.skipIf> = it.skipIf(isForcedColors);
+
+/* The look comes from styles the controls share (`InputStyles.ts`): one control of a family tells an engine apart. */
+export const LookRepresentatives: ReadonlyArray<string> = [
+  'TextInput',
+  'ComboboxPicker',
+  'SelectPicker',
+  'DatePicker',
+  'ColorPicker (full trigger)',
+];
+
+/** Chromium reads the look of every control; the other engines only the representatives'. */
+export const readsEveryLook = server.browser === 'chromium';
+
+/** Keeps every row of a look table on chromium, forced colours included, and only the representatives elsewhere. */
+export function lookCases<T>(
+  entries: ReadonlyArray<[string, T]>,
+  representatives: ReadonlyArray<string>,
+): ReadonlyArray<[string, T]> {
+  return readsEveryLook ? entries : entries.filter(([name]) => representatives.includes(name));
+}
+
+/** Ends every CSS transition until the test finishes, so a hover reads its final style at once. */
+export function stopTransitions(): void {
+  const style = document.createElement('style');
+  style.textContent = '*,*::before,*::after{transition:none!important}';
+  document.head.append(style);
+  onTestFinished(() => style.remove());
+}
+
 /** Distinct resting and hover borders, so a hover emphasis is a visible difference in the default theme. */
 export const Theme =
   '--color-input: rgb(0, 0, 255); --color-border-strong: rgb(255, 0, 0); width: 360px; padding: 16px;';
 
-const mounted: VueWrapper[] = [];
+const mounted: Array<VueWrapper> = [];
 
 /** Unmounts every host this file mounted, after each test. Call once at the top of a test file. */
 export function unmountAfterEach(): void {
@@ -35,7 +67,7 @@ export function unmountNow(): void {
 }
 
 /** Mounts a host render into the document and settles two ticks, so teleported panels and `onMounted` work landed. */
-export async function mountHost(render: () => VNode | VNode[]): Promise<HTMLElement> {
+export async function mountHost(render: () => VNode | Array<VNode>): Promise<HTMLElement> {
   const wrapper = mount(defineComponent({ render }), { attachTo: document.body });
   mounted.push(wrapper);
   await nextTick();

@@ -23,7 +23,7 @@ import {
   DataGridEditor,
 } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 const track = <T extends VueWrapper>(wrapper: T): T => {
   wrappers.push(wrapper);
   return wrapper;
@@ -184,14 +184,14 @@ describe('compound control inactive lifetimes', () => {
       ),
     );
     // The add and remove actions stay unavailable; the fields and the kind buttons stay focusable but inert.
-    const actions = wrapper.findAll('button:not([role=radio])');
+    const actions = wrapper.findAll('button:not([aria-pressed])');
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every((button) => button.attributes('disabled') !== undefined)).toBe(true);
     for (const field of wrapper.findAll('input[type=text], input[type=number]')) {
       expect(field.attributes('readonly')).toBeDefined();
       expect(field.attributes('disabled')).toBeUndefined();
     }
-    await wrapper.get('button[role=radio]:not([aria-checked=true])').trigger('click');
+    await wrapper.get('button[aria-pressed=false]').trigger('click');
     expect(wrapper.findComponent(GradientPicker).emitted('update:modelValue')).toBeUndefined();
     expect(new FormData(wrapper.get('form').element as HTMLFormElement).get('gradient')).toContain('linear-gradient');
   });
@@ -206,7 +206,7 @@ describe('data grid draft ownership', () => {
   const columns = [{ key: 'value', header: 'Value', accessor: (row: { value: string }) => row.value }];
   it('retains the logical row when rows reorder and commits only once', async () => {
     const wrapper = track(
-      mount(Grid, { props: { rows, columns, rowKey: (row: { id: string }) => row.id }, attachTo: document.body }),
+      mount(Grid, { props: { rows, columns, getKey: (row: { id: string }) => row.id }, attachTo: document.body }),
     );
     await wrapper.findAll('td')[0]!.trigger('click');
     await wrapper.get('input').setValue('edited');
@@ -216,7 +216,7 @@ describe('data grid draft ownership', () => {
     expect(wrapper.emitted('row-change')).toEqual([[rows[0], 'value', 'edited']]);
   });
   it('cancels stale drafts after the edited value changes externally', async () => {
-    const wrapper = track(mount(Grid, { props: { rows, columns, rowKey: (row: { id: string }) => row.id } }));
+    const wrapper = track(mount(Grid, { props: { rows, columns, getKey: (row: { id: string }) => row.id } }));
     await wrapper.findAll('td')[0]!.trigger('click');
     await wrapper.get('input').setValue('draft');
     await wrapper.setProps({ rows: [{ id: 'a', value: 'server update' }, rows[1]!] });
@@ -228,13 +228,13 @@ describe('data grid draft ownership', () => {
       mount({
         render: () =>
           h(FormControlProvider, { isReadOnly: true }, () =>
-            h(Grid, { rows, columns, rowKey: (row: { id: string }) => row.id }),
+            h(Grid, { rows, columns, getKey: (row: { id: string }) => row.id }),
           ),
       }),
     );
     await wrapper.get('td').trigger('click');
     expect(wrapper.find('input').exists()).toBe(false);
-    const empty = track(mount(Grid, { props: { rows: [], columns: [], rowKey: () => '' } }));
+    const empty = track(mount(Grid, { props: { rows: [], columns: [], getKey: () => '' } }));
     await empty.get('table').trigger('keydown', { key: 'End' });
     expect(empty.get('table').attributes('aria-activedescendant')).toBeUndefined();
   });

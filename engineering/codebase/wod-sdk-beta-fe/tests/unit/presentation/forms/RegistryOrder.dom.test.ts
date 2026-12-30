@@ -12,7 +12,7 @@ import CommandPaletteModal from '@src/presentation/overlays/commandPaletteModal/
 import CommandPaletteModalInput from '@src/presentation/overlays/commandPaletteModal/CommandPaletteModalInput.vue';
 import CommandPaletteModalItem from '@src/presentation/overlays/commandPaletteModal/CommandPaletteModalItem.vue';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 const PassThrough = defineComponent({
   inheritAttrs: false,

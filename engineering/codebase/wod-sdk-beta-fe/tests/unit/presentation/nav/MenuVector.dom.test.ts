@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref, type VNode } from 'vue';
+import { defineComponent, h, nextTick, ref, shallowRef, type VNode } from 'vue';
 import {
   Menu,
   MenuCheckboxItem,
+  MenuGroup,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -13,35 +14,12 @@ import {
 } from '@src/presentation/nav/menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@src/presentation/nav/dropdownMenu';
 import { Menubar, MenubarContent, MenubarMenu, MenubarTrigger } from '@src/presentation/nav/menubar';
-
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
+import { settle } from '../../../support/Async';
 
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat every row as hidden and focus nothing.
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-/**
- * Settles Portal's post-mount teleport, Presence and FocusScope's mount focus, then waits for the clock to
- * advance. Vue's event invoker skips any event stamped in the millisecond its listener was attached, so a key
- * dispatched in the same millisecond a submenu mounted would never reach the new surface.
- */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
-}
 
 function anchorButton(): HTMLButtonElement {
   const node = document.createElement('button');
@@ -51,34 +29,32 @@ function anchorButton(): HTMLButtonElement {
 }
 
 /** Mounts an open root menu around `rows`; `events` records every root `update:open`. */
-function mountMenu(rows: () => VNode[]): { wrapper: VueWrapper; events: boolean[] } {
+function mountMenu(rows: () => Array<VNode>): { wrapper: VueWrapper; events: Array<boolean> } {
   const anchor = anchorButton();
   const open = ref(true);
-  const events: boolean[] = [];
-  const wrapper = track(
-    mount(
-      defineComponent({
-        setup: () => () =>
-          h(
-            Menu,
-            {
-              open: open.value,
-              anchor,
-              'onUpdate:open': (next: boolean) => {
-                events.push(next);
-                open.value = next;
-              },
+  const events: Array<boolean> = [];
+  const wrapper = mount(
+    defineComponent({
+      setup: () => () =>
+        h(
+          Menu,
+          {
+            open: open.value,
+            anchor,
+            'onUpdate:open': (next: boolean) => {
+              events.push(next);
+              open.value = next;
             },
-            rows,
-          ),
-      }),
-      { attachTo: document.body },
-    ),
+          },
+          rows,
+        ),
+    }),
+    { attachTo: document.body },
   );
   return { wrapper, events };
 }
 
-function menus(): HTMLElement[] {
+function menus(): Array<HTMLElement> {
   return [...document.querySelectorAll<HTMLElement>('[role=menu]')];
 }
 
@@ -101,7 +77,7 @@ function pointer(target: HTMLElement, type: string, pointerType = 'mouse'): void
 }
 
 /** A root menu with a plain row, a submenu with two rows, and a trailing plain row. */
-function submenuRows(onSelect: (label: string) => void = () => undefined): () => VNode[] {
+function submenuRows(onSelect: (label: string) => void = () => undefined): () => Array<VNode> {
   return () => [
     h(MenuItem, { onSelect: () => onSelect('New') }, () => 'New'),
     h(MenuSub, null, () => [
@@ -117,7 +93,7 @@ function submenuRows(onSelect: (label: string) => void = () => undefined): () =>
 
 describe('checkable menu rows', () => {
   it('toggles an uncontrolled checkbox row, announces its state and closes the menu by default', async () => {
-    const changes: boolean[] = [];
+    const changes: Array<boolean> = [];
     const { events } = mountMenu(() => [
       h(MenuCheckboxItem, { 'onUpdate:modelValue': (next: boolean) => changes.push(next) }, () => 'Show grid'),
     ]);
@@ -133,7 +109,7 @@ describe('checkable menu rows', () => {
   });
 
   it('keeps the menu open when a checkbox row opts out and moves a mixed row to checked', async () => {
-    const changes: boolean[] = [];
+    const changes: Array<boolean> = [];
     const { events } = mountMenu(() => [
       h(
         MenuCheckboxItem,
@@ -157,7 +133,7 @@ describe('checkable menu rows', () => {
   });
 
   it('ignores a disabled checkbox row', async () => {
-    const changes: boolean[] = [];
+    const changes: Array<boolean> = [];
     mountMenu(() => [
       h(
         MenuCheckboxItem,
@@ -168,6 +144,20 @@ describe('checkable menu rows', () => {
     await settle();
     row('Locked').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(changes).toEqual([]);
+  });
+
+  it('hands the indicator slot of both checkable rows `isChecked`', async () => {
+    const indicator = ({ isChecked }: { isChecked: boolean }): VNode => h('i', { 'data-mark': String(isChecked) });
+    mountMenu(() => [
+      h(MenuCheckboxItem, { defaultValue: true }, { default: () => 'Check', indicator }),
+      h(MenuRadioGroup, { defaultValue: 'a' }, () => [
+        h(MenuRadioItem, { value: 'a' }, { default: () => 'Radio', indicator }),
+        h(MenuRadioItem, { value: 'b' }, { default: () => 'Other', indicator }),
+      ]),
+    ]);
+    await settle();
+    const mark = (label: string): string | null => row(label).querySelector('[data-mark]')!.getAttribute('data-mark');
+    expect([mark('Check'), mark('Radio'), mark('Other')]).toEqual(['true', 'true', 'false']);
   });
 
   it('selects one radio row, reports the value and honours a disabled group', async () => {
@@ -257,7 +247,7 @@ describe('submenus', () => {
   });
 
   it('closes the whole tree when a submenu row is selected', async () => {
-    const selected: string[] = [];
+    const selected: Array<string> = [];
     const { events } = mountMenu(submenuRows((label) => selected.push(label)));
     await settle();
     row('Share').focus();
@@ -413,7 +403,7 @@ describe('submenus', () => {
   });
 
   it('reports a controlled submenu open request without opening it', async () => {
-    const requests: boolean[] = [];
+    const requests: Array<boolean> = [];
     mountMenu(() => [
       h(MenuSub, { open: false, 'onUpdate:open': (next: boolean) => requests.push(next) }, () => [
         h(MenuSubTrigger, null, () => 'More'),
@@ -430,20 +420,18 @@ describe('submenus', () => {
 
 describe('menu wrappers', () => {
   it('opens a dropdown submenu and focuses the last row of any kind on an ArrowUp open', async () => {
-    const wrapper = track(
-      mount(
-        defineComponent({
-          setup: () => () =>
-            h(DropdownMenu, null, () => [
-              h(DropdownMenuTrigger, null, () => 'Actions'),
-              h(DropdownMenuContent, null, () => [
-                h(MenuItem, null, () => 'Rename'),
-                h(MenuCheckboxItem, null, () => 'Pinned'),
-              ]),
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(DropdownMenu, null, () => [
+            h(DropdownMenuTrigger, null, () => 'Actions'),
+            h(DropdownMenuContent, null, () => [
+              h(MenuItem, null, () => 'Rename'),
+              h(MenuCheckboxItem, null, () => 'Pinned'),
             ]),
-        }),
-        { attachTo: document.body },
-      ),
+          ]),
+      }),
+      { attachTo: document.body },
     );
     const trigger = wrapper.get('button');
     (trigger.element as HTMLElement).focus();
@@ -454,49 +442,43 @@ describe('menu wrappers', () => {
 
   it('drops the dropdown surface when a close lands before any exit animation can run', async () => {
     const open = ref(false);
-    track(
-      mount(
-        defineComponent({
-          setup: () => () =>
-            h(DropdownMenu, { open: open.value, 'onUpdate:open': (next: boolean) => (open.value = next) }, () => [
-              h(DropdownMenuTrigger, null, () => 'Actions'),
-              h(DropdownMenuContent, null, () => h(MenuItem, null, () => 'Rename')),
-            ]),
-        }),
-        { attachTo: document.body },
-      ),
+    mount(
+      defineComponent({
+        setup: () => () =>
+          h(DropdownMenu, { open: open.value, 'onUpdate:open': (next: boolean) => (open.value = next) }, () => [
+            h(DropdownMenuTrigger, null, () => 'Actions'),
+            h(DropdownMenuContent, null, () => h(MenuItem, null, () => 'Rename')),
+          ]),
+      }),
+      { attachTo: document.body },
     );
     open.value = true;
     await nextTick();
     await nextTick();
     open.value = false;
     // Presence removes an exit that never animates after two frames; the whole surface must follow it.
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    await nextTick();
-    expect(menus()).toHaveLength(0);
+    await vi.waitFor(() => expect(menus()).toHaveLength(0));
   });
 
   it('lets a menubar submenu trigger own the inline-end arrow instead of moving across the bar', async () => {
-    const wrapper = track(
-      mount(Menubar, {
-        props: { defaultValue: 'file' },
-        slots: {
-          default: () => [
-            h(MenubarMenu, { value: 'file' }, () => [
-              h(MenubarTrigger, null, () => 'File'),
-              h(MenubarContent, null, () =>
-                h(MenuSub, null, () => [
-                  h(MenuSubTrigger, null, () => 'Recent'),
-                  h(MenuSubContent, null, () => h(MenuItem, null, () => 'notes.md')),
-                ]),
-              ),
-            ]),
-            h(MenubarMenu, { value: 'edit' }, () => h(MenubarTrigger, null, () => 'Edit')),
-          ],
-        },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(Menubar, {
+      props: { defaultValue: 'file' },
+      slots: {
+        default: () => [
+          h(MenubarMenu, { value: 'file' }, () => [
+            h(MenubarTrigger, null, () => 'File'),
+            h(MenubarContent, null, () =>
+              h(MenuSub, null, () => [
+                h(MenuSubTrigger, null, () => 'Recent'),
+                h(MenuSubContent, null, () => h(MenuItem, null, () => 'notes.md')),
+              ]),
+            ),
+          ]),
+          h(MenubarMenu, { value: 'edit' }, () => h(MenubarTrigger, null, () => 'Edit')),
+        ],
+      },
+      attachTo: document.body,
+    });
     await settle();
     const trigger = row('Recent');
     trigger.focus();
@@ -504,5 +486,19 @@ describe('menu wrappers', () => {
     await settle();
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     expect(document.activeElement).toBe(row('notes.md'));
+  });
+});
+
+describe('MenuGroup', () => {
+  it('takes the name of a label slot that arrives after the mount', async () => {
+    const hasLabel = shallowRef(false);
+    const wrapper = mount(() =>
+      h(MenuGroup, null, { default: () => 'Rows', ...(hasLabel.value ? { label: () => 'View' } : {}) }),
+    );
+    const group = wrapper.get('[role=group]');
+    expect(group.attributes('aria-labelledby')).toBeUndefined();
+    hasLabel.value = true;
+    await nextTick();
+    expect(wrapper.get(`#${group.attributes('aria-labelledby')}`).text()).toBe('View');
   });
 });

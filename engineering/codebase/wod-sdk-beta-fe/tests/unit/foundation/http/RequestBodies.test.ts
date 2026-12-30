@@ -54,3 +54,23 @@ describe('query values', () => {
     await expect(client.get('/x', { query: { filter: { a: 1 } } })).rejects.toThrow(TypeError);
   });
 });
+
+describe('the request method', () => {
+  it('is sent in upper case, since fetch leaves a lower-case patch as it is', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('{"data":1}', { status: 200 }));
+    const client = createApiClient({ fetch });
+    await client.request('/x', { method: 'patch', body: { a: 1 } });
+    expect(fetch.mock.calls[0]?.[1]?.method).toBe('PATCH');
+  });
+});
+
+describe('request headers', () => {
+  it('reads `null` headers as none, as a JavaScript caller may pass them', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response('{"data":1}', { headers: { 'Content-Type': 'application/json' } }),
+    );
+    const none = null as unknown as HeadersInit;
+    const client = createApiClient({ fetch, defaultHeaders: none });
+    expect(await client.get('/x', { headers: none })).toEqual({ ok: true, value: 1 });
+  });
+});

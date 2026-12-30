@@ -1,5 +1,5 @@
 import { Check } from 'lucide-vue-next';
-import { Icon, Spinner } from '@src/foundation/icons';
+import { Icon, SpinnerGlyph } from '@src/foundation/icons';
 import { smokeCase, type SmokeCase } from '../../../support/Smoke';
 
 /**
@@ -9,7 +9,7 @@ import { smokeCase, type SmokeCase } from '../../../support/Smoke';
  * given and passes attributes through to it, so a stub adapter would make the case assert the
  * stub instead of the wrapper.
  */
-export const iconsCases: readonly SmokeCase[] = [
+export const iconsCases: ReadonlyArray<SmokeCase> = [
   smokeCase('Icon', Icon, { icon: Check }),
-  smokeCase('Spinner', Spinner, {}),
+  smokeCase('SpinnerGlyph', SpinnerGlyph, {}),
 ];

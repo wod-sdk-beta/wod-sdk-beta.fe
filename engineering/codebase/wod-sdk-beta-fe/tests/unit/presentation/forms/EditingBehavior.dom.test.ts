@@ -1,7 +1,9 @@
 import { afterEach, expect, it } from 'vitest';
 import { h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
+import { Temporal } from 'temporal-polyfill';
 import {
+  DateInput,
   NumberInput,
   TextInput,
   NodeEditor,
@@ -10,7 +12,7 @@ import {
   SortableGroupMoveButton,
 } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
@@ -26,7 +28,7 @@ it('commits finite numeric values and null for a cleared number', async () => {
   await wrapper.get('input').setValue('12.5');
   await wrapper.get('input').setValue('');
   expect(wrapper.emitted('update:modelValue')).toEqual([[12.5], [null]]);
-  await wrapper.setProps({ readonly: true });
+  await wrapper.setProps({ isReadOnly: true });
   expect(wrapper.findAll('button').every((button) => button.attributes('disabled') !== undefined)).toBe(true);
 });
 
@@ -46,6 +48,22 @@ it('resets uncontrolled state to the original seed and respects cancelled resets
   (wrapper.get('form').element as HTMLFormElement).reset();
   await settleReset();
   expect((input.element as HTMLInputElement).value).toBe('keep');
+});
+
+it('drops an unfinished date and its invalid mark on a reset', async () => {
+  const wrapper = mount(
+    { render: () => h('form', null, h(DateInput, { defaultValue: Temporal.PlainDate.from('2026-07-15') })) },
+    { attachTo: document.body },
+  );
+  wrappers.push(wrapper);
+  const input = wrapper.get('input');
+  await input.setValue('soon');
+  await input.trigger('blur');
+  expect(input.attributes('aria-invalid')).toBe('true');
+  (wrapper.get('form').element as HTMLFormElement).reset();
+  await settleReset();
+  expect((input.element as HTMLInputElement).value).toBe('2026-07-15');
+  expect(input.attributes('aria-invalid')).toBeUndefined();
 });
 
 it('requests a controlled reset without replacing the caller value in the DOM', async () => {

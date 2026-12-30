@@ -25,7 +25,7 @@ import '@src/index.css';
 const isChromium = server.browser === 'chromium';
 
 let wrapper: VueWrapper | null = null;
-let indexes: number[] = [];
+let indexes: Array<number> = [];
 let linkClicks: Array<{ readonly slide: number; readonly wasPrevented: boolean }> = [];
 
 afterEach(() => {
@@ -191,8 +191,8 @@ describe('Carousel swipe', () => {
       /* A finger's tap keeps the link as its pointer target and leaves every default alone. Whether the browser then
          synthesizes the click depends on the platform's gesture support (macOS does, CI's Linux does not), so the
          mouse click below proves the click itself. */
-      const faults: string[] = [];
-      const releases: Element[] = [];
+      const faults: Array<string> = [];
+      const releases: Array<Element> = [];
       const record = (event: Event): void => {
         const target = event.target as Element;
         if (event.type === 'gotpointercapture' && target !== link(0)) faults.push(`captured by ${target.tagName}`);

@@ -116,7 +116,7 @@ describe.skipIf(isForcedColors)('glass strength without a theme that sets it', (
 
   it('falls the side and menu strengths back to the SDK glass, the menu with a large shadow', () => {
     const side = surface(Side);
-    const menu = surface(surfaceVariants({ variant: 'glass-menu' }));
+    const menu = surface(surfaceVariants({ variant: 'glassMenu' }));
     expect(read(side, 'background-color')).toBe(
       reference('background-color', 'background-color: color-mix(in oklab, var(--color-card) 75%, transparent)'),
     );
@@ -181,16 +181,16 @@ describe.skipIf(isForcedColors)('the glass styles draw no blur of their own', ()
     expect(read(inner, 'border-top-color')).toBe(reference('color', 'color: rgb(255 0 0)'));
   });
 
-  it('gives the glass-side and glass-menu variants the theme edge colour, as they did before', () => {
+  it('gives the glassSide and glassMenu variants the theme edge colour, as they did before', () => {
     root.className = 'theme-ocharo';
     const edge = reference('color', `color: ${ocharo.glass!.light.edge}`);
-    expect(read(surface(`${surfaceVariants({ variant: 'glass-side' })} border-r`), 'border-right-color')).toBe(edge);
-    expect(read(surface(surfaceVariants({ variant: 'glass-menu' })), 'border-top-color')).toBe(edge);
+    expect(read(surface(`${surfaceVariants({ variant: 'glassSide' })} border-r`), 'border-right-color')).toBe(edge);
+    expect(read(surface(surfaceVariants({ variant: 'glassMenu' })), 'border-top-color')).toBe(edge);
   });
 
   it('keeps today’s blur on every glass surface variant: 12px, saturation 100%', () => {
     const filter = referenceBackdrop('blur(12px) saturate(100%)');
-    for (const variant of ['glass', 'glass-outline', 'glass-side', 'glass-menu'] as const) {
+    for (const variant of ['glass', 'glassOutline', 'glassSide', 'glassMenu'] as const) {
       expect(backdrop(surface(surfaceVariants({ variant }))), variant).toBe(filter);
     }
   });
@@ -206,7 +206,7 @@ describe.skipIf(isForcedColors)('the ocharo glass strength', () => {
     root.className = mode === 'dark' ? 'theme-ocharo dark' : 'theme-ocharo';
     const chrome = surface(`${Chrome} ${SurfaceBlur.Default} border border-glass-edge shadow-(--glass-shadow)`);
     const side = surface(`${Side} ${SurfaceBlur.Default}`);
-    const menu = surface(surfaceVariants({ variant: 'glass-menu' }));
+    const menu = surface(surfaceVariants({ variant: 'glassMenu' }));
     const card = surface(surfaceVariants({ variant: 'glass' }));
 
     expect(read(chrome, 'background-color')).toBe(reference('background-color', `background-color: ${glass.fill}`));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h, nextTick, type Component } from 'vue';
 import { mount } from '@vue/test-utils';
 import { MultiSelectPicker, MultiSelectPickerTrigger } from '@src/presentation/forms';
 import { applyMask } from '@src/presentation/forms/maskedInput/MaskedInput.vue';
@@ -38,11 +38,13 @@ describe('MultiSelectPickerTags', () => {
     e: 'Epsilon',
   };
 
-  function mountTrigger(values: string[], maxVisibleTags?: number) {
+  function mountTrigger(values: Array<string>, maxVisible?: number) {
     return mount({
       render: () =>
-        h(MultiSelectPicker, { modelValue: values, getOptionLabel: (v: string) => OPTIONS[v] ?? null }, () =>
-          h(MultiSelectPickerTrigger, { maxVisibleTags }),
+        h(
+          MultiSelectPicker as Component,
+          { modelValue: values, getOptionLabel: (v: string) => OPTIONS[v] ?? null },
+          () => h(MultiSelectPickerTrigger, { maxVisible }),
         ),
     });
   }
@@ -68,7 +70,7 @@ describe('MultiSelectPickerTags', () => {
    * Past the budget the rest collapse into a `+N` summary. It must not be reachable or
    * pill-shaped: a rounded, filled, removable-looking `+N` reads as one more selection.
    */
-  it('collapses past max-visible-tags into a non-interactive +N block', async () => {
+  it('collapses past maxVisible into a non-interactive +N block', async () => {
     const wrapper = mountTrigger(['a', 'b', 'c', 'd', 'e'], 2);
     await nextTick();
 

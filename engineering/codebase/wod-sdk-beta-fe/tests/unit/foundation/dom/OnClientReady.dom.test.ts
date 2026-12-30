@@ -12,7 +12,7 @@ import {
 } from '@src/foundation/device';
 import { onClientReady } from '@src/foundation/dom';
 import { useEventStream, usePolling, useSocket } from '@src/foundation/net';
-import { memoryStorageBroker } from '@src/foundation/storage';
+import { memoryBroker } from '@src/foundation/storage';
 import { cursorPaging, useLoadMore } from '@src/foundation/virtualization';
 
 beforeEach(() => {
@@ -52,7 +52,7 @@ describe('onClientReady', () => {
   });
 
   it('waits for mount inside a component', () => {
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const wrapper = mount(
       defineComponent({
         setup() {
@@ -167,12 +167,12 @@ describe('onClientReady', () => {
   });
 
   it('useSyncChannel inside an effectScope receives a message', () => {
-    const received: string[] = [];
+    const received: Array<string> = [];
     const scope = effectScope();
     scope.run(() =>
       useSyncChannel<string>('on-client-ready', (message) => received.push(message), {
         transport: 'storage',
-        broker: memoryStorageBroker(),
+        broker: memoryBroker(),
       }),
     );
     sendFromAnotherTab('on-client-ready', 'hello', 0);
@@ -181,12 +181,12 @@ describe('onClientReady', () => {
   });
 
   it('useSyncChannel inside an effectScope stops receiving after the scope stops', () => {
-    const received: string[] = [];
+    const received: Array<string> = [];
     const scope = effectScope();
     scope.run(() =>
       useSyncChannel<string>('on-client-ready-stop', (message) => received.push(message), {
         transport: 'storage',
-        broker: memoryStorageBroker(),
+        broker: memoryBroker(),
       }),
     );
     sendFromAnotherTab('on-client-ready-stop', 'before', 0);
@@ -235,7 +235,7 @@ describe('useLoadMore', () => {
     isWindowed: false,
     source: cursorPaging<Item, number, undefined, Failure>(load),
   });
-  const visibilityCalls = (spy: { mock: { calls: unknown[][] } }) =>
+  const visibilityCalls = (spy: { mock: { calls: Array<Array<unknown>> } }) =>
     spy.mock.calls.filter(([type]) => type === 'visibilitychange');
 
   it('useLoadMore inside an effectScope loads the first page at once', async () => {

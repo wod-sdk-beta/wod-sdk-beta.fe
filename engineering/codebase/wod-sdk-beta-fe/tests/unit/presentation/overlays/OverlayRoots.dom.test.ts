@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h, nextTick, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import {
@@ -20,14 +20,7 @@ import {
   PopoverTrigger,
 } from '@src/presentation/overlays';
 
-/* Guards for the shared overlay root (open state, ids, dismiss flags) and the trigger (aria, open or toggle,
-   focus-return anchor). Green before and after the move onto `useOverlayRoot` and `OverlayTrigger`. */
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  document.body.innerHTML = '';
-});
+/* The shared overlay root (open state, ids, dismiss flags) and its trigger (aria, open or toggle, anchor). */
 
 const escape = (): void => {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -90,7 +83,6 @@ function mountFamily(
     },
     { attachTo: document.body },
   );
-  wrappers.push(wrapper);
   return { wrapper, onOpen };
 }
 
@@ -164,6 +156,14 @@ describe.each(families)('$name root and trigger', (family) => {
     expect(onOpen).toHaveBeenCalledTimes(family.toggles ? 2 : 1);
   });
 
+  it('exposes the panel element while it is mounted', async () => {
+    const { wrapper } = mountFamily(family, { defaultOpen: true });
+    await nextTick();
+    const { el } = wrapper.findComponent(family.content).vm as unknown as { el: HTMLElement | null };
+    expect(el).not.toBeNull();
+    expect(el).toBe(dialog());
+  });
+
   it('exposes the trigger element', () => {
     const { wrapper } = mountFamily(family);
     expect((wrapper.findComponent(family.trigger).vm as unknown as { el: HTMLElement | null }).el).toBe(
@@ -189,13 +189,6 @@ describe.each(families.filter((family) => family.idPrefix))('$name dialog ids', 
     }
     expect(labelled[0]).not.toBe(described[0]);
   });
-
-  it('uses the open dialog as the focus-return anchor', async () => {
-    const { wrapper } = mountFamily(family, { defaultOpen: true });
-    await nextTick();
-    expect(dialog()).not.toBeNull();
-    expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
-  });
 });
 
 describe('HoverCard root and trigger', () => {
@@ -204,14 +197,13 @@ describe('HoverCard root and trigger', () => {
     const wrapper = mount(
       {
         render: () =>
-          h(HoverCard, { openDelay: 0, closeDelay: 0, 'onUpdate:open': onOpen, ...rootProps }, () => [
+          h(HoverCard, { openDelayMs: 0, closeDelayMs: 0, 'onUpdate:open': onOpen, ...rootProps }, () => [
             h(HoverCardTrigger, () => h('a', { href: '#ada' }, '@ada')),
             h(HoverCardContent, () => 'Ada Lovelace'),
           ]),
       },
       { attachTo: document.body },
     );
-    wrappers.push(wrapper);
     return { wrapper, onOpen };
   }
   const pointer = (type: string, pointerType: string): Event => {

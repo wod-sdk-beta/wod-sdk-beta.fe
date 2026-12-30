@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick, type Component } from 'vue';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { h, type Component } from 'vue';
 import {
   SelectPicker,
   SelectPickerContent,
@@ -8,35 +8,24 @@ import {
   SelectPickerTrigger,
   SelectPickerValue,
 } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 const rows = Array.from({ length: 250 }, (_, index) => `Row ${String(index).padStart(3, '0')}`);
 
 /** A searchable select over 250 rows, opened; returns the errors Vue reported while it ran. */
-async function openSelect(): Promise<string[]> {
-  const errors: string[] = [];
-  const wrapper = mount(
+async function openSelect(): Promise<Array<string>> {
+  const errors: Array<string> = [];
+  mount(
     {
       render: () =>
         h(SelectPicker as Component, null, () => [
           h(SelectPickerTrigger, { 'aria-label': 'Row' }, () => h(SelectPickerValue)),
           h(SelectPickerContent, { isSearchable: true }, () =>
-            rows.map((label) => h(SelectPickerItem, { key: label, itemKey: label, label })),
+            rows.map((label) => h(SelectPickerItem, { key: label, value: label, label })),
           ),
         ]),
     },
@@ -45,7 +34,6 @@ async function openSelect(): Promise<string[]> {
       global: { config: { errorHandler: (error) => errors.push(String((error as Error)?.message ?? error)) } },
     },
   );
-  wrappers.push(wrapper);
   document.querySelector<HTMLElement>('[aria-label=Row]')!.click();
   await settle();
   return errors;
@@ -58,7 +46,7 @@ async function search(text: string): Promise<void> {
   await settle();
 }
 
-const options = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role=option]')];
+const options = (): Array<HTMLElement> => [...document.querySelectorAll<HTMLElement>('[role=option]')];
 
 describe('ListboxPicker active row while a search hides rows', () => {
   it('moves to the first remaining row when the search hides 240 leading rows, the active one included', async () => {

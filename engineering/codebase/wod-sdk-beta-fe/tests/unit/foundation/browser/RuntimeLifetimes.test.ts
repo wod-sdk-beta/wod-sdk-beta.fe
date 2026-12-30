@@ -4,7 +4,7 @@ import { retryAsync } from '@src/foundation/async';
 import { createUndoHistory } from '@src/foundation/history';
 import { createEventStream, createPoller, createSocketClient } from '@src/foundation/net';
 import { subscribeToPermissionChange } from '@src/foundation/device/Permissions';
-import { holdWakeLock } from '@src/foundation/screen';
+import { holdWakeLock, requestWakeLock } from '@src/foundation/screen';
 import { applyFilters, applySort } from '@src/foundation/selection';
 import { DefaultRetryPolicy } from '@src/foundation/resilience';
 import { createUploadQueue, type UploadTransportContext } from '@src/foundation/uploads';
@@ -49,7 +49,7 @@ describe('browser runtime lifetimes', () => {
     const receive = vi.fn();
     current.subscribe(receive);
     old.post('old session');
-    expect(old.closed).toBe(true);
+    expect(old.isClosed).toBe(true);
     expect(hub.openCount).toBe(1);
     expect(receive).not.toHaveBeenCalled();
     current.close();
@@ -83,7 +83,7 @@ describe('browser runtime lifetimes', () => {
 
   it('keeps socket queue flush and reconnect alive after observer failures', async () => {
     timers();
-    const connections: Connection[] = [];
+    const connections: Array<Connection> = [];
     const onError = vi.fn();
     const client = createSocketClient('ws://fixture', {
       socket: () => {
@@ -172,11 +172,21 @@ describe('browser runtime lifetimes', () => {
     vi.stubGlobal('document', doc);
     const hold = holdWakeLock();
     await settle();
-    expect(hold.state.held).toBe(true);
+    expect(hold.state.isHeld).toBe(true);
     sentinel.released = true;
     sentinel.dispatchEvent(new Event('release'));
-    expect(hold.state.held).toBe(false);
+    expect(hold.state.isHeld).toBe(false);
     hold.release();
+  });
+
+  it('reads isReleased of a wake lock live off the platform sentinel', async () => {
+    const sentinel = { released: false, release: vi.fn(async () => {}) };
+    vi.stubGlobal('navigator', { wakeLock: { request: async () => sentinel } });
+    const lock = await requestWakeLock();
+    if (!lock.ok) throw new Error('the stubbed platform grants the lock');
+    expect(lock.value.isReleased).toBe(false);
+    sentinel.released = true;
+    expect(lock.value.isReleased).toBe(true);
   });
 
   it('releases a wake lock that arrives after its document was hidden', async () => {
@@ -192,7 +202,29 @@ describe('browser runtime lifetimes', () => {
     pending.resolve({ released: false, release });
     await settle();
     expect(release).toHaveBeenCalledOnce();
-    expect(hold.state.held).toBe(false);
+    expect(hold.state.isHeld).toBe(false);
+    hold.release();
+  });
+
+  it('takes a wake lock again when the page hid and came back while the first request was in flight', async () => {
+    const requests = [deferred<unknown>(), deferred<unknown>()];
+    let asked = 0;
+    const request = vi.fn(() => requests[asked++]!.promise);
+    vi.stubGlobal('navigator', { wakeLock: { request } });
+    const doc = new EventTarget() as EventTarget & { visibilityState: string };
+    doc.visibilityState = 'visible';
+    vi.stubGlobal('document', doc);
+    const hold = holdWakeLock();
+    for (const visibility of ['hidden', 'visible']) {
+      doc.visibilityState = visibility;
+      doc.dispatchEvent(new Event('visibilitychange'));
+    }
+    requests[0]!.reject(new DOMException('The page is not visible', 'NotAllowedError'));
+    await settle();
+    requests[1]!.resolve({ released: false, release: vi.fn(async () => {}) });
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(hold.state.isHeld).toBe(true);
     hold.release();
   });
 
@@ -203,7 +235,7 @@ describe('browser runtime lifetimes', () => {
   });
 
   it('ignores stale upload progress from a previous retry attempt', async () => {
-    const calls: { pending: ReturnType<typeof deferred<void>>; options: UploadTransportContext }[] = [];
+    const calls: Array<{ pending: ReturnType<typeof deferred<void>>; options: UploadTransportContext }> = [];
     const queue = createUploadQueue({
       retry: false,
       transport: {

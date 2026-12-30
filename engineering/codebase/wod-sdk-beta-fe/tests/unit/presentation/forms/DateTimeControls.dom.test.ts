@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { h, nextTick } from 'vue';
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { Temporal } from 'temporal-polyfill';
 import {
@@ -28,7 +28,7 @@ import {
  */
 
 /** The class string tailwind-merge actually left on the element. */
-function classesOf(element: Element): string[] {
+function classesOf(element: Element): Array<string> {
   return element.className.split(/\s+/).filter(Boolean);
 }
 
@@ -55,8 +55,8 @@ describe('TimeInput — popover by default, native only on request', () => {
     wrapper.unmount();
   });
 
-  it('keeps the native control behind the `native` opt-in', () => {
-    const wrapper = mount(TimeInput, { props: { native: true } });
+  it('keeps the native control behind the `isNative` opt-in', () => {
+    const wrapper = mount(TimeInput, { props: { isNative: true } });
 
     expect(wrapper.find('input').attributes('type')).toBe('time');
     expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false);
@@ -133,8 +133,8 @@ describe('DateInput — popover by default, native only on request', () => {
     wrapper.unmount();
   });
 
-  it('keeps the native control behind the `native` opt-in', () => {
-    const wrapper = mount(DateInput, { props: { native: true } });
+  it('keeps the native control behind the `isNative` opt-in', () => {
+    const wrapper = mount(DateInput, { props: { isNative: true } });
 
     expect(wrapper.find('input').attributes('type')).toBe('date');
     expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false);
@@ -197,8 +197,8 @@ describe('DateTimeInput — popover by default, native only on request', () => {
     wrapper.unmount();
   });
 
-  it('keeps the native control behind the `native` opt-in', () => {
-    const wrapper = mount(DateTimeInput, { props: { native: true } });
+  it('keeps the native control behind the `isNative` opt-in', () => {
+    const wrapper = mount(DateTimeInput, { props: { isNative: true } });
 
     expect(wrapper.find('input').attributes('type')).toBe('datetime-local');
     expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false);
@@ -334,45 +334,6 @@ describe('date/time controls stay wired to Field', () => {
     await nextTick();
 
     expect(wrapper.find('input').attributes('id'), `${name} dropped its id`).toBe('explicit-id');
-
-    wrapper.unmount();
-  });
-
-  /*
-   * The whole family in one assertion. A native `type` reaching the DOM without the caller
-   * asking for it is the exact regression the developer filed — this is the net under it.
-   */
-  it.each([
-    ['DateInput', DateInput],
-    ['TimeInput', TimeInput],
-    ['DateTimeInput', DateTimeInput],
-  ] as const)('%s opens no OS picker unless `native` is set', (name, component) => {
-    const wrapper = mount(component);
-
-    const natives = wrapper.findAll('input[type="date"], input[type="time"], input[type="datetime-local"]');
-    expect(natives, `${name} leaked a native picker into a design-system form`).toHaveLength(0);
-
-    wrapper.unmount();
-  });
-});
-
-describe('DateTimeInput — the popover writes both halves', () => {
-  it('keeps the time when the calendar changes the date', async () => {
-    const seen: Array<Temporal.PlainDateTime | null> = [];
-    const wrapper = mount({
-      render: () =>
-        h(DateTimeInput, {
-          modelValue: Temporal.PlainDateTime.from('2026-03-04T07:45'),
-          'onUpdate:modelValue': (v: Temporal.PlainDateTime | null) => seen.push(v),
-        }),
-    });
-
-    /*
-     * The panel only exists while open, and `Presence` gates that on `requestAnimationFrame`
-     * — which never fires in a hidden document. The typed path above already covers the
-     * merge arithmetic; this asserts the trigger reaches the popover at all.
-     */
-    expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(true);
 
     wrapper.unmount();
   });

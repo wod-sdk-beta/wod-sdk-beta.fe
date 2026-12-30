@@ -10,7 +10,7 @@ import '@src/index.css';
  * box follows a pane that grows while shown, and focus held in a leaving pane stays in the region.
  */
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
@@ -42,8 +42,8 @@ function mountSwap(props: Record<string, unknown> = {}) {
 const frame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** Samples `read` once per frame until `isDone` holds, for at most two seconds. */
-async function sampleUntil<T>(read: () => T, isDone: () => boolean): Promise<T[]> {
-  const samples: T[] = [];
+async function sampleUntil<T>(read: () => T, isDone: () => boolean): Promise<Array<T>> {
+  const samples: Array<T> = [];
   const end = performance.now() + 2000;
   while (performance.now() < end) {
     await frame();
@@ -90,7 +90,7 @@ describe('SwapTransition in a browser', () => {
   });
 
   it('follows its content growing while shown', async () => {
-    const { pane, heightB, box } = mountSwap({ duration: 300 });
+    const { pane, heightB, box } = mountSwap({ durationMs: 300 });
     pane.value = 'b';
     await sampleUntil(
       () => 0,

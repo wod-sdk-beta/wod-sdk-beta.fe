@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+import { nextTick, ref } from 'vue';
 import {
   createQueryClient,
   useAppMutation,
@@ -7,8 +8,9 @@ import {
   useAppQuery,
   useAppPaginatedQuery,
 } from '@src/query';
-import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestUtils';
-import { createRequestScope, ApiFailureFactory, type ApiFailure } from '@src/foundation/http';
+import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestHarness';
+import { AuthStatus, createAuthBridge } from '@src/auth';
+import { createApiClient, createRequestScope, ApiFailureFactory, type ApiFailure } from '@src/foundation/http';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 
 function deferred<T>() {
@@ -97,7 +99,7 @@ describe('query session boundaries', () => {
   it('rebinds live observers without showing old paginated placeholder data across identities', async () => {
     const client = createQueryClient();
     let current = 'alice';
-    const next = deferred<Result<string[], ApiFailure>>();
+    const next = deferred<Result<Array<string>, ApiFailure>>();
     const host = harness(
       () => ({
         query: useAppQuery({ endpoint: { key: ['me'], queryFn: async () => R.ok(current) } }),
@@ -121,6 +123,84 @@ describe('query session boundaries', () => {
     next.resolve(R.ok(['bob']));
     await flushPromises();
     expect(host.result.page.items.value).toEqual(['bob']);
+  });
+
+  it.each([
+    ['the key it was read under', false],
+    ['the next key, which was holding it', true],
+  ])('keepPreviousData never holds the last identity data on %s', async (_name, isHeld) => {
+    const client = createQueryClient();
+    const filter = ref('a');
+    let current = 'alice';
+    const host = harness(
+      () =>
+        useAppQuery({
+          endpoint: () => ({
+            key: ['private', filter.value],
+            queryFn: () =>
+              current === 'alice' && filter.value === 'a'
+                ? Promise.resolve(R.ok(current))
+                : new Promise<Result<string, ApiFailure>>(() => undefined),
+          }),
+          keepPreviousData: true,
+        }),
+      client,
+    );
+    await flushPromises();
+    if (isHeld) {
+      filter.value = 'b';
+      await nextTick();
+      expect(host.result.isPreviousData.value).toBe(true);
+    }
+    expect(host.result.data.value).toBe('alice');
+
+    current = 'bob';
+    client.invalidateSession();
+    await flushPromises();
+    expect(host.result.data.value).toBeUndefined();
+    filter.value = 'c';
+    await flushPromises();
+    expect(host.result.data.value).toBeUndefined();
+    expect(host.result.isPreviousData.value).toBe(false);
+  });
+
+  it.each([
+    ['a passive', false],
+    ['an optimistic', true],
+  ])('a 401 answering %s mutation expires the session once and reports nothing else', async (_name, isOptimistic) => {
+    const bridge = createAuthBridge<string>({ getIdentity: (user) => user });
+    const owner = bridge.attach();
+    owner.publishSession({ status: AuthStatus.Authenticated, user: 'alice' });
+    const expired = vi.fn();
+    bridge.subscribeExpired(expired);
+    let status = 401;
+    const http = createApiClient({
+      scope: bridge.scope,
+      onUnauthorized: bridge.onUnauthorized,
+      fetch: async () => new Response(null, { status }),
+    });
+    const onError = vi.fn();
+    const client = createQueryClient({ scope: bridge.scope, onError });
+    client.setQueryData(['title'], 'old');
+    const mutationFn = (_title: string, { signal }: { signal: AbortSignal }) =>
+      http.post('/title', { signal, response: 'empty' });
+    const targets = [{ key: ['title'], apply: (_current: unknown, title: string) => title }];
+    const { result } = harness(
+      () => (isOptimistic ? useOptimisticMutation({ mutationFn, targets }) : useAppMutation({ mutationFn })),
+      client,
+    );
+
+    expect(await result.mutateAsync('new')).toMatchObject({ ok: false, failure: { code: 'cancelled' } });
+    await flushPromises();
+    expect(expired).toHaveBeenCalledOnce();
+    expect(onError).not.toHaveBeenCalled();
+    expect(client.getQueryData(['title'])).toBeUndefined();
+    expect(result.isPending.value).toBe(false);
+    expect(result.error.value).toBeNull();
+
+    status = 204;
+    owner.publishSession({ status: AuthStatus.Authenticated, user: 'bob' });
+    expect(await result.mutateAsync('next')).toEqual(R.ok(undefined));
   });
 
   it('releases the shared auth subscription on client disposal while preserving other clients', () => {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import {
   createQueryClient,
-  prefetchProps,
+  prefetchQueryProps,
   useAppLazyQuery,
   useAppQueries,
   useAppSuspenseQuery,
@@ -10,7 +10,7 @@ import {
   useQueryCache,
   type AppQueryClient,
 } from '@src/query';
-import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestUtils';
+import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestHarness';
 import { ApiFailureFactory, type ApiFailure } from '@src/foundation/http';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 
@@ -60,9 +60,9 @@ const entryPoints: ReadonlyArray<readonly [string, EntryPoint]> = [
     },
   ],
   [
-    'prefetchProps',
+    'prefetchQueryProps',
     (client, key, queryFn) => {
-      prefetchProps({ key, queryFn }, client).onFocus();
+      prefetchQueryProps({ key, queryFn }, client).onFocus();
     },
   ],
   [
@@ -88,7 +88,7 @@ describe('every query entry point is bound to the session lifetime', () => {
     const client = createQueryClient();
     cleanup.push(() => client.dispose());
     const pending = deferred<Result<string, ApiFailure>>();
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     // The first call is session A's, held open; a live observer rebinds and asks again as session B.
     const queryFn: Fetcher = ({ signal }) => {
       signals.push(signal);

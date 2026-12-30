@@ -15,7 +15,7 @@ vi.mock('@wod-sdk-beta/fe/foundation/themes', () => ({
   ...themeApi,
 }));
 
-const cleanup: (() => void)[] = [];
+const cleanup: Array<() => void> = [];
 afterEach(() => {
   cleanup
     .splice(0)

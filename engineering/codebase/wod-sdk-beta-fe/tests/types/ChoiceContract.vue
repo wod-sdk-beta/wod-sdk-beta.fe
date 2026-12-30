@@ -5,14 +5,18 @@
  * over: when a good binding stops compiling, and when a crossed one starts to.
  */
 import { ref } from 'vue';
+import { Equality } from '@src/foundation/collections';
 import {
   CascaderPicker,
   ComboboxPicker,
   ListboxPicker,
+  MultiSelectPicker,
   PillSelect,
+  SelectPicker,
   SliderInput,
   ToggleGroup,
   TransferPicker,
+  optionsOf,
 } from '@src/presentation/forms';
 
 const opts = ['a', 'b'] as const;
@@ -25,7 +29,18 @@ const text = ref<string | null>(null);
 const texts = ref<ReadonlyArray<string>>([]);
 const level = ref<number>(5);
 const cascade = [{ value: 'a', label: 'A', children: [{ value: 'b', label: 'B' }] }];
-const transfer = opts.map((key) => ({ key, label: key }));
+const transfer = options;
+const status = ref<Opt>('a');
+const statusOptions = optionsOf({ a: 'A', b: 'B' } satisfies Record<Opt, string>);
+const counted = [{ value: 'a', label: 'A', count: 3 }];
+interface User {
+  readonly id: number;
+  readonly name: string;
+}
+const users: ReadonlyArray<User> = [{ id: 1, name: 'Aziza' }];
+const ownerId = ref(1);
+const owner = ref<User | null>(null);
+const pageSize = ref(10);
 </script>
 
 <template>
@@ -63,4 +78,40 @@ const transfer = opts.map((key) => ({ key, label: key }));
   <SliderInput model-value="5" />
 
   <ComboboxPicker v-model="text" />
+  <ComboboxPicker v-model="text" :options="options" />
+
+  <!-- the options give the value type; a picker that cannot be cleared never emits `null` -->
+  <SelectPicker v-model="status" :options="statusOptions" />
+  <SelectPicker :options="counted" @update:model-value="(value) => value.toUpperCase()" />
+  <!-- @vue-expect-error -->
+  <SelectPicker is-clearable :options="counted" @update:model-value="(value) => value.toUpperCase()" />
+  <!-- @vue-expect-error -->
+  <SelectPicker :model-value="5" :options="statusOptions" />
+
+  <!-- the option shapes of `SelectPicker.spec.md` § Options -->
+  <SelectPicker v-model="ownerId" :options="users.map(({ id, name }) => ({ value: id, label: name }))" />
+  <SelectPicker
+    v-model="owner"
+    is-clearable
+    :options="users.map((user) => ({ value: user, label: user.name }))"
+    :is-equal="Equality.byKey((user) => user.id)"
+    :serialize-value="(user) => String(user.id)"
+  />
+  <SelectPicker v-model="single" :options="[{ value: null, label: 'All' }, ...statusOptions]" />
+  <!-- @vue-expect-error -->
+  <SelectPicker
+    :options="[{ value: null, label: 'All' }, ...statusOptions]"
+    @update:model-value="(value) => value.toUpperCase()"
+  />
+  <SelectPicker v-model="status" :options="statusOptions.map((option) => ({ ...option, isDisabled: true }))" />
+  <SelectPicker v-model="pageSize" :options="[10, 25].map((size) => ({ value: size, label: size }))" />
+
+  <!-- the option slot gets the caller's own option type -->
+  <SelectPicker :options="counted">
+    <template #option="{ option }">{{ option.count.toFixed() }}</template>
+  </SelectPicker>
+  <MultiSelectPicker v-model="multiple" :options="statusOptions" />
+  <MultiSelectPicker :options="counted">
+    <template #option="{ option }">{{ option.count.toFixed() }}</template>
+  </MultiSelectPicker>
 </template>

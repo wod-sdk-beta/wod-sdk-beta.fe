@@ -80,7 +80,7 @@ describe('toast stack landmark', () => {
       defineComponent({
         render: () =>
           h(LocaleProvider, { messages: { 'ToastHost.notifications': 'Bildirishnomalar' } }, () =>
-            h(ToastHost, { defaultDuration: 5000 }),
+            h(ToastHost, { defaultDurationMs: 5000 }),
           ),
       }),
     );
@@ -122,7 +122,7 @@ describe('toast hotkey', () => {
 
   it('collapses an open overflow list on the first Escape and returns focus on the next', async () => {
     const origin = workspace();
-    host({ max: 1 });
+    host({ maxVisible: 1 });
     toastHost.toast({ title: 'First' });
     toastHost.toast({ title: 'Second' });
     await settle();
@@ -192,7 +192,7 @@ describe('focus after a card leaves', () => {
 
   it('stays on the card when the control it held leaves with a group member', async () => {
     const bus = createFeedbackBus();
-    feedbackHost(bus, { defaultDuration: Infinity });
+    feedbackHost(bus, { defaultDurationMs: Infinity });
     const notifyImport = (title: string) =>
       bus.notify({
         tone: NoticeTone.Info,
@@ -225,7 +225,7 @@ describe('toast announcements', () => {
   const speak = () => vi.advanceTimersByTimeAsync(200);
 
   it('reads ordinary toasts politely and danger or urgent ones assertively', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     await vi.advanceTimersByTimeAsync(0);
     expect(region('polite').getAttribute('role')).toBe('status');
     expect(region('assertive').getAttribute('role')).toBe('alert');
@@ -244,7 +244,7 @@ describe('toast announcements', () => {
   });
 
   it('batches close arrivals, and reads more than three as a count plus the most important one', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     toastHost.toast({ title: 'One' });
     toastHost.toast({ title: 'Two' });
     await speak();
@@ -257,7 +257,7 @@ describe('toast announcements', () => {
   });
 
   it('reads identical text again by clearing the region first', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     toastHost.toast({ title: 'Saved' });
     await speak();
     expect(said()).toBe('Saved');
@@ -269,7 +269,7 @@ describe('toast announcements', () => {
   });
 
   it('reads an in-place change and a group’s growth', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     const id = toastHost.toast({ title: 'Deploying' });
     await speak();
     toastHost.update(id, { title: 'Deploy failed', severity: 'danger' });
@@ -287,7 +287,7 @@ describe('toast announcements', () => {
   });
 
   it('stays silent through progress updates and speaks when the operation completes', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     const id = toastHost.toast({ title: 'Uploading', progress: { value: 0.1 } });
     await speak();
     expect(said()).toBe('Uploading');
@@ -305,7 +305,7 @@ describe('toast announcements', () => {
   });
 
   it('skips toasts with no plain text', async () => {
-    host({ defaultDuration: 60_000 });
+    host({ defaultDurationMs: 60_000 });
     toastHost.toast({ content: h('div', 'Custom body') });
     toastHost.toast({ title: h('strong', 'Rich title') });
     await speak();

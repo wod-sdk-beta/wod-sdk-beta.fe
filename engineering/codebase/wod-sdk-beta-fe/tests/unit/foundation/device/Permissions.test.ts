@@ -41,7 +41,7 @@ describe('subscribeToPermissionChange', () => {
     const status = new EventTarget() as EventTarget & { state: string };
     status.state = 'prompt';
     stubPermissions(async () => status);
-    const heard: string[] = [];
+    const heard: Array<string> = [];
     const stop = subscribeToPermissionChange('geolocation', (state) => heard.push(state));
     await vi.waitFor(() => expect(heard).toEqual(['prompt']));
     status.state = 'granted';
@@ -85,7 +85,7 @@ describe('permission readers', () => {
 
   it('clipboard and geolocation read permissions through device', () => {
     for (const file of ['clipboard/ClipboardPermission.ts', 'geolocation/GeolocationPermission.ts']) {
-      expect(source(file), file).toMatch(/from '\.\.\/device'/);
+      expect(source(file), file).toMatch(/from '\.\.\/device(\/Permissions)?'/);
       expect(source(file), file).not.toMatch(/notifications/);
     }
   });

@@ -1,25 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
 import { Temporal } from 'temporal-polyfill';
 import { TimezonePicker } from '@src/presentation/forms';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
+import { settle } from '../../../support/Async';
 
 /** A January instant, when New York runs on standard time. */
 const winter = Temporal.Instant.from('2026-01-15T12:00:00Z');
 const zones = ['Asia/Tashkent', 'America/New_York', 'UTC', 'Asia/Kolkata', 'Not/AZone'];
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 function mountPicker(props: Record<string, unknown> = {}): VueWrapper {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
@@ -28,11 +15,10 @@ function mountPicker(props: Record<string, unknown> = {}): VueWrapper {
     attrs: { 'aria-label': 'Time zone' },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
-function optionLabels(): string[] {
+function optionLabels(): Array<string> {
   return [...document.querySelectorAll('[role=option]')].map((node) => node.textContent?.trim() ?? '');
 }
 

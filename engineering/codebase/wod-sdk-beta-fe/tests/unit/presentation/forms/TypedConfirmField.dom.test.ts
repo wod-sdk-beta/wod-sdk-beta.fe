@@ -1,24 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { TypedConfirmField, useTypedConfirmation } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function render(props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}): VueWrapper {
-  return track(
-    mount(TypedConfirmField, { props: { expected: 'prod-local', ...props }, attrs, attachTo: document.body }),
-  );
+  return mount(TypedConfirmField, { props: { expected: 'prod-local', ...props }, attrs, attachTo: document.body });
 }
 
 function input(wrapper: VueWrapper): HTMLInputElement {
@@ -107,25 +94,21 @@ describe('TypedConfirmField', () => {
   });
 
   it('takes a rich label and localized defaults', () => {
-    const localized = track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(LocaleProvider, { messages: { 'TypedConfirmField.label': '{expected} eingeben' } }, () =>
-              h(TypedConfirmField, { expected: 'prod-eu' }),
-            ),
-        }),
-        { attachTo: document.body },
-      ),
+    const localized = mount(
+      defineComponent({
+        render: () =>
+          h(LocaleProvider, { messages: { 'TypedConfirmField.label': '{expected} eingeben' } }, () =>
+            h(TypedConfirmField, { expected: 'prod-eu' }),
+          ),
+      }),
+      { attachTo: document.body },
     );
     expect(localized.get('label').text().replace(/\s+/g, ' ').trim()).toMatch(/^prod-eu eingeben/);
-    const slotted = track(
-      mount(TypedConfirmField, {
-        props: { expected: 'prod-eu' },
-        slots: { label: () => 'Type the server name' },
-        attachTo: document.body,
-      }),
-    );
+    const slotted = mount(TypedConfirmField, {
+      props: { expected: 'prod-eu' },
+      slots: { label: () => 'Type the server name' },
+      attachTo: document.body,
+    });
     expect(slotted.get('label').text()).toContain('Type the server name');
   });
 });
@@ -135,15 +118,13 @@ describe('useTypedConfirmation', () => {
     const target = ref('prod-local');
     const needed = ref(true);
     let controls!: ReturnType<typeof useTypedConfirmation>;
-    track(
-      mount(
-        defineComponent({
-          setup() {
-            controls = useTypedConfirmation(target, { isNeeded: needed });
-            return () => h(TypedConfirmField, { expected: target.value, modelValue: controls.typed.value });
-          },
-        }),
-      ),
+    mount(
+      defineComponent({
+        setup() {
+          controls = useTypedConfirmation(target, { isNeeded: needed });
+          return () => h(TypedConfirmField, { expected: target.value, modelValue: controls.typed.value });
+        },
+      }),
     );
     expect(controls.isConfirmed.value).toBe(false);
     controls.typed.value = 'prod-local';
@@ -163,21 +144,19 @@ describe('useTypedConfirmation', () => {
 
   it('binds to the field through v-model', async () => {
     let controls!: ReturnType<typeof useTypedConfirmation>;
-    const wrapper = track(
-      mount(
-        defineComponent({
-          setup() {
-            controls = useTypedConfirmation(() => 'prod-local');
-            return () =>
-              h(TypedConfirmField, {
-                expected: 'prod-local',
-                modelValue: controls.typed.value,
-                'onUpdate:modelValue': (value: string) => (controls.typed.value = value),
-              });
-          },
-        }),
-        { attachTo: document.body },
-      ),
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          controls = useTypedConfirmation(() => 'prod-local');
+          return () =>
+            h(TypedConfirmField, {
+              expected: 'prod-local',
+              modelValue: controls.typed.value,
+              'onUpdate:modelValue': (value: string) => (controls.typed.value = value),
+            });
+        },
+      }),
+      { attachTo: document.body },
     );
     await wrapper.get('input').setValue('prod-local');
     expect(controls.isConfirmed.value).toBe(true);

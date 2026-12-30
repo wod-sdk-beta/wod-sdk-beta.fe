@@ -9,7 +9,7 @@ const RealRelativeTimeFormat = Intl.RelativeTimeFormat;
 /* A runtime with no Uzbek patterns: the root "-4 h" / "+4 h". The probe caches per locale, hence the tag. */
 function stubChromeUzbek(): void {
   vi.spyOn(Intl, 'RelativeTimeFormat').mockImplementation(function (
-    locale?: string | string[],
+    locale?: string | Array<string>,
     options?: Intl.RelativeTimeFormatOptions,
   ) {
     if (typeof locale !== 'string' || !locale.startsWith('uz')) return new RealRelativeTimeFormat(locale, options);
@@ -19,7 +19,7 @@ function stubChromeUzbek(): void {
   } as never);
 }
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   vi.restoreAllMocks();
@@ -47,7 +47,7 @@ describe('relative time in Uzbek where the runtime has no Uzbek patterns', () =>
   it('renders RelativeTime past, future and worded distances', () => {
     stubChromeUzbek();
     const render = (offsetMs: number, props: Record<string, unknown> = {}): string =>
-      inLocale('uz-x-rel', () => h(RelativeTime, { value: now + offsetMs, now, hasTooltip: false, ...props })).text();
+      inLocale('uz-x-rel', () => h(RelativeTime, { value: now + offsetMs, now, showTooltip: false, ...props })).text();
     expect(render(-4 * 3_600_000)).toBe('4 soat oldin');
     expect(render(4 * 3_600_000)).toBe('4 soatdan keyin');
     expect(render(-86_400_000)).toBe('kecha');

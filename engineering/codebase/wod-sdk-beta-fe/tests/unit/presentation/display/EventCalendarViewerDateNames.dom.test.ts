@@ -1,10 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
 import { Temporal } from 'temporal-polyfill';
-import { LocaleProvider } from '@src/foundation/i18n';
+import { formatDay, LocaleProvider } from '@src/foundation/i18n';
 import EventCalendarViewer from '@src/presentation/display/eventCalendarViewer/EventCalendarViewer.vue';
-import { formatDay } from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerDates';
 import type { EventCalendarViewerEvent } from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerTypes';
 
 const RealDateTimeFormat = Intl.DateTimeFormat;
@@ -14,7 +13,7 @@ type Render = (instant: number) => string;
 /** Answers `Intl.DateTimeFormat` with `render` for the locales it names; every other call reaches the runtime. */
 function stubRuntime(render: (locale: string, options: Intl.DateTimeFormatOptions) => Render | undefined) {
   return vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
-    locale?: string | string[],
+    locale?: string | Array<string>,
     options?: Intl.DateTimeFormatOptions,
   ) {
     const real = new RealDateTimeFormat(locale, options);
@@ -46,30 +45,22 @@ const chromeUzbek = (locale: string, options: Intl.DateTimeFormatOptions): Rende
 let counter = 0;
 const own = (tag: string): string => `${tag}-x-t${(counter += 1)}`;
 
-const wrappers: Array<VueWrapper> = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  vi.restoreAllMocks();
-});
-
 const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(text + '[UTC]');
 const event = (id: string, start: string, end: string): EventCalendarViewerEvent => ({
   id,
-  title: id,
+  label: id,
   start: at(start),
   end: at(end),
 });
 
-/** A Friday: its week runs Sunday 15 to Saturday 21 November 2026. */
+/** A Friday: its week runs Sunday 15 to Saturday 21 November 2026 in `en`, Monday 16 to Sunday 22 in `ru` and `uz`. */
 const focus = at('2026-11-20T12:00Z');
 
 function mountIn(locale: string, props: Record<string, unknown>): VueWrapper {
-  const wrapper = mount(LocaleProvider, {
+  return mount(LocaleProvider, {
     props: { locale },
     slots: { default: () => h(EventCalendarViewer, { events: [], date: focus, ...props }) },
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 const title = (wrapper: VueWrapper): string => wrapper.get('h3').text();
@@ -88,18 +79,18 @@ describe('EventCalendarViewer date names where the runtime has no Uzbek data', (
     expect(title(mountIn(own('uz-Cyrl'), { view: 'month' }))).toBe('ноябр 2026');
   });
 
-  it('starts the month weekday headers on Yakshanba or Dushanba by weekStart', () => {
+  it('starts the month weekday headers on Yakshanba or Dushanba by weekStartsOn', () => {
     stubRuntime(chromeUzbek);
-    const sunday = mountIn(own('uz'), { view: 'month', weekStart: 0 });
+    const sunday = mountIn(own('uz'), { view: 'month', weekStartsOn: 0 });
     expect(monthHeaders(sunday)).toEqual(['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh']);
-    const monday = mountIn(own('uz'), { view: 'month', weekStart: 1 });
+    const monday = mountIn(own('uz'), { view: 'month', weekStartsOn: 1 });
     expect(monthHeaders(monday)).toEqual(['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']);
     expect(monday.text()).not.toMatch(/\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/);
   });
 
   it('names the year view months and weekday initials', () => {
     stubRuntime(chromeUzbek);
-    const wrapper = mountIn(own('uz'), { view: 'year', weekStart: 1 });
+    const wrapper = mountIn(own('uz'), { view: 'year', weekStartsOn: 1 });
     const sections = wrapper.findAll('section[role="group"]');
     expect(sections[0]!.get('button').text()).toBe('yanvar');
     expect(sections[0]!.attributes('aria-label')).toBe('yanvar 2026');
@@ -137,7 +128,7 @@ describe('EventCalendarViewer date names where the runtime has no Uzbek data', (
 
   it('writes the week title with month names in the locale pattern', () => {
     stubRuntime(chromeUzbek);
-    expect(title(mountIn(own('uz'), { view: 'week' }))).toBe('noy 15 – noy 21 2026');
+    expect(title(mountIn(own('uz'), { view: 'week' }))).toBe('noy 16 – noy 22 2026');
   });
 
   it('writes the day title with the weekday and month names', () => {
@@ -194,7 +185,7 @@ describe('EventCalendarViewer date names where the runtime has the data', () => 
     expect(title(mountIn('en', { view: 'day' }))).toBe('Friday, November 20, 2026');
     expect(title(mountIn('en', { view: 'agenda' }))).toBe('Upcoming from Nov 20');
     expect(title(mountIn('en', { view: 'year' }))).toBe('2026');
-    expect(monthHeaders(mountIn('en', { view: 'month', weekStart: 0 }))).toEqual([
+    expect(monthHeaders(mountIn('en', { view: 'month', weekStartsOn: 0 }))).toEqual([
       'Sun',
       'Mon',
       'Tue',
@@ -203,7 +194,7 @@ describe('EventCalendarViewer date names where the runtime has the data', () => 
       'Fri',
       'Sat',
     ]);
-    expect(monthHeaders(mountIn('en', { view: 'month', weekStart: 1 }))[0]).toBe('Mon');
+    expect(monthHeaders(mountIn('en', { view: 'month', weekStartsOn: 1 }))[0]).toBe('Mon');
     const year = mountIn('en', { view: 'year' });
     expect(year.findAll('section[role="group"]')[0]!.get('button').text()).toBe('January');
     expect(year.find('[aria-label="Friday, November 20, 2026"]').exists()).toBe(true);
@@ -218,9 +209,9 @@ describe('EventCalendarViewer date names where the runtime has the data', () => 
     );
     expect(title(mountIn('ru', { view: 'day' }))).toContain('ноября');
     expect(title(mountIn('ru', { view: 'week' }))).toBe(
-      `${intl('ru', { month: 'short', day: 'numeric' }, '2026-11-15')} – ${intl('ru', { month: 'short', day: 'numeric', year: 'numeric' }, '2026-11-21')}`,
+      `${intl('ru', { month: 'short', day: 'numeric' }, '2026-11-16')} – ${intl('ru', { month: 'short', day: 'numeric', year: 'numeric' }, '2026-11-22')}`,
     );
-    expect(monthHeaders(mountIn('ru', { view: 'month', weekStart: 1 }))[0]).toBe(
+    expect(monthHeaders(mountIn('ru', { view: 'month', weekStartsOn: 1 }))[0]).toBe(
       intl('ru', { weekday: 'short' }, '2026-11-16'),
     );
     const year = mountIn('ru', { view: 'year' });
@@ -231,7 +222,7 @@ describe('EventCalendarViewer date names where the runtime has the data', () => 
   it('keeps the Uzbek names of a runtime that has the data', () => {
     const title2026 = title(mountIn('uz', { view: 'month' }));
     expect(title2026.toLowerCase()).toMatch(/^noyabr,? 2026$/);
-    expect(monthHeaders(mountIn('uz', { view: 'month', weekStart: 1 }))[0]!.toLowerCase()).toMatch(/^du/);
+    expect(monthHeaders(mountIn('uz', { view: 'month', weekStartsOn: 1 }))[0]!.toLowerCase()).toMatch(/^du/);
   });
 });
 

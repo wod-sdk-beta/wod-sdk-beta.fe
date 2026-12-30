@@ -16,11 +16,11 @@ import {
 } from '@src/presentation/display';
 import { Button } from '@src/presentation/actions';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 /** Mounts `content` inside a region on its first load. */
-function inRegion(content: () => VNode | VNode[], isFirstLoad = true): VueWrapper {
+function inRegion(content: () => VNode | Array<VNode>, isFirstLoad = true): VueWrapper {
   const wrapper = mount(DataRegion, { props: { isFirstLoad }, slots: { default: content } });
   wrappers.push(wrapper);
   return wrapper;
@@ -76,6 +76,10 @@ describe('text components draw bars in their own element', () => {
     const bar = fixed.get('[data-skeleton-line]').element as HTMLElement;
     expect(bar.style.paddingInlineEnd).toBe('12ch');
     expect(bar.textContent).toBe(' ');
+    for (const component of [Text, Heading]) {
+      const sized = standalone(component, { isSkeleton: true, skeletonWidth: 96 }, () => 'Anything');
+      expect((sized.get('[data-skeleton-line]').element as HTMLElement).style.paddingInlineEnd).toBe('96px');
+    }
     const empty = standalone(Heading, { isSkeleton: true }, () => '');
     expect((empty.get('[data-skeleton-line]').element as HTMLElement).style.paddingInlineEnd).toBe('8em');
   });
@@ -121,7 +125,7 @@ describe('boxed components keep their box and mask their content', () => {
       h(Avatar, { class: 'tile', name: 'Ada Lovelace', shape: 'square', isLoading: false }),
     ]);
     const disc = wrapper.get('.disc');
-    expect(disc.attributes('data-loading')).toBe('true');
+    expect(disc.attributes('data-loading')).toBe('');
     expect(disc.classes()).toContain('rounded-full');
     expect(wrapper.get('.tile').attributes('data-loading')).toBeUndefined();
   });

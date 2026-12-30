@@ -1,6 +1,6 @@
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useControlled } from '@src/foundation/state/hooks/UseControlled';
 it('seeds defaults exactly once and owns edits while no value is controlled', () => {
   const controlled = ref<string | undefined>(undefined);
@@ -78,4 +78,50 @@ it('keeps controlled writes as requests and returns to the default when the owne
   controlled.value = undefined;
   expect(state.isControlled).toBe(false);
   expect(state.value.value).toBe('seed');
+});
+
+describe('reset under an owner', () => {
+  const Probe = defineComponent({
+    props: { modelValue: { type: String, default: undefined }, defaultValue: { type: String, default: undefined } },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      const { value, setValue, reset } = useControlled<string>({
+        controlled: () => props.modelValue,
+        default: () => props.defaultValue ?? '',
+        onChange: (next) => emit('update:modelValue', next),
+      });
+      return () =>
+        h('div', [value.value, h('button', { onClick: () => setValue('edited') }), h('i', { onClick: () => reset() })]);
+    },
+  });
+
+  /** Edits an owned control, resets it, and returns what the owner then holds. */
+  async function resetAfterEdit(initial: string | undefined, props: Record<string, unknown> = {}): Promise<unknown> {
+    const model = ref(initial);
+    const wrapper = mount({
+      render: () =>
+        h(Probe, { ...props, modelValue: model.value, 'onUpdate:modelValue': (next: string) => (model.value = next) }),
+    });
+    await wrapper.get('button').trigger('click');
+    expect(model.value).toBe('edited');
+    await wrapper.get('i').trigger('click');
+    return model.value;
+  }
+
+  it('returns to the value the owner started with, as a native input does', async () => {
+    expect(await resetAfterEdit('first')).toBe('first');
+  });
+
+  it('returns to a default the owner passed, an empty one included', async () => {
+    expect(await resetAfterEdit('first', { defaultValue: 'seed' })).toBe('seed');
+    expect(await resetAfterEdit('first', { defaultValue: '' })).toBe('');
+  });
+
+  it('reads a wrapper forwarding an absent default as none', async () => {
+    expect(await resetAfterEdit('first', { defaultValue: undefined })).toBe('first');
+  });
+
+  it('returns to the empty value when the owner started with none', async () => {
+    expect(await resetAfterEdit(undefined)).toBe('');
+  });
 });

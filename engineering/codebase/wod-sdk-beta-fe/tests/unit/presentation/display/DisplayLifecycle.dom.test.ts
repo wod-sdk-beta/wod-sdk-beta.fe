@@ -1,15 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import CountUpText from '@src/presentation/display/countUpText/CountUpText.vue';
+import { stubIntersectionObserver, type IntersectionObserverStub } from '@src/testing';
 import AnimatedNumberText from '@src/presentation/display/animatedNumberText/AnimatedNumberText.vue';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+import { stubMotionPreference } from '../../../support/MotionPreference';
 
 /** The animated frame; `wrapper.text()` also holds the `sr-only` final value a reader gets. */
 const frameText = (wrapper: VueWrapper): string => wrapper.get('[aria-hidden="true"]').text();
@@ -33,69 +27,102 @@ function animationFrames() {
   };
 }
 
-describe('display lifecycle', () => {
-  it('animates updated count targets after the viewport trigger fired', async () => {
+let observer: IntersectionObserverStub;
+beforeEach(() => {
+  observer = stubIntersectionObserver();
+});
+afterEach(() => observer.restore());
+
+describe('count on view', () => {
+  it('holds `from` until the number is first in view, then counts once', async () => {
     const frames = animationFrames();
-    const observers: Array<{ callback: IntersectionObserverCallback; observer: IntersectionObserver }> = [];
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: IntersectionObserverCallback) {
-          observers.push({ callback, observer: this as unknown as IntersectionObserver });
-        }
-        observe() {}
-        disconnect() {}
-      },
-    );
-    const wrapper = mount(CountUpText, { props: { to: 10, canTriggerOnView: true } });
-    wrappers.push(wrapper);
+    const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, canTriggerOnView: true } });
     await nextTick();
-    observers[0]!.callback([{ isIntersecting: true } as IntersectionObserverEntry], observers[0]!.observer);
+    expect(frameText(wrapper)).toBe('0');
+    expect(frames.pending.size).toBe(0);
+    observer.fire(false);
+    expect(frames.pending.size).toBe(0);
+    observer.fire();
+    expect(observer.watching()).toBe(0);
     await frames.tick();
     expect(frameText(wrapper)).toBe('10');
-    await wrapper.setProps({ to: 20 });
+    await wrapper.setProps({ value: 20 });
     await frames.tick();
     expect(frameText(wrapper)).toBe('20');
   });
 
+  it('counts to the value current when it comes into view', async () => {
+    const frames = animationFrames();
+    const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, canTriggerOnView: true } });
+    await nextTick();
+    await wrapper.setProps({ value: 30 });
+    expect(frames.pending.size).toBe(0);
+    expect(observer.watching()).toBe(1);
+    observer.fire();
+    await frames.tick();
+    expect(frameText(wrapper)).toBe('30');
+  });
+
+  it('stops watching when it unmounts', async () => {
+    const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, canTriggerOnView: true } });
+    await nextTick();
+    expect(observer.watching()).toBe(1);
+    wrapper.unmount();
+    expect(observer.watching()).toBe(0);
+  });
+
+  it('counts at once where there is no IntersectionObserver', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const frames = animationFrames();
+    const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, canTriggerOnView: true } });
+    await nextTick();
+    expect(frames.pending.size).toBe(1);
+    await frames.tick();
+    expect(frameText(wrapper)).toBe('10');
+  });
+});
+
+describe('count motion', () => {
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    'settles count durations of %s without a frame loop',
-    async (duration) => {
+    'settles a duration of %s without a frame loop',
+    async (durationMs) => {
       const frames = animationFrames();
-      const wrapper = mount(CountUpText, { props: { to: 10, duration } });
-      wrappers.push(wrapper);
+      const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, durationMs } });
       await nextTick();
       expect(frameText(wrapper)).toBe('10');
       expect(frames.pending.size).toBe(0);
     },
   );
 
-  it.each(['count', 'animated'])('stops %s frames when reduced motion becomes active', async (kind) => {
+  it.each(['from', 'change'])('stops the frames of a run started by %s when reduced motion turns on', async (kind) => {
     const frames = animationFrames();
-    const listeners = new Set<(event: MediaQueryListEvent) => void>();
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
-      matches: false,
-      addEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
-      removeEventListener: (_event: string, listener: (event: MediaQueryListEvent) => void) =>
-        listeners.delete(listener),
-    } as unknown as MediaQueryList);
+    const preference = stubMotionPreference();
     const wrapper =
-      kind === 'count' ? mount(CountUpText, { props: { to: 10 } }) : mount(AnimatedNumberText, { props: { value: 1 } });
-    wrappers.push(wrapper);
-    if (kind === 'animated') await wrapper.setProps({ value: 10 });
+      kind === 'from'
+        ? mount(AnimatedNumberText, { props: { value: 10, from: 0 } })
+        : mount(AnimatedNumberText, { props: { value: 1 } });
+    if (kind === 'change') await wrapper.setProps({ value: 10 });
     await nextTick();
     expect(frames.pending.size).toBe(1);
-    listeners.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
+    await preference.set(true);
+    expect(frameText(wrapper)).toBe('10');
+    expect(frames.pending.size).toBe(0);
+  });
+
+  it('shows the value and watches nothing under reduced motion', async () => {
+    const frames = animationFrames();
+    stubMotionPreference(true);
+    const wrapper = mount(AnimatedNumberText, { props: { value: 10, from: 0, canTriggerOnView: true } });
     await nextTick();
     expect(frameText(wrapper)).toBe('10');
     expect(frames.pending.size).toBe(0);
+    expect(observer.watching()).toBe(0);
   });
 
   it('settles an animated number when its duration becomes negative', async () => {
     const frames = animationFrames();
     const wrapper = mount(AnimatedNumberText, { props: { value: 1 } });
-    wrappers.push(wrapper);
-    await wrapper.setProps({ value: 10, duration: -1 });
+    await wrapper.setProps({ value: 10, durationMs: -1 });
     expect(frameText(wrapper)).toBe('10');
     expect(frames.pending.size).toBe(0);
   });

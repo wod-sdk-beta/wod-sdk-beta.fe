@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
-import { SurfaceBlur } from '@src/foundation/styles';
-import { InertPill, InertPillShape, InertPillVariant } from '@src/presentation/display';
+import { Shape, SurfaceBlur } from '@src/foundation/styles';
+import { InertPill, InertPillVariant } from '@src/presentation/display';
 import { normalizeColor } from '../../../support/CssColors';
 import '@src/index.css';
 
@@ -56,7 +56,7 @@ function reference(value: string): string {
 
 describe('the pill blur', () => {
   it('draws no blur without the prop, for the provider mark too', () => {
-    expect(backdrop(mountPill({ variant: InertPillVariant.Tint, shape: InertPillShape.Circle }))).toBe('none');
+    expect(backdrop(mountPill({ variant: InertPillVariant.Tint, shape: Shape.Circle }))).toBe('none');
     expect(backdrop(mountPill({}))).toBe('none');
   });
 
@@ -67,7 +67,7 @@ describe('the pill blur', () => {
   it('blurs the 32px circle provider mark and keeps it a circle of the size step', () => {
     const mark = mountPill({
       variant: InertPillVariant.Tint,
-      shape: InertPillShape.Circle,
+      shape: Shape.Circle,
       size: 'xl',
       blur: SurfaceBlur.Md,
     });
@@ -78,7 +78,7 @@ describe('the pill blur', () => {
   });
 
   it('leaves the fill, edge and text of the variant as they were', () => {
-    for (const variant of [InertPillVariant.Tint, InertPillVariant.Frost, InertPillVariant.Brand]) {
+    for (const variant of [InertPillVariant.Tint, InertPillVariant.Frost, InertPillVariant.Primary]) {
       const plain = getComputedStyle(mountPill({ variant }));
       const plainLook = [
         normalizeColor(plain.backgroundColor),

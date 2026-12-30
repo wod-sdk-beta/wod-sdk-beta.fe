@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { provideLocale, useLocaleDefaults, type Messages } from '@src/foundation/i18n';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 describe('localized default props', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deepEqual } from '@src/formsEngine/DeepEqual';
+import { deepEqual } from '@src/foundation/collections';
 import { snapshotFormValues } from '@src/formsEngine/FormSnapshot';
 import { getPath, hasPath, setPath, resultToFieldErrors, resolveSubmitFailure } from '@src/formsEngine';
 import { AppErrorFactory, ResultExtensions } from '@src/foundation/results';
@@ -15,11 +15,13 @@ describe('form value identity', () => {
     expect(deepEqual(value, copy)).toBe(false);
   });
 
-  it('includes enumerable symbols and sparse array slots', () => {
+  it('compares array slots and Map and Set contents, and reads string keys only', () => {
     const key = Symbol('value');
-    expect(deepEqual({ [key]: 1 }, { [key]: 2 })).toBe(false);
+    expect(deepEqual({ [key]: 1 }, { [key]: 2 })).toBe(true);
     expect(deepEqual(new Array(1), ['changed'])).toBe(false);
     expect(deepEqual(new Array(1), new Array(1))).toBe(true);
+    expect(deepEqual({ tags: new Set(['a']) }, { tags: new Set(['a']) })).toBe(true);
+    expect(deepEqual({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', 2]]) })).toBe(false);
   });
 
   it('marks replacement files dirty even when their metadata matches', () => {

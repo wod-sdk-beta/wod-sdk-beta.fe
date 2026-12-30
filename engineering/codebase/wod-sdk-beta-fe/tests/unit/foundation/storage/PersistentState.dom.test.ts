@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
-import { localStorageStorageBroker, memoryStorageBroker, usePersistentState } from '@src/foundation/storage';
+import { localStorageBroker, memoryBroker, usePersistentState, type StorageBroker } from '@src/foundation/storage';
 
 afterEach(() => {
   window.localStorage.clear();
@@ -10,7 +10,7 @@ afterEach(() => {
 describe('persistent state key ownership', () => {
   it('resets synchronously when a new key has no saved value', () => {
     const key = ref('alice');
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('alice', 'private draft');
     let state!: ReturnType<typeof usePersistentState<string>>;
     const wrapper = mount(
@@ -29,8 +29,24 @@ describe('persistent state key ownership', () => {
     wrapper.unmount();
   });
 
+  it('keeps a value set before mount when storage refuses the write', () => {
+    const broker: StorageBroker = { read: () => null, write: () => false, remove: () => false };
+    let state!: ReturnType<typeof usePersistentState<string>>;
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          state = usePersistentState('draft', 'empty', { broker });
+          state.setValue('typed');
+          return () => null;
+        },
+      }),
+    );
+    expect(state.value.value).toBe('typed');
+    wrapper.unmount();
+  });
+
   it('handles cross-tab clear without treating session storage as local storage', () => {
-    localStorageStorageBroker.write('draft', 'saved');
+    localStorageBroker.write('draft', 'saved');
     let state!: ReturnType<typeof usePersistentState<string>>;
     const wrapper = mount(
       defineComponent({

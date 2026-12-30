@@ -12,7 +12,7 @@ import {
   type ToggleGroupOption,
 } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
@@ -34,7 +34,7 @@ function render(component: unknown, props: Record<string, unknown>): VueWrapper 
   return wrapper;
 }
 
-const choices: ToggleGroupOption[] = [
+const choices: Array<ToggleGroupOption> = [
   { value: 'a', label: 'Alpha' },
   { value: 'b', label: 'Bravo' },
 ];
@@ -143,7 +143,7 @@ describe('single-shape picker payloads', () => {
     expect(input.attributes('aria-expanded')).toBe('false');
     await input.trigger('keydown', { key: 'Escape' });
     await settle();
-    const picker = wrapper.findComponent(ComboboxPicker);
+    const picker = wrapper.findComponent(ComboboxPicker as Component);
     expect(picker.emitted('update:modelValue')?.at(-1)).toEqual([null]);
     expect(input.element.value).toBe('');
   });

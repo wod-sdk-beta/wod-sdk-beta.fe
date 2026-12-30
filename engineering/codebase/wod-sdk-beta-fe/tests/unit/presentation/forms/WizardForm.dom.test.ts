@@ -1,19 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
+import { LocaleProvider } from '@src/foundation/i18n';
 import { WizardForm, WizardFormFooter, WizardFormStep, WizardFormSteps } from '@src/presentation/forms';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
+import { settle } from '../../../support/Async';
 
 interface Options {
   readonly props?: Record<string, unknown>;
@@ -22,7 +12,7 @@ interface Options {
 }
 
 function mountWizard({ props = {}, validate, hasStrip = true }: Options = {}): VueWrapper {
-  const wrapper = mount(WizardForm, {
+  return mount(WizardForm, {
     props,
     slots: {
       default: () => [
@@ -35,8 +25,6 @@ function mountWizard({ props = {}, validate, hasStrip = true }: Options = {}): V
     },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 function button(wrapper: VueWrapper, text: string): HTMLButtonElement | undefined {
@@ -56,6 +44,24 @@ function panelText(wrapper: VueWrapper): string {
 }
 
 describe('WizardForm', () => {
+  it('offers no Back while `showPrev` is off', async () => {
+    const wrapper = mount(WizardForm, {
+      slots: {
+        default: () => [
+          h(WizardFormStep, { id: 'a' }),
+          h(WizardFormStep, { id: 'b' }),
+          h(WizardFormFooter, { showPrev: false }),
+        ],
+      },
+      attachTo: document.body,
+    });
+    await settle();
+    button(wrapper, 'Next')!.click();
+    await settle();
+
+    expect(button(wrapper, 'Back')).toBeUndefined();
+  });
+
   it('walks forward and back, and re-opens only visited steps from the strip', async () => {
     const wrapper = mountWizard();
     await settle();
@@ -87,12 +93,24 @@ describe('WizardForm', () => {
     const validate = vi.fn(() => new Promise<boolean>((resolve) => (release = resolve)));
     const wrapper = mountWizard({ validate });
     await settle();
-    button(wrapper, 'Next')!.click();
+    const next = button(wrapper, 'Next')!;
+    next.focus();
+    next.click();
     await settle();
-    const pending = button(wrapper, '…')!;
-    expect(pending.disabled).toBe(true);
+    // Not `disabled`, which would drop the keyboard; the text stays as the name.
+    expect([next.getAttribute('aria-disabled'), next.getAttribute('aria-busy'), next.disabled]).toEqual([
+      'true',
+      'true',
+      false,
+    ]);
+    expect(next.textContent).toContain('…');
+    expect(next.textContent).toContain('Next');
+    next.click();
+    expect(validate).toHaveBeenCalledTimes(1);
     release(false);
     await settle();
+    expect(document.activeElement).toBe(next);
+    expect(next.getAttribute('aria-disabled')).toBeNull();
     expect(panelText(wrapper)).toBe('Account panel');
     button(wrapper, 'Next')!.click();
     await settle();
@@ -107,13 +125,18 @@ describe('WizardForm', () => {
     const onComplete = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const wrapper = mountWizard({ props: { onComplete, defaultCurrentStep: 'review' } });
     await settle();
-    button(wrapper, 'Finish')!.click();
+    const submit = button(wrapper, 'Finish')!;
+    submit.click();
+    await settle();
+    submit.click();
+    button(wrapper, 'Back')!.click();
     await settle();
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(button(wrapper, '…')!.disabled).toBe(true);
+    expect(panelText(wrapper)).toBe('Review panel');
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
     finish();
     await settle();
-    expect(button(wrapper, 'Finish')!.disabled).toBe(false);
+    expect(submit.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('only requests a step change while controlled', async () => {
@@ -167,7 +190,6 @@ describe('WizardForm', () => {
     const wizard = (): ReturnType<typeof h> =>
       h(WizardForm, null, () => [h(WizardFormSteps), h(WizardFormStep, { id: 'account', label: 'Account' })]);
     const pair = mount({ render: () => h('div', [wizard(), wizard()]) }, { attachTo: document.body });
-    wrappers.push(pair);
     await settle();
     const ids = [...pair.element.querySelectorAll('[role=tab]')].map((node) => node.id);
     expect(ids).toHaveLength(2);
@@ -175,5 +197,150 @@ describe('WizardForm', () => {
     const bare = mountWizard({ hasStrip: false });
     await settle();
     expect(bare.get('[role=tabpanel]').attributes('aria-labelledby')).toBeUndefined();
+  });
+
+  it('returns from the strip to every step the reader has been on, the one it opened on included', async () => {
+    const wrapper = mountWizard({ props: { defaultCurrentStep: 'plan' } });
+    await settle();
+    button(wrapper, 'Next')!.click();
+    await settle();
+    expect(panelText(wrapper)).toBe('Review panel');
+    tab(wrapper, 'Plan').click();
+    await settle();
+    expect(panelText(wrapper)).toBe('Plan panel');
+  });
+
+  it('counts no step as visited that its owner declined to open', async () => {
+    const wrapper = mountWizard({ props: { currentStep: 'account' } });
+    await settle();
+    button(wrapper, 'Next')!.click();
+    await settle();
+    expect(tab(wrapper, 'Plan').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('forgets a step under the id it had before', async () => {
+    const wrapper = mount(
+      (props: { id: string }) =>
+        h(WizardForm, null, () => [h(WizardFormSteps), h(WizardFormStep, { id: props.id }, () => props.id)]),
+      { props: { id: 'a' } },
+    );
+    await settle();
+    await wrapper.setProps({ id: 'b' });
+    await settle();
+    expect(wrapper.findAll('[role=tab]').map((node) => node.text())).toEqual(['1 b']);
+    expect(wrapper.get('[role=tabpanel]').text()).toBe('b');
+  });
+
+  it('puts a step that appears later in its place, and stays on the one the reader is on', async () => {
+    const wrapper = mount(
+      (props: { extra: ReadonlyArray<string> }) =>
+        h(WizardForm, null, () => [
+          h(WizardFormSteps),
+          props.extra.includes('first') ? h(WizardFormStep, { key: 'first', id: 'first' }, () => 'first') : null,
+          h(WizardFormStep, { key: 'a', id: 'a' }, () => 'a'),
+          props.extra.includes('middle') ? h(WizardFormStep, { key: 'middle', id: 'middle' }, () => 'middle') : null,
+          h(WizardFormStep, { key: 'b', id: 'b' }, () => 'b'),
+          h(WizardFormFooter),
+        ]),
+      { props: { extra: [] as ReadonlyArray<string> }, attachTo: document.body },
+    );
+    const tabs = (): ReadonlyArray<string> => wrapper.findAll('[role=tab]').map((node) => node.text().slice(2));
+    await settle();
+    await wrapper.setProps({ extra: ['first', 'middle'] });
+    await settle();
+    expect(tabs()).toEqual(['first', 'a', 'middle', 'b']);
+    expect(wrapper.get('[role=tabpanel]').text()).toBe('a');
+    button(wrapper as unknown as VueWrapper, 'Next')!.click();
+    await settle();
+    expect(wrapper.get('[role=tabpanel]').text()).toBe('middle');
+  });
+
+  it('completes on the last step when none is marked final', async () => {
+    const onComplete = vi.fn();
+    const wrapper = mount(WizardForm, {
+      props: { onComplete },
+      slots: { default: () => [h(WizardFormStep, { id: 'a' }), h(WizardFormStep, { id: 'b' }), h(WizardFormFooter)] },
+      attachTo: document.body,
+    });
+    await settle();
+    button(wrapper, 'Next')!.click();
+    await settle();
+    expect(onComplete).not.toHaveBeenCalled();
+    button(wrapper, 'Finish')!.click();
+    await settle();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays where its owner moved it while a check ran', async () => {
+    let release!: (ok: boolean) => void;
+    const validate = (): Promise<boolean> => new Promise((resolve) => (release = resolve));
+    const wrapper = mountWizard({ validate, props: { currentStep: 'account' } });
+    await settle();
+    button(wrapper, 'Next')!.click();
+    await settle();
+    await wrapper.setProps({ currentStep: 'plan' });
+    release(true);
+    await settle();
+    expect(wrapper.emitted('update:currentStep')).toBeUndefined();
+    expect(panelText(wrapper)).toBe('Plan panel');
+  });
+
+  it.each<[string, Record<string, unknown>, Options['validate']]>([
+    ['a check', {}, () => Promise.reject(new Error('offline'))],
+    [
+      'the completion handler',
+      { defaultCurrentStep: 'review', onComplete: () => Promise.reject(new Error('offline')) },
+      undefined,
+    ],
+  ])('hands an error of %s to the app, and stays usable on its step', async (_name, props, validate) => {
+    const errorHandler = vi.fn();
+    const wrapper = mount(WizardForm, {
+      props,
+      slots: {
+        default: () => [
+          h(WizardFormStep, { id: 'account', validate }, () => 'Account panel'),
+          h(WizardFormStep, { id: 'review' }, () => 'Review panel'),
+          h(WizardFormFooter),
+        ],
+      },
+      global: { config: { errorHandler } },
+      attachTo: document.body,
+    });
+    await settle();
+    const panel = panelText(wrapper);
+    const next = wrapper.findAll('button').at(-1)!;
+    await next.trigger('click');
+    await settle();
+    expect(errorHandler.mock.calls.map(([error]) => (error as Error).message)).toEqual(['offline']);
+    expect(panelText(wrapper)).toBe(panel);
+    expect(next.attributes('aria-disabled')).toBeUndefined();
+  });
+
+  it('keeps the keyboard when Back leaves on the first step', async () => {
+    const wrapper = mountWizard({ props: { defaultCurrentStep: 'plan' } });
+    await settle();
+    const back = button(wrapper, 'Back')!;
+    back.focus();
+    back.click();
+    await settle();
+    expect(document.activeElement).toBe(button(wrapper, 'Next'));
+  });
+
+  it('speaks the language of the page', async () => {
+    const messages = { 'WizardFormFooter.nextLabel': 'Weiter', 'WizardFormSteps.steps': 'Schritte' };
+    const wrapper = mount({
+      render: () =>
+        h(LocaleProvider, { messages }, () =>
+          h(WizardForm, null, () => [
+            h(WizardFormSteps),
+            h(WizardFormStep, { id: 'a' }, () => 'a'),
+            h(WizardFormStep, { id: 'b' }, () => 'b'),
+            h(WizardFormFooter),
+          ]),
+        ),
+    });
+    await settle();
+    expect(wrapper.findAll('button').at(-1)!.text()).toBe('Weiter');
+    expect(wrapper.get('[role=tablist]').attributes('aria-label')).toBe('Schritte');
   });
 });

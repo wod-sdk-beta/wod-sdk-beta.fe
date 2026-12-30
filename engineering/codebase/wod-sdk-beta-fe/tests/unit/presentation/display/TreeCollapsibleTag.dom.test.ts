@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import {
   CollapsibleGroup,
   CollapsibleGroupContent,
@@ -10,18 +10,13 @@ import {
   TreeViewerGroup,
   TreeViewerItem,
 } from '@src/presentation/display';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
 });
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 3; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 async function press(key: string): Promise<void> {
   (document.activeElement as HTMLElement).dispatchEvent(

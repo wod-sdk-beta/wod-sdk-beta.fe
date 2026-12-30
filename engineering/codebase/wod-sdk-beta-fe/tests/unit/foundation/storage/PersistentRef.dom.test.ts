@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { effectScope } from 'vue';
-import { createPersistentRef, localStorageStorageBroker, memoryStorageBroker } from '@src/foundation/storage';
+import { createPersistentRef, localStorageBroker, memoryBroker } from '@src/foundation/storage';
 
 /* `dom` project (happy-dom): the shared ref over the real `localStorage` and the window `storage` event. */
 
@@ -74,7 +74,7 @@ describe('createPersistentRef over localStorage', () => {
     const scope = effectScope();
     const unsynced = createPersistentRef('app.a', false, { decode: isBoolean, syncTabs: false });
     const scoped = scope.run(() => createPersistentRef('app.b', false, { decode: isBoolean }))!;
-    const memory = createPersistentRef('app.c', false, { decode: isBoolean, broker: memoryStorageBroker() });
+    const memory = createPersistentRef('app.c', false, { decode: isBoolean, broker: memoryBroker() });
     scope.stop();
 
     writeFromAnotherTab('app.a', 'true');
@@ -84,6 +84,6 @@ describe('createPersistentRef over localStorage', () => {
     expect(unsynced.value).toBe(false);
     expect(scoped.value).toBe(false);
     expect(memory.value).toBe(false);
-    expect(localStorageStorageBroker.read('app.b')).toBe(true);
+    expect(localStorageBroker.read('app.b')).toBe(true);
   });
 });

@@ -1,9 +1,10 @@
 import { afterEach, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref, type VNode } from 'vue';
 import { userEvent } from 'vitest/browser';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@src/presentation/nav/dropdownMenu';
 import { MenuCheckboxItem, MenuItem, MenuSub, MenuSubContent, MenuSubTrigger } from '@src/presentation/nav/menu';
+import { Menubar, MenubarContent, MenubarMenu, MenubarTrigger } from '@src/presentation/nav/menubar';
 import '@src/index.css';
 
 let wrapper: VueWrapper | null = null;
@@ -21,13 +22,13 @@ function row(text: string): HTMLElement {
   return found;
 }
 
-function surfaces(): HTMLElement[] {
+function surfaces(): Array<HTMLElement> {
   return [...document.querySelectorAll<HTMLElement>('[role=menu]')];
 }
 
-function mountDropdown(): { open: ReturnType<typeof ref<boolean>>; picked: string[] } {
+function mountDropdown(): { open: ReturnType<typeof ref<boolean>>; picked: Array<string> } {
   const open = ref(false);
-  const picked: string[] = [];
+  const picked: Array<string> = [];
   wrapper = mount(
     defineComponent({
       setup: () => () =>
@@ -52,6 +53,38 @@ function mountDropdown(): { open: ReturnType<typeof ref<boolean>>; picked: strin
   );
   return { open, picked };
 }
+
+/** Mounts a bar of two menus, `File` and `Edit`, of one row each. */
+function mountMenubar(): void {
+  const entry = (name: string, row: string): VNode =>
+    h(MenubarMenu, { value: name }, () => [
+      h(MenubarTrigger, null, () => name),
+      h(MenubarContent, { class: 'w-40' }, () => h(MenuItem, null, () => row)),
+    ]);
+  wrapper = mount(
+    defineComponent({
+      setup: () => () =>
+        h('div', { style: 'padding: 40px' }, [h(Menubar, null, () => [entry('File', 'New'), entry('Edit', 'Undo')])]),
+    }),
+    { attachTo: document.body },
+  );
+}
+
+const focusedText = (): string | undefined => document.activeElement?.textContent?.trim();
+
+it.each(['arrow key', 'hover'])('hands focus to the bar trigger of the menu switched to by %s', async (by) => {
+  mountMenubar();
+  row('File').focus();
+  await userEvent.keyboard('{ArrowDown}');
+  await expect.poll(focusedText).toBe('New');
+  if (by === 'hover') await userEvent.hover(row('Edit'));
+  else await userEvent.keyboard('{ArrowRight}');
+  await expect.poll(focusedText).toBe('Undo');
+  await expect.poll(() => surfaces().length).toBe(1);
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => surfaces().length).toBe(0);
+  await expect.poll(() => document.activeElement).toBe(row('Edit'));
+});
 
 it('walks into a submenu beside its trigger with the keyboard and back out', async () => {
   const { open } = mountDropdown();
@@ -99,7 +132,7 @@ it('keeps the menu open while an opted-out checkbox row toggles', async () => {
 it('follows a link row once from a real Enter and Space, then closes the menu', async () => {
   for (const press of ['{Enter}', ' ']) {
     const open = ref(false);
-    const clicks: string[] = [];
+    const clicks: Array<string> = [];
     /* Counts each activation and keeps the test page where it is. */
     const record = (event: MouseEvent): void => {
       const link = (event.target as Element).closest('a');

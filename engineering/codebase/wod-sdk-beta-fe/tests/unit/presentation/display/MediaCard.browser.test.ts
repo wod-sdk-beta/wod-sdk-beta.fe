@@ -76,7 +76,7 @@ describe('MediaCard hit testing', () => {
 
 describe('MediaCard stretched link', () => {
   /** The points the link must win: the media's centre, and its top corners clear of the card's own controls. */
-  function mediaPoints(root: HTMLElement): [number, number][] {
+  function mediaPoints(root: HTMLElement): Array<[number, number]> {
     const { left, top, width, height } = root.querySelector('[data-media-card-media]')!.getBoundingClientRect();
     return [
       [left + width / 2, top + height / 2],
@@ -221,7 +221,7 @@ const maskPattern =
 
 describe.skipIf(isForcedColors)('MediaCard content blur', () => {
   /** Mounts a 280px card with the given foot and returns the pieces the blur is measured against. */
-  async function mountFoot(foot: () => ReturnType<typeof h>[], props: Record<string, unknown> = {}) {
+  async function mountFoot(foot: () => Array<ReturnType<typeof h>>, props: Record<string, unknown> = {}) {
     const root = mountIn(() =>
       h('div', { style: { width: '280px' } }, [
         h(MediaCard, { ...props }, { media: () => h('img', { src: Pixel, alt: '' }), default: () => foot() }),

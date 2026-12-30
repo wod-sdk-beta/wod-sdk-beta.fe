@@ -45,7 +45,7 @@ describe('delivery', () => {
 
   it('stops delivering after unsubscribe', () => {
     const bus = createFeedbackBus();
-    const titles: string[] = [];
+    const titles: Array<string> = [];
     const unsubscribe = bus.subscribe((notice) => titles.push(String(notice.title)));
 
     bus.notify({ tone: NoticeTone.Info, title: 'before' });
@@ -82,7 +82,7 @@ describe('subscriber isolation', () => {
   });
 
   it('reports every failure to onError with the listener and the notice in flight, and keeps the listener', () => {
-    const failures: { error: unknown; listener: unknown; title: unknown }[] = [];
+    const failures: Array<{ error: unknown; listener: unknown; title: unknown }> = [];
     const broken = throwing();
     const bus = createFeedbackBus({
       onError: (error, context) => failures.push({ error, listener: context.listener, title: context.notice.title }),
@@ -161,7 +161,7 @@ describe('toast pause', () => {
 
   it('resumes a timed pause on its own without replaying the deliveries made during it', () => {
     const { bus, seen } = watch();
-    const states: FeedbackNotificationState[] = [];
+    const states: Array<FeedbackNotificationState> = [];
     bus.subscribeNotificationState((state) => states.push(state));
     bus.setToastPause(NOW + 90_000);
     bus.notify(keep('run'));
@@ -285,7 +285,7 @@ describe('reset and dispose', () => {
 
 describe('safe query feedback', () => {
   /** A reporter that records each captured error. */
-  const reporterOf = (captured: unknown[] = []) => ({
+  const reporterOf = (captured: Array<unknown> = []) => ({
     capture: (error?: unknown) => {
       captured.push(error);
       return { id: 'i', occurredAt: '', send: async () => ({ id: 'i' }), build: async () => ({}) as never };
@@ -306,7 +306,7 @@ describe('safe query feedback', () => {
 
   it('offers a one-click report only for failures that point at a defect or an outage', () => {
     const { bus, seen } = watch();
-    const captured: unknown[] = [];
+    const captured: Array<unknown> = [];
     const onError = feedbackQueryErrors(bus, { reporter: reporterOf(captured) });
 
     onError(new ApiError(500, null).failure);

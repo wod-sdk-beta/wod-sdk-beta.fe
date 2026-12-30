@@ -1,18 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
+import { Folder } from 'lucide-vue-next';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { SidebarMenu, SidebarMenuGroup, SidebarMenuItem, SidebarMenuSection } from '@src/presentation/nav';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  vi.useRealTimers();
-});
-
 /** A sidebar with a section, a collapsible group and a router-link item. */
 function mountSidebar(props: Record<string, unknown> = {}, groupProps: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(SidebarMenu, {
+  return mount(SidebarMenu, {
     props,
     slots: {
       default: () => [
@@ -33,8 +28,6 @@ function mountSidebar(props: Record<string, unknown> = {}, groupProps: Record<st
     },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 describe('SidebarMenu', () => {
@@ -86,6 +79,45 @@ describe('SidebarMenu', () => {
     expect(wrapper.get(`#${sectionLabelId}`).classes()).toContain('opacity-0');
   });
 
+  it.each([
+    ['an item', SidebarMenuItem, { href: '/inbox' }],
+    ['a group', SidebarMenuGroup, { label: 'Projects' }],
+  ])('draws the icon prop of %s at 16px, and lets the icon slot replace it', (_name, part, props) => {
+    const drawn = mount(part, { props: { ...props, icon: Folder }, slots: { default: () => 'Inbox' } });
+    expect(drawn.get('svg').attributes('width')).toBe('16');
+
+    const own = mount(part, {
+      props: { ...props, icon: Folder },
+      slots: { default: () => 'Inbox', icon: () => h('i', { 'data-own': '' }) },
+    });
+    expect(own.find('[data-own]').exists()).toBe(true);
+    expect(own.find('.lucide-folder').exists()).toBe(false);
+  });
+
+  it('keeps the section actions reachable beside its heading, and out of reach in the rail', async () => {
+    const wrapper = mount(SidebarMenu, {
+      slots: {
+        default: () =>
+          h(
+            SidebarMenuSection,
+            { label: 'Spaces' },
+            {
+              default: () => h(SidebarMenuItem, { href: '/spaces/atlas' }, () => 'Atlas'),
+              actions: () => h('button', { type: 'button' }, 'Edit'),
+            },
+          ),
+      },
+    });
+    const edit = wrapper.get('[data-sidebar-menu-actions] button');
+    expect(edit.element.closest('[inert]')).toBeNull();
+    /* A clipping row would cut the button and its focus ring. */
+    expect(edit.element.closest('.overflow-hidden')).toBeNull();
+    expect(wrapper.get('ul[aria-labelledby]').text()).toBe('Atlas');
+
+    await wrapper.setProps({ isCollapsed: true });
+    expect(edit.element.closest('[inert]')).not.toBeNull();
+  });
+
   it('localizes the default landmark name', () => {
     const wrapper = mount(
       defineComponent({
@@ -95,7 +127,6 @@ describe('SidebarMenu', () => {
           ),
       }),
     );
-    wrappers.push(wrapper);
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Seitenleiste');
   });
 

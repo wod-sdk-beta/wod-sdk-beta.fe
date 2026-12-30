@@ -153,7 +153,7 @@ describe('history cap', () => {
 
   it('trims the oldest entries and their unread ids after each change, and leaves live toasts open', () => {
     const bus = createFeedbackBus({ maxRetained: 2 });
-    const snapshots: string[][] = [];
+    const snapshots: Array<Array<string>> = [];
     const dismiss = vi.fn();
     bus.subscribeRetained((list) => snapshots.push(list.map((notice) => notice.id)));
     bus.subscribeDismiss(dismiss);
@@ -230,8 +230,8 @@ describe('clearRetained', () => {
     const { schedule, aborted } = abortableSchedule();
     const bus = createFeedbackBus({ reminders: { delayMs: 1_000, schedule } });
     const dismissed: Array<string | null> = [];
-    const snapshots: number[] = [];
-    const states: FeedbackNotificationState[] = [];
+    const snapshots: Array<number> = [];
+    const states: Array<FeedbackNotificationState> = [];
     bus.notify(keep('a', { reminderKey: 'k:a' }));
     bus.notify(keep('b'));
     const settled = bus.remindLater!(bus.retained()[1]!).catch((error: unknown) => error);
@@ -303,7 +303,7 @@ describe('per-entry unread state', () => {
 
   it('republishes the snapshot only when the pause or the unread id set changes', () => {
     const bus = createFeedbackBus();
-    const states: FeedbackNotificationState[] = [];
+    const states: Array<FeedbackNotificationState> = [];
     bus.subscribeNotificationState((state) => states.push(state));
     expect(states).toHaveLength(1);
 

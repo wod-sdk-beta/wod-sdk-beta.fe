@@ -157,7 +157,7 @@ describe('AiBrandMark — the neutral pill', () => {
 
 describe('AiBrandMark — accessible name', () => {
   it('is decorative without a label', () => {
-    const unnamed: AiBrandMarkProps[] = [{ brand: 'claude' }, { provider: 'acme' }];
+    const unnamed: Array<AiBrandMarkProps> = [{ brand: 'claude' }, { provider: 'acme' }];
     for (const props of unnamed) {
       const wrapper = mount(AiBrandMark, { props });
       const root = wrapper.element as HTMLElement;
@@ -169,7 +169,7 @@ describe('AiBrandMark — accessible name', () => {
   });
 
   it('is an image named by the label, on a drawn mark and on the pill', () => {
-    const named: AiBrandMarkProps[] = [
+    const named: Array<AiBrandMarkProps> = [
       { brand: 'claude', label: 'Claude Haiku 5.5' },
       { provider: 'acme', label: 'Acme model' },
     ];
@@ -193,7 +193,7 @@ describe('AiBrandMark — accessible name', () => {
 
 describe('AiBrandMark — gradient ids', () => {
   /** The ids a mark defines, and whether every `url(#…)` it holds points at one of them. */
-  function gradientsOf(svg: Element): { ids: string[]; references: string[] } {
+  function gradientsOf(svg: Element): { ids: Array<string>; references: Array<string> } {
     return {
       ids: [...svg.querySelectorAll('[id]')].map((node) => node.id),
       references: [...svg.outerHTML.matchAll(/url\(#([^)]+)\)/g)].map((match) => match[1]!),

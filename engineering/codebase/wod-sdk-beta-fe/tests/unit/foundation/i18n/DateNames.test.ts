@@ -8,7 +8,7 @@ const RealDateTimeFormat = Intl.DateTimeFormat;
 /** Answers `Intl.DateTimeFormat` with `render` for the locales and options it names; the rest reaches the runtime. */
 function stubRuntime(render: (locale: string, options: Intl.DateTimeFormatOptions) => Render | undefined) {
   return vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
-    locale?: string | string[],
+    locale?: string | Array<string>,
     options?: Intl.DateTimeFormatOptions,
   ) {
     const custom = typeof locale === 'string' ? render(locale, options ?? {}) : undefined;
@@ -60,7 +60,7 @@ const CyrillicMonths = [
   'декабр',
 ];
 const CyrillicWeekdays = ['душанба', 'сешанба', 'чоршанба', 'пайшанба', 'жума', 'шанба', 'якшанба'];
-const range = (count: number): number[] => Array.from({ length: count }, (_, index) => index + 1);
+const range = (count: number): Array<number> => Array.from({ length: count }, (_, index) => index + 1);
 
 describe('date names with the runtime Intl', () => {
   it('names months and weekdays as Intl does for ru and en', () => {

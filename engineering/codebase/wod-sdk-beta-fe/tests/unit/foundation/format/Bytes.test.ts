@@ -9,7 +9,7 @@ describe('formatBytes rounding rolls up a unit', () => {
   });
 
   it('1_048_575 binary rolls up to 1 MiB', () => {
-    expect(formatBytes(1_048_575, { binary: true })).toBe('1 MiB');
+    expect(formatBytes(1_048_575, { isBinary: true })).toBe('1 MiB');
   });
 
   it('999_949 stays 999.9 KB', () => {
@@ -18,7 +18,7 @@ describe('formatBytes rounding rolls up a unit', () => {
 
   it('keeps the sign, the decimals option and the space option across the roll-up', () => {
     expect(formatBytes(-999_960)).toBe('-1 MB');
-    expect(formatBytes(999_960, { space: false })).toBe('1MB');
+    expect(formatBytes(999_960, { hasSpace: false })).toBe('1MB');
     expect(formatBytes(999_500, { decimals: 0 })).toBe('1 MB');
   });
 

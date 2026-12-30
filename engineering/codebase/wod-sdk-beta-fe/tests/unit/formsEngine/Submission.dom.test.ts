@@ -6,7 +6,8 @@ import { AppErrorFactory, ResultExtensions } from '@src/foundation/results';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import type { AppForm, AppFormOptions, FormEngine, StandardSchemaV1 } from '@src/formsEngine';
+import type { AppForm, AppFormOptions, FormEngine } from '@src/formsEngine';
+import type { StandardSchemaV1 } from '@src/foundation/validators';
 import { houseFormEngine } from '@src/formsEngine/adapters/house';
 import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
 
@@ -16,7 +17,7 @@ interface Input {
 interface Output {
   readonly amount: number;
 }
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 afterEach(() => {
   vi.useRealTimers();

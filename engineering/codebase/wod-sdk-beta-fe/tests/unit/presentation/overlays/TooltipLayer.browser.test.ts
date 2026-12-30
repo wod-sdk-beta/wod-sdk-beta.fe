@@ -2,9 +2,10 @@ import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
 import { userEvent } from 'vitest/browser';
-import { Layer, layerStyle } from '@src/foundation/styles';
+import { Layer } from '@src/foundation/styles';
 import { Tooltip } from '@src/presentation/overlays';
 import '@src/index.css';
+import { nativeTab } from '../../../BrowserKeyboard';
 
 /*
  * The browser keeps one real pointer per page, and it outlives a test and, when a page is reused, a test file. If it
@@ -45,7 +46,7 @@ it('paints a tooltip opened from a sticky bar above that bar', async () => {
               height: '160px',
               paddingTop: '112px',
               background: 'white',
-              ...layerStyle('Sticky'),
+              zIndex: Layer.Sticky,
             },
           },
           [
@@ -64,7 +65,7 @@ it('paints a tooltip opened from a sticky bar above that bar', async () => {
   // The positioned root carries the layer, above the sticky tier and the popover and menu tiers.
   const root = tooltip.parentElement!;
   expect(Number(getComputedStyle(root).zIndex)).toBe(Layer.Tooltip);
-  expect(Layer.Tooltip).toBeGreaterThan(Math.max(Layer.Sticky, Layer.Dropdown, Layer.Popover));
+  expect(Layer.Tooltip).toBeGreaterThan(Math.max(Layer.Sticky, Layer.Popover));
 
   // The tooltip opens above its trigger, inside the bar, and wins the hit test there.
   const trigger = wrapper.get('button').element;
@@ -83,8 +84,8 @@ it('switches between neighbouring tooltips without replaying a fade or leaving t
     {
       render: () =>
         h('div', [
-          h(Tooltip, { content: 'First hint', openDelay: 0 }, () => h('button', 'First')),
-          h(Tooltip, { content: 'Second hint', openDelay: 0 }, () => h('button', 'Second')),
+          h(Tooltip, { content: 'First hint', openDelayMs: 0 }, () => h('button', 'First')),
+          h(Tooltip, { content: 'Second hint', openDelayMs: 0 }, () => h('button', 'Second')),
         ]),
     },
     { attachTo: document.body },
@@ -94,7 +95,7 @@ it('switches between neighbouring tooltips without replaying a fade or leaving t
   await first.trigger('pointerenter');
   await expect.poll(() => document.querySelector('[role=tooltip]')?.textContent).toBe('First hint');
 
-  const observed: string[][] = [];
+  const observed: Array<Array<string>> = [];
   const observer = new MutationObserver(() => {
     const hints = Array.from(document.querySelectorAll('[role=tooltip]'), (element) => element.textContent ?? '');
     if (hints.includes('Second hint')) observed.push(hints);
@@ -117,18 +118,21 @@ it('replaces a focused tooltip when another trigger is hovered, with one visible
     {
       render: () =>
         h('div', { style: { padding: '80px' } }, [
-          h(Tooltip, { content: 'Focused hint', openDelay: 0, fadeDuration: 200 }, () => h('button', 'Focused')),
-          h(Tooltip, { content: 'Hover hint', openDelay: 0, fadeDuration: 200 }, () => h('button', 'Hovered')),
+          h(Tooltip, { content: 'Focused hint', openDelayMs: 0, fadeDurationMs: 200 }, () => h('button', 'Focused')),
+          h(Tooltip, { content: 'Hover hint', openDelayMs: 0, fadeDurationMs: 200 }, () => h('button', 'Hovered')),
         ]),
     },
     { attachTo: document.body },
   );
   const first = wrapper.get<HTMLButtonElement>('button:first-child').element;
   const second = wrapper.get<HTMLButtonElement>('button:last-child').element;
+  // Reached by key: after a mouse press earlier in the page a scripted focus is not `:focus-visible`.
   first.focus();
+  await nativeTab();
+  await nativeTab({ shift: true });
   await expect.poll(() => document.querySelector('[role=tooltip]')?.textContent).toBe('Focused hint');
 
-  const counts: number[] = [];
+  const counts: Array<number> = [];
   const observer = new MutationObserver(() => counts.push(document.querySelectorAll('[role=tooltip]').length));
   observer.observe(document.body, { childList: true, subtree: true });
   try {

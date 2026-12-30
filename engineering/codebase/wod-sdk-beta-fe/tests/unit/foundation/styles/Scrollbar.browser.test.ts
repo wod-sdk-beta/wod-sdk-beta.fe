@@ -10,7 +10,7 @@ const canHover = matchMedia('(hover: hover)').matches;
 // Forced colours replace every fill with a system colour by design; the geometry still applies.
 const isForcedColors = matchMedia('(forced-colors: active)').matches;
 
-const hosts: HTMLElement[] = [];
+const hosts: Array<HTMLElement> = [];
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
 });
@@ -30,19 +30,19 @@ function scroller(className = '', style = ''): HTMLElement {
 const bar = (el: HTMLElement, pseudo: string): CSSStyleDeclaration => getComputedStyle(el, pseudo);
 
 /** Every style rule in the page, however deeply it sits inside `@layer`, `@media` or `@supports` blocks. */
-function styleRules(rules: readonly CSSRule[]): CSSStyleRule[] {
+function styleRules(rules: ReadonlyArray<CSSRule>): Array<CSSStyleRule> {
   return rules.flatMap((rule) => {
     const nested = 'cssRules' in rule ? styleRules(Array.from((rule as CSSGroupingRule).cssRules)) : [];
     return rule instanceof CSSStyleRule ? [rule, ...nested] : nested;
   });
 }
 
-const pageRules = (): CSSStyleRule[] =>
+const pageRules = (): Array<CSSStyleRule> =>
   Array.from(document.styleSheets).flatMap((sheet) => styleRules(Array.from(sheet.cssRules)));
 
 /** The media conditions a rule sits under, outermost last — empty when it applies on every device. */
-function mediaConditions(rule: CSSRule): string[] {
-  const found: string[] = [];
+function mediaConditions(rule: CSSRule): Array<string> {
+  const found: Array<string> = [];
   for (let parent = rule.parentRule; parent; parent = parent.parentRule) {
     if (parent instanceof CSSMediaRule) found.push(parent.media.mediaText);
   }
@@ -57,7 +57,7 @@ function alphaOf(color: string): number {
   return legacy ? parseFloat(legacy[1]!.split(',')[3] ?? '1') : 1;
 }
 
-/** The thumb colour of a Firefox `scrollbar-color` value — its first colour, in whatever function the theme token uses. */
+/** The thumb colour of a Firefox `scrollbar-color` value: its first colour, in whatever function the token uses. */
 const firefoxThumb = (el: HTMLElement): string =>
   /[a-z][a-z0-9-]*\([^)]*\)/.exec(getComputedStyle(el).scrollbarColor)?.[0] ?? '';
 

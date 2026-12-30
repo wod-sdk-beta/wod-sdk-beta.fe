@@ -1,36 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { ResultExtensions } from '@src/foundation/results';
 import { TypedConfirmModal } from '@src/presentation/overlays';
-
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
+import { settle } from '../../../support/Async';
 
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat every control as hidden and focus nothing.
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-/**
- * Settles the Portal teleport and mount focus, then lets the clock advance: Vue's event invoker skips an event
- * stamped in the millisecond its listener was attached.
- */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
-}
 
 function dialog(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=alertdialog]');
@@ -60,20 +39,23 @@ async function submit(): Promise<void> {
   await settle();
 }
 
-function render(props: Record<string, unknown> = {}, slots: Record<string, () => unknown> = {}): VueWrapper {
-  return track(
-    mount(TypedConfirmModal, {
-      props: {
-        title: 'Reconcile prod-local?',
-        description: 'Marks the rollout interrupted.',
-        expected: 'prod-local',
-        defaultOpen: true,
-        ...props,
-      },
-      slots,
-      attachTo: document.body,
-    }),
-  );
+function render(
+  props: Record<string, unknown> = {},
+  slots: Record<string, () => unknown> = {},
+  errorHandler?: (error: unknown) => void,
+): VueWrapper {
+  return mount(TypedConfirmModal, {
+    props: {
+      title: 'Reconcile prod-local?',
+      description: 'Marks the rollout interrupted.',
+      expected: 'prod-local',
+      defaultOpen: true,
+      ...props,
+    },
+    slots,
+    attachTo: document.body,
+    global: { config: { errorHandler } },
+  });
 }
 
 describe('TypedConfirmModal', () => {
@@ -89,6 +71,20 @@ describe('TypedConfirmModal', () => {
     expect(document.activeElement).toBe(field());
     expect(button('Confirm').disabled).toBe(true);
     expect(button('Confirm').className).toMatch(/destructive|danger/);
+  });
+
+  it('runs the action once when the form is submitted again during the exit', async () => {
+    const onConfirm = vi.fn();
+    render({ onConfirm });
+    await settle();
+    await type('prod-local');
+    const { form } = field();
+    form!.requestSubmit();
+    await nextTick();
+    expect(form!.isConnected).toBe(true);
+    form!.requestSubmit();
+    await settle();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('enables the action only on the exact text and hands the typed text to onConfirm', async () => {
@@ -134,10 +130,12 @@ describe('TypedConfirmModal', () => {
       .mockImplementationOnce(() => {
         throw new Error('bug');
       });
-    const wrapper = render({ onConfirm });
+    const errorHandler = vi.fn();
+    const wrapper = render({ onConfirm, onError: vi.fn() }, {}, errorHandler);
     await settle();
     await type('prod-local');
     for (let round = 0; round < 3; round += 1) await submit();
+    expect(errorHandler).not.toHaveBeenCalled();
     expect(dialog()).not.toBeNull();
     expect(wrapper.emitted('error')).toEqual([[failure], [new Error('offline')], [new Error('bug')]]);
     expect(field().value).toBe('prod-local');
@@ -181,20 +179,18 @@ describe('TypedConfirmModal', () => {
   });
 
   it('takes localized button text', async () => {
-    track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(
-              LocaleProvider,
-              {
-                messages: { 'TypedConfirmModal.confirmLabel': 'Löschen', 'TypedConfirmModal.cancelLabel': 'Abbrechen' },
-              },
-              () => h(TypedConfirmModal, { title: 'Sicher?', expected: 'menu', defaultOpen: true }),
-            ),
-        }),
-        { attachTo: document.body },
-      ),
+    mount(
+      defineComponent({
+        render: () =>
+          h(
+            LocaleProvider,
+            {
+              messages: { 'TypedConfirmModal.confirmLabel': 'Löschen', 'TypedConfirmModal.cancelLabel': 'Abbrechen' },
+            },
+            () => h(TypedConfirmModal, { title: 'Sicher?', expected: 'menu', defaultOpen: true }),
+          ),
+      }),
+      { attachTo: document.body },
     );
     await settle();
     expect(button('Löschen')).toBeTruthy();
@@ -216,12 +212,32 @@ describe('TypedConfirmModal', () => {
 
   it('keeps an untyped confirm open on failure', async () => {
     const onConfirm = vi.fn().mockRejectedValueOnce(new Error('refused'));
-    const wrapper = render({ expected: undefined, onConfirm });
+    const wrapper = render({ expected: undefined, onConfirm, onError: vi.fn() });
     await settle();
     button('Confirm').click();
     await settle();
     expect(dialog()).not.toBeNull();
     expect(wrapper.emitted('error')).toEqual([[new Error('refused')]]);
+  });
+
+  it('hands a rejection nobody listens for to the app error handler, and stays usable', async () => {
+    const failure = new Error('offline');
+    const errorHandler = vi.fn();
+    const onConfirm = vi.fn(() => Promise.reject(failure));
+    render({ onConfirm }, {}, errorHandler);
+    await settle();
+    await type('prod-local');
+    for (let round = 1; round <= 2; round += 1) {
+      await submit();
+      expect(onConfirm).toHaveBeenCalledTimes(round);
+      expect(errorHandler).toHaveBeenCalledTimes(round);
+    }
+    expect(errorHandler.mock.calls[0]![0]).toBe(failure);
+    expect(dialog()!.getAttribute('aria-busy')).toBeNull();
+    expect(field().value).toBe('prod-local');
+    expect(field().readOnly).toBe(false);
+    button('Cancel').click();
+    await expect.poll(dialog).toBeNull();
   });
 
   it('holds Confirm while canConfirm is false, whatever was typed', async () => {
@@ -240,8 +256,8 @@ describe('TypedConfirmModal', () => {
     expect(button('Confirm').disabled).toBe(true);
   });
 
-  it('puts the confirm-icon slot before the confirm text', async () => {
-    render({ expected: undefined }, { 'confirm-icon': () => h('svg', { 'data-icon': 'stop' }) });
+  it('puts the confirmIcon slot before the confirm text', async () => {
+    render({ expected: undefined }, { confirmIcon: () => h('svg', { 'data-icon': 'stop' }) });
     await settle();
     expect(button('Confirm').querySelector('[data-icon=stop]')).not.toBeNull();
   });

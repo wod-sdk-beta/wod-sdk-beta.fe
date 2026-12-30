@@ -1,17 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { Tooltip } from '@src/presentation/overlays';
 
-let wrapper: VueWrapper | null = null;
 beforeEach(() => {
   vi.useFakeTimers();
-});
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = null;
-  document.body.innerHTML = '';
-  vi.useRealTimers();
 });
 
 const enter = (el: Element): boolean => el.dispatchEvent(new Event('pointerenter'));
@@ -19,8 +12,8 @@ const leave = (el: Element): boolean => el.dispatchEvent(new Event('pointerleave
 const tip = (): HTMLElement | null => document.querySelector<HTMLElement>('[role=tooltip]');
 
 async function open(): Promise<HTMLElement> {
-  wrapper = mount(
-    { render: () => h(Tooltip, { content: 'Tip', fadeDuration: 0 }, () => h('button', 'Trigger')) },
+  mount(
+    { render: () => h(Tooltip, { content: 'Tip', fadeDurationMs: 0 }, () => h('button', 'Trigger')) },
     { attachTo: document.body },
   );
   const trigger = document.body.querySelector('button')!;
@@ -65,18 +58,18 @@ describe('Tooltip hoverable content (WCAG 1.4.13)', () => {
 
 describe('Tooltip hover channel after the tip unmounts without a pointerleave', () => {
   /** A controlled tooltip whose parent applies every `update:open` unless `accept` is false. */
-  function controlled(fadeDuration: number) {
+  function controlled(fadeDurationMs: number) {
     const isOpen = ref(false);
     const text = ref('Tip');
     const accept = { value: true };
-    wrapper = mount(
+    mount(
       {
         render: () =>
           h(
             Tooltip,
             {
               content: text.value,
-              fadeDuration,
+              fadeDurationMs,
               open: isOpen.value,
               'onUpdate:open': (next: boolean) => {
                 if (accept.value) isOpen.value = next;

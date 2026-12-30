@@ -10,13 +10,15 @@ import { ResultExtensions as R, type AppError } from '@src/foundation/results';
 import {
   defineEndpoint,
   defineInfiniteEndpoint,
-  prefetchProps,
+  prefetchQueryProps,
   useAppInfiniteQuery,
   useAppLazyQuery,
+  useAppMutation,
   useAppPaginatedQuery,
   useAppQueries,
   useAppQuery,
   useAppSuspenseQuery,
+  useOptimisticMutation,
   usePrefetchQuery,
   useQueryCache,
   type Endpoint,
@@ -198,10 +200,34 @@ const pagedRows: ReadonlyArray<string> = paged.items.value;
 const batch = useAppQueries({ endpoints: () => [item(1), item(2)], map: (raw) => raw.id });
 const batchIds: ReadonlyArray<number | undefined> = batch.data.value;
 
+// One set of names: a read is `isFetching`, first `isFirstLoad` and then `isRefreshing`; a write is `isPending`.
+const readStates: ReadonlyArray<boolean> = [fixed, infinite, paged].flatMap((read) => [
+  read.isFetching.value,
+  read.isFirstLoad.value,
+  read.isRefreshing.value,
+]);
+const lazyState: boolean = lazy.isFetching.value;
+const entryStates: ReadonlyArray<boolean> = batch.results.value.flatMap((entry) => [
+  entry.isFetching,
+  entry.isFirstLoad,
+  entry.isRefreshing,
+]);
+const passive = useAppMutation({ mutationFn: async (title: string) => R.ok(title) });
+const optimistic = useOptimisticMutation({ mutationFn: async (title: string) => R.ok(title), targets: [] });
+const writeStates: ReadonlyArray<boolean> = [passive.isPending.value, optimistic.isPending.value];
+
+// @ts-expect-error `loading` is `isPending`
+void passive.loading;
+
+// @ts-expect-error `isPending` is a write's: a read with no endpoint would be pending forever
+void fixed.isPending;
+
+void [readStates, lazyState, entryStates, writeStates];
+
 // Every prefetch path takes an `Endpoint`, whatever its payload.
-declare const queryClient: Parameters<typeof prefetchProps>[1];
+declare const queryClient: Parameters<typeof prefetchQueryProps>[1];
 usePrefetchQuery()(item(1));
-prefetchProps(item(1), queryClient).onFocus();
+prefetchQueryProps(item(1), queryClient).onFocus();
 void useQueryCache().prefetch(item(1));
 
 useAppInfiniteQuery({

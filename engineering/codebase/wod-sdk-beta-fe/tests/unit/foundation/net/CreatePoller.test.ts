@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPoller, PollerState } from '@src/foundation/net';
+import { createPoller, PollerState, type Poller } from '@src/foundation/net';
 import { BackoffStrategy, JitterStrategy } from '@src/foundation/resilience';
 
 beforeEach(() => {
@@ -30,7 +30,7 @@ describe('createPoller signal, until, deadline and backoff', () => {
   });
 
   it('aborts on a manual pause only', async () => {
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const poller = createPoller(
       (signal) => {
         signals.push(signal);
@@ -64,7 +64,7 @@ describe('createPoller signal, until, deadline and backoff', () => {
   });
 
   it('widens the gap after consecutive failures and restores it after a success', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     let fail = true;
     createPoller(
       () => {
@@ -101,5 +101,49 @@ describe('createPoller signal, until, deadline and backoff', () => {
     await vi.advanceTimersByTimeAsync(60);
     expect(fn).toHaveBeenCalledTimes(1);
     poller.stop();
+  });
+
+  it('polls at once on a resume or a restart made while the dropped poll still runs', async () => {
+    for (const interrupt of [
+      (poller: Poller) => {
+        poller.pause();
+        poller.resume();
+      },
+      (poller: Poller) => {
+        poller.stop();
+        poller.start();
+      },
+    ]) {
+      const fn = vi.fn(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      const poller = createPoller(fn, { intervalMs: 10_000, immediate: true });
+      await vi.advanceTimersByTimeAsync(10);
+      interrupt(poller);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fn).toHaveBeenCalledTimes(2);
+      poller.stop();
+    }
+  });
+
+  it('starts a restarted run from the first backoff step', async () => {
+    const fn = vi.fn(() => Promise.reject(new Error('down')));
+    const poller = createPoller(fn, {
+      intervalMs: 10,
+      backoff: {
+        maxRetries: 9,
+        baseDelayMs: 100,
+        maxDelayMs: 100_000,
+        backoff: BackoffStrategy.Exponential,
+        jitter: JitterStrategy.Decorrelated,
+      },
+    });
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    await vi.advanceTimersByTimeAsync(5_000);
+    poller.stop();
+    poller.start();
+    fn.mockClear();
+    await vi.advanceTimersByTimeAsync(10 + 301);
+    expect(fn).toHaveBeenCalledTimes(2);
+    poller.stop();
+    vi.restoreAllMocks();
   });
 });

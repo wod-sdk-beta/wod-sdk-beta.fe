@@ -1,23 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h, nextTick } from 'vue';
 import { StickyLayout, VirtualScrollArea } from '@src/presentation/layout';
 
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
 /** An `IntersectionObserver` stand-in that records its options and lets a test deliver entries. */
 class FakeIntersectionObserver {
-  static instances: FakeIntersectionObserver[] = [];
+  static instances: Array<FakeIntersectionObserver> = [];
   readonly targets = new Set<Element>();
 
   constructor(
@@ -39,7 +27,7 @@ class FakeIntersectionObserver {
     this.targets.clear();
   }
 
-  takeRecords(): IntersectionObserverEntry[] {
+  takeRecords(): Array<IntersectionObserverEntry> {
     return [];
   }
 
@@ -79,13 +67,11 @@ function latestObserver(): FakeIntersectionObserver {
 describe('StickyLayout', () => {
   it('pins at the offset, reports pinning from its sentinel and ignores a sentinel still ahead', async () => {
     installIntersectionObserver();
-    const wrapper = track(
-      mount(StickyLayout, {
-        props: { offset: 16 },
-        slots: { default: ({ isStuck }: { isStuck: boolean }) => h('span', { 'data-slot': '' }, String(isStuck)) },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(StickyLayout, {
+      props: { offset: 16 },
+      slots: { default: ({ isStuck }: { isStuck: boolean }) => h('span', { 'data-slot': '' }, String(isStuck)) },
+      attachTo: document.body,
+    });
     await nextTick();
     const region = wrapper.get('.sticky');
     expect(region.attributes('style')).toContain('top: 16px');
@@ -107,9 +93,11 @@ describe('StickyLayout', () => {
 
   it('pins to the bottom edge with the sentinel after the region', async () => {
     installIntersectionObserver();
-    const wrapper = track(
-      mount(StickyLayout, { props: { side: 'bottom' }, slots: { default: () => 'Totals' }, attachTo: document.body }),
-    );
+    const wrapper = mount(StickyLayout, {
+      props: { side: 'bottom' },
+      slots: { default: () => 'Totals' },
+      attachTo: document.body,
+    });
     await nextTick();
     const region = wrapper.get('.sticky');
     expect(region.attributes('style')).toContain('bottom: 0px');
@@ -132,7 +120,7 @@ describe('VirtualScrollArea', () => {
     return viewport;
   }
 
-  function renderedRows(wrapper: VueWrapper): number[] {
+  function renderedRows(wrapper: VueWrapper): Array<number> {
     return wrapper.findAll('[data-index]').map((row) => Number(row.attributes('data-index')));
   }
 
@@ -145,13 +133,11 @@ describe('VirtualScrollArea', () => {
 
   it('renders only the rows near the viewport inside a full-size spacer', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    const wrapper = track(
-      mount(VirtualScrollArea<string>, {
-        props: { items, itemSize: 20 },
-        slots: { default: ({ item, index }: { item: string; index: number }) => h('span', `${index}:${item}`) },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items, itemSize: 20 },
+      slots: { default: ({ item, index }: { item: string; index: number }) => h('span', `${index}:${item}`) },
+      attachTo: document.body,
+    });
     viewportOf(wrapper);
     await nextTick();
     await nextTick();
@@ -165,13 +151,11 @@ describe('VirtualScrollArea', () => {
 
   it('moves the window with the scroll position and reports the end once per length', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    const wrapper = track(
-      mount(VirtualScrollArea<string>, {
-        props: { items: items.slice(0, 100), itemSize: 20, endThreshold: 5 },
-        slots: { default: ({ item }: { item: string }) => h('span', item) },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items: items.slice(0, 100), itemSize: 20, endThreshold: 5 },
+      slots: { default: ({ item }: { item: string }) => h('span', item) },
+      attachTo: document.body,
+    });
     const viewport = viewportOf(wrapper);
     await nextTick();
     await scrollTo(viewport, 400);
@@ -188,28 +172,59 @@ describe('VirtualScrollArea', () => {
 
   it('scrolls an item into view through its exposed handle', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    const wrapper = track(
-      mount(VirtualScrollArea<string>, {
-        props: { items, itemSize: 20 },
-        slots: { default: ({ item }: { item: string }) => h('span', item) },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items, itemSize: 20 },
+      slots: { default: ({ item }: { item: string }) => h('span', item) },
+      attachTo: document.body,
+    });
     const viewport = viewportOf(wrapper);
     await nextTick();
     (wrapper.vm as unknown as { scrollToIndex: (index: number, align: 'start') => void }).scrollToIndex(500, 'start');
     expect(viewport.scrollTop).toBe(10_000);
   });
 
-  it('shows the empty slot for an empty list', () => {
-    const wrapper = track(
-      mount(VirtualScrollArea<string>, {
-        props: { items: [], itemSize: 20 },
-        slots: { default: () => 'row', empty: () => h('p', { 'data-empty': '' }, 'Nothing here') },
-      }),
-    );
+  it('shows the emptyContent slot for an empty list', () => {
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items: [], itemSize: 20 },
+      slots: { default: () => 'row', emptyContent: () => h('p', { 'data-empty': '' }, 'Nothing here') },
+    });
     expect(wrapper.get('[data-empty]').text()).toBe('Nothing here');
     expect(wrapper.find('[data-index]').exists()).toBe(false);
+  });
+
+  it('keeps a measured size with its item across a reorder, by getKey', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    let report: ResizeObserverCallback = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          report = callback;
+        }
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items: ['a', 'b', 'c'], itemSize: 20, hasVariableSize: true, getKey: (item: string) => item },
+      slots: { default: ({ item }: { item: string }) => h('span', item) },
+      attachTo: document.body,
+    });
+    await nextTick();
+    const first = wrapper.get('[data-index="0"]').element;
+    report(
+      [{ target: first, borderBoxSize: [{ blockSize: 50, inlineSize: 300 }] } as unknown as ResizeObserverEntry],
+      {} as ResizeObserver,
+    );
+    await nextTick();
+
+    await wrapper.setProps({ items: ['b', 'a', 'c'] });
+    await nextTick();
+
+    // `b` leads at the estimate, so the measured `a` starts at 20px; keyed by index it would start at 50px.
+    expect(wrapper.get('[data-index="1"]').attributes('style')).toContain('translateY(20px)');
+    expect(wrapper.get('[data-index="2"]').attributes('style')).toContain('translateY(70px)');
   });
 
   it('settles variable rows to their measured size', async () => {
@@ -226,13 +241,11 @@ describe('VirtualScrollArea', () => {
         disconnect(): void {}
       },
     );
-    const wrapper = track(
-      mount(VirtualScrollArea<string>, {
-        props: { items: items.slice(0, 10), itemSize: 20, hasVariableSize: true },
-        slots: { default: ({ item }: { item: string }) => h('span', item) },
-        attachTo: document.body,
-      }),
-    );
+    const wrapper = mount(VirtualScrollArea<string>, {
+      props: { items: items.slice(0, 10), itemSize: 20, hasVariableSize: true },
+      slots: { default: ({ item }: { item: string }) => h('span', item) },
+      attachTo: document.body,
+    });
     viewportOf(wrapper);
     await nextTick();
     const first = wrapper.get('[data-index="0"]').element;

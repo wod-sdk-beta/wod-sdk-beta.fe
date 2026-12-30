@@ -5,7 +5,7 @@ import { Star } from 'lucide-vue-next';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { ToggleGroup, ToggleGroupItem, ToggleInput, type ToggleGroupOption } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 function render(component: unknown, props: Record<string, unknown>, slots?: Record<string, () => unknown>): VueWrapper {
@@ -14,7 +14,7 @@ function render(component: unknown, props: Record<string, unknown>, slots?: Reco
   return wrapper;
 }
 
-const options = (count: number): ToggleGroupOption[] => [
+const options = (count: number): Array<ToggleGroupOption> => [
   { value: 'talks', label: 'Talks', count, icon: Star },
   { value: 'expos', label: 'Expos' },
 ];
@@ -79,6 +79,48 @@ describe('ToggleGroup options with count and icon', () => {
     );
     const pressed = wrapper.findAll('button').map((button) => button.attributes('aria-pressed'));
     expect(pressed).toEqual(['false', 'false', 'true']);
+  });
+});
+
+describe('the pressed state handed to a slot and a name function', () => {
+  type Args = { isPressed: boolean };
+  const say =
+    (prefix: string) =>
+    ({ isPressed }: Args) =>
+      `${prefix} ${isPressed ? 'on' : 'off'}`;
+
+  it('is `isPressed` for ToggleInput: its slot, `title` and `aria-label`', async () => {
+    const wrapper = render(
+      ToggleInput,
+      { title: say('Tip'), 'aria-label': say('Name') },
+      { default: say('Slot') as () => unknown },
+    );
+    const read = () => {
+      const button = wrapper.get('button');
+      return [button.text(), button.attributes('title'), button.attributes('aria-label')];
+    };
+    expect(read()).toEqual(['Slot off', 'Tip off', 'Name off']);
+    await wrapper.get('button').trigger('click');
+    expect(read()).toEqual(['Slot on', 'Tip on', 'Name on']);
+  });
+
+  it('is `isPressed` for ToggleGroupItem: its slot and `aria-label`', async () => {
+    const wrapper = render(
+      ToggleGroup,
+      {},
+      {
+        default: () =>
+          h(
+            ToggleGroupItem as Component,
+            { value: 'a', count: 2, 'aria-label': say('Name') },
+            { default: say('Slot') },
+          ),
+      },
+    );
+    await wrapper.get('button').trigger('click');
+
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Name on 2');
+    expect(wrapper.get('button').text()).toBe('Slot on2');
   });
 });
 

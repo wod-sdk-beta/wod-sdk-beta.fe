@@ -1,35 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, onErrorCaptured } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
+import { ResultExtensions } from '@src/foundation/results';
 import { ConfirmPopover } from '@src/presentation/overlays';
-
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
+import { settle } from '../../../support/Async';
 
 beforeEach(() => {
   // happy-dom lays nothing out, so FocusScope would treat the buttons as hidden and focus nothing.
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-/**
- * Settles the Portal teleport and mount focus, then lets the clock advance: Vue's event invoker skips
- * an event stamped in the millisecond its listener was attached.
- */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const mountedAt = Date.now();
-  while (Date.now() === mountedAt) await Promise.resolve();
-}
 
 function panel(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=dialog]');
@@ -43,14 +23,13 @@ function button(text: string): HTMLButtonElement {
   return found;
 }
 
-function mountConfirm(props: Record<string, unknown> = {}): VueWrapper {
-  return track(
-    mount(ConfirmPopover, {
-      props: { title: 'Delete this code?', description: 'Scans stop working.', ...props },
-      slots: { default: () => h('button', { type: 'button', 'data-trigger': '' }, 'Delete') },
-      attachTo: document.body,
-    }),
-  );
+function mountConfirm(props: Record<string, unknown> = {}, errorHandler?: (error: unknown) => void): VueWrapper {
+  return mount(ConfirmPopover, {
+    props: { title: 'Delete this code?', description: 'Scans stop working.', ...props },
+    slots: { default: () => h('button', { type: 'button', 'data-trigger': '' }, 'Delete') },
+    attachTo: document.body,
+    global: { config: { errorHandler } },
+  });
 }
 
 async function open(wrapper: VueWrapper): Promise<void> {
@@ -71,6 +50,19 @@ describe('ConfirmPopover', () => {
     );
     expect(document.activeElement).toBe(button('Cancel'));
     expect(wrapper.emitted('update:open')).toEqual([[true]]);
+  });
+
+  it('runs the action once when the button is pressed again during the exit', async () => {
+    const onConfirm = vi.fn();
+    const wrapper = mountConfirm({ onConfirm });
+    await open(wrapper);
+    const confirm = button('Confirm');
+    confirm.click();
+    await nextTick();
+    expect(confirm.isConnected).toBe(true);
+    confirm.click();
+    await settle();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('reports a cancel for the Cancel button and for Escape', async () => {
@@ -117,15 +109,85 @@ describe('ConfirmPopover', () => {
     expect(wrapper.emitted('cancel')).toBeUndefined();
   });
 
-  it('stays open and reports the error when a confirm promise rejects', async () => {
+  it('stays open and gives a rejected confirm to its error listener alone', async () => {
     const failure = new Error('network');
-    const wrapper = mountConfirm({ onConfirm: () => Promise.reject(failure) });
+    const onError = vi.fn();
+    const errorHandler = vi.fn();
+    const wrapper = mountConfirm({ onConfirm: () => Promise.reject(failure), onError }, errorHandler);
     await open(wrapper);
     button('Confirm').click();
     await settle();
-    expect(wrapper.emitted('error')).toEqual([[failure]]);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(errorHandler).not.toHaveBeenCalled();
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([true]);
     expect(panel()?.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('hands a rejection nobody listens for to the app error handler, and stays usable', async () => {
+    const failure = new Error('network');
+    const errorHandler = vi.fn();
+    const onConfirm = vi.fn(() => Promise.reject(failure));
+    const wrapper = mountConfirm({ onConfirm }, errorHandler);
+    await open(wrapper);
+    for (let round = 1; round <= 2; round += 1) {
+      button('Confirm').click();
+      await settle();
+      expect(onConfirm).toHaveBeenCalledTimes(round);
+      expect(errorHandler).toHaveBeenCalledTimes(round);
+      expect(panel()?.getAttribute('aria-busy')).toBeNull();
+    }
+    expect(errorHandler.mock.calls[0]![0]).toBe(failure);
+    button('Cancel').click();
+    await settle();
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
+  });
+
+  it('lets an ancestor capture a throw nobody listens for', async () => {
+    const failure = new Error('bug');
+    const captured = vi.fn<(error: unknown) => boolean>(() => false);
+    const onConfirm = (): never => {
+      throw failure;
+    };
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          onErrorCaptured(captured);
+          return () =>
+            h(ConfirmPopover, { title: 'Sure?', onConfirm }, () =>
+              h('button', { type: 'button', 'data-trigger': '' }, 'Delete'),
+            );
+        },
+      }),
+      { attachTo: document.body },
+    );
+    await open(wrapper);
+    button('Confirm').click();
+    await settle();
+    expect(captured).toHaveBeenCalledTimes(1);
+    expect(captured.mock.calls[0]![0]).toBe(failure);
+    expect(panel()).not.toBeNull();
+  });
+
+  it('stays open and reports the failure when a confirm settles to a failed Result', async () => {
+    const failure = { type: 'conflict', message: 'The code is in use.' };
+    const onConfirm = vi
+      .fn()
+      .mockResolvedValueOnce(ResultExtensions.fail(failure))
+      .mockReturnValueOnce(ResultExtensions.fail(failure))
+      .mockResolvedValueOnce(ResultExtensions.ok(null));
+    const wrapper = mountConfirm({ onConfirm });
+    await open(wrapper);
+    for (let round = 0; round < 2; round += 1) {
+      button('Confirm').click();
+      await settle();
+    }
+    expect(wrapper.emitted('error')).toEqual([[failure], [failure]]);
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([true]);
+    expect(panel()?.getAttribute('aria-busy')).toBeNull();
+
+    button('Confirm').click();
+    await settle();
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
   });
 
   it('does not open while disabled and only requests an open while controlled', async () => {
@@ -143,21 +205,19 @@ describe('ConfirmPopover', () => {
   });
 
   it('localizes its default button text', async () => {
-    track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(
-              LocaleProvider,
-              { messages: { 'ConfirmPopover.confirmLabel': 'Ja', 'ConfirmPopover.cancelLabel': 'Nein' } },
-              () =>
-                h(ConfirmPopover, { title: 'Sicher?', defaultOpen: true }, () =>
-                  h('button', { type: 'button' }, 'Löschen'),
-                ),
-            ),
-        }),
-        { attachTo: document.body },
-      ),
+    mount(
+      defineComponent({
+        render: () =>
+          h(
+            LocaleProvider,
+            { messages: { 'ConfirmPopover.confirmLabel': 'Ja', 'ConfirmPopover.cancelLabel': 'Nein' } },
+            () =>
+              h(ConfirmPopover, { title: 'Sicher?', defaultOpen: true }, () =>
+                h('button', { type: 'button' }, 'Löschen'),
+              ),
+          ),
+      }),
+      { attachTo: document.body },
     );
     await settle();
     expect(button('Ja')).toBeTruthy();

@@ -1,19 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { useSheetDrag, type SheetDrag } from '@src/presentation/overlays/UseSheetDrag';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  document.body.innerHTML = '';
-});
 
 interface Setup {
   readonly rests: ReadonlyArray<number>;
   readonly index?: number;
   readonly canDismiss?: boolean;
-  readonly isDisabled?: boolean;
+  readonly isOpen?: boolean;
 }
 
 /** Mounts a handle inside a panel and hands back the live drag, the handle and the spies the host callbacks feed. */
@@ -22,7 +16,7 @@ async function mountDrag(setup: Setup) {
     rests: [...setup.rests],
     index: setup.index ?? 0,
     canDismiss: setup.canDismiss ?? true,
-    isDisabled: setup.isDisabled ?? false,
+    isOpen: setup.isOpen ?? true,
   });
   const onSettle = vi.fn<(index: number) => void>();
   const onDismiss = vi.fn<() => void>();
@@ -32,10 +26,10 @@ async function mountDrag(setup: Setup) {
       const handle = shallowRef<HTMLElement | null>(null);
       drag = useSheetDrag({
         handle,
+        isOpen: () => state.isOpen,
         restHeights: () => state.rests,
         restIndex: () => state.index,
         canDismiss: () => state.canDismiss,
-        isDisabled: () => state.isDisabled,
         onSettle,
         onDismiss,
       });
@@ -43,9 +37,8 @@ async function mountDrag(setup: Setup) {
     },
   });
   const wrapper = mount(Harness, { attachTo: document.body });
-  wrappers.push(wrapper);
   await nextTick();
-  return { drag, state, onSettle, onDismiss, handle: wrapper.get('[data-handle]').element };
+  return { wrapper, drag, state, onSettle, onDismiss, handle: wrapper.get('[data-handle]').element };
 }
 
 function pointer(type: string, clientY: number): PointerEvent {
@@ -186,8 +179,8 @@ describe('useSheetDrag edges', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('disabled binds nothing', async () => {
-    const { drag, onSettle, onDismiss, handle } = await mountDrag({ rests: [300], isDisabled: true });
+  it('a closed panel takes no drag', async () => {
+    const { drag, onSettle, onDismiss, handle } = await mountDrag({ rests: [300], isOpen: false });
     handle.dispatchEvent(pointer('pointerdown', 0));
     window.dispatchEvent(pointer('pointermove', 200));
     window.dispatchEvent(pointer('pointerup', 200));
@@ -201,11 +194,11 @@ describe('useSheetDrag edges', () => {
   it('unmounting mid-drag fires nothing afterwards and leaves no window listener', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
-    const { onSettle, onDismiss, handle } = await mountDrag({ rests: [300] });
+    const { wrapper, onSettle, onDismiss, handle } = await mountDrag({ rests: [300] });
     handle.dispatchEvent(pointer('pointerdown', 0));
     window.dispatchEvent(pointer('pointermove', 200));
     const added = add.mock.calls.filter(([type]) => String(type).startsWith('pointer'));
-    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    wrapper.unmount();
     const removed = remove.mock.calls.filter(([type]) => String(type).startsWith('pointer'));
     for (const [type, listener] of added) {
       expect(removed.some(([t, l]) => t === type && l === listener)).toBe(true);
@@ -219,12 +212,37 @@ describe('useSheetDrag edges', () => {
     remove.mockRestore();
   });
 
-  it('reset clears a live drag', async () => {
-    const { drag, handle } = await mountDrag({ rests: [300] });
+  it('a dismissal leaves the exit its offset, and an owner that refuses gets the panel back at rest', async () => {
+    const pull = (handle: Element): void => {
+      handle.dispatchEvent(pointer('pointerdown', 0));
+      window.dispatchEvent(pointer('pointermove', 120));
+      window.dispatchEvent(pointer('pointerup', 120));
+    };
+    const closing = await mountDrag({ rests: [300] });
+    closing.onDismiss.mockImplementation(() => {
+      closing.state.isOpen = false;
+    });
+    pull(closing.handle);
+    await nextTick();
+    expect(closing.drag.offset.value).toBe(120);
+
+    const pinned = await mountDrag({ rests: [300] });
+    pull(pinned.handle);
+    await nextTick();
+    expect(pinned.onDismiss).toHaveBeenCalledTimes(1);
+    expect(pinned.drag.offset.value).toBe(0);
+  });
+
+  it('opens again with no drag left', async () => {
+    const { drag, state, handle } = await mountDrag({ rests: [300] });
     handle.dispatchEvent(pointer('pointerdown', 0));
     window.dispatchEvent(pointer('pointermove', 50));
     expect(drag.offset.value).toBe(50);
-    drag.reset();
+    state.isOpen = false;
+    await nextTick();
+    expect(drag.offset.value).toBe(50);
+    state.isOpen = true;
+    await nextTick();
     expect(drag.offset.value).toBe(0);
     expect(drag.height.value).toBeNull();
     expect(drag.isDragging.value).toBe(false);

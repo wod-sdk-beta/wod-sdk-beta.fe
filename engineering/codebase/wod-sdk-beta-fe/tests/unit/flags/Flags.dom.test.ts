@@ -22,7 +22,7 @@ it('imperative and computed reads both follow provider client replacement', asyn
   wrapper.unmount();
 });
 it('provider-free imperative contexts cannot leak between independent roots', () => {
-  const clients: FlagClient[] = [];
+  const clients: Array<FlagClient> = [];
   const Child = defineComponent({
     setup() {
       clients.push(useFlags());

@@ -3,20 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText, readText } from '@src/foundation/clipboard';
 import { share, shareOrCopy, useShare } from '@src/foundation/share';
 import { enterFullscreen, requestWakeLock, lockOrientation } from '@src/foundation/screen';
-import { getCurrentPosition, watchPosition } from '@src/foundation/geolocation';
+import { getCurrentPosition, useGeolocation, watchPosition } from '@src/foundation/geolocation';
+import { deferred } from '../../../support/Async';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((accept) => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 describe('browser operation results', () => {
   it('reports unsupported capabilities without DOM globals', async () => {
@@ -63,6 +56,17 @@ describe('browser operation results', () => {
     expect(writeText).toHaveBeenCalledWith('x');
   });
 
+  it('reports a refused clipboard write as denied, never as copied', async () => {
+    const refused = new DOMException('no', 'NotAllowedError');
+    const onError = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(refused) } });
+    expect(await shareOrCopy({ text: 'x' }, { onError })).toEqual({
+      ok: false,
+      failure: { code: 'denied', error: refused },
+    });
+    expect(onError).toHaveBeenCalledWith(refused);
+  });
+
   it('keeps sharing pending until overlapping operations settle', async () => {
     const first = deferred<void>();
     const second = deferred<void>();
@@ -76,12 +80,12 @@ describe('browser operation results', () => {
       const current = sharing.share({ text: 'second' });
       second.resolve();
       await current;
-      expect(sharing.sharing.value).toBe(true);
+      expect(sharing.isSharing.value).toBe(true);
       sharing.reset();
       first.resolve();
       await old;
       expect(sharing.result.value).toBeNull();
-      expect(sharing.sharing.value).toBe(false);
+      expect(sharing.isSharing.value).toBe(false);
     } finally {
       scope.stop();
     }
@@ -122,5 +126,37 @@ describe('browser operation results', () => {
     emit(raw);
     expect(listener).toHaveBeenCalledOnce();
     expect(clearWatch).toHaveBeenCalledWith(7);
+  });
+
+  it('hands the request tuning to the platform under its own names', () => {
+    const getPosition = vi.fn();
+    const watch = vi.fn();
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: getPosition, watchPosition: watch } });
+
+    void getCurrentPosition({ enableHighAccuracy: true, timeoutMs: 5_000, maximumAgeMs: 60_000 });
+    watchPosition(vi.fn(), { timeoutMs: 1_000 });
+
+    expect(getPosition.mock.calls[0]?.[2]).toEqual({ enableHighAccuracy: true, timeout: 5_000, maximumAge: 60_000 });
+    expect(watch.mock.calls[0]?.[2]).toEqual({ timeout: 1_000 });
+  });
+
+  it('raises isLocating while a position request is in flight', async () => {
+    let answer!: (value: unknown) => void;
+    vi.stubGlobal('navigator', {
+      geolocation: { getCurrentPosition: (success: (value: unknown) => void) => (answer = success) },
+    });
+    const scope = effectScope();
+    const geolocation = scope.run(() => useGeolocation())!;
+    try {
+      expect(geolocation.isLocating.value).toBe(false);
+      const request = geolocation.request();
+      expect(geolocation.isLocating.value).toBe(true);
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      answer({ coords: { latitude: 41, longitude: 69, accuracy: 1 }, timestamp: 10 });
+      await request;
+      expect(geolocation.isLocating.value).toBe(false);
+    } finally {
+      scope.stop();
+    }
   });
 });

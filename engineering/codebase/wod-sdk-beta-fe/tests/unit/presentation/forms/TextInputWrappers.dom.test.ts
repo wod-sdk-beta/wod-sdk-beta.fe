@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { Component } from 'vue';
 import { EmailInput, TelInput, UrlInput } from '@src/presentation/forms';
@@ -49,15 +49,8 @@ const cases: ReadonlyArray<Case> = [
   },
 ];
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function render(component: Component, props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}) {
   const wrapper = mount(component, { props: { ...props, ...attrs }, attachTo: document.body });
-  wrappers.push(wrapper);
   return wrapper;
 }
 

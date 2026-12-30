@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Sparkline } from '@src/presentation/display';
 
 /** The x of each vertex of the line path. */
-function xs(d: string): number[] {
+function xs(d: string): Array<number> {
   return [...d.matchAll(/[ML]([\d.]+),/g)].map((match) => Number(match[1]));
 }
 
@@ -75,10 +75,38 @@ describe('Sparkline time axis and thresholds', () => {
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['h-12', 'w-full']));
   });
 
+  it('leaves an unreadable reading out and keeps the others in place', () => {
+    const wrapper = mount(Sparkline, { props: { width: 100, height: 10, data: [0, Number.NaN, 4, Infinity, 4] } });
+    expect(wrapper.html()).not.toMatch(/NaN|Infinity/);
+    expect(xs(wrapper.get('path').attributes('d')!)).toEqual([0, 50, 100]);
+  });
+
   it('draws nothing but the label for an empty time series', () => {
-    const wrapper = mount(Sparkline, { props: { points: [], thresholds: [{ value: 1 }], ariaLabel: 'CPU' } });
+    const wrapper = mount(Sparkline, {
+      props: { points: [], thresholds: [{ value: 1 }] },
+      attrs: { 'aria-label': 'CPU' },
+    });
     expect(wrapper.find('path').attributes('d')).toBe('');
     expect(wrapper.findAll('[data-threshold]')).toHaveLength(0);
     expect(wrapper.get('title').text()).toBe('CPU');
+  });
+
+  it('is named by the caller’s `aria-label`, else `Trend`', () => {
+    const plain = mount(Sparkline, { props: { data: [1, 2] } });
+    expect(plain.attributes('aria-label')).toBe('Trend');
+    expect(plain.get('title').text()).toBe('Trend');
+    const named = mount(Sparkline, { props: { data: [1, 2] }, attrs: { 'aria-label': 'Deploys per day' } });
+    expect(named.attributes('aria-label')).toBe('Deploys per day');
+    expect(named.get('title').text()).toBe('Deploys per day');
+    expect(named.attributes('aria-labelledby')).toBeUndefined();
+  });
+
+  it('emphasizes the final point with `showLast`, never on a dot chart', async () => {
+    const wrapper = mount(Sparkline, { props: { data: [1, 2] } });
+    expect(wrapper.findAll('circle')).toHaveLength(0);
+    await wrapper.setProps({ showLast: true });
+    expect(wrapper.findAll('circle')).toHaveLength(1);
+    await wrapper.setProps({ variant: 'dot' });
+    expect(wrapper.findAll('circle')).toHaveLength(2);
   });
 });

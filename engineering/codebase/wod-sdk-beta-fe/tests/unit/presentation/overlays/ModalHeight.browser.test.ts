@@ -61,7 +61,7 @@ it('holds a fixed panel at its step while its content streams in, and scrolls th
 });
 
 it('lets an auto panel grow with its content up to the window', async () => {
-  const { rows, panel } = await openStreaming({ size: 'lg' });
+  const { rows, panel, body } = await openStreaming({ size: 'lg' });
   const before = height(panel);
   expect(before).toBeLessThan(640);
 
@@ -69,4 +69,5 @@ it('lets an auto panel grow with its content up to the window', async () => {
   await nextTick();
   expect(height(panel)).toBeGreaterThan(before);
   expect(height(panel)).toBeLessThanOrEqual(window.innerHeight - 32);
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
 });

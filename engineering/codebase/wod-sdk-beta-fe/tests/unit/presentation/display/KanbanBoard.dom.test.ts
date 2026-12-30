@@ -1,21 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
+import { KanbanBoard, KanbanCard, KanbanColumn } from '@src/presentation/display';
+import { settle } from '../../../support/Async';
 import { KanbanBoardHarness } from './KanbanBoardHarness';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function mountBoard(props: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(KanbanBoardHarness, { props, attachTo: document.body });
-  wrappers.push(wrapper);
-  return wrapper;
+  return mount(KanbanBoardHarness, { props, attachTo: document.body });
 }
 
-function column(wrapper: VueWrapper, key: string): string[] {
+function column(wrapper: VueWrapper, key: string): Array<string> {
   return wrapper.findAll(`[data-column-key=${key}] [data-item-key]`).map((card) => card.text());
 }
 
@@ -70,5 +64,45 @@ describe('KanbanBoard', () => {
     card('t1').focus();
     await alt('ArrowDown');
     expect(wrapper.emitted('applied')).toBeUndefined();
+  });
+
+  it('mirrors the sideways keys in a right-to-left board', async () => {
+    const wrapper = mountBoard();
+    card('t2').style.direction = 'rtl';
+    card('t2').focus();
+    await alt('ArrowRight');
+    expect(wrapper.emitted('applied')).toBeUndefined();
+    await alt('ArrowLeft');
+    expect(column(wrapper, 'doing')).toEqual(['Build board', 'Draw icons']);
+  });
+
+  it('ends the drag of a card that a refresh removes', async () => {
+    const cards = ref(['a', 'b']);
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(KanbanBoard, () =>
+            h(KanbanColumn, { columnKey: 'todo', title: 'To do' }, () =>
+              cards.value.map((itemKey, index) => h(KanbanCard, { key: itemKey, itemKey, index }, () => itemKey)),
+            ),
+          ),
+      }),
+      { attachTo: document.body },
+    );
+    card('a').dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(wrapper.attributes('data-dragging')).toBe('');
+    cards.value = ['b'];
+    await nextTick();
+    expect(wrapper.attributes('data-dragging')).toBeUndefined();
+  });
+
+  it('passes attributes first bound after mount to its root', async () => {
+    const bag = ref<Record<string, unknown>>({});
+    const wrapper = mount(defineComponent({ setup: () => () => h(KanbanBoard, bag.value, () => []) }));
+    await settle();
+    bag.value = { 'data-x': '1' };
+    await settle();
+    expect(wrapper.get('div').attributes('data-x')).toBe('1');
   });
 });

@@ -28,7 +28,7 @@ import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
 
 interface Values {
   readonly title: string;
-  readonly tags: readonly string[];
+  readonly tags: ReadonlyArray<string>;
 }
 
 /** Builds a house form inside a disposable scope, so nothing leaks between cases. */
@@ -169,7 +169,7 @@ describe('the engine contract', () => {
 describe('discriminated field arrays', () => {
   type Rule = { kind: 'fallback'; destination: string } | { kind: 'country'; country: string; destination: string };
   interface RuleValues {
-    readonly rules: readonly Rule[];
+    readonly rules: ReadonlyArray<Rule>;
   }
 
   it('narrows a branch only while its runtime guard matches', () => {

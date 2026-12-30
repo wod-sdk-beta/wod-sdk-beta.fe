@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AbortError } from '@src/foundation/async/Abort';
 import { BackoffStrategy } from '@src/foundation/resilience';
 import { createUploadQueue, UploadStatus, xhrUploadTransport, type UploadTransport } from '@src/foundation/uploads';
 
 /** Stands in for `XMLHttpRequest`: records what each send carries and answers with the next queued status (200). */
 class FakeXhr {
-  static readonly sent: FakeXhr[] = [];
-  static readonly statuses: number[] = [];
+  static readonly sent: Array<FakeXhr> = [];
+  static readonly statuses: Array<number> = [];
 
   readonly headers: Record<string, string> = {};
   readonly upload = new EventTarget();
@@ -179,6 +180,14 @@ describe('upload headers are read per request', () => {
     const pending = send(transport, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('a cancelled upload', () => {
+  it('rejects with the shared AbortError', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(send(xhrUploadTransport({ url: '/up' }), controller.signal)).rejects.toBeInstanceOf(AbortError);
   });
 });
 

@@ -4,13 +4,16 @@ import { mount } from '@vue/test-utils';
 import {
   AudioWaveformPreview,
   CellsGlyph,
+  CountBadge,
   DiffViewer,
   EventCalendarViewer,
   FrameGlyph,
   GanttTimeline,
   HeatmapCalendarGrid,
+  HighlightText,
   RadiusGlyph,
   ReactionBar,
+  VersionPill,
 } from '@src/presentation/display';
 import { DataGridEditor } from '@src/presentation/forms';
 import { TourPopover } from '@src/presentation/overlays';
@@ -60,10 +63,10 @@ function guardCase(name: string, component: unknown, omits: string, props?: Reco
   return { name, component: component as Component, omits, props };
 }
 
-const cases: readonly GuardCase[] = [
+const cases: ReadonlyArray<GuardCase> = [
   guardCase('AudioWaveformPreview', AudioWaveformPreview, 'peaks'),
   guardCase('DataGridEditor', DataGridEditor, 'rows'),
-  guardCase('DiffViewer', DiffViewer, 'left'),
+  guardCase('DiffViewer', DiffViewer, 'before'),
   guardCase('EventCalendarViewer', EventCalendarViewer, 'events'),
   guardCase('GanttTimeline', GanttTimeline, 'tasks'),
   guardCase('HeatmapCalendarGrid', HeatmapCalendarGrid, 'cells'),
@@ -74,12 +77,16 @@ const cases: readonly GuardCase[] = [
   guardCase('CellsGlyph', CellsGlyph, 'cornerRx'),
   guardCase('FrameGlyph', FrameGlyph, 'frameRx'),
   guardCase('RadiusGlyph', RadiusGlyph, 'extent'),
+  guardCase('CountBadge', CountBadge, 'value'),
+  guardCase('HighlightText', HighlightText, 'text', { query: 'a' }),
+  guardCase('HighlightText', HighlightText, 'query', { text: 'a' }),
+  guardCase('VersionPill', VersionPill, 'version', { runningVersion: '0.1.0' }),
 ];
 
 /** Captures `console.warn` / `console.error` for the duration of `run`. */
-function captureConsole(run: () => void): readonly string[] {
-  const messages: string[] = [];
-  const record = (...args: readonly unknown[]): void => {
+function captureConsole(run: () => void): ReadonlyArray<string> {
+  const messages: Array<string> = [];
+  const record = (...args: ReadonlyArray<unknown>): void => {
     messages.push(args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '));
   };
   const originalWarn = console.warn;
@@ -112,6 +119,7 @@ describe('presentation/display — a missing required collection degrades, it do
       expect(crashes, `${testCase.name} crashed instead of degrading`).toEqual([]);
       expect(html.length, `${testCase.name} rendered nothing`).toBeGreaterThan(0);
       expect(html, `${testCase.name} emitted a NaN geometry attribute`).not.toContain('NaN');
+      expect(html, `${testCase.name} drew the word undefined`).not.toContain('undefined');
     });
 
     it(`${testCase.name} still warns that \`${testCase.omits}\` is missing`, () => {

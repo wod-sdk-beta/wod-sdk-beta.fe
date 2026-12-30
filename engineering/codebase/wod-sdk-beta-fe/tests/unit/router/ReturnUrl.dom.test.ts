@@ -27,7 +27,7 @@ function memoryRouter(routes: Parameters<typeof createAppRouter>[0] = []) {
       { path: '/p', component: Page },
       ...routes,
     ],
-    { history: RouterHistoryMode.Memory, scrollRestoration: false },
+    { history: RouterHistoryMode.Memory, restoreScroll: false },
   );
 }
 

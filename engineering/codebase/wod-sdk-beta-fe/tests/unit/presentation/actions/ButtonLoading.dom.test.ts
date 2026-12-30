@@ -1,15 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import Button from '@src/presentation/actions/button/Button.vue';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
-
 function render(props: Record<string, unknown>, slots: Record<string, () => unknown>) {
-  const wrapper = mount(Button, { props, slots });
-  wrappers.push(wrapper);
-  return wrapper;
+  return mount(Button, { props, slots });
 }
 
 describe('button loading keeps its shape', () => {
@@ -42,13 +37,21 @@ describe('button loading keeps its shape', () => {
     expect(label.text()).toBe('Save changes');
     expect(wrapper.find('.absolute svg.animate-spin').exists()).toBe(true);
   });
-  it('replaces the label only when loading text is given', () => {
+  it('replaces the label only when `loadingLabel` is given', () => {
     const wrapper = render(
-      { isLoading: true, loadingText: 'Refreshing' },
+      { isLoading: true, loadingLabel: 'Refreshing' },
       { leading: () => h('svg', { class: 'refresh-icon' }), default: () => 'Refresh' },
     );
     expect(wrapper.text()).toBe('Refreshing');
     expect(wrapper.find('svg.animate-spin').exists()).toBe(true);
+  });
+  it('keeps its own inactive attributes when the caller binds one of them to undefined', () => {
+    const wrapper = mount(Button, {
+      props: { isSkeleton: true },
+      attrs: { 'aria-disabled': undefined, tabindex: undefined, title: undefined },
+      slots: { default: () => 'Refresh' },
+    });
+    expect(wrapper.get('button').attributes()).toMatchObject({ 'aria-disabled': 'true', tabindex: '-1' });
   });
   it('keeps a trailing icon while loading', () => {
     const wrapper = render(

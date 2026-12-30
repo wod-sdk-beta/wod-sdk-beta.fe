@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { DataRegion } from '@src/presentation/feedback/dataRegion';
 import {
   SkeletonStateGroup,
@@ -10,9 +10,6 @@ import {
   useSkeletonState,
 } from '@src/presentation/feedback/skeletonState';
 import { SkeletonStateLine } from '@src/presentation/feedback/skeletonState/SkeletonStateLine';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 /** A stand-in for any SDK component: it reports the skeleton mode it resolved. */
 const Probe = defineComponent({
@@ -29,7 +26,6 @@ function region(props: Record<string, unknown>, slots: Record<string, unknown> =
     props,
     slots: { default: () => [h(Probe), h(SkeletonStateSlot, { class: 'value' }, () => '42')], ...slots },
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -37,13 +33,13 @@ describe('DataRegion first load', () => {
   it('renders the real content in skeleton mode, inert and announced busy', () => {
     const wrapper = region({ isFirstLoad: true, loadingLabel: 'Loading hosts' });
     expect(wrapper.attributes('aria-busy')).toBe('true');
-    expect(wrapper.attributes('data-state')).toBe('first-load');
+    expect(wrapper.attributes('data-state')).toBe('firstLoad');
     expect(wrapper.findAll('[role="status"]')).toHaveLength(1);
     expect(wrapper.get('[role="status"]').text()).toBe('Loading hosts');
     expect(wrapper.get('[data-region-content]').attributes()).toHaveProperty('inert');
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBe('true');
     expect(wrapper.get('.probe').classes()).toContain('bg-muted');
-    expect(wrapper.get('.value').attributes('data-loading')).toBe('true');
+    expect(wrapper.get('.value').attributes('data-loading')).toBe('');
   });
 
   it('lets a skeleton slot replace content that cannot render without data', () => {
@@ -57,7 +53,6 @@ describe('DataRegion first load', () => {
       props: { isFirstLoad: true },
       slots: { default: () => h(Probe, { isSkeleton: false }) },
     });
-    wrappers.push(wrapper);
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBeUndefined();
   });
 
@@ -76,7 +71,6 @@ describe('DataRegion first load', () => {
       props: { isFirstLoad: true },
       slots: { default: () => h(DataRegion, { isEmpty: true, error: 'gone' }, () => h(Probe)) },
     });
-    wrappers.push(wrapper);
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBe('true');
     expect(wrapper.find('[data-state="unavailable"]').exists()).toBe(false);
   });
@@ -92,9 +86,8 @@ describe('DataRegion first load', () => {
           ]),
       },
     });
-    wrappers.push(wrapper);
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBe('true');
-    expect(wrapper.get('.value').attributes('data-loading')).toBe('true');
+    expect(wrapper.get('.value').attributes('data-loading')).toBe('');
   });
 });
 
@@ -102,7 +95,7 @@ describe('DataRegion settled states', () => {
   it('keeps the content through a refresh with no skeleton', () => {
     const wrapper = region({ isRefreshing: true });
     expect(wrapper.attributes('data-state')).toBe('ready');
-    expect(wrapper.attributes('data-refreshing')).toBe('true');
+    expect(wrapper.attributes('data-refreshing')).toBe('');
     expect(wrapper.attributes('aria-busy')).toBeUndefined();
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBeUndefined();
     expect(wrapper.get('.value').attributes('data-loading')).toBeUndefined();
@@ -129,7 +122,7 @@ describe('DataRegion settled states', () => {
   it('keeps the last good content when a refresh fails, with no failure card', () => {
     const wrapper = region({ error: 'Refresh failed', hasData: true, onRetry: () => undefined });
     expect(wrapper.attributes('data-state')).toBe('ready');
-    expect(wrapper.attributes('data-stale')).toBe('true');
+    expect(wrapper.attributes('data-stale')).toBe('');
     expect(wrapper.find('.probe').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('Refresh failed');
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
@@ -164,7 +157,7 @@ describe('DataRegion settled states', () => {
 
   it('puts the first load before a failure and an empty result', () => {
     const wrapper = region({ isFirstLoad: true, error: 'Down', isEmpty: true });
-    expect(wrapper.attributes('data-state')).toBe('first-load');
+    expect(wrapper.attributes('data-state')).toBe('firstLoad');
     expect(wrapper.find('.probe').exists()).toBe(true);
   });
 });
@@ -197,7 +190,6 @@ describe('skeleton composition helpers', () => {
       },
     });
     const wrapper = mount(Container, { props: { isSkeleton: true }, slots: { default: () => h(Probe) } });
-    wrappers.push(wrapper);
     expect(wrapper.get('.probe').attributes('data-skeleton')).toBe('true');
   });
 
@@ -230,7 +222,6 @@ describe('skeleton composition helpers', () => {
           ]),
       }),
     );
-    wrappers.push(wrapper);
     const bar = wrapper.get('.text [data-skeleton-line]');
     expect(bar.text()).toBe('Hello');
     expect(bar.attributes('aria-hidden')).toBe('true');

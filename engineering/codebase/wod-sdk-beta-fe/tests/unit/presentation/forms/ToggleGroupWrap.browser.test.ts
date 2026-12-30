@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupVariant, type ToggleGroupOption } from '@src/pr
 import '@src/index.css';
 
 /* Mirrors Ocharo Events' `CalendarPage.vue` scope pills — 3 `pill` `multi` options narrower than their row. */
-const scopeOptions: ToggleGroupOption[] = [
+const scopeOptions: Array<ToggleGroupOption> = [
   { value: 'national', label: 'National' },
   { value: 'central-asia', label: 'Central Asia' },
   { value: 'international', label: 'International' },

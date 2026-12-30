@@ -1,15 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import { mount } from '@vue/test-utils';
 import OverlayHandle from '@src/presentation/overlays/OverlayHandle.vue';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-});
 
 function mountHandle(props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}) {
   const wrapper = mount(OverlayHandle, { props, attrs });
-  wrappers.push(wrapper);
   return wrapper;
 }
 

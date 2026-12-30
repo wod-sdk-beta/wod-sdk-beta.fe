@@ -52,7 +52,7 @@ describe('session composition', () => {
         { path: '/saved/:id', component: EmptyPage, guard: requireAuth(bridge) },
         { path: '/sign-in', component: EmptyPage },
       ],
-      { history: RouterHistoryMode.Memory, scrollRestoration: false },
+      { history: RouterHistoryMode.Memory, restoreScroll: false },
     );
     const confirmed = vi.fn((profile: Profile) => {
       queries.setQueryData(['profile'], profile);

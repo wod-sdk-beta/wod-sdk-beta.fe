@@ -2,7 +2,8 @@ import { ResultExtensions } from '@src/foundation/results';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import type { AppFieldApi, AppForm, AppFormOptions, FormEngine, StandardSchemaV1 } from '@src/formsEngine';
+import type { AppFieldApi, AppForm, AppFormOptions, FormEngine } from '@src/formsEngine';
+import type { StandardSchemaV1 } from '@src/foundation/validators';
 import { Field } from '@src/presentation/forms';
 import { houseFormEngine } from '@src/formsEngine/adapters/house';
 import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
@@ -22,7 +23,7 @@ interface SignUp {
 }
 
 const fields = ['email', 'password', 'confirm'] as const;
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
@@ -40,7 +41,7 @@ const schema: StandardSchemaV1<SignUp, SignUp> = {
     vendor: 'test',
     validate: (value) => {
       const input = value as SignUp;
-      const issues: { path: string[]; message: string }[] = [];
+      const issues: Array<{ path: Array<string>; message: string }> = [];
       if (input.email === '') issues.push({ path: ['email'], message: 'Email is required' });
       if (input.password === '') issues.push({ path: ['password'], message: 'Password is required' });
       if (input.confirm !== input.password) issues.push({ path: ['confirm'], message: 'Passwords differ' });

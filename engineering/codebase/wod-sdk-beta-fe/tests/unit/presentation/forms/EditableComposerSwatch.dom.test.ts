@@ -12,7 +12,7 @@ import {
 } from '@src/presentation/forms';
 import { ProgressBar } from '@src/presentation/feedback';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';

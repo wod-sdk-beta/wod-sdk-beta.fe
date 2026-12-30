@@ -64,6 +64,6 @@ describe('scaffold', () => {
     } as LayoutSpec);
     expect(code).toContain('const isLeadingOpen = ref(false);');
     expect(code).toContain('@click="isTrailingOpen = true"');
-    expect(code).toContain('v-model:open="isTrailingOpen" side="right"');
+    expect(code).toContain('v-model:open="isTrailingOpen" side="end"');
   });
 });

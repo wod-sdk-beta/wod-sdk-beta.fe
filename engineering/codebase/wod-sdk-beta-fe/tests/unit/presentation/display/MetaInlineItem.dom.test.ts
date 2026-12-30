@@ -1,11 +1,13 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import { Check } from 'lucide-vue-next';
 import { h } from 'vue';
+import { Gap } from '@src/foundation/styles';
 import { MetaInlineItem, MetaInlineItemTone, MetaInlineText } from '@src/presentation/display';
 
 /** The text assistive technology reaches: every text node outside an `aria-hidden` subtree, whitespace collapsed. */
 function spokenTextOf(node: Node): string {
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   const walk = (current: Node) => {
     if (current.nodeType === Node.TEXT_NODE) {
       parts.push(current.textContent ?? '');
@@ -68,5 +70,47 @@ describe('MetaInlineItem', () => {
     expect(items.length).toBe(2);
     expect(items[0]!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'text-success-soft-foreground']));
     expect(spokenTextOf(wrapper.element)).toBe('ongoing 3 days');
+  });
+});
+
+describe('MetaInlineItem adornments', () => {
+  it('draws the icon prop as a decorative 14px glyph', () => {
+    const wrapper = mount(MetaInlineItem, { props: { icon: Check }, slots: { default: () => 'x' } });
+    const svg = wrapper.get('svg');
+
+    expect(svg.attributes('width')).toBe('14');
+    expect(svg.element.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('draws the leading slot, hidden from assistive technology, where there is no icon', () => {
+    const wrapper = mount(MetaInlineItem, { slots: { leading: () => h('em', 'dot'), default: () => 'x' } });
+
+    expect(wrapper.get('em').element.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(spokenTextOf(wrapper.element)).toBe('x');
+  });
+
+  it.each([
+    ['the icon slot', {}, { icon }],
+    ['the icon prop', { icon: Check }, {}],
+  ])('drops the leading slot beside %s', (_name, props, slots) => {
+    const wrapper = mount(MetaInlineItem, {
+      props,
+      slots: { ...slots, leading: () => h('em', 'dot'), default: () => 'x' },
+    });
+
+    expect(wrapper.find('em').exists()).toBe(false);
+    expect(wrapper.findAll('svg')).toHaveLength(1);
+  });
+});
+
+describe('MetaInlineText gap', () => {
+  it.each([
+    [undefined, 'gap-2'],
+    [Gap.Step1, 'gap-1'],
+    [Gap.Step6, 'gap-6'],
+  ] as const)('reads the shared scale for %s', (gap, className) => {
+    const wrapper = mount(MetaInlineText, { props: { gap }, slots: { default: () => 'x' } });
+
+    expect(wrapper.classes()).toContain(className);
   });
 });

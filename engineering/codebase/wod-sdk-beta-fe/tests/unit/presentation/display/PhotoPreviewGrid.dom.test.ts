@@ -4,17 +4,17 @@ import { h } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { PhotoPreviewGrid, PhotoPreviewLimit, type PhotoPreviewItem } from '@src/presentation/display';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
 /** `count` previews with a resolved `src`, keyed `p1`, `p2`, … */
-function previews(count: number): PhotoPreviewItem[] {
+function previews(count: number): Array<PhotoPreviewItem> {
   return Array.from({ length: count }, (_, index) => ({ key: `p${index + 1}`, src: `/photo-${index + 1}.jpg` }));
 }
 
-function mountGrid(props: Record<string, unknown> & { images: readonly PhotoPreviewItem[] }) {
+function mountGrid(props: Record<string, unknown> & { images: ReadonlyArray<PhotoPreviewItem> }) {
   const wrapper = mount(PhotoPreviewGrid, { props, attachTo: document.body });
   wrappers.push(wrapper);
   return wrapper;
@@ -26,7 +26,7 @@ function mosaic(wrapper: VueWrapper): HTMLElement {
 }
 
 /** The photo count in each column, left to right. */
-function columnSizes(wrapper: VueWrapper): number[] {
+function columnSizes(wrapper: VueWrapper): Array<number> {
   return [...mosaic(wrapper).children].map((column) => column.querySelectorAll('button').length);
 }
 
@@ -124,11 +124,12 @@ describe('PhotoPreviewGrid layout', () => {
   it('forwards attributes and classes to the root element', () => {
     const wrapper = mount(PhotoPreviewGrid, {
       props: { images: previews(2) },
-      attrs: { class: 'mt-4', 'data-grid': 'one' },
+      attrs: { class: 'mt-4 min-w-60', 'data-grid': 'one' },
     });
     wrappers.push(wrapper);
     expect(wrapper.element.classList.contains('mt-4')).toBe(true);
     expect(wrapper.element.classList.contains('@container')).toBe(true);
+    expect(wrapper.element.classList.contains('min-w-0')).toBe(false);
     expect(wrapper.attributes('data-grid')).toBe('one');
   });
 });
@@ -160,14 +161,14 @@ describe('PhotoPreviewGrid photos', () => {
   });
 
   it('says so when a photo is unavailable', () => {
-    const wrapper = mountGrid({ images: [{ key: 'p1', unavailable: true }, { key: 'p2' }] });
+    const wrapper = mountGrid({ images: [{ key: 'p1', isUnavailable: true }, { key: 'p2' }] });
     expect(wrapper.findAll('button')[0]!.text()).toBe('Photo unavailable');
     expect(wrapper.findAll('button')[1]!.text()).toBe('');
     expect(wrapper.find('img').exists()).toBe(false);
   });
 
   it('prefers a resolved source over the unavailable flag', () => {
-    const wrapper = mountGrid({ images: [{ key: 'p1', src: '/photo-1.jpg', unavailable: true }] });
+    const wrapper = mountGrid({ images: [{ key: 'p1', src: '/photo-1.jpg', isUnavailable: true }] });
     expect(wrapper.find('img').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('Photo unavailable');
   });
@@ -232,29 +233,29 @@ describe('PhotoPreviewGrid overflow', () => {
 });
 
 describe('PhotoPreviewGrid events', () => {
-  it('emits open with the index of the clicked photo', async () => {
+  it('emits select with the index of the clicked photo', async () => {
     const wrapper = mountGrid({ images: previews(4) });
     await wrapper.findAll('button')[2]!.trigger('click');
     await wrapper.findAll('button')[0]!.trigger('click');
-    expect(wrapper.emitted('open')).toEqual([[2], [0]]);
+    expect(wrapper.emitted('select')).toEqual([[2], [0]]);
   });
 
-  it('opens at the last preview from the view-all photo', async () => {
+  it('selects the last preview from the view-all photo', async () => {
     const wrapper = mountGrid({ images: previews(7) });
     await wrapper.findAll('button')[4]!.trigger('click');
-    expect(wrapper.emitted('open')).toEqual([[4]]);
+    expect(wrapper.emitted('select')).toEqual([[4]]);
   });
 
-  it('emits open from an unavailable photo too, so a viewer can report it', async () => {
-    const wrapper = mountGrid({ images: [{ key: 'p1', unavailable: true }] });
+  it('emits select from an unavailable photo too, so a viewer can report it', async () => {
+    const wrapper = mountGrid({ images: [{ key: 'p1', isUnavailable: true }] });
     await wrapper.get('button').trigger('click');
-    expect(wrapper.emitted('open')).toEqual([[0]]);
+    expect(wrapper.emitted('select')).toEqual([[0]]);
   });
 
-  it('calls an onOpen listener passed as a prop', async () => {
-    const opened: number[] = [];
+  it('calls an onSelect listener passed as a prop', async () => {
+    const opened: Array<number> = [];
     const wrapper = mount(PhotoPreviewGrid, {
-      props: { images: previews(2), onOpen: (index: number) => opened.push(index) },
+      props: { images: previews(2), onSelect: (index: number) => opened.push(index) },
     });
     wrappers.push(wrapper);
     await wrapper.findAll('button')[1]!.trigger('click');
@@ -291,7 +292,7 @@ describe('PhotoPreviewGrid accessibility', () => {
   });
 
   it('keeps the photo labelled when its image has not resolved', () => {
-    const wrapper = mountGrid({ images: [{ key: 'p1', unavailable: true }] });
+    const wrapper = mountGrid({ images: [{ key: 'p1', isUnavailable: true }] });
     expect(wrapper.get('button').attributes('aria-label')).toBe('Open photo 1');
   });
 });
@@ -363,7 +364,7 @@ describe('PhotoPreviewGrid localization', () => {
       },
       slots: {
         default: () =>
-          h(PhotoPreviewGrid, { images: [{ key: 'p1', unavailable: true }, ...previews(5).slice(1)], total: 8 }),
+          h(PhotoPreviewGrid, { images: [{ key: 'p1', isUnavailable: true }, ...previews(5).slice(1)], total: 8 }),
       },
     });
     wrappers.push(wrapper);

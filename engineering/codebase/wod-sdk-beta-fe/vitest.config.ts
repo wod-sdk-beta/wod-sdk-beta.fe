@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
 import { readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { libSourceAliases } from './apps/lib-source-alias.mjs';
@@ -20,10 +21,10 @@ const smokeSuffixes = ['**/*.ssr.test.ts', '**/*.dom.test.ts'];
 
 /*
  * The forced-colors instance reruns only the browser files that assert forced-colours behaviour: those reading
- * `(forced-colors: active)` themselves or through a support harness's `isForcedColors`, found by content so a new one
- * joins on its own. Kept by path, the files a red release-fe run failed under forced-colors Chromium while plain
- * Chromium passed them (TooltipLayer in 45581132548, MapLinks in 45592858155) or failed there too (CarouselSwipe in
- * 45592858155), and TooltipFade, whose spec names a forced-colors run.
+ * `(forced-colors: active)` themselves or through a support harness's `isForcedColors` and not skipping every block
+ * under it, found by content so a new one joins on its own. Kept by path, the files a red release-fe run failed under
+ * forced-colors Chromium while plain Chromium passed them (TooltipLayer in 45581132548, MapLinks in 45592858155) or
+ * failed there too (CarouselSwipe in 45592858155), and TooltipFade, whose spec names a forced-colors run.
  */
 const forcedColorsCaught = [
   'tests/unit/presentation/overlays/TooltipLayer.browser.test.ts',
@@ -32,16 +33,41 @@ const forcedColorsCaught = [
   'tests/unit/presentation/display/CarouselSwipe.browser.test.ts',
 ];
 const packageRoot = fileURLToPath(new URL('.', import.meta.url));
+
+/** A file whose every top-level block skips itself under forced colours has nothing to run there. */
+function runsUnderForcedColors(source: string): boolean {
+  if (!/forced-colors|isForcedColors/.test(source)) return false;
+  const blocks = source.match(/^(?:describe|it|test)\b.*$/gm) ?? [];
+  return !blocks.every((block) => /^(?:describe|it)\.skipIf\(isForcedColors(?:\)| \|\|)/.test(block));
+}
+
 const forcedColorsFiles = [
   ...new Set([
     ...readdirSync(join(packageRoot, 'tests/unit'), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.(browser|component)\.test\.ts$/.test(entry.name))
       .map((entry) => join(entry.parentPath, entry.name))
-      .filter((file) => /forced-colors|isForcedColors/.test(readFileSync(file, 'utf8')))
+      .filter((file) => runsUnderForcedColors(readFileSync(file, 'utf8')))
       .map((file) => relative(packageRoot, file)),
     ...forcedColorsCaught,
   ]),
 ];
+
+/*
+ * The node projects keep one module graph per worker, so a file skips re-importing the source. What that sharing would
+ * carry into the next test is reset between tests: spies, stubbed globals, and under dom the document (`DomReset.ts`).
+ */
+const sharedWorker = { isolate: false, restoreMocks: true, unstubGlobals: true };
+
+/* The gate's build beside the tests may hold a worker still for seconds, and a cheap test then passes 5 s. */
+const patience = process.env.CI ? { testTimeout: 20_000, hookTimeout: 20_000 } : {};
+
+/*
+ * The most node workers, and the most pages of a browser, under CI. Every browser keeps its pages open until the last
+ * browser is done, at 250 to 550 MB each; with one per CPU beside the build, the pre-push gate ran its 14 GB Docker
+ * machine out of memory and the kernel killed a Chromium page. One number for all: vitest refuses projects of one
+ * group that differ.
+ */
+const workers = process.env.CI ? { maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)) } : {};
 
 /*
  * Four projects:
@@ -73,10 +99,15 @@ export default defineConfig({
         plugins: [vue()],
         resolve: { alias: srcAlias },
         test: {
+          ...sharedWorker,
+          ...patience,
+          ...workers,
           name: 'unit',
           environment: 'node',
           include: [
             'tests/unit/foundation/**/*.test.ts',
+            // Source guards over the component groups.
+            'tests/unit/presentation/**/*.test.ts',
             'tests/unit/domain/**/*.test.ts',
             'tests/unit/{router,query,auth,feedback,reporting,formsEngine,flags}/**/*.test.ts',
             // Package-wide checks that read the manifest and the source tree.
@@ -91,6 +122,9 @@ export default defineConfig({
         plugins: [vue()],
         resolve: { alias: srcAlias },
         test: {
+          ...sharedWorker,
+          ...patience,
+          ...workers,
           name: 'ssr',
           environment: 'node',
           include: ['tests/unit/**/*.ssr.test.ts'],
@@ -100,9 +134,23 @@ export default defineConfig({
         plugins: [vue()],
         resolve: { alias: srcAlias },
         test: {
+          ...sharedWorker,
+          ...patience,
+          ...workers,
           name: 'dom',
           environment: 'happy-dom',
           include: ['tests/unit/**/*.dom.test.ts'],
+          /* The order matters: the warning check's after-hook must run after the unmount `DomReset` registers. */
+          setupFiles: ['./tests/support/FailOnVueWarn.ts', './tests/support/DomReset.ts'],
+          environmentOptions: {
+            /*
+             * An `<iframe src>` or a link opening a tab takes its URL and connects nowhere. The iframe setting that
+             * blocks loading (`disableIframePageLoading`) would drop the frame's document too.
+             */
+            happyDOM: {
+              settings: { navigation: { disableChildFrameNavigation: true, disableChildPageNavigation: true } },
+            },
+          },
         },
       },
       {
@@ -111,9 +159,12 @@ export default defineConfig({
         optimizeDeps: { include: ['lossless-json', 'bignumber.js', 'axe-core'] },
         test: {
           name: 'browser',
+          ...workers,
+          /* The browsers start once the node projects are done and their workers have given their memory back. */
+          sequence: { groupOrder: 1 },
           // Real-input browser tests on a shared runner get 2 retries; a retried pass is still shown in the report.
           retry: process.env.CI ? 2 : 0,
-          setupFiles: ['./tests/support/ParkRealPointer.ts'],
+          setupFiles: ['./tests/support/FailOnVueWarn.ts', './tests/support/ParkRealPointer.ts'],
           include: ['tests/unit/**/*.component.test.ts', 'tests/unit/**/*.browser.test.ts'],
           /* The files of a browser share one page and its module graph, so each file skips re-importing the source. */
           isolate: false,
@@ -138,6 +189,8 @@ export default defineConfig({
                 browser: 'chromium',
                 name: 'chromium-forced-colors',
                 provider: playwright({ contextOptions: { forcedColors: 'active' } }),
+                /* A dozen and a half short files: one page is done with them long before Firefox. */
+                fileParallelism: false,
                 include: forcedColorsFiles,
               },
             ],

@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, watch } from 'vue';
-import {
-  createPersistentRef,
-  localStorageStorageBroker,
-  memoryStorageBroker,
-  type StorageBroker,
-} from '@src/foundation/storage';
+import { createPersistentRef, localStorageBroker, memoryBroker, type StorageBroker } from '@src/foundation/storage';
 
 /*
  * `unit` project (node — no `localStorage`). The shared ref's contract over a memory broker: it adopts a decoded
@@ -15,7 +10,7 @@ import {
 
 /** Spies on a memory broker's writes. */
 function spiedBroker(): StorageBroker & { readonly writes: ReturnType<typeof vi.fn> } {
-  const inner = memoryStorageBroker();
+  const inner = memoryBroker();
   const writes = vi.fn((key: string, value: unknown) => inner.write(key, value));
   return {
     read: (key) => inner.read(key),
@@ -29,14 +24,14 @@ const isBoolean = (stored: unknown): boolean | undefined => (typeof stored === '
 
 describe('createPersistentRef', () => {
   it('reads the stored value when created', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('sidebar', true);
 
     expect(createPersistentRef('sidebar', false, { broker, decode: isBoolean }).value).toBe(true);
   });
 
   it('answers initial for a miss and a stored null', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('last', null);
 
     expect(createPersistentRef('absent', 'cards', { broker }).value).toBe('cards');
@@ -44,7 +39,7 @@ describe('createPersistentRef', () => {
   });
 
   it('answers initial for a value the decoder rejects or throws on', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('sidebar', 'yes');
 
     expect(createPersistentRef('sidebar', false, { broker, decode: isBoolean }).value).toBe(false);
@@ -59,11 +54,11 @@ describe('createPersistentRef', () => {
   });
 
   it('adopts what the decoder returns, null included', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('ids', ['a', 7, 'b']);
     broker.write('env', 'staging');
 
-    const ids = createPersistentRef<string[]>('ids', [], {
+    const ids = createPersistentRef<Array<string>>('ids', [], {
       broker,
       decode: (stored) => (Array.isArray(stored) ? stored.filter((item) => typeof item === 'string') : undefined),
     });
@@ -77,7 +72,7 @@ describe('createPersistentRef', () => {
   });
 
   it('trusts the stored value without a decoder', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('last', { slug: 'pin', tab: null });
 
     expect(createPersistentRef('last', null as unknown, { broker }).value).toEqual({ slug: 'pin', tab: null });
@@ -85,7 +80,7 @@ describe('createPersistentRef', () => {
 
   it('writes a changed assignment through and never writes on read', () => {
     const broker = spiedBroker();
-    const collapsed = createPersistentRef('groups', [] as string[], { broker });
+    const collapsed = createPersistentRef('groups', [] as Array<string>, { broker });
 
     void collapsed.value;
     expect(broker.writes).not.toHaveBeenCalled();
@@ -100,10 +95,10 @@ describe('createPersistentRef', () => {
   });
 
   it('notifies every reader of one shared ref', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     const shared = createPersistentRef('inactive', false, { broker, decode: isBoolean });
     const label = computed(() => (shared.value ? 'shown' : 'hidden'));
-    const seen: boolean[] = [];
+    const seen: Array<boolean> = [];
 
     const scope = effectScope();
     scope.run(() => watch(shared, (next) => seen.push(next), { flush: 'sync' }));
@@ -124,7 +119,7 @@ describe('createPersistentRef', () => {
   });
 
   it('degrades to initial over localStorage when no Storage exists', () => {
-    const view = createPersistentRef('view', 'cards', { broker: localStorageStorageBroker });
+    const view = createPersistentRef('view', 'cards', { broker: localStorageBroker });
 
     expect(view.value).toBe('cards');
     view.value = 'rows';

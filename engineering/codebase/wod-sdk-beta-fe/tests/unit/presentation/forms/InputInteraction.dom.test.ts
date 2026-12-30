@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { nextTick } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { CodeEditor, MaskedInput, TagsInput, TextInput } from '@src/presentation/forms';
 
-const mounted: VueWrapper[] = [];
+const mounted: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
 });
@@ -17,6 +17,16 @@ describe('input ownership and composition', () => {
     await wrapper.setProps({ modelValue: 'external' });
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('external');
     expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
+  });
+
+  it('takes an attribute that arrives after mount', async () => {
+    const title = ref<string>();
+    const wrapper = mount({ render: () => h(TextInput, title.value ? { title: title.value } : {}) });
+    mounted.push(wrapper);
+    expect(wrapper.get('input').attributes('title')).toBeUndefined();
+    title.value = 'As on the receipt';
+    await nextTick();
+    expect(wrapper.get('input').attributes('title')).toBe('As on the receipt');
   });
 
   it('does not mask an unfinished IME composition', async () => {

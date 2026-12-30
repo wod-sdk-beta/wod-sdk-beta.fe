@@ -16,7 +16,9 @@ describe('component locale ownership', () => {
   it('updates default prop labels and template labels when provider messages change', async () => {
     const wrapper = mount(LocaleProvider, {
       props: { messages: { 'Alert.closeLabel': 'Fermer', 'Pagination.nextPage': 'Suivante' } },
-      slots: { default: () => [h(Alert, { onClose: () => {} }, () => 'Notice'), h(Pagination, { page: 1, total: 3 })] },
+      slots: {
+        default: () => [h(Alert, { onClose: () => {} }, () => 'Notice'), h(Pagination, { page: 1, pageCount: 3 })],
+      },
     });
     wrappers.push(wrapper);
     expect(wrapper.find('[aria-label="Fermer"]').exists()).toBe(true);
@@ -32,7 +34,7 @@ describe('component locale ownership', () => {
       slots: {
         default: () => [
           h(Alert, { onClose: () => {}, closeLabel: 'Owned' }),
-          h(Pagination, { page: 1, total: 2, 'aria-label': 'Product pages' }),
+          h(Pagination, { page: 1, pageCount: 2, 'aria-label': 'Product pages' }),
         ],
       },
     });

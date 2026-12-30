@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, type Component } from 'vue';
 import type { AppFieldApi, AppForm } from '@src/formsEngine';
@@ -6,15 +6,8 @@ import { houseFormEngine } from '@src/formsEngine/adapters/house';
 import { object, phone } from '@src/foundation/validators';
 import { Field, PhoneInput } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function mountPhone(props: Record<string, unknown> = {}): VueWrapper {
   const wrapper = mount(PhoneInput, { props: { name: 'phone', ...props }, attachTo: document.body });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -171,7 +164,6 @@ describe('PhoneInput', () => {
       { render: () => h(Field, { label: 'Phone', helper: 'Work number', isDisabled: true }, () => h(PhoneInput)) },
       { attachTo: document.body },
     );
-    wrappers.push(wrapper);
     // Helper chrome self-registers on mount; the control's `aria-describedby` follows a tick later.
     await nextTick();
     const input = wrapper.get<HTMLInputElement>('input[type=tel]').element;
@@ -313,7 +305,6 @@ describe('PhoneInput', () => {
       },
     });
     const wrapper = mount(Host, { attachTo: document.body });
-    wrappers.push(wrapper);
     const input = nationalField(wrapper);
 
     await typeKeys(input, '234');
@@ -351,7 +342,6 @@ describe('PhoneInput', () => {
       },
     });
     const wrapper = mount(Host, { attachTo: document.body });
-    wrappers.push(wrapper);
     const input = nationalField(wrapper);
 
     await typeKeys(input, '234234');

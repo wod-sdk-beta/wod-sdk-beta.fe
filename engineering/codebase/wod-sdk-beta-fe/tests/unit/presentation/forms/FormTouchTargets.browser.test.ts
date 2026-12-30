@@ -5,8 +5,10 @@ import { page } from 'vitest/browser';
 import { reachOf } from '../../../support/TouchReach';
 import { Calendar } from 'lucide-vue-next';
 import { Tag } from '@src/presentation/display/tag';
+import { ChatComposerInput } from '@src/presentation/forms/chatComposerInput';
 import { CheckboxField } from '@src/presentation/forms/checkboxField';
 import { CheckboxInput } from '@src/presentation/forms/checkboxInput';
+import { DateInput } from '@src/presentation/forms/dateInput';
 import { PillSelect } from '@src/presentation/forms/pillSelect';
 import {
   ComboboxPicker,
@@ -86,8 +88,8 @@ const trigger = (props: Record<string, unknown> = {}, open = false): VNode =>
   h(SelectPicker as Component, { defaultValue: 'a', isClearable: true, defaultOpen: open }, () => [
     h(SelectPickerTrigger, { 'aria-label': 'Sort', ...props }, () => h(SelectPickerValue)),
     h(SelectPickerContent, null, () => [
-      h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'Newest' }),
-      h(SelectPickerItem, { itemKey: 'b', value: 'b', label: 'Oldest' }),
+      h(SelectPickerItem, { value: 'a', label: 'Newest' }),
+      h(SelectPickerItem, { value: 'b', label: 'Oldest' }),
     ]),
   ]);
 
@@ -151,6 +153,25 @@ const Cases: ReadonlyArray<TapCase> = [
     selector: 'button',
     byPoint: true,
     fineHeight: 32,
+  },
+  {
+    name: 'DateInput md',
+    render: () => h(DateInput, { 'aria-label': 'Starts' }),
+    selector: 'input',
+    fineHeight: 40,
+  },
+  {
+    name: 'DateInput panel button',
+    render: () => h(DateInput, { 'aria-label': 'Starts' }),
+    selector: 'button',
+    byPoint: true,
+    fineHeight: 32,
+  },
+  {
+    name: 'ChatComposerInput send button',
+    render: () => h(ChatComposerInput, { 'aria-label': 'Message', defaultValue: 'Hi' }),
+    selector: 'button',
+    byPoint: true,
   },
   {
     name: 'NumberInput stepper',
@@ -255,12 +276,12 @@ const Cases: ReadonlyArray<TapCase> = [
   { name: 'CheckboxField md (label)', render: () => h(CheckboxField, { label: 'Agree' }), selector: 'label' },
   {
     name: 'RadioInput md (bare)',
-    render: () => h(RadioGroup, { legend: 'Pick' }, () => h(RadioInput, { value: 'a', 'aria-label': 'A' })),
+    render: () => h(RadioGroup, { label: 'Pick' }, () => h(RadioInput, { value: 'a', 'aria-label': 'A' })),
     selector: 'input',
   },
   {
     name: 'RadioField md (label)',
-    render: () => h(RadioGroup, { legend: 'Pick' }, () => h(RadioField, { value: 'a', label: 'A' })),
+    render: () => h(RadioGroup, { label: 'Pick' }, () => h(RadioField, { value: 'a', label: 'A' })),
     selector: 'label',
   },
   { name: 'SwitchInput md (bare)', render: () => h(SwitchInput, { 'aria-label': 'Notify' }), selector: 'input' },
@@ -361,7 +382,7 @@ describe.skipIf(!canEmulateCoarsePointer)('form controls under a coarse pointer'
       h(SelectPicker as Component, { defaultValue: 'a', isClearable: true }, () => [
         h(SelectPickerTrigger, { 'aria-label': 'Sort' }, () => h(SelectPickerValue)),
         h(SelectPickerContent, null, () =>
-          h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'A very long label that cannot fit in the trigger' }),
+          h(SelectPickerItem, { value: 'a', label: 'A very long label that cannot fit in the trigger' }),
         ),
       ]),
     );

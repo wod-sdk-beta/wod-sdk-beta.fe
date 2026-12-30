@@ -28,7 +28,7 @@ function mountCard(): HTMLElement {
             Toast,
             {
               title: 'Harvest running',
-              isPinned: false,
+              pinned: false,
               onClose: () => undefined,
               onDelete: () => undefined,
               closeLabel: 'Dismiss',
@@ -45,7 +45,7 @@ function mountCard(): HTMLElement {
   return document.querySelector<HTMLElement>('[role="status"]')!;
 }
 
-const iconButtons = (): HTMLButtonElement[] =>
+const iconButtons = (): Array<HTMLButtonElement> =>
   ['Pin notification', 'Delete', 'Dismiss'].map((name) =>
     document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!,
   );

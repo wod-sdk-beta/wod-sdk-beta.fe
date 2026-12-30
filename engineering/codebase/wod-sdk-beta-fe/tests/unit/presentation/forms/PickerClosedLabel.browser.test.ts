@@ -15,8 +15,8 @@ import {
   SelectPickerItem,
   SelectPickerTrigger,
   SelectPickerValue,
-  type SelectPickerOption,
 } from '@src/presentation/forms/selectPicker';
+import type { PickerOption } from '@src/presentation/forms/PickerOption';
 import '@src/index.css';
 
 /*
@@ -45,7 +45,7 @@ function selectTrigger(): HTMLButtonElement {
 }
 
 function serverItems(servers: ReadonlyArray<{ slug: string; name: string }>) {
-  return servers.map((server) => h(SelectPickerItem, { key: server.slug, itemKey: server.slug, label: server.name }));
+  return servers.map((server) => h(SelectPickerItem, { key: server.slug, value: server.slug, label: server.name }));
 }
 
 function selectWithItems(value: Ref<string | null>, servers: Ref<ReadonlyArray<{ slug: string; name: string }>>) {
@@ -106,15 +106,15 @@ describe('SelectPicker closed trigger', () => {
     expect(selectTrigger().textContent).toContain('OVH control plane');
   });
 
-  it('resolves object keys through keyEquals for a fresh outside value', async () => {
+  it('resolves object keys through isEqual for a fresh outside value', async () => {
     type Key = { readonly id: number };
     const value = ref<Key | null>({ id: 2 });
     mountInBody(() =>
-      h(SelectPicker as Component, { modelValue: value.value, keyEquals: (a: Key, b: Key) => a.id === b.id }, () => [
+      h(SelectPicker as Component, { modelValue: value.value, isEqual: (a: Key, b: Key) => a.id === b.id }, () => [
         h(SelectPickerTrigger, { 'aria-label': 'Server' }),
         h(SelectPickerContent, null, () => [
-          h(SelectPickerItem, { itemKey: { id: 1 }, label: 'First' }),
-          h(SelectPickerItem, { itemKey: { id: 2 }, label: 'Second' }),
+          h(SelectPickerItem, { value: { id: 1 }, label: 'First' }),
+          h(SelectPickerItem, { value: { id: 2 }, label: 'Second' }),
         ]),
       ]),
     );
@@ -127,11 +127,7 @@ describe('SelectPicker closed trigger', () => {
   });
 
   it('labels from the options prop and from getOptionLabel', async () => {
-    const options: SelectPickerOption<string>[] = Servers.map((s) => ({
-      itemKey: s.slug,
-      value: s.slug,
-      label: s.name,
-    }));
+    const options: Array<PickerOption<string>> = Servers.map((s) => ({ value: s.slug, label: s.name }));
     mountInBody(() =>
       h('div', [
         h(SelectPicker as Component, { defaultValue: 'hetzner-edge', options }, () => [
@@ -168,6 +164,8 @@ describe('SelectPicker closed trigger', () => {
       setup() {
         throw new Error('needs the open panel');
       },
+      // Vue falls back to this once the setup threw, and warns about a component with no render function without it.
+      render: () => null,
     });
     mountInBody(() =>
       h(SelectPicker as Component, { defaultValue: 'ovh-control' }, () => [
@@ -200,7 +198,7 @@ describe('MultiSelectPicker closed trigger', () => {
     { value: 'c', label: 'Gamma' },
   ];
 
-  function multi(values: Ref<string[]>, rows: Ref<ReadonlyArray<{ value: string; label: string }>>) {
+  function multi(values: Ref<Array<string>>, rows: Ref<ReadonlyArray<{ value: string; label: string }>>) {
     return () =>
       h(MultiSelectPicker, { modelValue: values.value }, () => [
         h(MultiSelectPickerTrigger, { 'aria-label': 'Letters' }),
@@ -212,7 +210,7 @@ describe('MultiSelectPicker closed trigger', () => {
       ]);
   }
 
-  function pills(): string[] {
+  function pills(): Array<string> {
     return [...document.querySelectorAll('button span.bg-muted')].map((pill) => pill.textContent!.trim());
   }
 

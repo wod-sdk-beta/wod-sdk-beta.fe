@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
 import { Temporal } from 'temporal-polyfill';
@@ -11,16 +11,10 @@ import {
   type EventCalendarViewerEvent,
 } from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerTypes';
 
-const wrappers: Array<VueWrapper> = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  vi.useRealTimers();
-});
-
 const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(text + '[UTC]');
 const event = (id: string, start: string, end: string, color?: string): EventCalendarViewerEvent => ({
   id,
-  title: id,
+  label: id,
   start: at(start),
   end: at(end),
   ...(color ? { color } : {}),
@@ -30,9 +24,7 @@ const event = (id: string, start: string, end: string, color?: string): EventCal
 const focus = at('2026-09-25T12:00Z');
 
 function mountViewer(props: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(EventCalendarViewer, { props: { events: [], date: focus, ...props } });
-  wrappers.push(wrapper);
-  return wrapper;
+  return mount(EventCalendarViewer, { props: { events: [], date: focus, ...props } });
 }
 
 function switcherLabels(wrapper: VueWrapper): Array<string> {
@@ -86,7 +78,7 @@ describe('EventCalendarViewer Today action', () => {
       ['agenda', anchor, true],
       ['agenda', yesterday, false],
     ] as const;
-    const wrapper = mountViewer({ view: 'day', date: anchor, weekStart: 1 });
+    const wrapper = mountViewer({ view: 'day', date: anchor, weekStartsOn: 1 });
     for (const [view, date, disabled] of cases) {
       await wrapper.setProps({ view, date });
       expect(todayButton(wrapper).element.disabled, `${view} ${date.toPlainDate()}`).toBe(disabled);
@@ -143,15 +135,14 @@ describe('EventCalendarViewer year view', () => {
   });
 
   it('returns to today from another year', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-25T12:00:00Z'));
     const wrapper = mountViewer({ view: 'year', date: at('2031-02-03T08:00Z') });
-    const before = Temporal.Now.plainDateISO('UTC');
     await wrapper
       .findAll('button')
       .find((button) => button.text() === 'Today')!
       .trigger('click');
-    const after = Temporal.Now.plainDateISO('UTC');
-    const [moved] = emittedDates(wrapper, 'update:date');
-    expect([before.toString(), after.toString()]).toContain(moved);
+    expect(emittedDates(wrapper, 'update:date')).toEqual(['2026-09-25']);
   });
 
   it('follows the date through the year in uncontrolled mode', async () => {
@@ -240,9 +231,11 @@ describe('EventCalendarViewer year view', () => {
   });
 
   it('rings today only', () => {
-    const wrapper = mountViewer({ view: 'year', date: Temporal.Now.zonedDateTimeISO() });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-25T12:00:00Z'));
+    const wrapper = mountViewer({ view: 'year' });
     const today = wrapper.findAll('[data-today]');
-    expect(today).toHaveLength(1);
+    expect(today.map((day) => day.attributes('aria-label'))).toEqual(['Friday, September 25, 2026']);
     expect(today[0]!.classes()).toContain('ring-primary');
     expect(today[0]!.attributes('aria-current')).toBe('date');
     expect(wrapper.findAll('[aria-current]')).toHaveLength(1);
@@ -295,9 +288,9 @@ describe('EventCalendarViewer year view', () => {
     expect(moved.toString()).toBe('2026-03-07T12:00:00+00:00[UTC]');
   });
 
-  it('honors weekStart in the weekday initials', () => {
-    const sunday = mountViewer({ view: 'year', weekStart: 0 });
-    const monday = mountViewer({ view: 'year', weekStart: 1 });
+  it('honors weekStartsOn in the weekday initials', () => {
+    const sunday = mountViewer({ view: 'year', weekStartsOn: 0 });
+    const monday = mountViewer({ view: 'year', weekStartsOn: 1 });
     const initials = (wrapper: VueWrapper): string =>
       wrapper
         .get('section')
@@ -309,10 +302,10 @@ describe('EventCalendarViewer year view', () => {
     expect(initials(monday)).toBe('MTWTFSS');
   });
 
-  it('offsets the first day by weekStart', () => {
+  it('offsets the first day by weekStartsOn', () => {
     // 1 January 2026 is a Thursday: four blank cells after a Sunday start, three after a Monday start.
-    const leading = (weekStart: 0 | 1): number => {
-      const wrapper = mountViewer({ view: 'year', weekStart });
+    const leading = (weekStartsOn: 0 | 1): number => {
+      const wrapper = mountViewer({ view: 'year', weekStartsOn });
       const cells = wrapper.get('section').get('.grid.grid-cols-7').element.children;
       return Array.from(cells)
         .slice(7)
@@ -327,7 +320,6 @@ describe('EventCalendarViewer year view', () => {
       props: { locale: 'de-DE' },
       slots: { default: () => h(EventCalendarViewer, { events: [], date: focus, view: 'year' }) },
     });
-    wrappers.push(wrapper);
     expect(wrapper.get('section[aria-label="März 2026"] button').text()).toBe('März');
     expect(wrapper.find('[aria-label="Freitag, 25. September 2026"]').exists()).toBe(true);
   });
@@ -337,7 +329,6 @@ describe('EventCalendarViewer year view', () => {
       props: { locale: 'ar-EG' },
       slots: { default: () => h(EventCalendarViewer, { events: [], date: focus, view: 'year' }) },
     });
-    wrappers.push(wrapper);
     const expected = new Intl.DateTimeFormat('ar-EG', { year: 'numeric', timeZone: 'UTC' }).format(
       new Date(focus.epochMilliseconds),
     );
@@ -361,7 +352,6 @@ describe('EventCalendarViewer year view', () => {
           }),
       },
     });
-    wrappers.push(wrapper);
     expect(wrapper.find('[aria-label="Thursday, March 5, 2026, 2 Termine"]').exists()).toBe(true);
     expect(wrapper.find('[aria-label="Friday, March 6, 2026, 1 Termin"]').exists()).toBe(true);
     expect(wrapper.get('section[aria-label="March 2026"] [role="img"]').attributes('aria-label')).toBe('3 Termine');

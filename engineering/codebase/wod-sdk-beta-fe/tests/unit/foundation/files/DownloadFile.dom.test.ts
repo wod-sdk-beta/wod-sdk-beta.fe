@@ -1,10 +1,18 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { downloadBlob, downloadJson } from '@src/foundation/files';
 import { ExactNumber } from '@src/foundation/numbers';
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+/* Safari, and a large file in any browser, read the address after the click has returned. */
+const RevokeDelayMs = 40_000;
 
 it('downloads exact numeric JSON and releases the object URL', async () => {
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
@@ -18,8 +26,10 @@ it('downloads exact numeric JSON and releases the object URL', async () => {
   expect(await (blob as Blob).text()).toBe('{\n  "id": 9223372036854775807\n}');
   expect(click).toHaveBeenCalledOnce();
   expect(document.querySelector('a[download]')).toBeNull();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(revoke).toHaveBeenCalledWith('blob:test');
+  await vi.advanceTimersByTimeAsync(RevokeDelayMs - 1);
+  expect(revoke).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:test');
 });
 
 it('cleans up the anchor and URL when dispatch throws', async () => {
@@ -30,6 +40,6 @@ it('cleans up the anchor and URL when dispatch throws', async () => {
   });
   expect(() => downloadBlob(new Blob(['data']), 'data.txt')).toThrow('blocked');
   expect(document.querySelector('a[download]')).toBeNull();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(revoke).toHaveBeenCalledWith('blob:failed');
+  await vi.advanceTimersByTimeAsync(RevokeDelayMs);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:failed');
 });

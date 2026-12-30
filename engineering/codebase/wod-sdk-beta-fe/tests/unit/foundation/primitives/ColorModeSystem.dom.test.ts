@@ -2,12 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick } from 'vue';
 import {
-  ColorMode,
   ColorModeProvider,
-  ColorModeSystemValue,
   useColorMode,
   type ColorModeContextValue,
 } from '@src/foundation/primitives/colorModeProvider';
+import { ColorMode, ColorModePreference } from '@src/foundation/styles';
 
 const StorageKey = 'test.color-mode';
 
@@ -68,12 +67,12 @@ describe('color mode — following the system', () => {
 
     expect(context.followsSystem).toBe(true);
     expect(context.mode).toBe(ColorMode.Dark);
-    expect(localStorage.getItem(StorageKey)).toBe(ColorModeSystemValue);
+    expect(localStorage.getItem(StorageKey)).toBe(ColorModePreference.System);
     unmount();
   });
 
   it('follows the OS on load when system was stored, even with a fixed default', async () => {
-    localStorage.setItem(StorageKey, ColorModeSystemValue);
+    localStorage.setItem(StorageKey, ColorModePreference.System);
 
     const { context, unmount } = mountProvider(ColorMode.Light);
     await nextTick();

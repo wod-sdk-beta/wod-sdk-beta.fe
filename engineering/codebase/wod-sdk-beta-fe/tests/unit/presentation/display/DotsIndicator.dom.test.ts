@@ -1,10 +1,11 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import { DotsIndicator, dotsIndicatorWindowOf } from '@src/presentation/display';
+import { DotsIndicator } from '@src/presentation/display';
+import { dotsIndicatorWindowOf } from '@src/presentation/display/dotsIndicator/DotsIndicatorWindow';
 
 /** The positions and the current one of a window, as the dots draw them. */
-function windowOf(count: number, index: number, visibleCount: number) {
-  const dots = dotsIndicatorWindowOf(count, index, visibleCount);
+function windowOf(count: number, index: number, maxVisible: number) {
+  const dots = dotsIndicatorWindowOf(count, index, maxVisible);
   return { positions: dots.map((dot) => dot.position), active: dots.findIndex((dot) => dot.isActive) };
 }
 
@@ -53,12 +54,12 @@ describe('dots indicator window', () => {
 
 describe('DotsIndicator', () => {
   it('draws the windowed dots, the current one highlighted, named by its position', () => {
-    const wrapper = mount(DotsIndicator, { props: { count: 10, index: 2, visibleCount: 3 } });
+    const wrapper = mount(DotsIndicator, { props: { count: 10, index: 2, maxVisible: 3 } });
     expect(wrapper.attributes('role')).toBe('img');
     expect(wrapper.attributes('aria-label')).toBe('3 of 10');
     const dots = wrapper.findAll('[data-dot]');
     expect(dots).toHaveLength(3);
-    expect(dots.map((dot) => dot.attributes('data-active'))).toEqual([undefined, 'true', undefined]);
+    expect(dots.map((dot) => dot.attributes('data-active'))).toEqual([undefined, '', undefined]);
     expect(dots[1]!.classes()).toContain('opacity-100');
     expect(dots[0]!.attributes('data-edge')).toBe('start');
     expect(dots[0]!.classes()).toContain('size-1');
@@ -66,19 +67,19 @@ describe('DotsIndicator', () => {
   });
 
   it('leaves the highlighted dot alone while the window slides under it', async () => {
-    const wrapper = mount(DotsIndicator, { props: { count: 10, index: 3, visibleCount: 3 } });
+    const wrapper = mount(DotsIndicator, { props: { count: 10, index: 3, maxVisible: 3 } });
     const centre = wrapper.findAll('[data-dot]')[1]!.element;
     const classesBefore = centre.className;
     await wrapper.setProps({ index: 4 });
     const after = wrapper.findAll('[data-dot]');
     expect(after[1]!.element).toBe(centre);
     expect(after[1]!.element.className).toBe(classesBefore);
-    expect(after[1]!.attributes('data-active')).toBe('true');
+    expect(after[1]!.attributes('data-active')).toBe('');
     await wrapper.setProps({ index: 9 });
     expect(wrapper.findAll('[data-dot]').map((dot) => dot.attributes('data-active'))).toEqual([
       undefined,
       undefined,
-      'true',
+      '',
     ]);
   });
 

@@ -32,7 +32,7 @@ async function mountPage(): Promise<void> {
       render: () =>
         h(
           AppFrame,
-          { version: '0.4.2', crumbs: ['Sources', 'Source 42'] },
+          { version: '0.4.2', trail: ['Sources', 'Source 42'] },
           {
             nav: () => h('a', { href: '#/home' }, 'Home'),
             default: () =>

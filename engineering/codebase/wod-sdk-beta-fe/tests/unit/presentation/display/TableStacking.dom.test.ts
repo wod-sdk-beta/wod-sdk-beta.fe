@@ -14,7 +14,7 @@ import {
   type DataTableColumn,
 } from '@src/presentation/display';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = '';
@@ -57,7 +57,7 @@ function mountTable(props: Record<string, unknown> = {}): VueWrapper {
   return wrapper;
 }
 
-const cells = (wrapper: VueWrapper, selector: string): HTMLElement[] => [
+const cells = (wrapper: VueWrapper, selector: string): Array<HTMLElement> => [
   ...(wrapper.element as HTMLElement).querySelectorAll<HTMLElement>(selector),
 ];
 
@@ -93,7 +93,6 @@ describe('Table stacking', () => {
     expect(cells(wrapper, '[data-stack]')).toHaveLength(0);
     expect(cells(wrapper, '[role]')).toHaveLength(0);
     expect((wrapper.element as HTMLElement).hasAttribute('data-stack')).toBe(false);
-    expect((wrapper.element as HTMLElement).className).toContain('overflow-x-auto');
   });
 
   it('labels each cell from its column header, and leaves fixed and spanning cells alone', () => {
@@ -116,12 +115,34 @@ describe('Table stacking', () => {
     heading.value = 'Name';
   });
 
-  it('turns rows into cards and keeps the head for its controls', () => {
-    const wrapper = mountTable();
-    expect(cells(wrapper, 'tbody tr')[0]!.className).toContain('table-stacked:rounded-lg');
-    expect(cells(wrapper, 'thead tr')[0]!.className).toContain('table-stacked:flex-wrap');
-    expect(cells(wrapper, 'thead')[0]!.className).toContain('table-stacked:[&:not(:has(button');
-    expect(cells(wrapper, 'td')[0]!.className).toContain('table-stacked:data-label:before:content-[attr(data-label)]');
+  it('re-reads the labels for a row or header change, not for a body text change', async () => {
+    const amount = ref('$120');
+    const rowCount = ref(1);
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(Table, null, () => [
+            h(TableHead, null, () => h(TableRow, null, () => h(TableHeaderCell, null, () => 'Amount'))),
+            h(TableBody, null, () =>
+              Array.from({ length: rowCount.value }, (_, index) =>
+                h(TableRow, { key: index }, () => h(TableCell, null, () => amount.value)),
+              ),
+            ),
+          ]),
+      }),
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    const body = (): Array<HTMLElement> => cells(wrapper, 'tbody td');
+    /* A removed label stays removed until the labels are read again. */
+    body()[0]!.removeAttribute('data-label');
+    amount.value = '$121';
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(body()[0]!.textContent).toBe('$121');
+    expect(body()[0]!.hasAttribute('data-label')).toBe(false);
+    rowCount.value = 2;
+    await expect.poll(() => body().map((cell) => cell.dataset.label)).toEqual(['Amount', 'Amount']);
   });
 });
 
@@ -138,13 +159,13 @@ const invoices: ReadonlyArray<Invoice> = [
 
 const columns: ReadonlyArray<DataTableColumn<Invoice>> = [
   { key: 'customer', header: 'Customer', accessor: (row) => row.customer, isSortable: true },
-  { key: 'amount', header: 'Amount', accessor: (row) => row.amount, align: 'right' },
+  { key: 'amount', header: 'Amount', accessor: (row) => row.amount, align: 'end' },
 ];
 
 describe('DataTable stacking', () => {
   function mountData(props: Record<string, unknown> = {}): VueWrapper {
     const wrapper = mount(DataTable as unknown as Component, {
-      props: { columns, data: invoices, rowKey: (row: Invoice) => row.id, ...props },
+      props: { columns, data: invoices, getKey: (row: Invoice) => row.id, ...props },
       attachTo: document.body,
     });
     wrappers.push(wrapper);

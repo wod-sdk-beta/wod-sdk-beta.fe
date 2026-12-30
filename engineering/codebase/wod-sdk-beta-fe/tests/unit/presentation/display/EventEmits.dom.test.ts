@@ -29,7 +29,7 @@ const people: ReadonlyArray<Person> = [{ name: 'Ada' }, { name: 'Bo' }];
 const columns: ReadonlyArray<DataTableColumn<Person>> = [{ key: 'name', header: 'Name', accessor: (row) => row.name }];
 const day = Temporal.ZonedDateTime.from('2026-09-25T00:00:00[UTC]');
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -52,8 +52,8 @@ describe('declared events', () => {
     [
       'NotificationCenterGroupItem',
       NotificationCenterGroupItem,
-      ['select', 'dismiss', 'delete'],
-      ['onSelect', 'onDismiss', 'onDelete'],
+      ['select', 'close', 'delete'],
+      ['onSelect', 'onClose', 'onDelete'],
     ],
     ['NotificationCenterGroup', NotificationCenterGroup, ['close'], ['onClose']],
     ['TreeViewerNodeRow', TreeViewerNodeRow, ['activate'], ['onActivate']],
@@ -173,27 +173,26 @@ describe('ListGroupItem select', () => {
 });
 
 describe('NotificationCenterGroupItem select, dismiss and delete', () => {
-  it('emits select on click and on Enter, and is a button only while bound', async () => {
+  it('emits select from its text and its button, and holds the button only while bound', async () => {
     const onSelect = vi.fn();
     const wrapper = mountWith(NotificationCenterGroupItem, { title: 'Built' }, { onSelect });
-    expect(wrapper.attributes('role')).toBe('button');
-    expect(wrapper.attributes('tabindex')).toBe('0');
     await wrapper.trigger('click');
-    await wrapper.trigger('keydown', { key: 'Enter' });
+    await wrapper.get('button').trigger('click');
     expect(onSelect).toHaveBeenCalledTimes(2);
     expect(wrapper.emitted('select')).toHaveLength(2);
     const plain = mountWith(NotificationCenterGroupItem, { title: 'Built' });
-    expect(plain.attributes('role')).toBeUndefined();
-    expect(plain.attributes('tabindex')).toBeUndefined();
+    await plain.trigger('click');
+    expect(plain.emitted('select')).toBeUndefined();
+    expect(plain.find('button').exists()).toBe(false);
   });
 
-  it('emits dismiss without selecting, and renders the button only while bound', async () => {
+  it('emits close without selecting, and renders the button only while bound', async () => {
     const onSelect = vi.fn();
-    const onDismiss = vi.fn();
-    const wrapper = mountWith(NotificationCenterGroupItem, { title: 'Built' }, { onSelect, onDismiss });
+    const onClose = vi.fn();
+    const wrapper = mountWith(NotificationCenterGroupItem, { title: 'Built' }, { onSelect, onClose });
     await wrapper.find('button[aria-label="Dismiss notification"]').trigger('click');
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-    expect(wrapper.emitted('dismiss')).toHaveLength(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(wrapper.emitted('close')).toHaveLength(1);
     expect(onSelect).not.toHaveBeenCalled();
     expect(mountWith(NotificationCenterGroupItem, { title: 'Built' }).find('button').exists()).toBe(false);
   });

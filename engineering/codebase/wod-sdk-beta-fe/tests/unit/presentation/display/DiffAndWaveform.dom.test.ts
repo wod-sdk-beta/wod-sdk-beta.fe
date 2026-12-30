@@ -20,10 +20,10 @@ describe('linear-space line differences', () => {
       expect(rows.filter((row) => row.op !== 'added').map((row) => row.text)).toEqual(a);
       expect(rows.filter((row) => row.op !== 'removed').map((row) => row.text)).toEqual(b);
       expect(rows.filter((row) => row.op === 'unchanged')).toHaveLength(oracle[a.length]![b.length]!);
-      expect(rows.filter((row) => row.leftNum !== null).map((row) => row.leftNum)).toEqual(
+      expect(rows.filter((row) => row.beforeNum !== null).map((row) => row.beforeNum)).toEqual(
         a.map((_, index) => index + 1),
       );
-      expect(rows.filter((row) => row.rightNum !== null).map((row) => row.rightNum)).toEqual(
+      expect(rows.filter((row) => row.afterNum !== null).map((row) => row.afterNum)).toEqual(
         b.map((_, index) => index + 1),
       );
     }
@@ -42,40 +42,58 @@ describe('waveform geometry and seeking', () => {
     const wrapper = mount(AudioWaveformPreview, {
       props: { peaks: [NaN, Infinity, -2], width: Infinity, height: -1, barWidth: 0, gap: NaN, progress: NaN },
     });
-    try {
-      expect(wrapper.get('svg').attributes('viewBox')).toBe('0 0 320 48');
-      expect(wrapper.findAll('rect')).toHaveLength(3);
-      expect(wrapper.html()).not.toMatch(/NaN|Infinity/);
-      expect(wrapper.get('svg').attributes('aria-valuenow')).toBeUndefined();
-    } finally {
-      wrapper.unmount();
-    }
+    expect(wrapper.get('svg').attributes('viewBox')).toBe('0 0 320 48');
+    expect(wrapper.findAll('rect')).toHaveLength(3);
+    expect(wrapper.html()).not.toMatch(/NaN|Infinity/);
+    expect(wrapper.get('svg').attributes('aria-valuenow')).toBeUndefined();
   });
   it('does not seek when noninteractive or zero-sized', async () => {
     const seek = vi.fn();
     const wrapper = mount(AudioWaveformPreview, { props: { peaks: [0.5], isInteractive: false, onSeek: seek } });
-    try {
-      await wrapper.get('svg').trigger('keydown', { key: 'ArrowRight' });
-      await wrapper.get('svg').trigger('click', { clientX: 5 });
-      expect(seek).not.toHaveBeenCalled();
-      await wrapper.setProps({ isInteractive: true });
-      vi.spyOn(wrapper.get('svg').element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 0));
-      await wrapper.get('svg').trigger('click', { clientX: 5 });
-      expect(seek).not.toHaveBeenCalled();
-      await wrapper.get('svg').trigger('keydown', { key: 'End' });
-      expect(seek).toHaveBeenCalledWith(1);
-    } finally {
-      wrapper.unmount();
-    }
+    await wrapper.get('svg').trigger('keydown', { key: 'ArrowRight' });
+    await wrapper.get('svg').trigger('click', { clientX: 5 });
+    expect(seek).not.toHaveBeenCalled();
+    await wrapper.setProps({ isInteractive: true });
+    vi.spyOn(wrapper.get('svg').element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 0, 0));
+    await wrapper.get('svg').trigger('click', { clientX: 5 });
+    expect(seek).not.toHaveBeenCalled();
+    await wrapper.get('svg').trigger('keydown', { key: 'End' });
+    expect(seek).toHaveBeenCalledWith(1);
+  });
+  it('steps by the arrows of a slider, and tells nothing at an end it already stands on', async () => {
+    const seek = vi.fn();
+    const wrapper = mount(AudioWaveformPreview, { props: { peaks: [0.5], progress: 0.5, onSeek: seek } });
+    for (const key of ['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Home'])
+      await wrapper.get('svg').trigger('keydown', { key });
+    expect(seek.mock.calls.flat()).toEqual([0.55, 0.55, 0.45, 0.45, 0]);
+    seek.mockClear();
+    await wrapper.setProps({ progress: 1 });
+    await wrapper.get('svg').trigger('keydown', { key: 'ArrowRight' });
+    await wrapper.get('svg').trigger('keydown', { key: 'End' });
+    expect(seek).not.toHaveBeenCalled();
+  });
+  it('samples no peak again while only the progress moves', async () => {
+    let reads = 0;
+    const peaks = new Proxy(
+      Array.from({ length: 1000 }, () => 0.5),
+      {
+        get(target, key, receiver) {
+          if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    const wrapper = mount(AudioWaveformPreview, { props: { peaks, progress: 0 } });
+    reads = 0;
+    await wrapper.setProps({ progress: 0.5 });
+    expect(reads).toBe(0);
+    expect(wrapper.findAll('rect')).toHaveLength(106);
+    expect(wrapper.findAll('rect.opacity-30')).toHaveLength(53);
   });
   it('does not allocate invented bars for large layout widths', () => {
     const wrapper = mount(AudioWaveformPreview, {
       props: { peaks: [0.2, 0.8], width: Number.MAX_VALUE, barWidth: 0.0001 },
     });
-    try {
-      expect(wrapper.findAll('rect')).toHaveLength(2);
-    } finally {
-      wrapper.unmount();
-    }
+    expect(wrapper.findAll('rect')).toHaveLength(2);
   });
 });

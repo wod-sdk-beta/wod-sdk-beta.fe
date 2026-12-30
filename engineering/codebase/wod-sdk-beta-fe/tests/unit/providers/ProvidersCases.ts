@@ -18,7 +18,7 @@ const signedOutStrategy = {
  * the root a consuming app mounts once at the top of its tree: if a provider cannot survive SSR,
  * every route under it fails rather than one component.
  */
-export const providersCases: readonly SmokeCase[] = [
+export const providersCases: ReadonlyArray<SmokeCase> = [
   smokeCase('AuthProvider', AuthProvider, { strategy: signedOutStrategy, canResolveOnMount: false }, { slot: true }),
   smokeCase('FlagsProvider', FlagsProvider, {}, { slot: true }),
   smokeCase('ProgressProvider', ProgressProvider, {}, { slot: true }),

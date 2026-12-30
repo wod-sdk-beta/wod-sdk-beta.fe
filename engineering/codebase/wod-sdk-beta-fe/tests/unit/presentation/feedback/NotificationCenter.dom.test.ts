@@ -34,7 +34,7 @@ const buttonNamed = (wrapper: VueWrapper, name: string) =>
 const badge = (wrapper: VueWrapper) => wrapper.find('[data-notification-unread]');
 
 /** Renders a center over a fresh bus that already holds `notices`. */
-const centerWith = async (notices: FeedbackNotice[], props: Record<string, unknown> = {}) => {
+const centerWith = async (notices: Array<FeedbackNotice>, props: Record<string, unknown> = {}) => {
   const bus = createFeedbackBus();
   for (const notice of notices) bus.notify(notice);
   const wrapper = center({ bus, ...props });
@@ -107,6 +107,27 @@ describe('history rows', () => {
     expect(waiting!.get('[role="progressbar"]').attributes('aria-valuenow')).toBeUndefined();
     expect(halfway!.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0.5');
     expect(halfway!.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('1');
+  });
+
+  it('hand the focus of a deleted row to the panel, and of an expired action to its row', async () => {
+    vi.useFakeTimers();
+    const { wrapper } = await centerWith([
+      retained('Kept', { expiresAtMs: Date.now() + 5000, action: h('button', { type: 'button' }, 'Undo') }),
+      retained('Deleted'),
+    ]);
+    const [deleted, kept] = rows(wrapper);
+    const remove = deleted!.get<HTMLElement>('[aria-label="Delete notification"]').element;
+    remove.focus();
+    /* `click` waits on a timer, which only the fake clock moves here. */
+    const clicked = click(remove);
+    await vi.advanceTimersByTimeAsync(5);
+    await clicked;
+    expect(document.activeElement).toBe(wrapper.element);
+    buttonNamed(wrapper, 'Undo')!.element.focus();
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+    expect(buttonNamed(wrapper, 'Undo')).toBeUndefined();
+    expect(document.activeElement).toBe(kept!.element);
   });
 
   it('drop the bar when the same id is republished without progress', async () => {
@@ -228,7 +249,7 @@ describe('header actions', () => {
 
   it('clears the history, the live toasts and the panel, then returns focus to the panel', async () => {
     const bus = createFeedbackBus();
-    feedbackHost(bus, { defaultDuration: Infinity });
+    feedbackHost(bus, { defaultDurationMs: Infinity });
     const wrapper = center({ bus });
     bus.notify(retained('One'));
     bus.notify(retained('Two'));
@@ -261,7 +282,7 @@ describe('header actions', () => {
     bus.notify(retained('Kept'));
     const wrapper = attach(NotificationCenterGroup, {
       props: { bus, onClose: () => undefined },
-      slots: { headerActions: () => 'Host action' },
+      slots: { actions: () => 'Host action' },
     });
     await settle();
     const header = wrapper.get('header').element;
@@ -297,7 +318,7 @@ describe('beside a toast host on the same bus', () => {
 
   it('closes a toast while retaining its notice, then deletes it from the center', async () => {
     const bus = createFeedbackBus();
-    feedbackHost(bus, { defaultDuration: Infinity });
+    feedbackHost(bus, { defaultDurationMs: Infinity });
     const wrapper = center({ bus });
     bus.notify(retained('Review required', { id: 'kept', tone: NoticeTone.Warning }));
     await settle();

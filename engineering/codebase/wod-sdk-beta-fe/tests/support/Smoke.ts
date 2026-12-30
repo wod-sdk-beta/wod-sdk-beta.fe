@@ -10,8 +10,8 @@ import { expect } from 'vitest';
  * Two shapes, because `vue-tsc` compiles the two kinds of SFC differently: a plain
  * `<script setup>` becomes a constructor carrying `$props`, while a `generic="…"` one becomes a
  * generic *function* whose first parameter is the props object. Matching only the constructor
- * would silently fall through to `never` for every generic component — `DataTable`, `Select`,
- * `Listbox`, `ToggleButton` — and quietly retire the typecheck for exactly the components whose
+ * would silently fall through to `never` for every generic component — `DataTable`, `SelectPicker`,
+ * `ListboxPicker`, `ToggleInput` — and quietly retire the typecheck for exactly the components whose
  * prop surface is hardest to get right.
  *
  * This is the whole reason `smokeCase` takes props as a typed argument rather than a loose
@@ -19,14 +19,15 @@ import { expect } from 'vitest';
  * prop breaks `pnpm typecheck` at the registry entry that no longer satisfies it. The registry
  * is a compile-time inventory first and a runtime one second.
  */
-export type PropsOf<C> = C extends abstract new (...args: never[]) => { $props: infer P }
+export type PropsOf<C> = C extends abstract new (...args: Array<never>) => { $props: infer P }
   ? P
-  : C extends (props: infer P, ...args: never[]) => unknown
+  : C extends (props: infer P, ...args: Array<never>) => unknown
     ? P
     : never;
 
 /** The subset of an SFC default export's type that `smokeCase` needs to read props off. */
-type ComponentLike = (abstract new (...args: never[]) => { $props: object }) | ((...args: never[]) => unknown);
+type ComponentLike =
+  (abstract new (...args: Array<never>) => { $props: object }) | ((...args: Array<never>) => unknown);
 
 /** Marks the probe node handed to a component's default slot, so the assertion can find it. */
 export const SLOT_PROBE_ATTR = 'data-smoke-slot-probe';
@@ -48,8 +49,8 @@ export interface SmokeCase {
   /**
    * Renders the case inside the parent(s) whose `provide` it injects.
    *
-   * Compound parts — `TabsPanel`, `PopoverContent`, `SelectItem` — throw by contract when
-   * mounted bare (`"Tabs.* must be used inside <Tabs>"`). Wrapping rather than skipping is
+   * Compound parts — `TabsGroupPanel`, `PopoverContent`, `SelectPickerItem` — throw by contract when
+   * mounted bare (`"TabsGroup.* must be used inside <TabsGroup>"`). Wrapping rather than skipping is
    * what keeps them covered: the part is exercised in the context it actually ships in, and
    * the registry stays one flat inventory instead of splitting into a second composed suite.
    */
@@ -110,9 +111,9 @@ const FATAL_WARNINGS = [
 ];
 
 /** Captures `console.warn` / `console.error` for the duration of `run`. */
-async function captureConsole(run: () => Promise<void> | void): Promise<readonly string[]> {
-  const messages: string[] = [];
-  const record = (...args: readonly unknown[]): void => {
+async function captureConsole(run: () => Promise<void> | void): Promise<ReadonlyArray<string>> {
+  const messages: Array<string> = [];
+  const record = (...args: ReadonlyArray<unknown>): void => {
     messages.push(args.map((a) => (a instanceof Error ? a.message : String(a))).join(' '));
   };
   const originalWarn = console.warn;
@@ -129,7 +130,7 @@ async function captureConsole(run: () => Promise<void> | void): Promise<readonly
 }
 
 /** The captured messages that name a real defect. */
-function fatalOnly(messages: readonly string[]): readonly string[] {
+function fatalOnly(messages: ReadonlyArray<string>): ReadonlyArray<string> {
   return messages.filter((m) => FATAL_WARNINGS.some((f) => m.includes(f)));
 }
 
@@ -186,7 +187,7 @@ export async function assertRendersDefaultSlot(testCase: SmokeCase): Promise<voi
  */
 export async function assertRendersOnServer(testCase: SmokeCase): Promise<string> {
   const app = createSSRApp(harness(testCase, testCase.slot === true));
-  const messages: string[] = [];
+  const messages: Array<string> = [];
   app.config.warnHandler = (message) => {
     messages.push(message);
   };
@@ -201,7 +202,7 @@ export async function assertRendersOnServer(testCase: SmokeCase): Promise<string
  * separate environments.
  */
 export function describeMountTier(
-  cases: readonly SmokeCase[],
+  cases: ReadonlyArray<SmokeCase>,
   register: (name: string, run: () => Promise<void>) => void,
 ): void {
   for (const testCase of cases) {

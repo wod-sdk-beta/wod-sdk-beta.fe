@@ -154,6 +154,8 @@ describe('router root components', () => {
       setup() {
         throw thrown;
       },
+      // Vue falls back to this once the setup threw, and warns about a component with no render function without it.
+      render: () => null,
     });
     const wrapper = mount(AppErrorBoundary, {
       props: { homePath: '/codes' },
@@ -166,6 +168,34 @@ describe('router root components', () => {
     expect(wrapper.text()).toContain('503');
     expect(wrapper.text()).toContain('Preview unavailable');
     expect(wrapper.get('a').attributes('href')).toBe('/codes');
+  });
+
+  it.each([
+    ['already on the home page', '/', true],
+    ['another page, when only an explicit recovery clears the error', '/codes', false],
+  ])('leads out of a failed page load from %s', async (_name, path, canResetOnNavigate) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const router = testRouter();
+    router.addRoute({ path: '/lazy', component: () => Promise.reject(new Error('chunk gone')) });
+    await router.push(path);
+    const wrapper = mount(AppErrorBoundary, {
+      props: { canResetOnNavigate },
+      slots: { default: () => h('main', 'the page') },
+      global: { plugins: [router] },
+    });
+    await router.push('/lazy').catch(() => undefined);
+    await flushPromises();
+    expect(wrapper.text()).toContain('chunk gone');
+
+    await wrapper.get('a').trigger('click', { metaKey: true });
+    await flushPromises();
+    expect(wrapper.text()).toContain('chunk gone');
+
+    await wrapper.get('a').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/');
+    expect(wrapper.text()).toBe('the page');
+    wrapper.unmount();
   });
 
   it('heads the page with the route title and description, letting props override', async () => {

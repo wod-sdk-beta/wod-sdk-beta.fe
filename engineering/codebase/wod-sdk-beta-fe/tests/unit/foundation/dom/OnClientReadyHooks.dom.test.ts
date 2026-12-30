@@ -4,9 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useCommandRegistryVersion, type CommandRegistry } from '@src/foundation/commands';
 import { useWatchPosition } from '@src/foundation/geolocation';
 import { useHistoryVersion, type HistoryStore } from '@src/foundation/history';
-import { GoogleIdentityStatus, provideGoogleIdentity } from '@src/foundation/oauth';
-import { useFullscreen, useOrientation, useWakeLock } from '@src/foundation/screen';
-import { memoryStorageBroker, usePersistentState, type StorageBroker } from '@src/foundation/storage';
+import { isFullscreenSupported, useFullscreen, useOrientation, useWakeLock } from '@src/foundation/screen';
+import { memoryBroker, usePersistentState, type StorageBroker } from '@src/foundation/storage';
 import { useUploadQueueVersion, type UploadQueue } from '@src/foundation/uploads';
 
 /*
@@ -18,6 +17,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/** The loader caches its client per document, which the files of the dom project share: take a fresh module. */
+async function freshGoogleIdentity() {
+  vi.resetModules();
+  return import('@src/foundation/oauth');
+}
 
 /** A store the version hooks can subscribe to: `bump()` is a mutation, `subscribers` the listeners still attached. */
 function fakeStore() {
@@ -41,7 +46,7 @@ function fakeStore() {
 
 /** A memory broker that also reports another tab's write: `fire()` calls every subscriber. */
 function sharedBroker(): StorageBroker & { fire(): void; readonly subscribers: number } {
-  const inner = memoryStorageBroker();
+  const inner = memoryBroker();
   const listeners = new Set<() => void>();
   return {
     ...inner,
@@ -59,7 +64,7 @@ function sharedBroker(): StorageBroker & { fire(): void; readonly subscribers: n
 }
 
 /** The calls a spy on `addEventListener` / `removeEventListener` took for one event type. */
-const callsFor = (spy: { mock: { calls: unknown[][] } }, type: string) =>
+const callsFor = (spy: { mock: { calls: Array<Array<unknown>> } }, type: string) =>
   spy.mock.calls.filter(([name]) => name === type);
 
 describe('subscription hooks inside an effectScope', () => {
@@ -115,7 +120,8 @@ describe('platform hooks inside an effectScope', () => {
     const add = vi.spyOn(document, 'addEventListener');
     const remove = vi.spyOn(document, 'removeEventListener');
     const scope = effectScope();
-    scope.run(() => useFullscreen());
+    const controls = scope.run(() => useFullscreen())!;
+    expect(controls.isSupported.value).toBe(isFullscreenSupported());
     expect(callsFor(add, 'fullscreenchange')).toHaveLength(1);
     expect(callsFor(remove, 'fullscreenchange')).toHaveLength(0);
     scope.stop();
@@ -142,11 +148,12 @@ describe('platform hooks inside an effectScope', () => {
   });
 
   it('useOrientation reads the orientation at once, follows changes and stops with the scope', () => {
-    const orientation = Object.assign(new EventTarget(), { type: 'portrait-primary', angle: 0 });
+    const orientation = Object.assign(new EventTarget(), { type: 'portrait-primary', angle: 0, lock: async () => {} });
     vi.stubGlobal('screen', { orientation });
     const scope = effectScope();
     const controls = scope.run(() => useOrientation())!;
     expect(controls.orientation.value).toBe('portrait-primary');
+    expect(controls.isSupported.value).toBe(true);
 
     orientation.type = 'landscape-primary';
     orientation.dispatchEvent(new Event('change'));
@@ -177,6 +184,7 @@ describe('state hooks inside an effectScope', () => {
   });
 
   it('provideGoogleIdentity initializes at once and goes quiet with the scope', async () => {
+    const { GoogleIdentityStatus, provideGoogleIdentity } = await freshGoogleIdentity();
     const api = { initialize: vi.fn(), renderButton: vi.fn(), prompt: vi.fn(), disableAutoSelect: vi.fn() };
     vi.stubGlobal('google', { accounts: { id: api } });
     // `provide` has no component to attach to here; Vue says so, and the owner still does its client work.
@@ -193,6 +201,7 @@ describe('state hooks inside an effectScope', () => {
   });
 
   it('provideGoogleIdentity ignores a script that loads after the scope stops', async () => {
+    const { GoogleIdentityStatus, provideGoogleIdentity } = await freshGoogleIdentity();
     const api = { initialize: vi.fn(), renderButton: vi.fn(), prompt: vi.fn(), disableAutoSelect: vi.fn() };
     // The loader appends its own tag; keep happy-dom from fetching it so the test decides when it loads.
     const append = document.head.appendChild.bind(document.head);
@@ -223,6 +232,7 @@ describe('state hooks inside an effectScope', () => {
   });
 
   it('provideGoogleIdentity frees the document owner when its scope stops', async () => {
+    const { GoogleIdentityStatus, provideGoogleIdentity } = await freshGoogleIdentity();
     const api = { initialize: vi.fn(), renderButton: vi.fn(), prompt: vi.fn(), disableAutoSelect: vi.fn() };
     vi.stubGlobal('google', { accounts: { id: api } });
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -248,9 +258,9 @@ describe('state hooks inside an effectScope', () => {
 
 describe('state hooks inside a component', () => {
   it('usePersistentState inside a component renders initial first and adopts the stored value after mount', async () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write('theme', 'stored');
-    const rendered: string[] = [];
+    const rendered: Array<string> = [];
     const wrapper = mount(
       defineComponent({
         setup() {

@@ -1,28 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, type Component } from 'vue';
+import { defineComponent, h, type Component } from 'vue';
 import { Temporal } from 'temporal-polyfill';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { MonthPicker, YearPicker } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
 afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
-
-/** Flushes Vue and lets the clock tick, so a freshly rendered cell's listener accepts the next event. */
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 function mountPicker(component: Component, props: Record<string, unknown>): VueWrapper {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
   const wrapper = mount(component, { props, attrs: { 'aria-label': 'Period' }, attachTo: document.body });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -31,7 +21,7 @@ async function open(wrapper: VueWrapper): Promise<void> {
   await settle();
 }
 
-function cells(): HTMLButtonElement[] {
+function cells(): Array<HTMLButtonElement> {
   return [...document.querySelectorAll<HTMLButtonElement>('[role=gridcell]')];
 }
 
@@ -51,7 +41,7 @@ async function press(key: string, init: KeyboardEventInit = {}): Promise<void> {
   await settle();
 }
 
-function emittedMonths(wrapper: VueWrapper): string[] {
+function emittedMonths(wrapper: VueWrapper): Array<string> {
   return (wrapper.emitted('update:modelValue') ?? []).map(([month]) => String(month));
 }
 
@@ -134,7 +124,6 @@ describe('MonthPicker', () => {
       }),
       { attachTo: document.body },
     );
-    wrappers.push(localized);
     expect(localized.get('[aria-label="Monat"]').text()).toBe('Monat wählen');
   });
 });
@@ -168,8 +157,6 @@ describe('YearPicker', () => {
     expect(document.querySelector<HTMLButtonElement>('[aria-label="Previous decade"]')!.disabled).toBe(true);
     expect(document.querySelector<HTMLButtonElement>('[aria-label="Next decade"]')!.disabled).toBe(true);
     bounded.unmount();
-    wrappers.splice(0);
-    document.body.innerHTML = '';
 
     const free = mountPicker(YearPicker, { defaultValue: 2028 });
     await open(free);

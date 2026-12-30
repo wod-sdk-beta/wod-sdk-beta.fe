@@ -12,7 +12,7 @@ interface ProductForm {
   name: string;
 }
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 const engines: ReadonlyArray<readonly [string, FormEngine]> = [

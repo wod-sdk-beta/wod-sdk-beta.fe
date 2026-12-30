@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import DataTable from '@src/presentation/display/dataTable/DataTable.vue';
 import Sparkline from '@src/presentation/display/sparkline/Sparkline.vue';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 describe('display data scale', () => {

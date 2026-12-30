@@ -11,7 +11,7 @@ let gis: {
   prompt: ReturnType<typeof vi.fn>;
   disableAutoSelect: ReturnType<typeof vi.fn>;
 };
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 beforeEach(() => {
   gis = { initialize: vi.fn(), renderButton: vi.fn(), prompt: vi.fn(), disableAutoSelect: vi.fn() };
   vi.stubGlobal('google', { accounts: { id: gis } });
@@ -21,7 +21,6 @@ afterEach(() => {
     .splice(0)
     .reverse()
     .forEach((wrapper) => wrapper.unmount());
-  vi.unstubAllGlobals();
 });
 async function settle() {
   await flushPromises();

@@ -20,7 +20,7 @@ const isForcedColors = matchMedia('(forced-colors: active)').matches;
 const Edge = 'rgb(255, 0, 0)';
 
 let root: HTMLElement;
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 
 beforeEach(() => {
   root = document.createElement('main');

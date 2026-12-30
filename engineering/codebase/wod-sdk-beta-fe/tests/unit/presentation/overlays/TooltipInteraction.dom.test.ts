@@ -1,22 +1,13 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { Tooltip } from '@src/presentation/overlays';
 
 let wrapper: VueWrapper | undefined;
 let second: VueWrapper | undefined;
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = undefined;
-  second?.unmount();
-  second = undefined;
-  vi.useRealTimers();
-  document.body.innerHTML = '';
-});
-
 it('keeps the original open delay and stays open until hover and focus both leave', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 150, closeDelay: 0 },
+    props: { content: 'Filter options', openDelayMs: 150, closeDelayMs: 0 },
     slots: { default: '<button aria-describedby="help">Filter</button>' },
     attachTo: document.body,
   });
@@ -45,7 +36,7 @@ it('keeps the original open delay and stays open until hover and focus both leav
 it('keeps a tooltip dismissed with Escape closed until a new pointer enter', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 150, closeDelay: 0 },
+    props: { content: 'Filter options', openDelayMs: 150, closeDelayMs: 0 },
     slots: { default: '<button>Filter</button>' },
     attachTo: document.body,
   });
@@ -72,12 +63,12 @@ it('keeps a tooltip dismissed with Escape closed until a new pointer enter', asy
 it('cancels an earlier delayed focus hint across two Vue roots in the same document', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'First hint', openDelay: 200 },
+    props: { content: 'First hint', openDelayMs: 200 },
     slots: { default: '<button>First</button>' },
     attachTo: document.body,
   });
   second = mount(Tooltip, {
-    props: { content: 'Second hint', openDelay: 20 },
+    props: { content: 'Second hint', openDelayMs: 20 },
     slots: { default: '<button>Second</button>' },
     attachTo: document.body,
   });
@@ -94,7 +85,7 @@ it('cancels an earlier delayed focus hint across two Vue roots in the same docum
 
 it('hides a controlled tooltip on handoff and lets an explicit reopen take ownership again', async () => {
   wrapper = mount(Tooltip, {
-    props: { content: 'Controlled hint', open: true, fadeDuration: 200 },
+    props: { content: 'Controlled hint', open: true, fadeDurationMs: 200 },
     slots: { default: '<button>First</button>' },
     attachTo: document.body,
   });
@@ -120,7 +111,7 @@ it('hides a controlled tooltip on handoff and lets an explicit reopen take owner
 it('removes a previous tooltip that is already fading out', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   wrapper = mount(Tooltip, {
-    props: { content: 'Fading hint', openDelay: 0, fadeDuration: 200 },
+    props: { content: 'Fading hint', openDelayMs: 0, fadeDurationMs: 200 },
     slots: { default: '<button>First</button>' },
     attachTo: document.body,
   });

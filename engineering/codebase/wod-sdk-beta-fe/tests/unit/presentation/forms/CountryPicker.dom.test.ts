@@ -1,24 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick, type Component } from 'vue';
+import { h, type Component } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { CountryPicker } from '@src/presentation/forms';
+import { CountryPickerExtensions } from '@src/presentation/forms/countryPicker/CountryPickerExtensions';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 interface Mounted {
   readonly wrapper: VueWrapper;
@@ -32,7 +22,6 @@ function mountPicker(props: Record<string, unknown> = {}, locale = 'en'): Mounte
     slots: { default: () => h(CountryPicker as Component, { 'aria-label': 'Country', ...props }) },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return { wrapper, picker: () => wrapper.findComponent({ name: 'CountryPicker' }) };
 }
 
@@ -51,7 +40,7 @@ async function search(text: string): Promise<void> {
 }
 
 /** The country rows now listed, each as its flag then its name. */
-function rows(): string[] {
+function rows(): Array<string> {
   return [...document.querySelectorAll<HTMLElement>('[role=option]')]
     .map((row) => row.textContent?.trim() ?? '')
     .filter((text) => /^\p{Regional_Indicator}{2}/u.test(text));
@@ -59,6 +48,16 @@ function rows(): string[] {
 
 /** The rule between the preferred countries and the rest. */
 const RuleSelector = '[role=listbox] > div[aria-hidden=true]';
+
+describe('CountryPickerExtensions.toSortedOptions', () => {
+  it('builds the options of the codes, by name in the locale', () => {
+    const names = (locale: string): ReadonlyArray<string> =>
+      CountryPickerExtensions.toSortedOptions(['US', 'DE', 'UZ'], locale).map((option) => option.name);
+
+    expect(names('en')).toEqual(['Germany', 'United States', 'Uzbekistan']);
+    expect(names('ru')).toEqual(['Германия', 'Соединенные Штаты', 'Узбекистан']);
+  });
+});
 
 describe('CountryPicker labels', () => {
   it.each([
@@ -186,6 +185,12 @@ describe('CountryPicker model', () => {
     await settle();
     expect(picker().emitted('update:modelValue')).toEqual([[null]]);
     expect(trigger().textContent).toContain('Select a country');
+  });
+
+  it('names its clear button as the caller asks', () => {
+    mountPicker({ defaultValue: 'UZ', isClearable: true, clearLabel: 'Any country' });
+    expect(document.querySelector('button[aria-label="Any country"]')).not.toBeNull();
+    expect(trigger().getAttribute('clear-label')).toBeNull();
   });
 
   it('submits the code under its name', () => {

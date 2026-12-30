@@ -17,7 +17,7 @@ import {
  * outranks the surrounding Field and pins `modelValue` to a controlled `false`.
  */
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';

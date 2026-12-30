@@ -16,10 +16,10 @@ describe('useNumberTween', () => {
     const tween = scope.run(() => useNumberTween(0))!;
 
     expect(() => tween.cancel()).not.toThrow();
-    expect(() => tween.tweenTo(100, { duration: 1000 })).not.toThrow();
+    expect(() => tween.tweenTo(100, { durationMs: 1000 })).not.toThrow();
     expect(tween.value.value).toBe(100);
 
-    expect(() => tween.tweenTo(40, { from: 10, duration: 1000 })).not.toThrow();
+    expect(() => tween.tweenTo(40, { from: 10, durationMs: 1000 })).not.toThrow();
     expect(tween.value.value).toBe(40);
 
     expect(() => tween.settle(7)).not.toThrow();

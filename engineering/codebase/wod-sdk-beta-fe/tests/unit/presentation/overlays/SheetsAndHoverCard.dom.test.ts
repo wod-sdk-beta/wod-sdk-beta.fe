@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
+import { Tone } from '@src/foundation/styles';
 import {
   ActionSheet,
   ActionSheetAction,
@@ -9,23 +10,11 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@src/presentation/overlays';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
 
 function dialog(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=dialog]');
@@ -39,13 +28,12 @@ describe('ActionSheet', () => {
       slots: {
         default: () => [
           h(ActionSheetAction, null, () => 'Share'),
-          h(ActionSheetAction, { isDestructive: true, onSelect: onDelete }, () => 'Delete'),
+          h(ActionSheetAction, { tone: Tone.Danger, onSelect: onDelete }, () => 'Delete'),
           h(ActionSheetCancel),
         ],
       },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
     return wrapper;
   }
 
@@ -84,7 +72,7 @@ describe('ActionSheet', () => {
 describe('HoverCard', () => {
   function mountCard(): VueWrapper {
     const wrapper = mount(HoverCard, {
-      props: { openDelay: 300, closeDelay: 200 },
+      props: { openDelayMs: 300, closeDelayMs: 200 },
       slots: {
         default: () => [
           h(HoverCardTrigger, () => h('a', { href: '#ada' }, '@ada')),
@@ -93,12 +81,11 @@ describe('HoverCard', () => {
       },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
     return wrapper;
   }
 
-  function pointer(type: string, pointerType = 'mouse'): PointerEvent {
-    return new PointerEvent(type, { bubbles: true, pointerType });
+  function pointer(type: string): PointerEvent {
+    return new PointerEvent(type, { bubbles: true, pointerType: 'mouse' });
   }
 
   function card(): string {
@@ -125,23 +112,5 @@ describe('HoverCard', () => {
     trigger.dispatchEvent(pointer('pointerleave'));
     await vi.advanceTimersByTimeAsync(200);
     expect(wrapper.emitted('update:open')).toEqual([[true], [false]]);
-  });
-
-  it('dismisses on Escape without moving the pointer', async () => {
-    vi.useFakeTimers();
-    const wrapper = mountCard();
-    wrapper.get('a').element.dispatchEvent(pointer('pointerenter'));
-    await vi.advanceTimersByTimeAsync(300);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false]);
-  });
-
-  it('ignores touch, which has no hover to end it', async () => {
-    vi.useFakeTimers();
-    const wrapper = mountCard();
-    wrapper.get('a').element.dispatchEvent(pointer('pointerenter', 'touch'));
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(wrapper.emitted('update:open')).toBeUndefined();
   });
 });

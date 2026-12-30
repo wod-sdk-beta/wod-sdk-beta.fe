@@ -2,16 +2,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@src/foundation/results';
-import { useFieldArray, type AppForm, type FormEngine, type StandardSchemaV1 } from '@src/formsEngine';
+import { useFieldArray, type AppForm, type FormEngine } from '@src/formsEngine';
+import type { StandardSchemaV1 } from '@src/foundation/validators';
 import { houseFormEngine } from '@src/formsEngine/adapters/house';
 import { tanstackFormEngine } from '@src/formsEngine/adapters/tanstack';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 interface Values {
-  rows: { text: string; nested: { value: string }[] }[];
+  rows: Array<{ text: string; nested: Array<{ value: string }> }>;
 }
 const defaults = (): Values => ({
   rows: [

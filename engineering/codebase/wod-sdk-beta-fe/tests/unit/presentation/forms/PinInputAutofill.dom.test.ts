@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { FormControlProvider } from '@src/foundation/primitives';
@@ -7,20 +7,12 @@ import { PinInput } from '@src/presentation/forms/pinInput';
 /* The F5 P11 audit (FE3-24): a one-time code an autofill drops into one cell spreads over every cell, the way a paste
    does, and the control takes `isReadOnly` and `isRequired` of its own. */
 
-const wrappers: VueWrapper[] = [];
-
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 function mountPin(props: Record<string, unknown> = {}): VueWrapper {
   const wrapper = mount(PinInput, { props, attachTo: document.body });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
-const cells = (wrapper: VueWrapper): HTMLInputElement[] =>
+const cells = (wrapper: VueWrapper): Array<HTMLInputElement> =>
   wrapper.findAll('input[autocomplete=one-time-code]').map((node) => node.element as HTMLInputElement);
 
 async function insert(cell: HTMLInputElement, text: string): Promise<void> {
@@ -87,14 +79,12 @@ describe('PinInput isReadOnly and isRequired', () => {
         ),
       { attachTo: document.body },
     );
-    wrappers.push(wrapper);
     const found = cells(wrapper);
     expect(found[0]!.getAttribute('aria-required')).toBeNull();
     expect(found.every((cell) => !cell.readOnly)).toBe(true);
     const inherited = mount(() => h(FormControlProvider, { isRequired: true, isReadOnly: true }, () => h(PinInput)), {
       attachTo: document.body,
     });
-    wrappers.push(inherited);
     expect(cells(inherited)[0]!.getAttribute('aria-required')).toBe('true');
     expect(cells(inherited).every((cell) => cell.readOnly)).toBe(true);
   });
@@ -108,7 +98,7 @@ function paste(cell: HTMLInputElement, text: string): boolean {
   return event.defaultPrevented;
 }
 
-const values = (wrapper: VueWrapper): string[] => cells(wrapper).map((cell) => cell.value);
+const values = (wrapper: VueWrapper): Array<string> => cells(wrapper).map((cell) => cell.value);
 
 describe('a pasted code', () => {
   it('a pasted code longer than the cell count fills every cell and drops the rest', async () => {

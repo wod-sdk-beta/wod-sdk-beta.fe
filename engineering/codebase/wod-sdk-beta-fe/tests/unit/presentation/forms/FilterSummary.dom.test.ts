@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { FilterSummary, FilterSummaryFiltersButton, type FilterSummaryProps } from '@src/presentation/forms';
 import { Modal, ModalContent, ModalTrigger } from '@src/presentation/overlays';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -78,6 +78,40 @@ describe('FilterSummary', () => {
     expect(filtered.emitted('clear')).toHaveLength(1);
   });
 
+  it('hands the focus of the clear button on as the button disables itself', async () => {
+    const wrapper = render();
+    const clear = clearButton(wrapper).element as HTMLButtonElement;
+    clear.focus();
+    await wrapper.setProps({ isFiltered: false });
+    expect(clear.disabled).toBe(true);
+    expect(document.activeElement).toBe(filtersButton(wrapper).element);
+
+    const plain = render({ hasFilters: false });
+    const outside = filtersButton(wrapper).element;
+    await plain.setProps({ isFiltered: false });
+    expect(document.activeElement, 'a focus that is elsewhere stays there').toBe(outside);
+  });
+
+  it('gives the focus to an action when the pill has no filters button', async () => {
+    const isFiltered = ref(true);
+    const wrapper = mount(
+      {
+        render: () =>
+          h(
+            FilterSummary,
+            { matched: 3, total: 9, isFiltered: isFiltered.value, hasFilters: false },
+            { actions: () => h('button', { type: 'button', 'data-app-action': '' }, 'Refresh') },
+          ),
+      },
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    (clearButton(wrapper).element as HTMLButtonElement).focus();
+    isFiltered.value = false;
+    await nextTick();
+    expect(document.activeElement).toBe(wrapper.get('[data-app-action]').element);
+  });
+
   it('emits open-filters from the default filters button', async () => {
     const wrapper = render();
     await settle();
@@ -85,14 +119,14 @@ describe('FilterSummary', () => {
     expect(wrapper.emitted('open-filters')).toHaveLength(1);
   });
 
-  it('renders no filters button and no filters-trigger slot when hasFilters is false', () => {
+  it('renders no filters button and no filtersTrigger slot when hasFilters is false', () => {
     const wrapper = mount(
       {
         render: () =>
           h(
             FilterSummary,
             { matched: 3, total: 9, isFiltered: true, hasFilters: false },
-            { 'filters-trigger': () => h('button', { 'data-app-trigger': '' }, 'Open') },
+            { filtersTrigger: () => h('button', { 'data-app-trigger': '' }, 'Open') },
           ),
       },
       { attachTo: document.body },
@@ -185,7 +219,7 @@ describe('FilterSummary', () => {
     expect(count(wrapper).text()).toContain('12/72');
   });
 
-  it('lets an app wrap the filters button in a ModalTrigger through the filters-trigger slot', async () => {
+  it('lets an app wrap the filters button in a ModalTrigger through the filtersTrigger slot', async () => {
     const wrapper = mount(
       {
         render: () =>
@@ -193,7 +227,7 @@ describe('FilterSummary', () => {
             FilterSummary,
             { matched: 3, total: 9, isFiltered: true, activeFilterCount: 2 },
             {
-              'filters-trigger': () =>
+              filtersTrigger: () =>
                 h(Modal, null, () => [
                   h(ModalTrigger, { asChild: true }, () => h(FilterSummaryFiltersButton)),
                   h(ModalContent, null, () => 'Sheet'),

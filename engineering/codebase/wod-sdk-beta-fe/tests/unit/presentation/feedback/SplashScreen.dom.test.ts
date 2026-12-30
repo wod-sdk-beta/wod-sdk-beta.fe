@@ -1,22 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { SplashScreen } from '@src/presentation/feedback';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  await new Promise((resolve) => setTimeout(resolve, 60));
-}
 
 function splash(props: Record<string, unknown>): VueWrapper {
   const wrapper = mount(SplashScreen, {
@@ -24,7 +14,6 @@ function splash(props: Record<string, unknown>): VueWrapper {
     slots: { logo: () => h('img', { alt: 'Product' }) },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -62,8 +51,7 @@ describe('SplashScreen', () => {
     await settle();
     expect(status.className).toContain('animate-(--animate-fade-out)');
     status.dispatchEvent(new Event('animationend'));
-    await settle();
-    expect(document.querySelector('[role=status]')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[role=status]')).toBeNull());
     expect(document.activeElement).toBe(trigger);
   });
 });

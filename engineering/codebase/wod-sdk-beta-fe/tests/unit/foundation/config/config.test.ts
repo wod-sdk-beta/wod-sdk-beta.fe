@@ -56,13 +56,17 @@ describe('failure', () => {
     );
   });
 
+  it('refuses a blank number instead of reading it as 0', () => {
+    expect(() => defineConfig({ PAGE_SIZE: num() }, { sources: sources({ PAGE_SIZE: '  ' }) })).toThrow(ConfigError);
+  });
+
   /* A secret's raw value must never reach the error message — the message is what ends up in a
      boot log or a crash report. */
   it('redacts a secret value from the failure message', () => {
     let thrown: unknown;
     try {
       defineConfig(
-        { API_TOKEN: oneOf(['alpha', 'beta'], { secret: true }) },
+        { API_TOKEN: oneOf(['alpha', 'beta'], { isSecret: true }) },
         { sources: sources({ API_TOKEN: 'super-secret' }) },
       );
     } catch (error) {

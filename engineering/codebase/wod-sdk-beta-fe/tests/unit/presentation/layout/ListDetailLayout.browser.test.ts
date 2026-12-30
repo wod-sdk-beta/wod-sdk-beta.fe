@@ -94,6 +94,44 @@ describe('below the breakpoint', () => {
     expect(Math.round(region().scrollTop)).toBe(100);
   });
 
+  it('puts a sideways strip that lost its offset back in a right-to-left page', async () => {
+    const open = ref(false);
+    wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h('div', { dir: 'rtl' }, [
+            h(
+              ListDetailLayout,
+              { isDetailOpen: open.value, onBack: () => (open.value = false) },
+              {
+                list: () => [
+                  h('div', { 'data-strip': '', style: 'overflow-x: auto' }, [
+                    h('div', { style: 'width: 1200px; height: 20px' }),
+                  ]),
+                  h('button', { type: 'button', onClick: () => (open.value = true) }, 'Open'),
+                ],
+                detail: () => h('h2', null, 'Detail'),
+              },
+            ),
+          ]),
+      }),
+      { attachTo: document.body },
+    );
+    await nextTick();
+    const strip = document.querySelector<HTMLElement>('[data-strip]')!;
+    strip.scrollLeft = -200;
+    await expect.poll(() => Math.round(strip.scrollLeft), PollOptions).toBe(-200);
+    await userEvent.click(item('Open'));
+    await expect.poll(() => document.activeElement?.tagName, PollOptions).toBe('H2');
+    /* A node taken out and put back comes back unscrolled, as a hidden scroller does in some engines. */
+    const [list, next] = [strip.parentElement!, strip.nextSibling];
+    strip.remove();
+    list.insertBefore(strip, next);
+    await userEvent.click(document.querySelector<HTMLElement>('[data-list-detail-back]')!);
+    await expect.poll(() => document.activeElement, PollOptions).toBe(item('Open'));
+    expect(Math.round(strip.scrollLeft)).toBe(-200);
+  });
+
   it('brings the detail to the top when the list was scrolled past it', async () => {
     wrapper = mount(Harness, { attachTo: document.body });
     await nextTick();

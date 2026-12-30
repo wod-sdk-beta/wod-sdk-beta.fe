@@ -4,19 +4,16 @@ import { Temporal } from 'temporal-polyfill';
 import { ExactNumber } from '@src/foundation/numbers';
 import DataTable from '@src/presentation/display/dataTable/DataTable.vue';
 import EventCalendarViewer from '@src/presentation/display/eventCalendarViewer/EventCalendarViewer.vue';
-import {
-  calendarHour,
-  intersectsCalendarDay,
-  layoutCalendarEvents,
-} from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerLayout';
+import { calendarHour, intersectsCalendarDay } from '@src/presentation/display/DayAxis';
+import { layoutCalendarEvents } from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerLayout';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
 });
 const day = Temporal.PlainDate.from('2026-09-25');
 const at = (text: string) => Temporal.ZonedDateTime.from(text + '[UTC]');
-const event = (id: string, start: string, end: string) => ({ id, title: id, start: at(start), end: at(end) });
+const event = (id: string, start: string, end: string) => ({ id, label: id, start: at(start), end: at(end) });
 
 describe('calendar event projection', () => {
   it('renders default midnight boundaries and continued multi-day events', () => {
@@ -59,7 +56,7 @@ describe('calendar event projection', () => {
   it('preserves elapsed duration when a repeated hour reverses the local end clock', () => {
     const fold = {
       id: 'fold',
-      title: 'Fold',
+      label: 'Fold',
       start: Temporal.ZonedDateTime.from('2026-11-01T01:30-04:00[America/New_York]'),
       end: Temporal.ZonedDateTime.from('2026-11-01T01:15-05:00[America/New_York]'),
     };

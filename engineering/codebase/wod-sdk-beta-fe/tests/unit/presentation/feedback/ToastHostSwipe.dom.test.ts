@@ -17,7 +17,7 @@ const pointer = (target: EventTarget, type: string, x: number, pointerType = 'to
   );
 
 /** Presses on `from`, drags through each x and releases at the last one. */
-const drag = async (from: Element, xs: number[], pointerType = 'touch') => {
+const drag = async (from: Element, xs: Array<number>, pointerType = 'touch') => {
   pointer(from, 'pointerdown', 100, pointerType);
   for (const x of xs) pointer(from, 'pointermove', x, pointerType);
   await settle();
@@ -87,7 +87,7 @@ describe('toast swipe', () => {
 
   it('holds the card’s clock while it is dragged', async () => {
     useFakeClock();
-    const dismissed = await savedToast({ defaultDuration: 1000, canPauseOnHover: false });
+    const dismissed = await savedToast({ defaultDurationMs: 1000, canPauseOnHover: false });
     const surface = card().firstElementChild!;
     pointer(surface, 'pointerdown', 100);
     pointer(surface, 'pointermove', 120);

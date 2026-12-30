@@ -3,7 +3,7 @@ import { effectScope, ref, type EffectScope } from 'vue';
 import { useAutosave, type AutosaveControls } from '@src/foundation/storage/hooks/UseAutosave';
 import { AppErrorType, ResultExtensions, type AppError } from '@src/foundation/results';
 
-const scopes: EffectScope[] = [];
+const scopes: Array<EffectScope> = [];
 function autosaveTest(name: string, run: () => Promise<void>): void {
   it(name, async () => {
     vi.useFakeTimers();
@@ -46,7 +46,7 @@ const settle = async () => {
 
 describe('autosave queue and current-intent state', () => {
   autosaveTest('skips initial state and debounces synchronous writes to the latest edit', async () => {
-    const persisted: string[] = [];
+    const persisted: Array<string> = [];
     const { value, controls } = setup((next) => {
       persisted.push(next);
     });
@@ -67,7 +67,7 @@ describe('autosave queue and current-intent state', () => {
   autosaveTest('serializes overlap and persists only the newest trailing value after the active write', async () => {
     const first = deferred<void>();
     const second = deferred<void>();
-    const persisted: string[] = [];
+    const persisted: Array<string> = [];
     let active = 0;
     let maximumActive = 0;
     const save = vi.fn(async (next: string) => {
@@ -171,7 +171,7 @@ describe('autosave cancellation and disposal', () => {
     const enabled = ref(true);
     const first = deferred<void>();
     const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValue(undefined);
-    const { value, controls } = setup(save, { enabled });
+    const { value, controls } = setup(save, { isEnabled: enabled });
     value.value = 'first';
     controls.flush();
     value.value = 'queued';

@@ -44,7 +44,7 @@ const decodeProfile = (value: unknown): Result<Profile, ReturnType<typeof ApiFai
 
 /** A server holding one session: answers while it is valid and 401s once it ends. */
 function createServer(isValid: (request: Request) => boolean) {
-  const unauthorized: string[] = [];
+  const unauthorized: Array<string> = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(new URL(String(input), 'http://app.test'), init);
     if (!isValid(request)) {
@@ -61,7 +61,7 @@ function createServer(isValid: (request: Request) => boolean) {
 interface Harness {
   readonly auth: AuthApi<Profile, string>;
   readonly queries: AppQueryClient;
-  readonly notices: PublishedNotice[];
+  readonly notices: Array<PublishedNotice>;
   readonly expired: ReturnType<typeof vi.fn>;
   readonly replace: ReturnType<typeof vi.spyOn>;
   readonly router: ReturnType<typeof createAppRouter>;
@@ -77,7 +77,7 @@ async function mountApp(
   strategy: AuthStrategy<Profile, string>,
 ): Promise<Harness> {
   const bus = createFeedbackBus();
-  const notices: PublishedNotice[] = [];
+  const notices: Array<PublishedNotice> = [];
   bus.subscribe((notice) => notices.push(notice));
   const queries = createQueryClient({ scope: bridge.scope, onError: feedbackQueryErrors(bus) });
   const Page = defineComponent({ render: () => null });
@@ -86,7 +86,7 @@ async function mountApp(
       { path: '/sign-in', component: Page },
       { path: '/servers', component: Page, guard: requireAuth(bridge) },
     ],
-    { history: RouterHistoryMode.Memory, scrollRestoration: false },
+    { history: RouterHistoryMode.Memory, restoreScroll: false },
   );
   const expired = vi.fn();
   // The app's whole expiry wiring: one neutral notice and one sign-in redirect.

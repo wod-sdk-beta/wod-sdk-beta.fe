@@ -17,7 +17,7 @@ function memoryRouter(routes: Parameters<typeof createAppRouter>[0]) {
       { path: '/home', component: Page },
       ...routes,
     ],
-    { history: RouterHistoryMode.Memory, scrollRestoration: false },
+    { history: RouterHistoryMode.Memory, restoreScroll: false },
   );
 }
 
@@ -89,7 +89,7 @@ describe('route guards', () => {
   });
 
   it('runs guards parent first', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const router = memoryRouter([
       {
         path: '/p',
@@ -135,7 +135,7 @@ describe('route guards', () => {
   });
 
   it('runs a chain of guards in order and stops at the first redirect', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const router = memoryRouter([
       {
         path: '/chain',
@@ -225,7 +225,7 @@ describe('route guards', () => {
   });
 
   it('aborts the signal of a superseded navigation', async () => {
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const hang: RouteGuard = ({ signal }) => {
       signals.push(signal);
       return new Promise<never>(() => undefined);
@@ -245,7 +245,7 @@ describe('route guards', () => {
   });
 
   it('keeps the signal of the finished navigation live until the next one starts', async () => {
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const router = memoryRouter([
       {
         path: '/a',

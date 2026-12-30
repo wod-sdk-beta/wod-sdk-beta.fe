@@ -1,8 +1,11 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import { h } from 'vue';
-import { cn } from '@src/foundation/styles';
-import { InertPill, inertPillVariants } from '@src/presentation/display';
+import { Check } from 'lucide-vue-next';
+import { defineComponent, h, shallowRef } from 'vue';
+import { cn, Size } from '@src/foundation/styles';
+import { InertPill } from '@src/presentation/display';
+import { inertPillVariants } from '@src/presentation/display/inertPill/InertPill.variants';
+import { settle } from '../../../support/Async';
 
 describe('InertPill status form', () => {
   it('keeps a plain label unwrapped, so existing pills render as before', () => {
@@ -17,7 +20,7 @@ describe('InertPill status form', () => {
       props: { variant: 'warning', isOutlined: true, detail: 'v1.4.2' },
       slots: { default: 'prod', leading: () => h('svg', { 'data-icon': 'alert' }) },
     });
-    const parts = [...wrapper.element.children] as HTMLElement[];
+    const parts = [...wrapper.element.children] as Array<HTMLElement>;
     expect(parts.map((part) => part.textContent)).toEqual(['', 'prod', 'v1.4.2']);
     expect(parts[0]!.getAttribute('aria-hidden')).toBe('true');
     expect(parts[0]!.querySelector('[data-icon=alert]')).not.toBeNull();
@@ -111,5 +114,74 @@ describe('InertPill status form', () => {
       expect(withIcon.classes().filter((name) => name.startsWith('ps-'))).toEqual([]);
       expect(withIcon.get('[data-pill-leading]').classes()).toContain('-ms-[1.5px]');
     }
+  });
+});
+
+describe('InertPill detail prop', () => {
+  it('draws a count of zero, and nothing for an empty text', () => {
+    const detail = (value: string | number) =>
+      mount(InertPill, { props: { detail: value }, slots: { default: 'Hosts' } }).find('[data-detail]');
+
+    expect(detail(0).text()).toBe('0');
+    expect(detail('').exists()).toBe(false);
+  });
+});
+
+describe('InertPill placeholder', () => {
+  it('leaves the tab order while it is hidden from assistive technology', async () => {
+    const wrapper = mount(InertPill, { props: { isFocusable: true, isSkeleton: true }, slots: { default: 'x' } });
+    expect(wrapper.attributes('aria-hidden')).toBe('true');
+    expect(wrapper.attributes('tabindex')).toBeUndefined();
+
+    await wrapper.setProps({ isSkeleton: false });
+    expect(wrapper.attributes('tabindex')).toBe('0');
+  });
+});
+
+describe('InertPill icon prop', () => {
+  it.each([
+    [Size.Xs, '10'],
+    [Size.Sm, '12'],
+    [Size.Md, '14'],
+    [Size.Lg, '16'],
+    [Size.Xl, '16'],
+  ] as const)('draws a decorative leading icon at the %s step', (size, pixels) => {
+    const wrapper = mount(InertPill, { props: { size, icon: Check }, slots: { default: 'x' } });
+    const leading = wrapper.get('[data-pill-leading]');
+
+    expect(leading.attributes('aria-hidden')).toBe('true');
+    expect(leading.get('svg').attributes('width')).toBe(pixels);
+    expect(wrapper.get('[data-pill-label]').text()).toBe('x');
+  });
+
+  it('takes the leading slot over the icon prop', () => {
+    const wrapper = mount(InertPill, {
+      props: { icon: Check },
+      slots: { default: 'x', leading: () => h('em', 'own') },
+    });
+
+    expect(wrapper.get('[data-pill-leading]').text()).toBe('own');
+    expect(wrapper.find('svg').exists()).toBe(false);
+  });
+});
+
+describe('InertPill slots arriving after mount', () => {
+  it.each([
+    ['leading', '[data-pill-leading]'],
+    ['detail', '[data-detail]'],
+  ])('draws a %s slot that arrives after mount', async (slot, selector) => {
+    const hasSlot = shallowRef(false);
+    const wrapper = mount(
+      defineComponent({
+        render: () =>
+          h(InertPill, null, { default: () => 'x', ...(hasSlot.value ? { [slot]: () => h('em', 'late') } : {}) }),
+      }),
+    );
+
+    hasSlot.value = true;
+    await settle();
+
+    expect(wrapper.find(selector).exists()).toBe(true);
+    expect(wrapper.text()).toContain('late');
   });
 });

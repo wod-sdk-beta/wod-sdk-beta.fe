@@ -9,8 +9,8 @@ afterEach(() => {
 });
 
 /** Stubs `matchMedia` for a viewport `width` pixels wide and returns the queries asked. */
-function viewport(width: number): string[] {
-  const asked: string[] = [];
+function viewport(width: number): Array<string> {
+  const asked: Array<string> = [];
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => {

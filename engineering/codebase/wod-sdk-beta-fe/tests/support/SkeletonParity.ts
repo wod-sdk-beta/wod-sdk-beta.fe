@@ -34,7 +34,7 @@ export function expectSameShape(name: string, skeleton: ShapeRead, loaded: Shape
  * asserts each skeleton box matches its loaded box. Returns the wrapper for further reads; the caller unmounts it.
  */
 export async function expectRegionShapeParity(
-  content: (isFirstLoad: boolean) => VNode | VNode[],
+  content: (isFirstLoad: boolean) => VNode | Array<VNode>,
   selectors: ReadonlyArray<string>,
   width = 'w-96',
 ): Promise<VueWrapper> {

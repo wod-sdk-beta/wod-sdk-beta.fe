@@ -1,28 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { h } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import Button from '@src/presentation/actions/button/Button.vue';
 import { ButtonGroup } from '@src/presentation/actions';
 
 const Reason = 'No link to the original';
 const Name = 'Open the original';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  vi.useRealTimers();
-  document.body.innerHTML = '';
-});
-
 function render(props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}, slot?: () => unknown) {
-  const wrapper = mount(Button, {
+  return mount(Button, {
     props: { isUnavailable: true, unavailableLabel: Reason, shape: 'circle', variant: 'glass', ...props },
     attrs: { 'aria-label': Name, ...attrs },
     slots: { default: slot ?? (() => h('svg', { class: 'arrow' })) },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 /** The text of every element `aria-describedby` names, joined the way the accessible description reads them. */
@@ -136,7 +127,7 @@ describe('unavailable button', () => {
     expect(classes()).toContain('after:rotate-45');
     expect(classes()).not.toContain('border-white/10');
 
-    await wrapper.setProps({ shape: 'square', variant: 'glass-surface', tone: 'primary' });
+    await wrapper.setProps({ shape: 'square', variant: 'glassSurface', tone: 'primary' });
     expect(classes()).toContain('after:rotate-45');
     expect(classes()).toContain('border-current/40');
     expect(classes()).not.toContain('border-primary/50');
@@ -204,7 +195,6 @@ describe('unavailable button', () => {
       },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
     const buttons = wrapper.findAll('button');
     expect(buttons[1]!.element.parentElement!.lastElementChild).toBe(buttons[1]!.element);
   });

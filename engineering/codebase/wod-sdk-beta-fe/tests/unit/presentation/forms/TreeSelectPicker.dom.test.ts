@@ -1,16 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { nextTick } from 'vue';
-import { TreeSelectPicker, type TreeSelectNode } from '@src/presentation/forms';
+import { h } from 'vue';
+import { Field } from '@src/presentation/forms/field';
+import type { PickerOptionNode } from '@src/presentation/forms';
+import { TreeSelectPicker } from '@src/presentation/forms/treeSelectPicker';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
-const places: ReadonlyArray<TreeSelectNode> = [
+const places: ReadonlyArray<PickerOptionNode> = [
   {
     value: 'europe',
     label: 'Europe',
@@ -29,20 +25,13 @@ const places: ReadonlyArray<TreeSelectNode> = [
   { value: 'tokyo', label: 'Tokyo', isDisabled: true },
 ];
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 function mountPicker(props: Record<string, unknown> = {}): VueWrapper {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
   const wrapper = mount(TreeSelectPicker, {
-    props: { nodes: places, ...props },
+    props: { options: places, ...props },
     attrs: { 'aria-label': 'City' },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -54,7 +43,7 @@ function row(label: string): HTMLElement | undefined {
 
 describe('TreeSelectPicker', () => {
   it('shows the preset leaf, opens on its branch and picks another leaf', async () => {
-    const wrapper = mountPicker({ defaultValue: 'paris', isPathShown: true });
+    const wrapper = mountPicker({ defaultValue: 'paris', showPath: true });
     const trigger = wrapper.get('[aria-label="City"]');
     expect(trigger.text()).toBe('Europe / France / Paris');
     await trigger.trigger('click');
@@ -97,5 +86,19 @@ describe('TreeSelectPicker', () => {
     await trigger.trigger('click');
     expect(trigger.attributes('aria-expanded')).toBe('false');
     expect(mountPicker({ isDisabled: true }).get<HTMLButtonElement>('[aria-label="City"]').element.disabled).toBe(true);
+  });
+
+  it('names its panel and its tree after the field', async () => {
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
+    const wrapper = mount(
+      { render: () => h(Field, { label: 'City' }, () => h(TreeSelectPicker, { options: places })) },
+      { attachTo: document.body },
+    );
+    wrapper.get('button').element.click();
+    await settle();
+    const names = ['[role=dialog]', '[role=tree]'].map((part) =>
+      document.querySelector(part)!.getAttribute('aria-labelledby'),
+    );
+    expect(names).toEqual([wrapper.get('label').attributes('id'), wrapper.get('label').attributes('id')]);
   });
 });

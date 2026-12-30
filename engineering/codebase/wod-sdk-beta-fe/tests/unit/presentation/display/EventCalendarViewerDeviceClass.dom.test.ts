@@ -1,43 +1,16 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { computed, nextTick, ref, type Ref } from 'vue';
+import { nextTick, ref, type Ref } from 'vue';
 import { Temporal } from 'temporal-polyfill';
-import { DeviceClass, DeviceClassKey, type DeviceClassState } from '@src/foundation/device';
+import { DeviceClass, DeviceClassKey } from '@src/foundation/device';
 import EventCalendarViewer from '@src/presentation/display/eventCalendarViewer/EventCalendarViewer.vue';
-
-const wrappers: Array<VueWrapper> = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  vi.restoreAllMocks();
-});
+import { deviceState, stubMediaQueries } from '../../../support/Viewport';
 
 const focus = Temporal.ZonedDateTime.from('2026-09-25T12:00:00Z[UTC]');
 
 /** Answers every media query with `matches`: `true` is a viewport narrower than `sm`, `false` a wide one. */
 function viewport(matches: boolean): void {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({
-        matches,
-        media: query,
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false,
-      }) as MediaQueryList,
-  );
-}
-
-/** What an app root's `provideDeviceTargets` would provide, with the effective class held in the given ref. */
-function deviceState(effective: Ref<DeviceClass>): DeviceClassState {
-  return {
-    detected: computed(() => effective.value),
-    effective: computed(() => effective.value),
-    isShortHeight: computed(() => false),
-    isCoarsePointer: computed(() => false),
-  };
+  stubMediaQueries(() => matches);
 }
 
 async function mountMonth(effective?: Ref<DeviceClass>): Promise<VueWrapper> {
@@ -45,7 +18,6 @@ async function mountMonth(effective?: Ref<DeviceClass>): Promise<VueWrapper> {
     props: { events: [], date: focus, view: 'month' },
     global: effective ? { provide: { [DeviceClassKey as symbol]: deviceState(effective) } } : {},
   });
-  wrappers.push(wrapper);
   await nextTick();
   return wrapper;
 }

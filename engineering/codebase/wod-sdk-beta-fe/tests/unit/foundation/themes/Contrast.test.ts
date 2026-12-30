@@ -5,7 +5,7 @@ import { THEMES, getTheme, validateTheme, contrastPairs, type TokenSet } from '@
 import { Tones } from '@src/foundation/styles';
 
 // Independent sRGB luminance/compositing calculation: no SDK contrast or conversion helpers.
-function rgb(css: string): number[] {
+function rgb(css: string): Array<number> {
   if (css.startsWith('#'))
     return css
       .slice(1)
@@ -28,8 +28,8 @@ function rgb(css: string): number[] {
   });
 }
 
-function ratio(foreground: number[], background: number[]): number {
-  const luminance = (values: number[]): number =>
+function ratio(foreground: Array<number>, background: Array<number>): number {
+  const luminance = (values: Array<number>): number =>
     values.reduce((sum, value, index) => {
       const linear = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
       return sum + linear * [0.2126, 0.7152, 0.0722][index]!;
@@ -42,13 +42,15 @@ function ratio(foreground: number[], background: number[]): number {
 const surfaces = ['background', 'card', 'popover', 'muted', 'field'] as const;
 const tones = ['primary', 'accent', 'destructive', 'info', 'success', 'warning'] as const;
 
-function checkSupportedPairs(set: TokenSet, label: string): void {
+/** Returns the supported pairs of one token set that fall under their ratio. */
+function supportedPairFailures(set: TokenSet, label: string): Array<string> {
+  const failures: Array<string> = [];
   const assertPair = (foreground: string, background: string, minimum = 4.5, over?: string, alpha = 1): void => {
     let backdrop = rgb(background);
     if (over) backdrop = backdrop.map((value, index) => value * alpha + rgb(over)[index]! * (1 - alpha));
-    expect(ratio(rgb(foreground), backdrop), label + ': ' + foreground + ' / ' + background).toBeGreaterThanOrEqual(
-      minimum,
-    );
+    const value = ratio(rgb(foreground), backdrop);
+    if (!(value >= minimum))
+      failures.push(`${label}: ${foreground} / ${background} = ${value.toFixed(2)} < ${minimum}`);
   };
   for (const surface of surfaces) {
     for (const indicator of ['input', 'border-strong', 'ring'] as const) {
@@ -72,6 +74,7 @@ function checkSupportedPairs(set: TokenSet, label: string): void {
   assertPair(set['card-foreground'], set.card);
   assertPair(set['popover-foreground'], set.popover);
   assertPair(set['inverse-foreground'], set.inverse);
+  return failures;
 }
 
 describe('supported text and translucent-surface contrast', () => {
@@ -100,11 +103,12 @@ describe('supported text and translucent-surface contrast', () => {
   });
 
   it('independently verifies every shipped theme, including translucent variants', () => {
-    for (const theme of THEMES) {
-      checkSupportedPairs(theme.light, theme.id + ' light');
-      checkSupportedPairs(theme.dark, theme.id + ' dark');
-      expect(theme.meta.contrastAA, theme.id).toBe(true);
-    }
+    const failures = THEMES.flatMap((theme) => [
+      ...supportedPairFailures(theme.light, theme.id + ' light'),
+      ...supportedPairFailures(theme.dark, theme.id + ' dark'),
+      ...(theme.meta.contrastAA ? [] : [theme.id + ': its meta says it fails AA']),
+    ]);
+    expect(failures).toEqual([]);
     expect(getTheme('smart-qr')?.status).toBe('candidate');
   });
 
@@ -116,7 +120,7 @@ describe('supported text and translucent-surface contrast', () => {
       const tokens = Object.fromEntries(
         [...block.matchAll(/--color-([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]!.trim()]),
       ) as TokenSet;
-      checkSupportedPairs(tokens, index === 0 ? 'default light' : 'default dark');
+      expect(supportedPairFailures(tokens, index === 0 ? 'default light' : 'default dark')).toEqual([]);
     }
   });
 

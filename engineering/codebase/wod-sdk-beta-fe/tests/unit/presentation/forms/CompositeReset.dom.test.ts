@@ -3,7 +3,7 @@ import { h, nextTick, type Component } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { CheckboxGroup, CheckboxField, TagsInput, PinInput, ToggleGroup, ToggleInput } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });

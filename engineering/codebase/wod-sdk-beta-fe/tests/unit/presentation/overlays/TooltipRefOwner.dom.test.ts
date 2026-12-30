@@ -1,24 +1,19 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { RelativeTime } from '@src/presentation/display';
 import { Modal, ModalContent, Tooltip } from '@src/presentation/overlays';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-  vi.useRealTimers();
-  document.body.innerHTML = '';
-});
-
 /* Production Vue throws on a ref without an owner where development only warns, so a recorded warning is the crash. */
-function mountRecording(component: ReturnType<typeof defineComponent>): { wrapper: VueWrapper; warnings: string[] } {
-  const warnings: string[] = [];
+function mountRecording(component: ReturnType<typeof defineComponent>): {
+  wrapper: VueWrapper;
+  warnings: Array<string>;
+} {
+  const warnings: Array<string> = [];
   const wrapper = mount(component, {
     attachTo: document.body,
     global: { config: { warnHandler: (message: string) => void warnings.push(message) } },
   });
-  wrappers.push(wrapper);
   return { wrapper, warnings };
 }
 

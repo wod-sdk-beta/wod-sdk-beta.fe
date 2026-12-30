@@ -8,7 +8,10 @@ const ProbeAttribute = 'data-reach-probe';
 /* Every element but the probed target and its own content stops taking taps, so a neighbour never counts. */
 const ProbeCss = `*{pointer-events:none!important}[${ProbeAttribute}],[${ProbeAttribute}] *{pointer-events:auto!important}`;
 
-/** The step, in px, the probe walks out from the target's centre. */
+/** The stride, in px, the probe first walks out from the target's centre; a hole narrower than this goes unseen. */
+const ProbeStride = 1;
+
+/** The step, in px, that then refines the last stride. */
 const ProbeStep = 0.25;
 
 /** The farthest the probe walks from the centre, in px. */
@@ -39,8 +42,10 @@ export function reachOf(target: Element): Reach {
     };
     const extent = (dx: number, dy: number): number => {
       let distance = 0;
-      while (distance < ProbeLimit && lands(x + dx * (distance + ProbeStep), y + dy * (distance + ProbeStep))) {
-        distance += ProbeStep;
+      for (const step of [ProbeStride, ProbeStep]) {
+        while (distance + step <= ProbeLimit && lands(x + dx * (distance + step), y + dy * (distance + step))) {
+          distance += step;
+        }
       }
       return distance;
     };
@@ -63,8 +68,8 @@ const isShown = (element: Element): boolean =>
   element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 
 /** Every visible mark (`img`), icon (`svg`) and run of text inside `root`, with its horizontal extent. */
-export function placementsIn(root: Element): Placement[] {
-  const found: Placement[] = [];
+export function placementsIn(root: Element): Array<Placement> {
+  const found: Array<Placement> = [];
   for (const element of root.querySelectorAll('img, svg')) {
     if (element.parentElement?.closest('svg')) continue;
     const rect = element.getBoundingClientRect();
@@ -95,7 +100,7 @@ export function placementsIn(root: Element): Placement[] {
  * `declared` (a field's touch height, its 16px text), holds one, sits inside one, or follows one in document order
  * (what a taller field pushes down). Such an element may change vertically only.
  */
-function isDeclared(element: Element, declared: readonly Element[]): boolean {
+function isDeclared(element: Element, declared: ReadonlyArray<Element>): boolean {
   return declared.some(
     (origin) =>
       origin === element ||
@@ -105,7 +110,7 @@ function isDeclared(element: Element, declared: readonly Element[]): boolean {
   );
 }
 
-const declaredIn = (selectors: readonly string[]): Element[] =>
+const declaredIn = (selectors: ReadonlyArray<string>): Array<Element> =>
   selectors.length > 0 ? [...document.querySelectorAll(selectors.join(','))] : [];
 
 /** Where one element's box sits. */
@@ -127,7 +132,7 @@ const describe = (element: Element, index: number): string => {
  * The box of every visible element inside `root`, an SVG's own shapes left out. An invisible element (a native
  * input's transparent hit overlay) shows nothing, so its box may grow under a coarse pointer.
  */
-export function boxesIn(root: Element): Box[] {
+export function boxesIn(root: Element): Array<Box> {
   return [...root.querySelectorAll('*')]
     .filter((element) => !element.parentElement?.closest('svg') && isShown(element))
     .map((element, index) => {
@@ -142,12 +147,12 @@ export function boxesIn(root: Element): Box[] {
  * `resized` one (a field's 16px text, a trailing slot widened to 44px) may change in both axes.
  */
 export function boxesChanged(
-  before: Box[],
-  after: Box[],
-  declared: readonly string[] = [],
-  resized: readonly string[] = [],
+  before: Array<Box>,
+  after: Array<Box>,
+  declared: ReadonlyArray<string> = [],
+  resized: ReadonlyArray<string> = [],
   tolerance = 0.5,
-): string[] {
+): Array<string> {
   if (before.length !== after.length) {
     return [`${before.length} elements under a fine pointer, ${after.length} under a coarse one`];
   }
@@ -172,11 +177,11 @@ export function boxesChanged(
  * a `declared` touch change (a field's 16px text) keeps only its start.
  */
 export function movedSideways(
-  before: Placement[],
-  after: Placement[],
+  before: Array<Placement>,
+  after: Array<Placement>,
   tolerance = 0.5,
-  declared: readonly string[] = [],
-): string[] {
+  declared: ReadonlyArray<string> = [],
+): Array<string> {
   const origins = declaredIn(declared);
   if (before.length !== after.length) {
     return [`${before.length} visible items under a fine pointer, ${after.length} under a coarse one`];

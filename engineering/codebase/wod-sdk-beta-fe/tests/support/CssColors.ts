@@ -7,7 +7,7 @@
 const colorPattern = /color\(srgb ([^)]+)\)|rgba?\(([^)]+)\)/g;
 
 /** Writes one colour as `rgb(r, g, b)`, `rgba(r, g, b, a)`, or `transparent` when its alpha is zero. */
-function format(parts: readonly number[], scale: number): string {
+function format(parts: ReadonlyArray<number>, scale: number): string {
   const [r = 0, g = 0, b = 0, a = 1] = parts;
   if (a === 0) return 'transparent';
   const rgb = [r, g, b].map((channel) => Math.round(channel * scale)).join(', ');

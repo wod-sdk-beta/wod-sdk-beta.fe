@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { Circle } from 'lucide-vue-next';
-import { Icon, Spinner } from '@src/foundation/icons';
+import { Icon, SpinnerGlyph } from '@src/foundation/icons';
 
 describe('icon native attributes', () => {
   it('merges native class overrides while preserving accessible names', () => {
@@ -17,7 +17,7 @@ describe('icon native attributes', () => {
     }
   });
   it('lets native classes override spinner geometry and keeps reduced-motion styling', () => {
-    const wrapper = mount(Spinner, { attrs: { class: 'size-8' } });
+    const wrapper = mount(SpinnerGlyph, { attrs: { class: 'size-8' } });
     try {
       expect(wrapper.get('svg').classes()).toContain('size-8');
       expect(wrapper.get('svg').classes()).not.toContain('size-[1em]');

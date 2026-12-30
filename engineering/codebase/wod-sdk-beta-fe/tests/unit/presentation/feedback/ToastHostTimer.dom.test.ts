@@ -55,7 +55,7 @@ describe('toast timer display', () => {
 
   it('shows no display on sticky toasts, and the bar for custom content', async () => {
     host({ timer: ToastTimer.Seconds });
-    toastHost.toast({ title: 'Sticky', duration: Infinity });
+    toastHost.toast({ title: 'Sticky', durationMs: Infinity });
     toastHost.toast({ content: h('div', 'Custom body') });
     await settle();
     expect(timers('seconds')).toHaveLength(0);
@@ -64,7 +64,7 @@ describe('toast timer display', () => {
 
   it('counts whole seconds down, rounding up, and holds while the stack is hovered', async () => {
     useFakeClock();
-    host({ timer: ToastTimer.Seconds, defaultDuration: 3000 });
+    host({ timer: ToastTimer.Seconds, defaultDurationMs: 3000 });
     toastHost.toast({ title: 'Saved' });
     await settle();
     const seconds = () => timers('seconds')[0]?.textContent;
@@ -85,7 +85,7 @@ describe('toast timer display', () => {
 
   it('starts a display swapped in mid-countdown from the time already spent', async () => {
     useFakeClock();
-    const wrapper = host({ timer: ToastTimer.Ring, defaultDuration: 3000, canPauseOnHover: false });
+    const wrapper = host({ timer: ToastTimer.Ring, defaultDurationMs: 3000, canPauseOnHover: false });
     toastHost.toast({ title: 'Saved' });
     await settle();
     await vi.advanceTimersByTimeAsync(1100);
@@ -99,7 +99,7 @@ describe('toast timer display', () => {
 describe('toast countdown bar', () => {
   it('counts down over the resolved duration and pauses with the expiry timer', async () => {
     const { animate, created } = fakeAnimations();
-    host({ timer: ToastTimer.Bar, defaultDuration: 2500 });
+    host({ timer: ToastTimer.Bar, defaultDurationMs: 2500 });
     toastHost.toast({ title: 'Material saved' });
     await settle();
     expect(animate).toHaveBeenCalledOnce();
@@ -114,7 +114,7 @@ describe('toast countdown bar', () => {
 
   it('restarts when the toast updates in place', async () => {
     const { animate, created, highlights } = fakeAnimations();
-    host({ timer: ToastTimer.Bar, defaultDuration: 1000 });
+    host({ timer: ToastTimer.Bar, defaultDurationMs: 1000 });
     const id = toastHost.toast({ title: 'Saving', key: 'save' });
     await settle();
     toastHost.update(id, { title: 'Saved' });
@@ -141,25 +141,25 @@ describe('toast durations', () => {
     },
     {
       name: 'replaces the table, so an error it leaves out falls back to the default',
-      props: { durations: { info: 4000 } },
+      props: { durationsMs: { info: 4000 } },
       toast: { severity: 'danger' },
       lifetime: 1000,
     },
     {
       name: 'reads a replacing table’s own entries',
-      props: { durations: { info: 4000 } },
+      props: { durationsMs: { info: 4000 } },
       toast: { severity: 'info' },
       lifetime: 4000,
     },
     {
       name: 'lets a toast’s own duration win over the table',
       props: {},
-      toast: { severity: 'danger', duration: 500 },
+      toast: { severity: 'danger', durationMs: 500 },
       lifetime: 500,
     },
   ])('$name', async ({ props, toast, lifetime }) => {
     useFakeClock();
-    host({ defaultDuration: 1000, ...props });
+    host({ defaultDurationMs: 1000, ...props });
     const dismissed = vi.fn();
     toastHost.toast({ title: 'Timed', ...toast, onDismiss: dismissed });
     await settle();
@@ -172,9 +172,9 @@ describe('toast durations', () => {
   it('uses priority lifetimes and preserves a displaced toast’s elapsed time', async () => {
     useFakeClock();
     host({
-      max: 1,
+      maxVisible: 1,
       timer: ToastTimer.Seconds,
-      priorityDurations: { [NoticePriority.Normal]: 3000, [NoticePriority.High]: 10000 },
+      priorityDurationsMs: { [NoticePriority.Normal]: 3000, [NoticePriority.High]: 10000 },
     });
     const ordinary = vi.fn();
     toastHost.toast({ title: 'Ordinary', severity: 'danger', onDismiss: ordinary });
@@ -196,7 +196,7 @@ describe('toast durations', () => {
 
   it('expires a hard deadline through hover and without an available slot', async () => {
     useFakeClock();
-    host({ max: 1 });
+    host({ maxVisible: 1 });
     const visibleDeadline = vi.fn();
     const queuedDeadline = vi.fn();
     toastHost.toast({
@@ -240,7 +240,7 @@ describe('toast pins', () => {
   it('omits Pin for sticky, custom and explicitly time-limited toasts', async () => {
     host();
     toastHost.toast({ title: 'Timed' });
-    toastHost.toast({ title: 'Sticky', duration: Infinity });
+    toastHost.toast({ title: 'Sticky', durationMs: Infinity });
     toastHost.toast({ content: 'Custom content' });
     toastHost.toast({ title: 'Undo expires', canPin: false });
     await settle();
@@ -251,13 +251,13 @@ describe('toast pins', () => {
 
   it('removes a pinned card’s timer and gives it the full configured duration on unpin', async () => {
     useFakeClock();
-    host({ max: 2, timer: ToastTimer.Seconds, canPauseOnHover: false });
+    host({ maxVisible: 2, timer: ToastTimer.Seconds, canPauseOnHover: false });
     const task = vi.fn();
     const refresh = vi.fn();
     const queued = vi.fn();
-    toastHost.toast({ title: 'Running', canPin: true, duration: 7000, onDismiss: task });
-    toastHost.toast({ title: 'Refreshed', duration: 2000, onDismiss: refresh });
-    toastHost.toast({ title: 'Queued', duration: 2000, onDismiss: queued });
+    toastHost.toast({ title: 'Running', canPin: true, durationMs: 7000, onDismiss: task });
+    toastHost.toast({ title: 'Refreshed', durationMs: 2000, onDismiss: refresh });
+    toastHost.toast({ title: 'Queued', durationMs: 2000, onDismiss: queued });
     await settle();
     const pin = pinButton()!;
     await vi.advanceTimersByTimeAsync(1500);
@@ -285,7 +285,7 @@ describe('toast pins', () => {
     useFakeClock();
     const wrapper = host({ canPauseOnHover: false });
     const dismissed = vi.fn();
-    toastHost.toast({ title: 'Running', duration: 2000, onDismiss: dismissed });
+    toastHost.toast({ title: 'Running', durationMs: 2000, onDismiss: dismissed });
     await settle();
     pinButton()!.click();
     await settle();
@@ -302,7 +302,7 @@ describe('toast pins', () => {
 describe('toast focus hold', () => {
   it('pauses expiry for descendant focus and resumes only after focus leaves the stack', async () => {
     useFakeClock();
-    host({ defaultDuration: 100 });
+    host({ defaultDurationMs: 100 });
     const dismissed = vi.fn();
     toastHost.toast({ title: 'Saved', onDismiss: dismissed });
     await settle();
@@ -320,14 +320,14 @@ describe('toast focus hold', () => {
 
   it('resumes once a card holding pointer focus leaves without a focusout', async () => {
     useFakeClock();
-    host({ defaultDuration: 1000 });
+    host({ defaultDurationMs: 1000 });
     // Pointer focus: the stack hands no focus to a neighbour, and the engine fires no `focusout` as the card goes.
     const matches = Element.prototype.matches;
     vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
       return selector === ':focus-visible' ? false : matches.call(this, selector);
     });
     const kept = vi.fn();
-    const closing = toastHost.toast({ title: 'Closing', duration: Infinity });
+    const closing = toastHost.toast({ title: 'Closing', durationMs: Infinity });
     toastHost.toast({ title: 'Kept', onDismiss: kept });
     await settle();
     card('Closing')!.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!.focus();

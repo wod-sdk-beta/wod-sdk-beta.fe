@@ -24,7 +24,7 @@ async function trigger(triggerProps: Record<string, unknown>): Promise<HTMLButto
         h('div', { style: 'width: 400px' }, [
           h(SelectPicker as Component, { defaultValue: 'a', isClearable: true }, () => [
             h(SelectPickerTrigger, { 'aria-label': 'Kind', ...triggerProps }, () => h(SelectPickerValue)),
-            h(SelectPickerContent, null, () => h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'All' })),
+            h(SelectPickerContent, null, () => h(SelectPickerItem, { value: 'a', label: 'All' })),
           ]),
         ]),
     },
@@ -55,7 +55,7 @@ it('sizes to its value when not full width', async () => {
 
 it('only plays the enter animation when the picker opens', async () => {
   const button = await trigger({});
-  const animations: string[] = [];
+  const animations: Array<string> = [];
   const record = (event: AnimationEvent) => {
     if ((event.target as HTMLElement).matches('[role="dialog"]')) animations.push(event.animationName);
   };

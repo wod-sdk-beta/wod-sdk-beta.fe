@@ -115,6 +115,11 @@ describe('MediaCard layout', () => {
     expect(card.get<HTMLElement>('[data-media-card-panel]').element.style.maxHeight).toBe('6rem');
   });
 
+  it('reads a numeric panel height as pixels', () => {
+    const card = mountCard({ panelHeight: 96 });
+    expect(card.get<HTMLElement>('[data-media-card-panel]').element.style.maxHeight).toBe('96px');
+  });
+
   it('puts a percentage panel height on the panel, the card child it resolves against', () => {
     const card = mountCard({ href: '/posts/7', panelHeight: '100%' });
     const panel = card.get<HTMLElement>('[data-media-card-panel]');

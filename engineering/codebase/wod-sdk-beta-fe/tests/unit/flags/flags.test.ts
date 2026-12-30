@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createFlagClient, FlagReason, staticFlagProvider } from '@src/flags';
+import { describe, expect, it, vi } from 'vitest';
+import { createFlagClient, FlagErrorCode, FlagReason, staticFlagProvider, type StaticFlags } from '@src/flags';
 
 /*
  * Smoke depth, `unit` project (node). The client's defining contract is that it NEVER hands the
@@ -27,9 +27,33 @@ describe('resolution', () => {
     expect(client({ theme: 'dark' }).evaluateString('theme', 'light').reason).toBe(FlagReason.Static);
   });
 
-  it('honours a disabled definition', () => {
-    const evaluation = client({ beta: { value: true, disabled: true } }).evaluateBoolean('beta', false);
+  it('serves the caller default for a definition switched off, and its value otherwise', () => {
+    const flags = client({ beta: { value: true, isEnabled: false }, live: { value: true } });
+    const evaluation = flags.evaluateBoolean('beta', false);
     expect(evaluation.reason).toBe(FlagReason.Disabled);
+    expect(evaluation.value).toBe(false);
+    expect(flags.evaluateBoolean('live', false)).toMatchObject({ value: true, reason: FlagReason.Static });
+  });
+});
+
+describe('a definition with a key it does not know', () => {
+  it('serves the caller default and reports the key, so a stale off switch never turns a flag on', () => {
+    const onError = vi.fn();
+    // The shape of an older release, typed loosely as a parsed JSON map is.
+    const stale: Record<string, Record<string, unknown>> = { newCheckout: { value: true, disabled: true } };
+    const flags = createFlagClient({ provider: staticFlagProvider(stale as StaticFlags), onError });
+
+    const evaluation = flags.evaluateBoolean('newCheckout', false);
+
+    expect(evaluation).toMatchObject({
+      value: false,
+      reason: FlagReason.Error,
+      errorCode: FlagErrorCode.ProviderError,
+      errorMessage: expect.stringContaining('disabled'),
+    });
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'newCheckout', message: expect.stringContaining('disabled') }),
+    );
   });
 });
 

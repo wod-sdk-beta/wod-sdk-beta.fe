@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import { runWithQuery, createTestQueryClient } from '@src/query/adapters/tanstack/QueryTestUtils';
+import { runWithQuery, createTestQueryClient } from '@src/query/adapters/tanstack/QueryTestHarness';
 import { useAppQuery } from '@src/query';
 import { ResultExtensions as R } from '@src/foundation/results';
 
@@ -18,7 +18,7 @@ it('polls while the interval getter returns a number and stops once it returns f
   const queryFn = vi.fn(async () => R.ok(isRunning.value));
   const host = runWithQuery(
     () =>
-      useAppQuery({ endpoint: { key: ['job'], queryFn }, refetchInterval: () => (isRunning.value ? 1_000 : false) }),
+      useAppQuery({ endpoint: { key: ['job'], queryFn }, refetchIntervalMs: () => (isRunning.value ? 1_000 : false) }),
     client,
   );
   cleanups.push(() => {

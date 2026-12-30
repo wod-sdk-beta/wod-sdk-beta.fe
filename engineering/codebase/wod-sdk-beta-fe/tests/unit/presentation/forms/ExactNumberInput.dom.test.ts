@@ -1,13 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { ExactNumber } from '@src/foundation/numbers';
 import ExactNumberInput from '@src/presentation/forms/exactNumberInput/ExactNumberInput.vue';
 import Field from '@src/presentation/forms/field/Field.vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 const exact = (token: string) => {
   const result = ExactNumber.parse(token);
   if (!result.ok) throw new Error('Invalid fixture');
@@ -22,7 +20,6 @@ const resetSettled = async () => {
 describe('exact decimal editing', () => {
   it('keeps draft typing separate from exact commits without losing any digits', async () => {
     const wrapper = mount(ExactNumberInput);
-    wrappers.push(wrapper);
     const input = wrapper.get('input');
     const token = '9223372036854775807.123456789012345678901234567890';
     await input.setValue(token);
@@ -36,12 +33,11 @@ describe('exact decimal editing', () => {
 
   it('preserves malformed drafts and reports validity without corrupting the model', async () => {
     const wrapper = mount(ExactNumberInput, { props: { defaultValue: exact('12.5') } });
-    wrappers.push(wrapper);
     const input = wrapper.get('input');
     await input.setValue('-');
     await input.trigger('blur');
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    expect(wrapper.emitted('invalid')![0]![1]).toBe('-');
+    expect(wrapper.emitted('invalid')![0]).toEqual(['-', expect.anything()]);
     expect((input.element as HTMLInputElement).value).toBe('-');
     expect((input.element as HTMLInputElement).validity.customError).toBe(true);
     expect(input.attributes('aria-invalid')).toBe('true');
@@ -52,7 +48,6 @@ describe('exact decimal editing', () => {
 
   it('commits on Enter, suppresses duplicate blur commits, and supports clearing', async () => {
     const wrapper = mount(ExactNumberInput);
-    wrappers.push(wrapper);
     const input = wrapper.get('input');
     await input.setValue('1.25e3');
     await input.trigger('keydown', { key: 'Enter' });
@@ -65,7 +60,6 @@ describe('exact decimal editing', () => {
 
   it('lets external model changes replace dirty drafts without emitting intent', async () => {
     const wrapper = mount(ExactNumberInput, { props: { modelValue: exact('1') } });
-    wrappers.push(wrapper);
     await wrapper.get('input').setValue('draft');
     await wrapper.setProps({ modelValue: exact('2') });
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('2');
@@ -88,7 +82,6 @@ describe('exact decimal editing', () => {
           }),
       }),
     );
-    wrappers.push(wrapper);
     await wrapper.get('input').setValue('2');
     await wrapper.get('input').trigger('blur');
     expect(value.value?.toString()).toBe('2');
@@ -99,7 +92,6 @@ describe('exact decimal editing', () => {
       props: { label: 'Amount', helper: 'Exact decimal', isRequired: true, isReadOnly: true },
       slots: { default: () => h(ExactNumberInput, { defaultValue: exact('10'), name: 'amount', form: 'external' }) },
     });
-    wrappers.push(wrapper);
     await nextTick();
     const input = wrapper.get('input');
     expect(input.attributes('id')).toBe(wrapper.get('label').attributes('for'));
@@ -119,7 +111,6 @@ describe('exact decimal editing', () => {
       { render: () => h('form', null, h(ExactNumberInput, { defaultValue: exact('5') })) },
       { attachTo: document.body },
     );
-    wrappers.push(wrapper);
     const input = wrapper.get('input');
     await input.setValue('invalid');
     await input.trigger('blur');
@@ -140,7 +131,6 @@ describe('exact decimal editing', () => {
       props: { messages: { 'ExactNumberInput.invalidMessage': 'Translated error' } },
       slots: { default: () => h(ExactNumberInput) },
     });
-    wrappers.push(wrapper);
     const input = wrapper.get('input');
     await input.trigger('compositionstart');
     await input.setValue('1');

@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import {
-  localStorageStorageBroker,
-  memoryStorageBroker,
+  localStorageBroker,
+  memoryBroker,
   namespacedBroker,
-  sessionStorageStorageBroker,
+  sessionStorageBroker,
   usePersistentState,
   type PersistentState,
 } from '@src/foundation/storage';
@@ -38,7 +38,7 @@ function setup(fn: () => void): { unmount: () => void } {
 describe('StorageBroker.subscribe', () => {
   it('reports another tab writing, removing and clearing the key, and stops after the unsubscribe', () => {
     const onChange = vi.fn();
-    const unsubscribe = localStorageStorageBroker.subscribe!('draft', onChange);
+    const unsubscribe = localStorageBroker.subscribe!('draft', onChange);
 
     writeFromAnotherTab('draft', '"a"');
     writeFromAnotherTab('draft', null);
@@ -54,7 +54,7 @@ describe('StorageBroker.subscribe', () => {
 
   it('ignores other keys and the session storage area', () => {
     const onChange = vi.fn();
-    const unsubscribe = localStorageStorageBroker.subscribe!('draft', onChange);
+    const unsubscribe = localStorageBroker.subscribe!('draft', onChange);
 
     writeFromAnotherTab('other', '"a"');
     window.dispatchEvent(
@@ -65,14 +65,14 @@ describe('StorageBroker.subscribe', () => {
   });
 
   it('is absent on the tab-scoped and in-memory brokers, so nothing syncs there', () => {
-    expect(sessionStorageStorageBroker.subscribe).toBeUndefined();
-    expect(memoryStorageBroker().subscribe).toBeUndefined();
-    expect(namespacedBroker(memoryStorageBroker(), 'app').subscribe).toBeUndefined();
+    expect(sessionStorageBroker.subscribe).toBeUndefined();
+    expect(memoryBroker().subscribe).toBeUndefined();
+    expect(namespacedBroker(memoryBroker(), 'app').subscribe).toBeUndefined();
   });
 
   it('is forwarded by a namespaced broker with the prefixed key', () => {
     const onChange = vi.fn();
-    const unsubscribe = namespacedBroker(localStorageStorageBroker, 'app').subscribe!('draft', onChange);
+    const unsubscribe = namespacedBroker(localStorageBroker, 'app').subscribe!('draft', onChange);
 
     writeFromAnotherTab('draft', '"a"');
     expect(onChange).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe('usePersistentState over a subscribing broker', () => {
   it('adopts another tab through a namespaced localStorage broker and falls back to initial on removal', () => {
     let state!: PersistentState<string>;
     const wrapper = setup(() => {
-      state = usePersistentState('draft', 'empty', { broker: namespacedBroker(localStorageStorageBroker, 'app') });
+      state = usePersistentState('draft', 'empty', { broker: namespacedBroker(localStorageBroker, 'app') });
     });
 
     writeFromAnotherTab('app:draft', '"from other tab"');

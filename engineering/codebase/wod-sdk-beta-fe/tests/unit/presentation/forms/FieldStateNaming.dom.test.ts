@@ -12,7 +12,7 @@ import {
   TextInput,
 } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -38,7 +38,7 @@ function control(wrapper: VueWrapper): HTMLInputElement {
   return wrapper.get<HTMLInputElement>('input, textarea').element;
 }
 
-describe('owned state flags use is* names, with the legacy names as aliases', () => {
+describe('owned state flags use is* names', () => {
   it.each([
     ['TextInput', TextInput],
     ['TextAreaInput', TextAreaInput],
@@ -50,13 +50,6 @@ describe('owned state flags use is* names, with the legacy names as aliases', ()
     expect(input.required).toBe(true);
   });
 
-  it('still honours the deprecated names, and the canonical name wins over them', () => {
-    const legacy = control(render(TextInput, { disabled: true, readonly: true, required: true }));
-    expect([legacy.disabled, legacy.readOnly, legacy.required]).toEqual([true, true, true]);
-    const both = control(render(TextInput, { isDisabled: false, disabled: true, isReadOnly: false, readOnly: true }));
-    expect([both.disabled, both.readOnly]).toEqual([false, false]);
-  });
-
   it('falls back to the surrounding Field, and an explicit flag overrides it', () => {
     expect(control(inField({ isDisabled: true, isRequired: true }, TextInput)).disabled).toBe(true);
     expect(control(inField({ isRequired: true }, TextInput)).required).toBe(true);
@@ -65,7 +58,7 @@ describe('owned state flags use is* names, with the legacy names as aliases', ()
 
   it('applies to the toggles too', () => {
     expect(control(render(CheckboxInput, { isDisabled: true })).disabled).toBe(true);
-    expect(control(render(SwitchInput, { disabled: true })).disabled).toBe(true);
+    expect(control(render(SwitchInput, { isDisabled: true })).disabled).toBe(true);
   });
 });
 
@@ -91,14 +84,10 @@ describe('DatePicker splits the day predicate from the disabled flag', () => {
     expect(wrapper.get<HTMLButtonElement>('[aria-label="Date"]').element.disabled).toBe(true);
   });
 
-  it('greys days from isDateDisabled, and still from the deprecated function form of isDisabled', async () => {
+  it('greys days from isDateDisabled', async () => {
     const weekend = (date: Temporal.PlainDate): boolean => date.dayOfWeek >= 6;
     await openCalendar({ isDateDisabled: weekend });
     expect(day('2026-09-12').getAttribute('aria-disabled')).toBe('true');
     expect(day('2026-09-11').hasAttribute('aria-disabled')).toBe(false);
-    wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-    document.body.innerHTML = '';
-    await openCalendar({ isDisabled: weekend });
-    expect(day('2026-09-13').getAttribute('aria-disabled')).toBe('true');
   });
 });

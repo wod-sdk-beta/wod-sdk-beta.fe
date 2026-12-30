@@ -8,7 +8,7 @@ import * as overlays from '@src/presentation/overlays';
 import * as nav from '@src/presentation/nav';
 import * as layout from '@src/presentation/layout';
 
-const mounted: VueWrapper[] = [];
+const mounted: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
 });
@@ -18,7 +18,7 @@ it('exports one canonical name per model axis, preserving selection-item keys', 
   let axes = 0;
   for (const [name, value] of Object.entries({ ...forms, ...actions, ...display, ...overlays, ...nav, ...layout })) {
     if (!value || typeof value !== 'object' || !('props' in value)) continue;
-    const component = value as { props: Record<string, unknown>; emits?: string[] };
+    const component = value as { props: Record<string, unknown>; emits?: Array<string> };
     const props = component.props;
     if ('modelValue' in props) {
       axes++;
@@ -117,9 +117,7 @@ it('emits a selected key once rather than also emitting an option-shaped model u
     slots: {
       default: () => [
         h(forms.SelectPickerTrigger, null, () => 'Choose'),
-        h(forms.SelectPickerContent, null, () =>
-          h(forms.SelectPickerItem, { itemKey: 'b', value: { extra: 'metadata' }, label: 'B' }),
-        ),
+        h(forms.SelectPickerContent, null, () => h(forms.SelectPickerItem, { value: 'b', label: 'B' })),
       ],
     },
     attachTo: document.body,

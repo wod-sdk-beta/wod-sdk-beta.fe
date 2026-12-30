@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LatestRevisionQueue } from '@src/foundation/sync';
+import { LatestRevisionQueue, RevisionQueueStatus } from '@src/foundation/sync';
 
 describe('LatestRevisionQueue', () => {
   it('collapses writes queued in flight to the latest snapshot', async () => {
@@ -11,7 +11,7 @@ describe('LatestRevisionQueue', () => {
       if (value.value === 'a') await gate;
       return { ...value, revision: value.revision + 1 };
     });
-    const statuses: string[] = [];
+    const statuses: Array<string> = [];
     const queue = new LatestRevisionQueue({
       initialRevision: 3,
       write,
@@ -33,7 +33,7 @@ describe('LatestRevisionQueue', () => {
   it('retains failed work for retry and classifies conflicts', async () => {
     const conflict = new Error('stale');
     const write = vi.fn().mockRejectedValueOnce(conflict).mockResolvedValueOnce({ revision: 5 });
-    const statuses: string[] = [];
+    const statuses: Array<string> = [];
     const queue = new LatestRevisionQueue({
       initialRevision: 4,
       write,
@@ -45,6 +45,59 @@ describe('LatestRevisionQueue', () => {
     queue.retry();
     await vi.waitFor(() => expect(statuses.at(-1)).toBe('synced'));
     expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a snapshot pushed from inside the synced report', async () => {
+    const write = vi.fn(async (value: { revision: number; value: string }) => ({
+      ...value,
+      revision: value.revision + 1,
+    }));
+    const queue = new LatestRevisionQueue({
+      initialRevision: 1,
+      write,
+      onStatus: (status, detail) => {
+        if (status === RevisionQueueStatus.Synced && detail?.revision === 2) queue.push({ revision: 0, value: 'b' });
+      },
+    });
+    queue.push({ revision: 0, value: 'a' });
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    expect(write.mock.calls.map(([value]) => value.value)).toEqual(['a', 'b']);
+  });
+
+  it('sends again on a retry made from inside the offline report', async () => {
+    const write = vi.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce({ revision: 5 });
+    const statuses: Array<string> = [];
+    const queue = new LatestRevisionQueue({
+      initialRevision: 4,
+      write,
+      onStatus: (status) => {
+        statuses.push(status);
+        if (status === RevisionQueueStatus.Offline) queue.retry();
+      },
+    });
+    queue.push({ revision: 0 });
+    await vi.waitFor(() => expect(statuses).toEqual(['saving', 'offline', 'saving', 'synced']));
+  });
+
+  it('keeps writing when a status listener throws', async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const write = vi.fn(async (value: { revision: number }) => ({ revision: value.revision + 1 }));
+    const statuses: Array<string> = [];
+    const queue = new LatestRevisionQueue({
+      initialRevision: 1,
+      write,
+      onStatus: (status) => {
+        statuses.push(status);
+        throw new Error('listener');
+      },
+    });
+    queue.push({ revision: 0 });
+    await vi.waitFor(() => expect(statuses).toEqual(['saving', 'synced']));
+    queue.push({ revision: 0 });
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    expect(reportError).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   describe('abort signals', () => {
@@ -65,7 +118,7 @@ describe('LatestRevisionQueue', () => {
       target['any'] = undefined;
       target['timeout'] = undefined;
       try {
-        const statuses: string[] = [];
+        const statuses: Array<string> = [];
         const write = vi.fn(async (value: { revision: number }) => ({ revision: value.revision + 1 }));
         const queue = new LatestRevisionQueue({
           initialRevision: 1,
@@ -84,7 +137,7 @@ describe('LatestRevisionQueue', () => {
 
     it('aborts a send after timeoutMs', async () => {
       vi.useFakeTimers();
-      const statuses: string[] = [];
+      const statuses: Array<string> = [];
       let failure: Error | undefined;
       const queue = new LatestRevisionQueue({
         initialRevision: 1,
@@ -106,7 +159,7 @@ describe('LatestRevisionQueue', () => {
 
     it('waits 15 seconds by default', async () => {
       vi.useFakeTimers();
-      const statuses: string[] = [];
+      const statuses: Array<string> = [];
       const queue = new LatestRevisionQueue({
         initialRevision: 1,
         write: hangUntilAborted,
@@ -121,7 +174,7 @@ describe('LatestRevisionQueue', () => {
 
     it('leaves no pending timer once a send settles', async () => {
       vi.useFakeTimers();
-      const statuses: string[] = [];
+      const statuses: Array<string> = [];
       const queue = new LatestRevisionQueue({
         initialRevision: 1,
         write: async (value: { revision: number }) => ({ revision: value.revision + 1 }),
@@ -149,16 +202,16 @@ describe('LatestRevisionQueue', () => {
       const live = new Map<EventTarget, number>();
       const add = EventTarget.prototype.addEventListener;
       const remove = EventTarget.prototype.removeEventListener;
-      EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: never[]) {
+      EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: Array<never>) {
         if (this instanceof AbortSignal && type === 'abort') live.set(this, (live.get(this) ?? 0) + 1);
         return add.call(this, type, ...(rest as [never]));
       } as typeof add;
-      EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, ...rest: never[]) {
+      EventTarget.prototype.removeEventListener = function (this: EventTarget, type: string, ...rest: Array<never>) {
         if (this instanceof AbortSignal && type === 'abort') live.set(this, (live.get(this) ?? 0) - 1);
         return remove.call(this, type, ...(rest as [never]));
       } as typeof remove;
       try {
-        const statuses: string[] = [];
+        const statuses: Array<string> = [];
         const queue = new LatestRevisionQueue({
           initialRevision: 1,
           write: async (value: { revision: number }) => ({ revision: value.revision + 1 }),
@@ -177,7 +230,7 @@ describe('LatestRevisionQueue', () => {
     });
 
     it('stop aborts the send in flight without reporting a status', async () => {
-      const statuses: string[] = [];
+      const statuses: Array<string> = [];
       let seen: AbortSignal | undefined;
       const queue = new LatestRevisionQueue({
         initialRevision: 1,

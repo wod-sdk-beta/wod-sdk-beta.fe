@@ -3,10 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, Teleport } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { FocusScope } from '@src/foundation/primitives/focusScope';
-import { DismissableLayer } from '@src/foundation/primitives/dismissableLayer';
 
-const wrappers: VueWrapper[] = [];
-const hosts: HTMLElement[] = [];
+const wrappers: Array<VueWrapper> = [];
+const hosts: Array<HTMLElement> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   for (const host of hosts.splice(0)) host.remove();
@@ -64,6 +63,34 @@ describe('FocusScope browser contract', () => {
     expect(opener.closest('[inert]')).toBeNull();
     expect(preexisting.getAttribute('inert')).toBe('already');
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('lets Tab reach an editor, a summary and the checked radio of a group', async () => {
+    render(
+      defineComponent({
+        setup: () => () =>
+          h(FocusScope, { isTrapped: true, isModal: true, canLoop: true }, () => [
+            h('button', { id: 'button' }, 'first'),
+            h('div', { id: 'editor', contenteditable: 'true' }, 'Notes'),
+            h('div', { id: 'plain', contenteditable: '' }, 'Notes'),
+            h('details', [h('summary', { id: 'summary' }, 'More'), 'Details']),
+            ...['one', 'two'].map((value) =>
+              h('input', { id: value, type: 'radio', name: 'pick', value, checked: value === 'one' }),
+            ),
+          ]),
+      }),
+    );
+    await nextTick();
+    const walk = async (shift: boolean): Promise<Array<string | undefined>> => {
+      const seen: Array<string | undefined> = [];
+      for (let step = 0; step < 5; step += 1) {
+        await nativeTab({ shift });
+        seen.push(document.activeElement?.id);
+      }
+      return seen;
+    };
+    expect(await walk(false)).toEqual(['editor', 'plain', 'summary', 'one', 'button']);
+    expect(await walk(true)).toEqual(['one', 'summary', 'plain', 'editor', 'button']);
   });
 
   it('leaves a nonmodal scope and background available', async () => {
@@ -241,93 +268,5 @@ describe('FocusScope browser contract', () => {
     );
     await nextTick();
     expect(document.activeElement).toBe(byText('eligible'));
-  });
-});
-
-describe('DismissableLayer browser contract', () => {
-  it('dispatches Escape only to the logical nested top layer and removes its listeners on close', async () => {
-    const innerOpen = ref(true);
-    const outerEscape = vi.fn();
-    const innerEscape = vi.fn();
-    render(
-      defineComponent({
-        setup: () => () =>
-          h(DismissableLayer, { onEscape: outerEscape }, () => [
-            h('button', 'outer layer'),
-            innerOpen.value
-              ? h(
-                  Teleport,
-                  { to: 'body' },
-                  h(DismissableLayer, { onEscape: innerEscape }, () => h('button', 'inner layer')),
-                )
-              : null,
-          ]),
-      }),
-    );
-    await nextTick();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(innerEscape).toHaveBeenCalledTimes(1);
-    expect(outerEscape).not.toHaveBeenCalled();
-    innerOpen.value = false;
-    await nextTick();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(innerEscape).toHaveBeenCalledTimes(1);
-    expect(outerEscape).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not dismiss an underlying layer when the top callback unmounts synchronously', async () => {
-    const outerEscape = vi.fn();
-    const innerEscape = vi.fn(() => inner.unmount());
-    render(
-      defineComponent({
-        setup: () => () => h(DismissableLayer, { onEscape: outerEscape }, () => h('button', 'underlying layer')),
-      }),
-    );
-    const inner = render(
-      defineComponent({
-        setup: () => () => h(DismissableLayer, { onEscape: innerEscape }, () => h('button', 'synchronous top')),
-      }),
-    );
-    await nextTick();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(innerEscape).toHaveBeenCalledTimes(1);
-    expect(outerEscape).not.toHaveBeenCalled();
-    wrappers.splice(wrappers.indexOf(inner), 1);
-  });
-
-  it('ignores inside portal pointers and suppresses disabled top-layer dismissal', async () => {
-    const disabled = ref(false);
-    const outside = vi.fn();
-    const outer = vi.fn();
-    render(
-      defineComponent({
-        setup: () => () =>
-          h(DismissableLayer, { onOutsidePointerDown: outer }, () =>
-            h(
-              Teleport,
-              { to: 'body' },
-              h(
-                DismissableLayer,
-                {
-                  onOutsidePointerDown: outside,
-                  isOutsideClickDisabled: disabled.value,
-                },
-                () => h('button', 'pointer child'),
-              ),
-            ),
-          ),
-      }),
-    );
-    await nextTick();
-    byText('pointer child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
-    expect(outside).not.toHaveBeenCalled();
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    expect(outside).toHaveBeenCalledTimes(1);
-    expect(outer).not.toHaveBeenCalled();
-    disabled.value = true;
-    await nextTick();
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    expect(outside).toHaveBeenCalledTimes(1);
-    expect(outer).not.toHaveBeenCalled();
   });
 });

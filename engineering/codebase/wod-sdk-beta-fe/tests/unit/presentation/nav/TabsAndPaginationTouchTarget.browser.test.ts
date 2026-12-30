@@ -50,10 +50,10 @@ const tabs = (orientation: 'horizontal' | 'vertical' = 'horizontal'): VNode =>
     ),
   );
 
-const pages = (): VNode => h(Pagination, { total: 20, page: 10 });
+const pages = (): VNode => h(Pagination, { pageCount: 20, page: 10 });
 
-const tabButtons = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role=tab]')];
-const pageButtons = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('nav button')];
+const tabButtons = (): Array<HTMLElement> => [...document.querySelectorAll<HTMLElement>('[role=tab]')];
+const pageButtons = (): Array<HTMLElement> => [...document.querySelectorAll<HTMLElement>('nav button')];
 
 describe('tabs and pagination under a fine pointer', () => {
   it('keeps a tab at 38px', () => {

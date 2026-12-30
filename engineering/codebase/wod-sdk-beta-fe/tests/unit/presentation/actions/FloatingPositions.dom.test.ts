@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { FloatingCorner } from '@src/foundation/styles';
@@ -10,16 +10,9 @@ import { BackToTopButton, FabButton, SpeedDialGroup, SpeedDialGroupTrigger } fro
  */
 
 let wrapper: VueWrapper | null = null;
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = null;
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
-
 describe('floating action positions', () => {
   it('BackToTopButton, FabButton and SpeedDialGroup place bottom-end with end-6', async () => {
-    const classes: string[][] = [];
+    const classes: Array<Array<string>> = [];
 
     wrapper = mount({ render: () => h(BackToTopButton, { threshold: 0, position: 'bottom-end' as never }) });
     await nextTick();
@@ -49,7 +42,7 @@ describe('floating action positions', () => {
   });
 
   it('SpeedDialGroup centres the start and end directions alike', () => {
-    const stack = (direction: string): string[] => {
+    const stack = (direction: string): Array<string> => {
       wrapper?.unmount();
       wrapper = mount(SpeedDialGroup, {
         props: { defaultOpen: true, direction: direction as never },
@@ -67,7 +60,7 @@ describe('floating action positions', () => {
 
   it('pins every FloatingCorner with logical classes only, on all three', async () => {
     /* Written out, not read from the shared map, so a corner mapped to the wrong edge or offset fails here. */
-    const pins: Record<FloatingCorner, string[]> = {
+    const pins: Record<FloatingCorner, Array<string>> = {
       'bottom-end': ['bottom-6', 'end-6'],
       'bottom-start': ['bottom-6', 'start-6'],
       'top-end': ['top-6', 'end-6'],
@@ -78,7 +71,7 @@ describe('floating action positions', () => {
     /* Every class an edge or offset could come from; centred corners keep `left-1/2 -translate-x-1/2`, which centre
        alike in both directions, and the physical `left-6` / `right-6` never appear. */
     const edges = ['top-6', 'bottom-6', 'start-6', 'end-6', 'left-6', 'right-6', 'left-1/2', '-translate-x-1/2'];
-    const mounts: Record<string, (position: FloatingCorner) => Promise<string[]>> = {
+    const mounts: Record<string, (position: FloatingCorner) => Promise<Array<string>>> = {
       BackToTopButton: async (position) => {
         wrapper = mount({ render: () => h(BackToTopButton, { threshold: 0, position }) });
         await nextTick();

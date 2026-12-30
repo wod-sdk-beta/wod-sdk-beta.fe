@@ -64,11 +64,11 @@ const notIcons: Readonly<Record<string, string>> = {
   'presentation/feedback/toastHost/ToastRing.vue': 'countdown ring around the close button',
   'presentation/forms/knobInput/KnobInput.vue': 'dial track, value arc and pointer',
   'presentation/forms/nodeEditor/NodeEditor.vue': 'graph edges, width follows the zoom',
-  'presentation/forms/signatureInput/SignatureInput.vue': "the reader's ink, width is the penWidth prop",
+  'presentation/forms/signatureInput/SignatureExtensions.ts': "the reader's ink, width is the penWidth prop",
 };
 
 /** Every `.vue` and `.ts` under `src/`, as a path relative to it. */
-function sourceFiles(): string[] {
+function sourceFiles(): Array<string> {
   return readdirSync(srcRoot, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(vue|ts)$/.test(entry.name))
     .map((entry) => relative(srcRoot, join(entry.parentPath, entry.name)).split('\\').join('/'));

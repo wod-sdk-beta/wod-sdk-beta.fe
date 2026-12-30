@@ -56,6 +56,21 @@ describe('visit invitation clock', () => {
     scope.stop();
   });
 
+  it('runs no timer while the page is hidden, and judges again when it shows', async () => {
+    const scope = effectScope();
+    const invitation = scope.run(() => useVisitInvitation({ record, policy, onChange: () => {} }))!;
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(2 * Hour);
+    expect(invitation.isDue).toBe(false);
+
+    state.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(invitation.isDue).toBe(true);
+    scope.stop();
+  });
+
   it('stops its clock with the scope', async () => {
     const scope = effectScope();
     scope.run(() => useVisitInvitation({ record, policy, onChange: () => {} }));

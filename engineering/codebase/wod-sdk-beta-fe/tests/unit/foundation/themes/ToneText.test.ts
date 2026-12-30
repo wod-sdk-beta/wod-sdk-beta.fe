@@ -17,21 +17,17 @@ const PlainToneText = /(?<![\w-])text-(primary|success|warning|destructive|info)
 
 /** Files whose plain tone classes are reviewed: graphics held to 3:1, control chrome, or prose about the rule. */
 const Reviewed: Readonly<Record<string, string>> = {
-  'display/audioWaveformPreview/AudioWaveformPreview.vue': 'waveform bars — a graphic tone map',
-  'display/sparkline/Sparkline.vue': 'chart strokes and fills — a graphic tone map',
-  'feedback/progressCircleIndicator/ProgressCircleIndicator.vue': 'progress arc — a graphic tone map',
+  'feedback/progressCircleIndicator/ProgressCircleIndicator.variants.ts': 'progress arc — a graphic tone map',
   'feedback/spinner/Spinner.variants.ts': 'busy glyph — a graphic tone map',
-  'forms/knobInput/KnobInput.vue': 'knob arc — a graphic tone map',
-  'forms/ratingPicker/RatingPicker.vue': 'rating marks — a graphic tone map',
-  'forms/checkboxInput/CheckboxInput.vue': 'checkbox chrome — the tone the consumer picks',
+  'forms/knobInput/KnobInput.variants.ts': 'knob arc — a graphic tone map',
+  'forms/ratingPicker/RatingPicker.variants.ts': 'rating marks — a graphic tone map',
   'forms/checkboxInput/CheckboxInput.variants.ts': 'checkbox chrome — the tone the consumer picks',
   'forms/toggleInput/ToggleInput.variants.ts': 'pressed glyph on a dark media scrim, not a page surface',
   'forms/nodeEditor/NodeEditor.vue': 'port hover on a graphic, held to 3:1',
-  'display/metricBadge/MetricBadge.vue': 'a comment explaining this rule',
   'nav/linkItem/LinkItem.variants.ts': 'a comment explaining this rule',
 };
 
-function sources(directory: string): string[] {
+function sources(directory: string): Array<string> {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sources(path);

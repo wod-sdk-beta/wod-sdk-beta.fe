@@ -30,8 +30,8 @@ interface Frame {
 }
 
 /** Samples `read` once per frame until it has seen the element for `afterSeenMs`, or `capMs` passes. */
-function sampleFrames(read: () => Frame | null, afterSeenMs: number, capMs: number): Promise<Frame[]> {
-  const frames: Frame[] = [];
+function sampleFrames(read: () => Frame | null, afterSeenMs: number, capMs: number): Promise<Array<Frame>> {
+  const frames: Array<Frame> = [];
   const start = performance.now();
   let seenAt: number | null = null;
   return new Promise((resolve) => {

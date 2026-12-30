@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h } from 'vue';
 import { Temporal } from 'temporal-polyfill';
@@ -7,15 +7,10 @@ import MonthView from '@src/presentation/display/eventCalendarViewer/MonthView.v
 import EventCalendarViewer from '@src/presentation/display/eventCalendarViewer/EventCalendarViewer.vue';
 import type { EventCalendarViewerEvent } from '@src/presentation/display/eventCalendarViewer/EventCalendarViewerTypes';
 
-const wrappers: Array<VueWrapper> = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-});
-
 const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(text + '[UTC]');
 const event = (id: string, start: string, end: string, extra: Partial<EventCalendarViewerEvent> = {}) => ({
   id,
-  title: id,
+  label: id,
   start: at(start),
   end: at(end),
   ...extra,
@@ -27,18 +22,17 @@ const event = (id: string, start: string, end: string, extra: Partial<EventCalen
  */
 function mountMonth(
   events: ReadonlyArray<EventCalendarViewerEvent>,
-  options: { focusDay?: string; weekStart?: 0 | 1 } = {},
+  options: { focusDay?: string; weekStartsOn?: 0 | 1 } = {},
 ): VueWrapper {
-  const wrapper = mount(MonthView, {
+  return mount(MonthView, {
     props: {
       focusDay: Temporal.PlainDate.from(options.focusDay ?? '2026-09-15'),
+      today: Temporal.PlainDate.from('2026-09-15'),
       timeZone: 'UTC',
       events,
-      weekStart: options.weekStart ?? 0,
+      weekStartsOn: options.weekStartsOn ?? 0,
     },
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 function bars(wrapper: VueWrapper) {
@@ -111,9 +105,9 @@ describe('MonthView multi-day bars', () => {
     expect(bars(wrapper)[0]!.attributes('aria-label')).toBe('Retreat, Sep 14, 2026 – Sep 16, 2026');
   });
 
-  it('starts the row on Monday when weekStart is 1', () => {
+  it('starts the row on Monday when weekStartsOn is 1', () => {
     // With Monday first the Monday 14 September is column 1 of its row.
-    const wrapper = mountMonth([event('Retreat', '2026-09-14T09:00Z', '2026-09-16T09:00Z')], { weekStart: 1 });
+    const wrapper = mountMonth([event('Retreat', '2026-09-14T09:00Z', '2026-09-16T09:00Z')], { weekStartsOn: 1 });
     expect(bars(wrapper).map(placement)).toEqual([{ column: 1, span: 3, lane: 0, isStart: true, isEnd: true }]);
   });
 
@@ -248,13 +242,13 @@ describe('MonthView multi-day bars', () => {
         default: () =>
           h(MonthView, {
             focusDay: Temporal.PlainDate.from('2026-09-15'),
+            today: Temporal.PlainDate.from('2026-09-15'),
             timeZone: 'UTC',
             events: [event('Expo', '2026-09-09T10:00Z', '2026-09-24T10:00Z')],
-            weekStart: 0,
+            weekStartsOn: 0,
           }),
       },
     });
-    wrappers.push(wrapper);
     expect(bars(wrapper)[0]!.attributes('aria-label')).toBe(
       `Expo von ${range('de-DE', '2026-09-09')} bis ${range('de-DE', '2026-09-24')}`,
     );
@@ -401,15 +395,15 @@ describe('MonthView overflow', () => {
         default: () =>
           h(MonthView, {
             focusDay: Temporal.PlainDate.from('2026-09-15'),
+            today: Temporal.PlainDate.from('2026-09-15'),
             timeZone: 'UTC',
             events: ['S1', 'S2', 'S3', 'S4', 'S5'].map((id, index) =>
               event(id, `2026-09-16T0${index + 1}:00Z`, `2026-09-16T0${index + 1}:30Z`),
             ),
-            weekStart: 0,
+            weekStartsOn: 0,
           }),
       },
     });
-    wrappers.push(wrapper);
     expect(dayColumn(wrapper, '2026-09-16').text()).toContain('1 weitere');
   });
 });
@@ -420,7 +414,6 @@ describe('EventCalendarViewer month view with bars', () => {
     const wrapper = mount(EventCalendarViewer, {
       props: { events: [expo], date: at('2026-09-15T12:00Z'), view: 'month' },
     });
-    wrappers.push(wrapper);
     expect(wrapper.findAll('[data-event-bar]')).toHaveLength(3);
     await wrapper.findAll('[data-event-bar]')[0]!.trigger('click');
     expect(wrapper.emitted('event-click')).toEqual([[expo]]);

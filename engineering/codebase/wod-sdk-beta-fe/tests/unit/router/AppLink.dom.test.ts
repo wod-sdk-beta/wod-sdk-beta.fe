@@ -42,9 +42,9 @@ describe('AppLink', () => {
     expect(anchor.attributes('data-active')).toBeUndefined();
   });
 
-  it('marks itself active on its route and on nested routes unless end is set', async () => {
+  it('marks itself active on its route and on nested routes unless isExact is set', async () => {
     const descendant = await mountAt('/projects/42', { to: '/projects' });
-    const exact = await mountAt('/projects/42', { to: '/projects', end: true });
+    const exact = await mountAt('/projects/42', { to: '/projects', isExact: true });
 
     expect(descendant.get('a').attributes('data-active')).toBe('');
     expect(exact.get('a').attributes('data-active')).toBeUndefined();

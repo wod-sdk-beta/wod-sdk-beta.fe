@@ -4,7 +4,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { StatCard } from '@src/presentation/display';
 import { MeterBar } from '@src/presentation/feedback';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = '';
@@ -82,18 +82,18 @@ describe('MeterBar header and loading', () => {
   });
 
   it('draws the label and a readout above the bar, naming the meter by the label', () => {
-    const wrapper = render(MeterBar, { value: 62.4, label: 'Memory', isLabelVisible: true });
+    const wrapper = render(MeterBar, { value: 62.4, label: 'Memory', showLabel: true });
     const meter = wrapper.get('[role=meter]');
     const label = document.getElementById(meter.attributes('aria-labelledby')!);
     expect(label?.textContent).toBe('Memory');
     expect(wrapper.text()).toContain('62%');
     expect(
-      render(MeterBar, { value: 6.2, max: 10, label: 'Disk', isLabelVisible: true, valueLabel: '6.2 of 10 GB' }).text(),
+      render(MeterBar, { value: 6.2, max: 10, label: 'Disk', showLabel: true, valueLabel: '6.2 of 10 GB' }).text(),
     ).toContain('6.2 of 10 GB');
   });
 
   it('pulses without a fill while loading', () => {
-    const wrapper = render(MeterBar, { value: 0, label: 'Memory', isLabelVisible: true, isLoading: true });
+    const wrapper = render(MeterBar, { value: 0, label: 'Memory', showLabel: true, isLoading: true });
     const meter = wrapper.get('[role=meter]');
     expect(meter.attributes('aria-busy')).toBe('true');
     expect(meter.attributes('aria-valuetext')).toBe('Loading');

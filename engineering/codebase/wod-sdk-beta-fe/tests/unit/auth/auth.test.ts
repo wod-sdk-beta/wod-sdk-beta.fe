@@ -52,7 +52,7 @@ describe('createAuthBridge', () => {
 
   it('fans a 401 out to its subscribers, and stops on unsubscribe', () => {
     const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
     const unsubscribe = bridge.subscribeUnauthorized((error) => seen.push(error));
 
     bridge.onUnauthorized('first');
@@ -64,7 +64,7 @@ describe('createAuthBridge', () => {
 
   it('publishes a session snapshot to its subscribers and to `getSession`', () => {
     const bridge = createAuthBridge<{ id: string }>({ getIdentity: identity });
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     bridge.subscribeSession((session) => seen.push(session.status));
 
     bridge.attach().publishSession({ status: AuthStatus.Authenticated, user: { id: 'u1' } });

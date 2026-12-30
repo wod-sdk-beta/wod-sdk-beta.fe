@@ -16,7 +16,7 @@ afterEach(resetToasts);
 const card = (props: Record<string, unknown> = {}) =>
   attach(Toast, { props: { title: 'Saved', ...props } }).get('[role="status"]');
 
-const classesOf = (element: { classes: () => string[] }) => element.classes().join(' ');
+const classesOf = (element: { classes: () => Array<string> }) => element.classes().join(' ');
 
 describe('toast surface', () => {
   it('paints the menu glass, edge hairline and shadow only for the glass surface', () => {
@@ -57,7 +57,7 @@ describe('toast surface', () => {
   });
 
   it('gives each hosted card its own surface, else the host’s, else solid, and glazes the overflow control', async () => {
-    const wrapper = host({ surface: ToastSurface.Glass, max: 2 });
+    const wrapper = host({ surface: ToastSurface.Glass, maxVisible: 2 });
     toastHost.toast({ title: 'Host glass' });
     toastHost.toast({ title: 'Own solid', surface: ToastSurface.Solid });
     toastHost.toast({ title: 'Queued' });
@@ -95,26 +95,28 @@ describe('toast severity glyphs', () => {
     expect(icons[3]!.querySelector('svg')!.getAttribute('class')).toContain('text-destructive-soft-foreground');
   });
 
-  it.each<{ name: string; props: Record<string, unknown>; toasts: Partial<ToastOptions>[]; shown: string[] }>([
-    {
-      name: 'yields to a custom icon and switches off per toast',
-      props: {},
-      toasts: [
-        { title: 'Custom', severity: 'info', icon: '🚀' },
-        { title: 'Bare', severity: 'info', showSeverityIcon: false },
-      ],
-      shown: ['🚀'],
-    },
-    {
-      name: 'switches off for a whole host, which a toast can still override',
-      props: { showSeverityIcon: false },
-      toasts: [
-        { title: 'Host off', severity: 'warning' },
-        { title: 'Toast on', severity: 'warning', showSeverityIcon: true },
-      ],
-      shown: ['glyph'],
-    },
-  ])('$name', async ({ props, toasts, shown }) => {
+  it.each<{ name: string; props: Record<string, unknown>; toasts: Array<Partial<ToastOptions>>; shown: Array<string> }>(
+    [
+      {
+        name: 'yields to a custom icon and switches off per toast',
+        props: {},
+        toasts: [
+          { title: 'Custom', severity: 'info', icon: '🚀' },
+          { title: 'Bare', severity: 'info', showSeverityIcon: false },
+        ],
+        shown: ['🚀'],
+      },
+      {
+        name: 'switches off for a whole host, which a toast can still override',
+        props: { showSeverityIcon: false },
+        toasts: [
+          { title: 'Host off', severity: 'warning' },
+          { title: 'Toast on', severity: 'warning', showSeverityIcon: true },
+        ],
+        shown: ['glyph'],
+      },
+    ],
+  )('$name', async ({ props, toasts, shown }) => {
     host(props);
     for (const options of toasts) toastHost.toast(options);
     await settle();

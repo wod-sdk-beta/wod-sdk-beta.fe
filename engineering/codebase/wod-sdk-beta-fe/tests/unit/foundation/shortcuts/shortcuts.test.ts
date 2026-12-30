@@ -10,8 +10,8 @@ import { formatChordString, matchesChord, Modifier, parseChord } from '@src/foun
  * assertion, so the suite reads the same on any machine that runs it.
  */
 
-const APPLE = { applePlatform: true };
-const OTHER = { applePlatform: false };
+const APPLE = { isApplePlatform: true };
+const OTHER = { isApplePlatform: false };
 
 describe('parseChord', () => {
   it('resolves `mod` per platform', () => {
@@ -54,6 +54,27 @@ describe('matchesChord', () => {
      handler as well as its own. */
   it('rejects an event carrying an extra modifier', () => {
     expect(matchesChord({ key: 'k', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }, chord)).toBe(false);
+  });
+
+  /* `?` is Shift and `/` on a US keyboard, and `/` itself is Shift and `7` on a German one. */
+  it('takes a symbol whichever way the keyboard types it', () => {
+    const typed = { ctrlKey: false, metaKey: false, shiftKey: true, altKey: false };
+    expect(matchesChord({ ...typed, key: '?' }, parseChord('?', OTHER))).toBe(true);
+    expect(matchesChord({ ...typed, key: '/' }, parseChord('/', OTHER))).toBe(true);
+    expect(matchesChord({ ...typed, key: '+', ctrlKey: true }, parseChord('mod+plus', OTHER))).toBe(true);
+    expect(matchesChord({ ...typed, key: '?', shiftKey: false }, parseChord('shift+?', OTHER))).toBe(false);
+    expect(matchesChord({ ...typed, key: '3' }, parseChord('3', OTHER))).toBe(false);
+    expect(matchesChord({ ...typed, key: ' ' }, parseChord('space', OTHER))).toBe(false);
+  });
+
+  /* Option types another character on a Mac: Option and K give `˚`, so the physical key decides. */
+  it('matches an Alt chord by its physical key where Option changed the character', () => {
+    const held = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: true };
+    expect(matchesChord({ ...held, key: '˚', code: 'KeyK' }, parseChord('alt+k', APPLE))).toBe(true);
+    expect(matchesChord({ ...held, key: '¡', code: 'Digit1' }, parseChord('alt+1', APPLE))).toBe(true);
+    expect(matchesChord({ ...held, key: '˚', code: 'KeyK' }, parseChord('alt+j', APPLE))).toBe(false);
+    /* AZERTY: the key at `KeyQ` types `a`, which is the letter the chord names. */
+    expect(matchesChord({ ...held, key: 'a', code: 'KeyQ' }, parseChord('alt+q', OTHER))).toBe(false);
   });
 });
 

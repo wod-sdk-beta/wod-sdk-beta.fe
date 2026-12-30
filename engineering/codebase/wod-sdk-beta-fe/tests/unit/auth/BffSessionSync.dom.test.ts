@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStatus } from '@src/auth';
-import { connectBffSession, type BffSessionLink } from '@src/auth/BffSessionSync';
-import { memoryStorageBroker } from '@src/foundation/storage';
-import { Anonymous, fakeHost, Minute, signedIn, user } from '../../support/FakeAuthHost';
+import { connectBffSession, type BffSessionLink, type BffSessionLinkOptions } from '@src/auth/BffSessionSync';
+import { memoryBroker } from '@src/foundation/storage';
+import { Anonymous, fakeHost, Minute, signedIn, user, type FakeHost } from '../../support/FakeAuthHost';
 
 /*
  * The browser half of the keeper under happy-dom: focus and visibility wake a stale session, and the `storage`
  * event carries a peer's hint when `BroadcastChannel` is unavailable.
  */
 
-const links: BffSessionLink[] = [];
-const link = (...args: Parameters<typeof connectBffSession>): BffSessionLink => {
-  const created = connectBffSession(...args);
+const links: Array<BffSessionLink> = [];
+const link = (host: FakeHost, options: Omit<BffSessionLinkOptions, 'getGeneration'>): BffSessionLink => {
+  const created = connectBffSession(host, { ...options, getGeneration: () => host.revalidate.mock.calls.length });
   links.push(created);
   return created;
 };
@@ -117,7 +117,7 @@ describe('storage-event fallback', () => {
   it('re-reads the session when a peer tab writes a hint', async () => {
     const host = fakeHost(signedIn(user(30 * Minute)));
     link(host, {
-      sync: { transport: 'storage', broker: memoryStorageBroker() },
+      sync: { transport: 'storage', broker: memoryBroker() },
       refresh: false,
       now: () => Date.now(),
     });
@@ -129,7 +129,7 @@ describe('storage-event fallback', () => {
   });
 
   it('writes this tab’s sign-in and sign-out hints under the channel key', async () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     const write = vi.spyOn(broker, 'write');
     const host = fakeHost({ status: AuthStatus.Unknown, user: null });
     const created = link(host, { sync: { transport: 'storage', broker }, refresh: false, now: () => Date.now() });
@@ -146,7 +146,7 @@ describe('storage-event fallback', () => {
   it('ignores unrelated keys, malformed data and foreign messages', async () => {
     const host = fakeHost(signedIn(user(30 * Minute)));
     link(host, {
-      sync: { transport: 'storage', broker: memoryStorageBroker() },
+      sync: { transport: 'storage', broker: memoryBroker() },
       refresh: false,
       now: () => Date.now(),
     });

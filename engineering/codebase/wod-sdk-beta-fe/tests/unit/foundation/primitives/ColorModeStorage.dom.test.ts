@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick } from 'vue';
 import {
-  ColorMode,
   ColorModeProvider,
   ColorModeStorageKey,
   colorModeScript,
@@ -10,7 +9,8 @@ import {
   type ColorModeContextValue,
   type ColorModeScriptOptions,
 } from '@src/foundation/primitives/colorModeProvider';
-import { localStorageStorageBroker, memoryStorageBroker, type StorageBroker } from '@src/foundation/storage';
+import { localStorageBroker, memoryBroker, type StorageBroker } from '@src/foundation/storage';
+import { ColorMode } from '@src/foundation/styles';
 
 const StorageKey = 'test.color-mode';
 
@@ -46,7 +46,7 @@ function mountProvider(props: Record<string, unknown>): { context: ColorModeCont
 
 /** A memory broker that also reports another tab's write: `fire()` calls every subscriber. */
 function sharedBroker(): StorageBroker & { fire(): void; readonly subscribers: number } {
-  const inner = memoryStorageBroker();
+  const inner = memoryBroker();
   const listeners = new Set<() => void>();
   return {
     ...inner,
@@ -91,7 +91,7 @@ afterEach(() => {
 
 describe('color mode storage', () => {
   it('reads and writes the mode through the broker prop', async () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     broker.write(StorageKey, 'dark');
     const { context, unmount } = mountProvider({ defaultMode: ColorMode.Light, storageKey: StorageKey, broker });
     await nextTick();
@@ -184,7 +184,7 @@ describe('color mode storage', () => {
     const { context, unmount } = mountProvider({
       defaultMode: ColorMode.Light,
       storageKey: StorageKey,
-      broker: localStorageStorageBroker,
+      broker: localStorageBroker,
     });
     await nextTick();
     expect(context.mode).toBe(ColorMode.Light);

@@ -35,7 +35,7 @@ describe('ApiFailureExtensions.reason', () => {
     expect(ApiFailureExtensions.reason(failure, { labels: { Target: 'Environment' } })).toBe(
       'Environment: Target is required.',
     );
-    expect(ApiFailureExtensions.reason(failure, { fields: false })).toBe('One or more validation errors occurred.');
+    expect(ApiFailureExtensions.reason(failure, { showFields: false })).toBe('One or more validation errors occurred.');
   });
 
   it('reads the ASP.NET errors map too', async () => {

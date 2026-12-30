@@ -5,7 +5,7 @@ import { Star } from 'lucide-vue-next';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { IconPicker, JsonEditor, KnobInput, PasswordInput } from '@src/presentation/forms';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
@@ -31,6 +31,18 @@ describe('localized fallback names', () => {
     expect(plain.get('[role=group]').attributes('aria-label')).toBe('Icons');
     const german = localized({ 'IconPicker.icons': 'Symbole' }, () => h(IconPicker as Component, { icons }));
     expect(german.get('[role=group]').attributes('aria-label')).toBe('Symbole');
+  });
+
+  it('words the icon search from the locale, with the prop winning', () => {
+    const search = (messages: Record<string, string>, props: Record<string, unknown> = {}) =>
+      localized(messages, () => h(IconPicker as Component, { icons: { star: Star }, ...props }))
+        .get('input[type=search]')
+        .attributes('placeholder');
+    const german = { 'IconPicker.searchPlaceholder': 'Symbole suchen…' };
+
+    expect(search({})).toBe('Search icons…');
+    expect(search(german)).toBe('Symbole suchen…');
+    expect(search(german, { searchPlaceholder: 'Find an icon' })).toBe('Find an icon');
   });
 
   it('names the password visibility toggle from the locale, with props winning', async () => {

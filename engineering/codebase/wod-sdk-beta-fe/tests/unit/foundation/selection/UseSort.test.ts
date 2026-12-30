@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import { useSort } from '@src/foundation/selection/hooks/UseSort';
+import { applyFilters } from '@src/foundation/selection/models/Filter';
 import { applySort, compareValues, SortDirection, type SortDescriptor } from '@src/foundation/selection/models/Sort';
 
 describe('useSort uncontrolled', () => {
@@ -22,16 +23,16 @@ describe('useSort uncontrolled', () => {
     expect(onSortChange).toHaveBeenLastCalledWith([]);
   });
 
-  it('replaces the ordering with a newly clicked field unless isMulti is set', () => {
+  it('replaces the ordering with a newly clicked field unless isMultiple is set', () => {
     const controls = useSort<'name' | 'age'>();
     controls.toggle('name');
     controls.toggle('age');
     expect(controls.descriptors.value).toEqual([{ field: 'age', direction: 'asc' }]);
   });
 
-  it('keeps precedence in click order when isMulti is set, and follows a reactive flag', () => {
-    const isMulti = ref(true);
-    const controls = useSort<'name' | 'age'>({ isMulti });
+  it('keeps precedence in click order when isMultiple is set, and follows a reactive flag', () => {
+    const isMultiple = ref(true);
+    const controls = useSort<'name' | 'age'>({ isMultiple });
     controls.toggle('name');
     controls.toggle('age');
     controls.toggle('name');
@@ -41,7 +42,7 @@ describe('useSort uncontrolled', () => {
     ]);
     expect(controls.indexFor('age')).toBe(1);
 
-    isMulti.value = false;
+    isMultiple.value = false;
     controls.toggle('age');
     expect(controls.descriptors.value).toEqual([{ field: 'age', direction: 'desc' }]);
   });
@@ -149,5 +150,25 @@ describe('sorting Temporal values', () => {
       { id: 'b', at: tagged('b') },
     ];
     expect(applySort(rows, [{ field: 'at', direction: 'asc' }]).map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('sorting and filtering edge values', () => {
+  it('sorts an invalid date last, as any absent value', () => {
+    const rows = [
+      { id: 'broken', at: new Date(Number.NaN) },
+      { id: 'late', at: new Date(2_000) },
+      { id: 'gone', at: new Date(Number.NaN) },
+      { id: 'early', at: new Date(1_000) },
+    ];
+    const order = (direction: 'asc' | 'desc') => applySort(rows, [{ field: 'at', direction }], {}).map(({ id }) => id);
+    expect(order('asc')).toEqual(['early', 'late', 'broken', 'gone']);
+    expect(order('desc')).toEqual(['late', 'early', 'broken', 'gone']);
+  });
+
+  it('finds a zero whichever its sign', () => {
+    const rows = [{ change: 0 }, { change: -0 }, { change: 1 }];
+    expect(applyFilters(rows, [{ field: 'change', op: 'equals', value: 0 }], {})).toHaveLength(2);
+    expect(applyFilters(rows, [{ field: 'change', op: 'in', value: [-0] }], {})).toHaveLength(2);
   });
 });

@@ -22,14 +22,14 @@ function read(attribute: 'name' | 'property', key: string): string | null {
   return document.head.querySelector(`meta[${attribute}="${key}"]`)?.getAttribute('content') ?? null;
 }
 
-function routerWith(routes: readonly RouteRecordRaw[]) {
+function routerWith(routes: ReadonlyArray<RouteRecordRaw>) {
   const router = createRouter({ history: createMemoryHistory(), routes: [...routes] });
   installDocumentMeta(router);
   return router;
 }
 
 /** Builds a record whose `meta` is a `RouteHandle`, the shape `createAppRouter` compiles to. */
-function record(path: string, handle: RouteHandle, children?: RouteRecordRaw[]): RouteRecordRaw {
+function record(path: string, handle: RouteHandle, children?: Array<RouteRecordRaw>): RouteRecordRaw {
   return { path, component: Blank, meta: handle, ...(children ? { children } : {}) } as RouteRecordRaw;
 }
 
@@ -96,6 +96,25 @@ describe('installDocumentMeta', () => {
 
     expect(read('property', 'og:title')).toBe('Pricing');
     expect(read('property', 'og:image')).toBeNull();
+  });
+
+  it('gives a tag of the page itself back its content on a route that names none', async () => {
+    document.head.innerHTML = '<meta name="description" content="The app"><meta property="og:title" content="App">';
+    const router = routerWith([
+      record('/', {}),
+      record('/pricing', { meta: { description: 'Pricing', 'og:title': 'Plans' } }),
+    ]);
+
+    await router.push('/');
+    expect(read('name', 'description')).toBe('The app');
+
+    await router.push('/pricing');
+    expect(read('name', 'description')).toBe('Pricing');
+    expect(read('property', 'og:title')).toBe('Plans');
+
+    await router.push('/');
+    expect(read('name', 'description')).toBe('The app');
+    expect(read('property', 'og:title')).toBe('App');
   });
 
   it('falls through to the parent match when a resolver returns undefined', async () => {

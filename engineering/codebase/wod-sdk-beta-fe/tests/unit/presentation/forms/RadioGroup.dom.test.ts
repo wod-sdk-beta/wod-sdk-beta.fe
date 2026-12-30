@@ -1,13 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h, nextTick } from 'vue';
 import { Field, RadioField, RadioGroup } from '@src/presentation/forms';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
 
 const Options = () => [
   h(RadioField, { value: 'email', label: 'Email' }),
@@ -16,12 +10,10 @@ const Options = () => [
 ];
 
 function mountGroup(props: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(RadioGroup, { props, slots: { default: Options }, attachTo: document.body });
-  wrappers.push(wrapper);
-  return wrapper;
+  return mount(RadioGroup, { props, slots: { default: Options }, attachTo: document.body });
 }
 
-function radios(wrapper: VueWrapper): HTMLInputElement[] {
+function radios(wrapper: VueWrapper): Array<HTMLInputElement> {
   return [...(wrapper.element as HTMLElement).querySelectorAll<HTMLInputElement>('input[type=radio]')];
 }
 
@@ -33,7 +25,6 @@ describe('RadioGroup', () => {
       },
       { attachTo: document.body },
     );
-    wrappers.push(pair);
     const names = radios(pair).map((radio) => radio.name);
     expect(names[0]).toBeTruthy();
     expect(new Set(names.slice(0, 3)).size).toBe(1);
@@ -42,7 +33,7 @@ describe('RadioGroup', () => {
   });
 
   it('checks the picked radio and reports it', async () => {
-    const wrapper = mountGroup({ defaultValue: 'sms', legend: 'Notify me by' });
+    const wrapper = mountGroup({ defaultValue: 'sms', label: 'Notify me by' });
     expect(wrapper.get('legend').text()).toBe('Notify me by');
     expect(radios(wrapper).map((radio) => radio.checked)).toEqual([false, true, false]);
     radios(wrapper)[0]!.click();
@@ -66,7 +57,7 @@ describe('RadioGroup', () => {
     expect(radios(wrapper).every((radio) => radio.disabled)).toBe(true);
   });
 
-  it('keeps an explicitly enabled item usable in a disabled group, and the reverse', () => {
+  it('disables one item alone', () => {
     const wrapper = mount(RadioGroup, {
       slots: {
         default: () => [
@@ -75,7 +66,6 @@ describe('RadioGroup', () => {
         ],
       },
     });
-    wrappers.push(wrapper);
     expect(radios(wrapper).map((radio) => radio.disabled)).toEqual([true, false]);
   });
 
@@ -89,7 +79,6 @@ describe('RadioGroup', () => {
       },
       { attachTo: document.body },
     );
-    wrappers.push(wrapper);
     await nextTick();
     const group = wrapper.get('[role=radiogroup]');
     const label = wrapper.get('label').element as HTMLLabelElement;
@@ -101,5 +90,10 @@ describe('RadioGroup', () => {
     expect(new Set(ids).size).toBe(3);
     expect(ids).not.toContain(group.attributes('id'));
     expect(radios(wrapper).every((radio) => radio.required)).toBe(true);
+  });
+
+  it('asks for a pick on its own `isRequired`', () => {
+    expect(radios(mountGroup({ isRequired: true })).every((radio) => radio.required)).toBe(true);
+    expect(radios(mountGroup()).some((radio) => radio.required)).toBe(false);
   });
 });

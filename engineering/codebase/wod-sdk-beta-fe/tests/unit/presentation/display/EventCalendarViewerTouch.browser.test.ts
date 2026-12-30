@@ -11,7 +11,7 @@ import '@src/index.css';
 const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(text + '[UTC]');
 const event = (id: string, start: string, end: string): EventCalendarViewerEvent => ({
   id,
-  title: id,
+  label: id,
   start: at(start),
   end: at(end),
 });
@@ -34,7 +34,7 @@ afterAll(async () => {
   await page.viewport(414, 896);
 });
 
-async function mountMonth(size: { width: number; height: number }): Promise<HTMLButtonElement[]> {
+async function mountMonth(size: { width: number; height: number }): Promise<Array<HTMLButtonElement>> {
   await page.viewport(size.width, size.height);
   wrapper = mount(EventCalendarViewer, {
     props: { events, date: at('2026-09-25T12:00Z'), view: 'month', timeZone: 'UTC' },
@@ -50,7 +50,7 @@ const box = (button: HTMLElement): { width: number; height: number } => {
   return { width: Math.round(rect.width * 10) / 10, height: Math.round(rect.height * 10) / 10 };
 };
 
-const named = (buttons: HTMLElement[], label: string): HTMLElement =>
+const named = (buttons: Array<HTMLElement>, label: string): HTMLElement =>
   buttons.find((button) => button.getAttribute('aria-label') === label || button.textContent?.trim() === label)!;
 
 describe('EventCalendarViewer under a fine pointer', () => {

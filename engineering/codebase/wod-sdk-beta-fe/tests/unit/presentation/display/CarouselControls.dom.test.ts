@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { describe, expect, it, vi } from 'vitest';
+import { h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
+import { settle } from '../../../support/Async';
 import {
   Carousel,
   CarouselControls,
+  CarouselDots,
   CarouselNavVariant,
   CarouselNext,
   CarouselPrev,
@@ -18,12 +20,6 @@ import {
  * the attributes and the swipe arithmetic.
  */
 
-const mounted: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of mounted.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
-
 interface Options {
   readonly slides?: number;
   readonly controls?: CarouselControls;
@@ -31,13 +27,7 @@ interface Options {
   readonly canLoop?: boolean;
   readonly canSwipe?: boolean;
   readonly onSlideClick?: () => void;
-}
-
-/** Vue drops an event stamped in the millisecond its listener attached — wait for the clock to move. */
-async function settle(): Promise<void> {
-  const start = Date.now();
-  while (Date.now() === start) await new Promise((resolve) => setTimeout(resolve, 1));
-  await nextTick();
+  readonly style?: string;
 }
 
 async function mountCarousel(options: Options = {}): Promise<VueWrapper> {
@@ -45,7 +35,7 @@ async function mountCarousel(options: Options = {}): Promise<VueWrapper> {
   const wrapper = mount(
     {
       render: () =>
-        h(Carousel, { controls: options.controls, canLoop: options.canLoop }, () => [
+        h(Carousel, { controls: options.controls, canLoop: options.canLoop, style: options.style }, () => [
           h(CarouselViewport, { canSwipe: options.canSwipe }, () =>
             h(CarouselSlides, null, () =>
               slides.map((i) =>
@@ -62,7 +52,6 @@ async function mountCarousel(options: Options = {}): Promise<VueWrapper> {
     },
     { attachTo: document.body },
   );
-  mounted.push(wrapper);
   await settle();
   return wrapper;
 }
@@ -143,6 +132,195 @@ describe('Carousel controls', () => {
     expect(prev(wrapper).disabled).toBe(true);
     expect(prev(wrapper).hasAttribute('inert')).toBe(false);
     expect(next(wrapper).disabled).toBe(false);
+  });
+});
+
+describe('Carousel parts', () => {
+  it('counts `slideCount` slides even when the track renders fewer', async () => {
+    const wrapper = mount({
+      render: () =>
+        h(Carousel, { slideCount: 5 }, () => [
+          h(CarouselSlides, null, () => [h(CarouselSlide, () => 'one'), h(CarouselSlide, () => 'two')]),
+          h(CarouselDots),
+        ]),
+    });
+    await nextTick();
+    expect(wrapper.findAll('[aria-label^="Go to slide"]')).toHaveLength(5);
+  });
+
+  it('places a slide among `slideCount`, as the dots do', async () => {
+    const wrapper = mount(Carousel, {
+      props: { slideCount: 5 },
+      slots: { default: () => h(CarouselSlides, () => h('p')) },
+    });
+    await nextTick();
+    expect(wrapper.get('[aria-roledescription="slide"]').attributes('aria-label')).toBe('1 of 5');
+  });
+
+  it('keeps the starting slide while there are no slides to step through', async () => {
+    const wrapper = mount(Carousel, { props: { defaultIndex: 2 }, slots: { default: () => h(CarouselViewport) } });
+    await settle();
+    await wrapper.get('[aria-roledescription="carousel"]').trigger('keydown', { key: 'ArrowRight' });
+    expect(wrapper.emitted('update:index')).toBeUndefined();
+  });
+
+  describe('when the slide on screen is removed', () => {
+    function mountShrinking(props: Record<string, unknown>, first: Array<number> = [0, 1, 2]) {
+      const slides = ref(first);
+      const wrapper = mount(() =>
+        h(Carousel, props, () => h(CarouselSlides, () => slides.value.map((i) => h('p', { key: i }, `Slide ${i}`)))),
+      );
+      const shown = (): Array<string> =>
+        wrapper.findAll('[aria-roledescription="slide"]:not([inert])').map((slide) => slide.text());
+      return { slides, shown, emitted: () => wrapper.findComponent(Carousel).emitted('update:index') };
+    }
+
+    it('moves an uncontrolled carousel to the last one left, and says so', async () => {
+      const { slides, shown, emitted } = mountShrinking({ defaultIndex: 2 });
+      await settle();
+      slides.value = [0, 1];
+      await settle();
+      expect(shown()).toEqual(['Slide 1']);
+      expect(emitted()).toEqual([[1]]);
+      slides.value = [0, 1, 2];
+      await settle();
+      expect(shown()).toEqual(['Slide 1']);
+    });
+
+    it('keeps the starting slide until enough slides exist', async () => {
+      const { slides, shown, emitted } = mountShrinking({ defaultIndex: 2 }, [0]);
+      await settle();
+      slides.value = [0, 1, 2, 3, 4];
+      await settle();
+      expect(shown()).toEqual(['Slide 2']);
+      expect(emitted()).toBeUndefined();
+    });
+
+    it('moves it also when the slides are cleared and then refilled shorter', async () => {
+      const { slides, shown, emitted } = mountShrinking({ defaultIndex: 2 });
+      await settle();
+      slides.value = [];
+      await settle();
+      slides.value = [0, 1];
+      await settle();
+      expect(shown()).toEqual(['Slide 1']);
+      expect(emitted()).toEqual([[1]]);
+    });
+
+    it('leaves a controlled index to its owner', async () => {
+      const { slides, emitted } = mountShrinking({ index: 2 });
+      await settle();
+      slides.value = [0, 1];
+      await settle();
+      expect(emitted()).toBeUndefined();
+    });
+  });
+
+  describe('when the index points past the slides', () => {
+    async function mountPast() {
+      const slides = ref([1, 2, 3]);
+      const wrapper = mount(
+        () =>
+          h(Carousel, { defaultIndex: 7 }, () => [
+            h(CarouselViewport, () =>
+              h(CarouselSlides, () => slides.value.map((i) => h('p', { key: i }, `Slide ${i}`))),
+            ),
+            h(CarouselPrev),
+            h(CarouselNext),
+            h(CarouselDots),
+          ]),
+        { attachTo: document.body },
+      );
+      await settle();
+      const shown = (): Array<string> =>
+        wrapper.findAll('[aria-roledescription="slide"]:not([inert])').map((slide) => slide.text());
+      const currentDot = (): string | undefined => wrapper.find('[aria-current="true"]').attributes('aria-label');
+      const fill = async (total: number): Promise<void> => {
+        slides.value = Array.from({ length: total }, (_unused, i) => i + 1);
+        await settle();
+      };
+      return {
+        wrapper,
+        shown,
+        currentDot,
+        fill,
+        emitted: () => wrapper.findComponent(Carousel).emitted('update:index'),
+      };
+    }
+
+    it('draws the nearest slide and says nothing, then lands on the wanted one', async () => {
+      const { wrapper, shown, currentDot, fill, emitted } = await mountPast();
+      expect([shown(), currentDot()]).toEqual([['Slide 3'], 'Go to slide 3']);
+      expect([prev(wrapper).disabled, next(wrapper).disabled]).toEqual([false, true]);
+      await fill(8);
+      expect([shown(), currentDot()]).toEqual([['Slide 8'], 'Go to slide 8']);
+      expect(emitted()).toBeUndefined();
+    });
+
+    it('keeps the wanted slide while the slides shrink before they reach it', async () => {
+      const { shown, fill, emitted } = await mountPast();
+      await fill(1);
+      expect(shown()).toEqual(['Slide 1']);
+      await fill(8);
+      expect(shown()).toEqual(['Slide 8']);
+      expect(emitted()).toBeUndefined();
+    });
+
+    it('steps from the slide on screen, and a step that reaches no other one changes nothing', async () => {
+      const { wrapper, shown, emitted } = await mountPast();
+      await wrapper.get('[aria-roledescription="carousel"]').trigger('keydown', { key: 'ArrowRight' });
+      expect(emitted()).toBeUndefined();
+      prev(wrapper).click();
+      await settle();
+      expect(shown()).toEqual(['Slide 2']);
+      expect(emitted()).toEqual([[1]]);
+    });
+  });
+
+  it("forwards each arrow's caller attributes, listeners and slot to its button, and exposes it", async () => {
+    const onClick = vi.fn((event: Event) => event.preventDefault());
+    const wrapper = mount(
+      {
+        render: () =>
+          h(Carousel, { slideCount: 3, defaultIndex: 1 }, () => [
+            h(CarouselPrev, { class: 'back-arrow', 'aria-label': 'Back' }, () => 'Go back'),
+            h(CarouselNext, { onClick }),
+          ]),
+      },
+      { attachTo: document.body },
+    );
+    await settle();
+    const back = wrapper.get('[aria-label="Back"]');
+    expect(back.classes()).toEqual(expect.arrayContaining(['back-arrow', 'start-2']));
+    expect(back.text()).toBe('Go back');
+    expect(wrapper.findComponent(CarouselPrev).vm.el).toBe(back.element);
+    expect(next(wrapper).className).toContain('end-2');
+    next(wrapper).click();
+    await nextTick();
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(wrapper.findComponent(Carousel).emitted('update:index')).toBeUndefined();
+    (back.element as HTMLButtonElement).click();
+    expect(wrapper.findComponent(Carousel).emitted('update:index')).toEqual([[0]]);
+  });
+});
+
+describe('Carousel direction', () => {
+  it.each([
+    ['direction: ltr', 'ArrowRight', 'ArrowLeft', -1],
+    ['direction: rtl', 'ArrowLeft', 'ArrowRight', 1],
+  ])('with %s, %s and a swipe toward the next slide step forward', async (style, forward, back, sign) => {
+    const wrapper = await mountCarousel({ style });
+    const frame = wrapper.get('[aria-roledescription="carousel"]');
+    // happy-dom does not inherit `direction`.
+    (frame.element as HTMLElement).style.cssText = style;
+    await frame.trigger('keydown', { key: forward });
+    expect(indexOf(wrapper)).toBe(1);
+    await frame.trigger('keydown', { key: back });
+    expect(indexOf(wrapper)).toBe(0);
+    await stroke(frame.element, { x: 150, y: 40 }, { x: 150 + sign * 100, y: 40 });
+    expect(indexOf(wrapper)).toBe(1);
+    await stroke(frame.element, { x: 150, y: 40 }, { x: 150 - sign * 100, y: 40 });
+    expect(indexOf(wrapper)).toBe(0);
   });
 });
 

@@ -1,12 +1,12 @@
 import { ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestQueryClient, runWithQuery } from '@src/query/adapters/tanstack/QueryTestUtils';
+import { createTestQueryClient, runWithQuery } from '@src/query/adapters/tanstack/QueryTestHarness';
 import {
   createQueryClient,
   defineEndpoint,
   defineInfiniteEndpoint,
-  prefetchProps,
+  prefetchQueryProps,
   useAppInfiniteQuery,
   useAppPaginatedQuery,
   useAppQueries,
@@ -43,7 +43,7 @@ interface FeedPage {
 }
 
 /** A two-page feed factory over a plain value: page 0 points at page 1, page 1 ends the list. */
-function feedFactory(calls: string[]) {
+function feedFactory(calls: Array<string>) {
   return (q: string) =>
     defineInfiniteEndpoint({
       key: ['feed', q],
@@ -57,7 +57,7 @@ function feedFactory(calls: string[]) {
 }
 
 /** An endpoint factory over plain values: the fetcher closes over `id`, never over a ref. */
-function itemFactory(calls: number[]) {
+function itemFactory(calls: Array<number>) {
   return (id: number) =>
     defineEndpoint({
       key: ['item', id],
@@ -70,7 +70,7 @@ function itemFactory(calls: number[]) {
 
 describe('endpoint-first infinite reads', () => {
   it('infinite: a shared key fetches its pages with its own argument', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const feed = feedFactory(calls);
     const client = createTestQueryClient();
     const qA = ref('a');
@@ -106,7 +106,7 @@ describe('endpoint-first infinite reads', () => {
   });
 
   it('infinite: the paging rule comes from the endpoint', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const feed = feedFactory(calls);
     const { result } = harness(() => useAppInfiniteQuery({ endpoint: feed('z'), mapPage: (page) => page.items }));
     await flushPromises();
@@ -122,7 +122,7 @@ describe('endpoint-first infinite reads', () => {
   });
 
   it('infinite: a null endpoint reads nothing', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const feed = feedFactory(calls);
     const q = ref<string | null>(null);
     const { result } = harness(() =>
@@ -134,7 +134,7 @@ describe('endpoint-first infinite reads', () => {
     await flushPromises();
     expect(calls).toEqual([]);
     expect(result.items.value).toEqual([]);
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
     expect(result.hasNextPage.value).toBe(false);
     expect(result.error.value).toBeNull();
 
@@ -152,7 +152,7 @@ describe('endpoint-first infinite reads', () => {
   });
 
   it('infinite: evaluates the endpoint getter once, key and fetcher come from the same evaluation', async () => {
-    const calls: string[] = [];
+    const calls: Array<string> = [];
     const feed = feedFactory(calls);
     const client = createTestQueryClient();
     // An impure getter: every call returns another endpoint, so a hook that evaluates it twice splits key from fetcher.
@@ -213,12 +213,12 @@ describe('endpoint-first paginated reads', () => {
     const client = createQueryClient();
     cleanups.push(() => client.dispose());
     let current = 'alice';
-    const pending = new Map<number, ReturnType<typeof deferred<Result<string[], ApiFailure>>>>();
+    const pending = new Map<number, ReturnType<typeof deferred<Result<Array<string>, ApiFailure>>>>();
     const page = (n: number) =>
       defineEndpoint({
         key: ['pages', n],
         queryFn: () => {
-          const gate = deferred<Result<string[], ApiFailure>>();
+          const gate = deferred<Result<Array<string>, ApiFailure>>();
           pending.set(n, gate);
           if (current === 'alice') gate.resolve(R.ok([`alice${n}`]));
           return gate.promise;
@@ -229,16 +229,16 @@ describe('endpoint-first paginated reads', () => {
     await flushPromises();
     expect(result.items.value).toEqual(['alice1']);
 
-    // The next page is held open: the previous page stays on screen, flagged as a placeholder.
+    // The next page is held open: the previous page stays on screen, flagged as previous data.
     current = 'held';
     n.value = 2;
     await flushPromises();
     expect(result.items.value).toEqual(['alice1']);
-    expect(result.isPlaceholder.value).toBe(true);
+    expect(result.isPreviousData.value).toBe(true);
     pending.get(2)!.resolve(R.ok(['held2']));
     await flushPromises();
     expect(result.items.value).toEqual(['held2']);
-    expect(result.isPlaceholder.value).toBe(false);
+    expect(result.isPreviousData.value).toBe(false);
 
     // A new identity never sees the old identity's page, even while its own page loads.
     current = 'bob';
@@ -261,7 +261,7 @@ describe('endpoint-first paginated reads', () => {
     expect(calls).toEqual([]);
     expect(result.items.value).toEqual([]);
     expect(result.page.value).toBeUndefined();
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
 
     filter.value = 'x';
     await flushPromises();
@@ -290,7 +290,7 @@ describe('endpoint-first paginated reads', () => {
 
 describe('endpoint-first batch reads', () => {
   it('queries: each entry fetches its own argument and map applies', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const client = createTestQueryClient();
     const ids = ref([1, 2]);
@@ -301,7 +301,7 @@ describe('endpoint-first batch reads', () => {
     await flushPromises();
     expect(calls).toEqual([1, 2]);
     expect(result.data.value).toEqual([10, 20]);
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
 
     ids.value = [2, 3];
     await flushPromises();
@@ -316,14 +316,14 @@ describe('endpoint-first batch reads', () => {
   });
 
   it('queries: an empty list reads nothing', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
-    const ids = ref<number[]>([]);
+    const ids = ref<Array<number>>([]);
     const { result } = harness(() => useAppQueries({ endpoints: () => ids.value.map(item) }));
     await flushPromises();
     expect(calls).toEqual([]);
     expect(result.data.value).toEqual([]);
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
 
     ids.value = [5];
     await flushPromises();
@@ -332,7 +332,7 @@ describe('endpoint-first batch reads', () => {
   });
 
   it('queries: evaluates the endpoints getter once, every entry has its key and fetcher from the same evaluation', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const client = createTestQueryClient();
     // An impure getter: every call returns other endpoints, so a hook that evaluates it again splits key from fetcher.
@@ -361,8 +361,8 @@ describe('endpoint-first prefetch', () => {
     ]
   > = [
     ['usePrefetchQuery', (client, endpoint) => runWithQuery(() => usePrefetchQuery(), client).result(endpoint)],
-    ['prefetchProps onMouseenter', (client, endpoint) => prefetchProps(endpoint, client).onMouseenter()],
-    ['prefetchProps onFocus', (client, endpoint) => prefetchProps(endpoint, client).onFocus()],
+    ['prefetchQueryProps onMouseenter', (client, endpoint) => prefetchQueryProps(endpoint, client).onMouseenter()],
+    ['prefetchQueryProps onFocus', (client, endpoint) => prefetchQueryProps(endpoint, client).onFocus()],
     [
       'useQueryCache().prefetch',
       (client, endpoint) => runWithQuery(() => useQueryCache(), client).result.prefetch(endpoint),
@@ -370,7 +370,7 @@ describe('endpoint-first prefetch', () => {
   ];
 
   it.each(warmers)('prefetch: %s takes an endpoint', async (_name, warm) => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const client = createTestQueryClient();
     cleanups.push(() => client.clear());

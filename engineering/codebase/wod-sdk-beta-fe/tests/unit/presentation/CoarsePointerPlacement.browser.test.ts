@@ -77,9 +77,9 @@ interface PlaceOptions {
   readonly settle?: () => Promise<void>;
   /** Selectors of the elements whose touch change the spec declares (`## Touch`): they and what they push may move
       vertically; text in them keeps its start. */
-  readonly declared?: readonly string[];
+  readonly declared?: ReadonlyArray<string>;
   /** Selectors of the elements whose declared touch change also resizes them sideways (16px text, a 44px slot). */
-  readonly resized?: readonly string[];
+  readonly resized?: ReadonlyArray<string>;
 }
 
 /** Names an element in a failure: its tag and its first classes. */
@@ -96,7 +96,7 @@ function overflowsIn(root: Element): Map<Element, string> {
   );
 }
 
-function overflowsChanged(fine: Map<Element, string>, coarse: Map<Element, string>): string[] {
+function overflowsChanged(fine: Map<Element, string>, coarse: Map<Element, string>): Array<string> {
   return [...fine].flatMap(([element, before]) => {
     const after = coarse.get(element);
     return after === undefined || after === before ? [] : [`${nameOf(element)} overflow ${before} -> ${after}`];
@@ -123,7 +123,7 @@ function textWidthOf(element: Element): number {
  * Mounts `render`, reads its boxes, placements and overflows under a fine and then a coarse pointer, and returns every
  * box that changed, every placement that moved beyond the declared touch changes, and every overflow that changed.
  */
-async function placeUnderBothPointers(render: () => VNode, options: PlaceOptions = {}): Promise<string[]> {
+async function placeUnderBothPointers(render: () => VNode, options: PlaceOptions = {}): Promise<Array<string>> {
   wrapper = mount({ render }, { attachTo: document.body });
   await nextFrames();
   await options.settle?.();
@@ -174,13 +174,13 @@ const frameIcon =
     h(Icon, { icon, size: 20 });
 
 /** The SCFD frame: a flex link around a 28px mark, labelled sections of icon links, a trail and a version. */
-const appFrame = (isCollapsedByDefault = true): VNode =>
+const appFrame = (defaultCollapsed = true): VNode =>
   h(
     AppFrame,
     {
       version: '0.4.2',
-      isCollapsedByDefault,
-      crumbs: [{ label: 'Operations', href: '/ops' }, { label: 'Run 42' }],
+      defaultCollapsed,
+      trail: [{ label: 'Operations', href: '/ops' }, { label: 'Run 42' }],
     },
     {
       brand: () =>
@@ -415,7 +415,7 @@ describe.skipIf(!canEmulateCoarsePointer)('a coarse pointer moves nothing the re
             Toast,
             {
               title: 'Harvest running',
-              isPinned: false,
+              pinned: false,
               onClose: () => undefined,
               onDelete: () => undefined,
               closeLabel: 'Dismiss',
@@ -486,8 +486,8 @@ describe.skipIf(!canEmulateCoarsePointer)('a coarse pointer moves nothing the re
             h(SelectPicker as Component, { defaultValue: 'a', isClearable: true }, () => [
               h(SelectPickerTrigger, { 'aria-label': 'Sort' }, () => h(SelectPickerValue)),
               h(SelectPickerContent, null, () => [
-                h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'Newest' }),
-                h(SelectPickerItem, { itemKey: 'b', value: 'b', label: 'Oldest' }),
+                h(SelectPickerItem, { value: 'a', label: 'Newest' }),
+                h(SelectPickerItem, { value: 'b', label: 'Oldest' }),
               ]),
             ]),
           ]),
@@ -519,7 +519,7 @@ describe.skipIf(!canEmulateCoarsePointer)('a coarse pointer moves nothing the re
   it('keeps the page numbers of a pagination row', async () => {
     await page.viewport(1024, 742);
     expect(
-      await placeUnderBothPointers(() => h('div', { class: 'p-6' }, [h(Pagination, { total: 9, page: 5 })])),
+      await placeUnderBothPointers(() => h('div', { class: 'p-6' }, [h(Pagination, { pageCount: 9, page: 5 })])),
     ).toEqual([]);
     for (const button of document.querySelectorAll<HTMLElement>('nav button')) {
       const name = `page button ${button.textContent?.trim() || button.getAttribute('aria-label')}`;
@@ -532,7 +532,7 @@ describe.skipIf(!canEmulateCoarsePointer)('a coarse pointer moves nothing the re
     const at = (text: string): Temporal.ZonedDateTime => Temporal.ZonedDateTime.from(`${text}[UTC]`);
     expect(
       await placeUnderBothPointers(
-        () => h(EventCalendarViewer, { events: [], date: at('2026-09-25T12:00Z'), view: 'month', timeZone: 'UTC' }),
+        () => h(EventCalendarViewer, { events: [], date: at('2026-09-25T12:00Z'), view: 'month' }),
         { declared: ['button.tabular-nums'] },
       ),
     ).toEqual([]);
@@ -554,7 +554,7 @@ describe.skipIf(!canEmulateCoarsePointer)('a coarse pointer moves nothing the re
   it('keeps the head and the body of a locked-head page in an AppFrame at 1024 x 742', async () => {
     await page.viewport(1024, 742);
     const lockedPage = (): VNode =>
-      h(AppFrame, { version: '0.4.2', isCollapsedByDefault: true }, () =>
+      h(AppFrame, { version: '0.4.2', defaultCollapsed: true }, () =>
         h(
           LockedHeadLayout,
           {},

@@ -1,14 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { LightboxModal, type LightboxImage } from '@src/presentation/overlays';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
+import { settle } from '../../../support/Async';
 
 const pixel = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 const photos: ReadonlyArray<LightboxImage> = [
@@ -22,12 +16,6 @@ const photos: ReadonlyArray<LightboxImage> = [
   { src: `${pixel}#bridge`, alt: 'Old bridge' },
 ];
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 function mountLightbox(props: Record<string, unknown> = {}): VueWrapper {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
   const wrapper = mount(LightboxModal, {
@@ -38,7 +26,6 @@ function mountLightbox(props: Record<string, unknown> = {}): VueWrapper {
     },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -118,7 +105,7 @@ describe('LightboxModal', () => {
   });
 
   it('holds at the ends without looping and steps on a touch swipe only', async () => {
-    const wrapper = mountLightbox({ defaultOpen: true, isLooping: false });
+    const wrapper = mountLightbox({ defaultOpen: true, canLoop: false });
     await settle();
     expect(stepButton('Previous image').disabled).toBe(true);
     await swipe(200, 100);
@@ -129,6 +116,18 @@ describe('LightboxModal', () => {
     expect(shownAlt()).toBe('Harbour at dawn');
     await press('ArrowLeft');
     expect(wrapper.emitted('update:index')).toEqual([[1], [0]]);
+  });
+
+  it('mirrors the arrows and the swipe in a right-to-left layout', async () => {
+    mountLightbox({ defaultOpen: true, canLoop: false, style: 'direction: rtl' });
+    await settle();
+    await press('ArrowLeft');
+    expect(shownAlt()).toBe('Market street');
+    await press('ArrowRight');
+    expect(shownAlt()).toBe('Harbour at dawn');
+    dialog()!.querySelector('figure')!.style.direction = 'rtl';
+    await swipe(100, 200);
+    expect(shownAlt()).toBe('Market street');
   });
 
   it('closes on Escape and drops the counter and steps for one image', async () => {

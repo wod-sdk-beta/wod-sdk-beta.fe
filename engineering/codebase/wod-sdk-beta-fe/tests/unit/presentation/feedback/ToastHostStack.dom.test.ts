@@ -15,9 +15,20 @@ afterEach(resetToasts);
 const titles = () => cards().map((node) => node.querySelector('[data-toast-summary] .font-medium')?.textContent);
 const disclosure = () => stack().querySelector<HTMLButtonElement>('button[aria-controls]');
 
+describe('toast stack element', () => {
+  it('takes the caller attributes beside its class and style', async () => {
+    host({ class: 'z-10', style: '--toast-top-offset: 4rem', 'data-testid': 'toasts' });
+    toastHost.toast({ title: 'Saved' });
+    await settle();
+    expect(stack().getAttribute('data-testid')).toBe('toasts');
+    expect(stack().classList.contains('z-10')).toBe(true);
+    expect(stack().style.getPropertyValue('--toast-top-offset')).toBe('4rem');
+  });
+});
+
 describe('toast stack order', () => {
   it('puts urgent before high, normal and low, keeping delivery order on ties', async () => {
-    host({ max: 6 });
+    host({ maxVisible: 6 });
     toastHost.toast({ title: 'Low', priority: NoticePriority.Low });
     toastHost.toast({ title: 'Unclassified' });
     toastHost.toast({ title: 'Urgent', priority: NoticePriority.Urgent });
@@ -38,7 +49,7 @@ describe('toast stack order', () => {
   });
 
   it('fills the collapsed window with the highest priorities', async () => {
-    host({ max: 2 });
+    host({ maxVisible: 2 });
     toastHost.toast({ title: 'Low', priority: NoticePriority.Low });
     toastHost.toast({ title: 'Normal' });
     toastHost.toast({ title: 'High', priority: NoticePriority.High });
@@ -62,7 +73,7 @@ describe('toast stack order', () => {
 
 describe('toast overflow', () => {
   it('collapses the cards beyond max behind a "Show N more" control', async () => {
-    host({ max: 2 });
+    host({ maxVisible: 2 });
     for (const title of ['One', 'Two', 'Three', 'Four']) toastHost.toast({ title });
     await settle();
     expect(cards()).toHaveLength(2);
@@ -83,12 +94,12 @@ describe('toast overflow', () => {
     window.dispatchEvent(new Event('resize'));
     await settle();
     expect(cards()).toHaveLength(2);
-    expect(overflowButton()?.textContent).toContain('Show 1 more notifications');
+    expect(overflowButton()?.textContent).toContain('Show 1 more notification');
   });
 
   it('opens on the first hidden card, holds ordinary clocks while deadlines run, and closes on Escape', async () => {
     useFakeClock();
-    host({ max: 2, canPauseOnHover: false, defaultDuration: 3000 });
+    host({ maxVisible: 2, canPauseOnHover: false, defaultDurationMs: 3000 });
     const ordinary = vi.fn();
     const deadline = vi.fn();
     for (const title of ['One', 'Two', 'Three']) toastHost.toast({ title, onDismiss: ordinary });
@@ -117,7 +128,7 @@ describe('toast overflow', () => {
   });
 
   it('closes from its own control, leaving Escape to the page while collapsed', async () => {
-    host({ max: 1 });
+    host({ maxVisible: 1 });
     toastHost.toast({ title: 'One' });
     toastHost.toast({ title: 'Two' });
     await settle();
@@ -143,7 +154,7 @@ describe('toast overflow', () => {
   });
 
   it('lists compact copy in the overflow rows, and the full copy for a card without it', async () => {
-    host({ max: 1 });
+    host({ maxVisible: 1 });
     toastHost.toast({
       title: 'Upload finished for quarterly-report-final.pdf',
       description: 'Stored in Finance › Reports.',
@@ -179,7 +190,7 @@ describe('toast details disclosure', () => {
     toastHost.toast({
       title: 'Import failed',
       details: 'Row 14: missing email.',
-      duration: 2000,
+      durationMs: 2000,
       onDismiss: dismissed,
     });
     await settle();
@@ -200,7 +211,7 @@ describe('toast details disclosure', () => {
     useFakeClock();
     host({ canPauseOnHover: false });
     const dismissed = vi.fn();
-    const id = toastHost.toast({ title: 'Syncing', details: 'Step 1 of 3', duration: 2000, onDismiss: dismissed });
+    const id = toastHost.toast({ title: 'Syncing', details: 'Step 1 of 3', durationMs: 2000, onDismiss: dismissed });
     await settle();
     disclosure()!.click();
     await settle();
@@ -251,8 +262,50 @@ describe('toastHost store', () => {
     ).rejects.toBe(reason);
   });
 
+  it('gives a settled promise toast its `durationMs`, after a sticky loading one', async () => {
+    let entries: ReadonlyArray<{ readonly durationMs?: number }> = [];
+    const unsubscribe = toastHost.subscribe((items) => (entries = items));
+    const settled = toastHost.promise(Promise.resolve(), {
+      loading: 'Loading',
+      success: 'Saved',
+      error: 'Failed',
+      durationMs: 1500,
+    });
+    expect(entries[0]!.durationMs).toBe(Infinity);
+    await settled;
+    expect(entries[0]!.durationMs).toBe(1500);
+    unsubscribe();
+  });
+
+  it('calls every dismiss callback of a cleared stack, then reports the first that threw', () => {
+    const second = vi.fn();
+    const lengths: Array<number> = [];
+    const unsubscribe = toastHost.subscribe((items) => lengths.push(items.length));
+    toastHost.toast({
+      onDismiss: () => {
+        throw new Error('first');
+      },
+    });
+    toastHost.toast({ onDismiss: second });
+    expect(() => toastHost.dismissAll()).toThrow('first');
+    expect(second).toHaveBeenCalledOnce();
+    expect(lengths.at(-1)).toBe(0);
+    unsubscribe();
+  });
+
+  it('tells subscribers nothing when the id names no toast', () => {
+    toastHost.toast({ title: 'Saved' });
+    const listener = vi.fn();
+    const unsubscribe = toastHost.subscribe(listener);
+    listener.mockClear();
+    toastHost.dismiss('gone');
+    toastHost.update('gone', { title: 'Late' });
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
   it('notifies subscribers of a removal even when its dismiss callback throws', () => {
-    const lengths: number[] = [];
+    const lengths: Array<number> = [];
     const unsubscribe = toastHost.subscribe((items) => lengths.push(items.length));
     const id = toastHost.toast({
       onDismiss: () => {

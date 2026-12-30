@@ -1,18 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { ErrorBoundary } from '@src/presentation/feedback';
-
-const wrappers: VueWrapper[] = [];
-const track = <T extends VueWrapper>(wrapper: T): T => {
-  wrappers.push(wrapper);
-  return wrapper;
-};
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  vi.restoreAllMocks();
-});
 
 /** A child whose render throws while `fail.value` is true. */
 function flaky(fail: { value: boolean }) {
@@ -36,7 +26,7 @@ describe('ErrorBoundary', () => {
     quiet();
     const fail = { value: true };
     const Widget = flaky(fail);
-    const wrapper = track(mount(ErrorBoundary, { slots: { default: () => h(Widget) } }));
+    const wrapper = mount(ErrorBoundary, { slots: { default: () => h(Widget) } });
     await nextTick();
     const alert = wrapper.get('[role=alert]');
     expect(alert.text()).toContain('Something went wrong');
@@ -57,7 +47,7 @@ describe('ErrorBoundary', () => {
         throw new Error('setup failed');
       },
     });
-    const wrapper = track(mount(ErrorBoundary, { slots: { default: () => h(Broken) } }));
+    const wrapper = mount(ErrorBoundary, { slots: { default: () => h(Broken) } });
     await nextTick();
     expect(wrapper.find('[role=alert]').exists()).toBe(true);
   });
@@ -77,12 +67,10 @@ describe('ErrorBoundary', () => {
           'Save',
         ),
     });
-    const wrapper = track(
-      mount(ErrorBoundary, {
-        slots: { default: () => h(Button) },
-        global: { config: { errorHandler: appHandler } },
-      }),
-    );
+    const wrapper = mount(ErrorBoundary, {
+      slots: { default: () => h(Button) },
+      global: { config: { errorHandler: appHandler } },
+    });
     await wrapper.get('button').trigger('click');
     await nextTick();
     expect(wrapper.find('[role=alert]').exists()).toBe(false);
@@ -96,12 +84,10 @@ describe('ErrorBoundary', () => {
     const fail = { value: true };
     const Widget = flaky(fail);
     const key = ref('a');
-    const wrapper = track(
-      mount(
-        defineComponent({
-          setup: () => () => h(ErrorBoundary, { resetKeys: [key.value] }, () => h(Widget)),
-        }),
-      ),
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () => h(ErrorBoundary, { resetKeys: [key.value] }, () => h(Widget)),
+      }),
     );
     await nextTick();
     expect(wrapper.find('[role=alert]').exists()).toBe(true);
@@ -116,15 +102,13 @@ describe('ErrorBoundary', () => {
     quiet();
     const fail = { value: true };
     const Widget = flaky(fail);
-    const wrapper = track(
-      mount(ErrorBoundary, {
-        slots: {
-          default: () => h(Widget),
-          fallback: ({ error, reset }: { error: unknown; reset: () => void }) =>
-            h('button', { 'data-retry': '', onClick: reset }, (error as Error).message),
-        },
-      }),
-    );
+    const wrapper = mount(ErrorBoundary, {
+      slots: {
+        default: () => h(Widget),
+        fallback: ({ error, reset }: { error: unknown; reset: () => void }) =>
+          h('button', { 'data-retry': '', onClick: reset }, (error as Error).message),
+      },
+    });
     await nextTick();
     expect(wrapper.get('[data-retry]').text()).toBe('render failed');
     fail.value = false;
@@ -136,21 +120,19 @@ describe('ErrorBoundary', () => {
     quiet();
     const Widget = flaky({ value: true });
     const outer = vi.fn();
-    const wrapper = track(
-      mount(
-        defineComponent({
-          render: () =>
-            h(
-              LocaleProvider,
-              { messages: { 'ErrorBoundary.title': 'Fehler', 'ErrorBoundary.retryLabel': 'Nochmal' } },
-              () =>
-                h(ErrorBoundary, { onError: outer }, () => [
-                  h('span', { 'data-sibling': '' }, 'sibling'),
-                  h(ErrorBoundary, null, () => h(Widget)),
-                ]),
-            ),
-        }),
-      ),
+    const wrapper = mount(
+      defineComponent({
+        render: () =>
+          h(
+            LocaleProvider,
+            { messages: { 'ErrorBoundary.title': 'Fehler', 'ErrorBoundary.retryLabel': 'Nochmal' } },
+            () =>
+              h(ErrorBoundary, { onError: outer }, () => [
+                h('span', { 'data-sibling': '' }, 'sibling'),
+                h(ErrorBoundary, null, () => h(Widget)),
+              ]),
+          ),
+      }),
     );
     await nextTick();
     expect(outer).not.toHaveBeenCalled();

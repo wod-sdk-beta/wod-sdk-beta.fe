@@ -139,7 +139,7 @@ describe('capture', () => {
     time.advance(4000);
     await incident.send({ note: '  clicked deploy twice  ' });
 
-    const [report] = sink.reports as IncidentReport[];
+    const [report] = sink.reports as Array<IncidentReport>;
     expect(report).toMatchObject({
       schema: 1,
       id: incident.id,
@@ -327,6 +327,17 @@ describe('httpReportSink', () => {
     expect(headers.get('content-type')).toBe('application/json');
     expect(headers.get('x-ingest-key')).toBe('k');
     expect(JSON.parse(init!.body as string)).toMatchObject({ id: report().id });
+  });
+
+  it('travels keepalive by the bytes it sends: a browser refuses a longer keepalive body outright', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 204 }));
+    const sink = httpReportSink({ endpoint: '/ingest', fetch });
+
+    await sink.send({ ...report(), note: 'x'.repeat(40_000) });
+    // The same number of characters, but two bytes each on the wire.
+    await sink.send({ ...report(), note: 'ж'.repeat(40_000) });
+
+    expect(fetch.mock.calls.map(([, init]) => init!.keepalive)).toEqual([true, false]);
   });
 
   it('falls back to the report id, and rejects a refusal or an unreachable ingest', async () => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, shallowRef, type EffectScope } from 'vue';
 import { useHideOnScroll, type HideOnScrollOptions } from '@src/foundation/dom';
 
-const scopes: EffectScope[] = [];
+const scopes: Array<EffectScope> = [];
 
 beforeEach(() => {
   vi.useFakeTimers();

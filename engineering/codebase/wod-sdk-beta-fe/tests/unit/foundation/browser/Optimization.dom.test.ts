@@ -78,7 +78,7 @@ describe('browser hook scale and ownership', () => {
   });
 
   it('aborts owned uploads on unmount without starting queued files', async () => {
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const upload = vi.fn((_file: File, context: { signal: AbortSignal }) => {
       signals.push(context.signal);
       return new Promise<void>((resolve) => context.signal.addEventListener('abort', () => resolve(), { once: true }));
@@ -123,7 +123,7 @@ describe('browser hook scale and ownership', () => {
       defineComponent({
         setup() {
           const typeahead = useTypeahead({ items: ['alpha'], getLabel: (item: string) => item, onMatch });
-          expect(typeahead.onKeyDown(new KeyboardEvent('keydown', { key: 'a', isComposing: true }))).toBe(false);
+          expect(typeahead.onKeydown(new KeyboardEvent('keydown', { key: 'a', isComposing: true }))).toBe(false);
           return () => h('span');
         },
       }),

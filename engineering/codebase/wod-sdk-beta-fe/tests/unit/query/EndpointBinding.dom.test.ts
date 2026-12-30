@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createTestQueryClient, runWithQuery } from '@src/query/adapters/tanstack/QueryTestUtils';
+import { createTestQueryClient, runWithQuery } from '@src/query/adapters/tanstack/QueryTestHarness';
 import { defineEndpoint, useAppLazyQuery, useAppQuery, useAppSuspenseQuery } from '@src/query';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
 import type { ApiFailure } from '@src/foundation/http';
@@ -27,7 +27,7 @@ function harness<T>(use: () => T, client = createTestQueryClient()) {
 }
 
 /** An endpoint factory over a plain value: the fetcher closes over `id`, never over a ref. */
-function itemFactory(calls: number[]) {
+function itemFactory(calls: Array<number>) {
   return (id: number) =>
     defineEndpoint({
       key: ['item', id],
@@ -40,7 +40,7 @@ function itemFactory(calls: number[]) {
 
 describe('endpoint-first single reads', () => {
   it('a shared key refetches with its own argument', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const client = createTestQueryClient();
     const idA = ref(1);
@@ -70,14 +70,14 @@ describe('endpoint-first single reads', () => {
   });
 
   it('a null endpoint reads nothing', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const id = ref<number | null>(null);
     const { result } = harness(() => useAppQuery({ endpoint: () => (id.value ? item(id.value) : null) }));
     await flushPromises();
     expect(calls).toEqual([]);
     expect(result.data.value).toBeUndefined();
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
     expect(result.error.value).toBeNull();
 
     id.value = 7;
@@ -89,22 +89,22 @@ describe('endpoint-first single reads', () => {
     await flushPromises();
     expect(calls).toEqual([7]);
     expect(result.data.value).toBeUndefined();
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
   });
 
   it('an undefined endpoint reads nothing', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const id = ref<number>();
     const { result } = harness(() => useAppQuery({ endpoint: () => (id.value ? item(id.value) : undefined) }));
     await flushPromises();
     expect(calls).toEqual([]);
     expect(result.data.value).toBeUndefined();
-    expect(result.loading.value).toBe(false);
+    expect(result.isFirstLoad.value).toBe(false);
   });
 
   it('a plain endpoint needs no getter', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const { result } = harness(() => useAppQuery({ endpoint: item(3) }));
     await flushPromises();
@@ -113,7 +113,7 @@ describe('endpoint-first single reads', () => {
   });
 
   it('evaluates the endpoint getter once: key and fetcher come from the same evaluation', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const client = createTestQueryClient();
     // An impure getter: every call returns another endpoint, so a hook that evaluates it twice splits key from fetcher.
@@ -131,7 +131,7 @@ describe('endpoint-first single reads', () => {
   });
 
   it('a ref of an endpoint re-reads when it changes', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const endpoint = ref(item(1));
     const { result } = harness(() => useAppQuery({ endpoint }));
@@ -145,7 +145,7 @@ describe('endpoint-first single reads', () => {
   });
 
   it('maps the raw payload and keeps the endpoint type', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const { result } = harness(() => useAppQuery({ endpoint: item(4), map: (raw) => raw.id * 10 }));
     await flushPromises();
@@ -202,7 +202,7 @@ describe('endpoint-first single reads', () => {
   });
 
   it('useAppSuspenseQuery reads its endpoint', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const id = ref(4);
     const { result } = harness(() => useAppSuspenseQuery({ endpoint: () => item(id.value) }));
@@ -217,7 +217,7 @@ describe('endpoint-first single reads', () => {
   });
 
   it('useAppLazyQuery reads its endpoint when fetch runs', async () => {
-    const calls: number[] = [];
+    const calls: Array<number> = [];
     const item = itemFactory(calls);
     const id = ref(1);
     const { result } = harness(() => useAppLazyQuery({ endpoint: () => item(id.value) }));

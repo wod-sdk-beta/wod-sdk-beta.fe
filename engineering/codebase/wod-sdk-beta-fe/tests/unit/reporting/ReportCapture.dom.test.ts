@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReporter, describeClickTarget, memoryReportSink } from '@src/reporting';
 
 const stops: Array<() => void> = [];
@@ -6,6 +6,7 @@ const stops: Array<() => void> = [];
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop());
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
 });
 
 const render = (html: string): void => {
@@ -120,4 +121,27 @@ describe('page context', () => {
     });
     expect(report!.fingerprint).toEqual(['atlas', 'Error', '/details']);
   });
+
+  it('sends without a screenshot when reading its blob is aborted', async () => {
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        onabort: (() => void) | null = null;
+        readAsDataURL() {
+          queueMicrotask(() => this.onabort?.());
+        }
+      },
+    );
+    const sink = memoryReportSink();
+    const reporter = createReporter({
+      app: { name: 'atlas' },
+      sink,
+      screenshot: async () => new Blob(['png'], { type: 'image/png' }),
+    });
+
+    await reporter.report(new Error('render failed'));
+
+    expect(sink.reports).toHaveLength(1);
+    expect(sink.reports[0]!.screenshot).toBeUndefined();
+  }, 1000);
 });

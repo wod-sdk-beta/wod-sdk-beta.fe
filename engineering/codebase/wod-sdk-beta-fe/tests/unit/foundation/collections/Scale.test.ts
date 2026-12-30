@@ -75,6 +75,17 @@ it('rejects a range step too small to advance the native number', () => {
   expect(() => range(1e20, 1e21, 1)).toThrow(RangeError);
   expect(() => range(-1e20, -1e21, -1)).toThrow(RangeError);
 });
+it.each([
+  [0, 1, 0.1, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]],
+  [1, 0.7, -0.1, [1, 0.9, 0.8]],
+  [0, 3, 1, [0, 1, 2]],
+  [0, 2.5, 1, [0, 1, 2]],
+])('builds the range %d to %d by %d without floating-point residue', (start, end, step, expected) => {
+  expect(range(start, end, step)).toEqual(expected);
+});
+it('leaves out the end of a range of 100 fractional steps', () => {
+  expect(range(0, 57, 0.57)).toHaveLength(100);
+});
 it('does not remove the first item or add a NaN property for an invalid index', () => {
   expect(removeAt([1, 2], NaN)).toEqual([1, 2]);
   expect(replaceAt([1, 2], NaN, 3)).toEqual([1, 2]);

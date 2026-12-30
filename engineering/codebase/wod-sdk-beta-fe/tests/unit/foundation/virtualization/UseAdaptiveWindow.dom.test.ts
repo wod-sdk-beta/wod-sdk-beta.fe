@@ -30,7 +30,7 @@ let scroller: HTMLElement | null = null;
 let list: HTMLElement;
 
 class FakeResizeObserver {
-  static instances: FakeResizeObserver[] = [];
+  static instances: Array<FakeResizeObserver> = [];
   readonly observed = new Set<Element>();
   disconnected = false;
 
@@ -124,7 +124,7 @@ beforeEach(() => {
   Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, get: () => scene.viewport });
 });
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   vi.restoreAllMocks();
@@ -201,7 +201,7 @@ async function mountWindow(options: Options = {}) {
   let range!: ReturnType<typeof useAdaptiveWindow>['range'];
   const hookOptions: UseAdaptiveWindowOptions = {
     count: () => state.count,
-    grid: () => state.grid,
+    isGrid: () => state.grid,
     isWindowed: () => state.enabled,
     canLoad: () => state.canLoad,
     pageSizes: () => ({ minimum: state.minimum, maximum: state.maximum }),
@@ -259,7 +259,7 @@ describe('useAdaptiveWindow range', () => {
       const state = reactive({ count: 30 });
       const { range } = useAdaptiveWindow(shallowRef<HTMLElement | null>(null), {
         count: () => state.count,
-        grid: () => false,
+        isGrid: () => false,
         isWindowed: () => true,
         canLoad: () => false,
         pageSizes: () => ({ minimum: 10, maximum: 50 }),
@@ -498,6 +498,21 @@ describe('useAdaptiveWindow continuation', () => {
     answers.answers[0]!.resolve(false);
     await flushPromises();
     await scrollTo(5, 1000);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again when a request that outlived a reset answers with nothing', async () => {
+    const answers = manualLoad();
+    const { load, state } = await mountWindow({ state: { count: 6, canLoad: true }, load: () => answers.load });
+    /* A reset stops the loading and allows it again while the first request, which ignores its abort, still runs. */
+    state.canLoad = false;
+    await settle();
+    state.canLoad = true;
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    answers.answers[0]!.resolve(false);
+    await settle();
     expect(load).toHaveBeenCalledTimes(2);
   });
 

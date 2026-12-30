@@ -27,7 +27,7 @@ afterEach(() => {
 const KindIcons = [Mic, Landmark, Hammer, Store, Calendar, Star, Heart, Gem];
 
 /** Eight kinds, the shape of Ocharo's event-kind filter; the first two have a hint and the last holds nothing. */
-function kindOptions(): PillSelectOption[] {
+function kindOptions(): Array<PillSelectOption> {
   return ['Conference', 'Exhibition', 'Workshop', 'Fair', 'Festival', 'Concert', 'Charity', 'Auction'].map(
     (label, at) => ({
       value: label.toLowerCase(),
@@ -58,7 +58,7 @@ function mountSelect(
             modelValue: value.value,
             'onUpdate:modelValue': (next: string | ReadonlyArray<string> | null) =>
               (value.value = typeof next === 'string' || next === null ? [] : next),
-            hintOpenDelay: 0,
+            hintOpenDelayMs: 0,
           }),
         ]),
     },
@@ -71,7 +71,7 @@ function fieldOf(frame: HTMLElement): HTMLElement {
   return frame.querySelector<HTMLElement>('[data-pill-select]')!;
 }
 
-function pillsIn(frame: HTMLElement): HTMLElement[] {
+function pillsIn(frame: HTMLElement): Array<HTMLElement> {
   return [
     ...fieldOf(frame).querySelectorAll<HTMLElement>(
       '[data-pill-select-pills] > [data-pill-select-pill], [data-pill-select-pills] > [data-pill-select-more]',
@@ -175,7 +175,7 @@ describe('PillSelect field', () => {
 });
 
 describe('PillSelect panel', () => {
-  function panelRows(): HTMLElement[] {
+  function panelRows(): Array<HTMLElement> {
     return [...document.querySelectorAll<HTMLElement>('[role=listbox] [role=option]')];
   }
 

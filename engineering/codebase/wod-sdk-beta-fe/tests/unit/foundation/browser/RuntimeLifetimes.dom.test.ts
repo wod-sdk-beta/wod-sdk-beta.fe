@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSyncChannel } from '@src/foundation/channels';
@@ -8,13 +8,14 @@ import {
   observeMutation,
   useResizeObserver,
   useIntersectionObserver,
+  useMutationObserver,
 } from '@src/foundation/observers';
 import { useEscape, useHotkeys, useHotkeyMap } from '@src/foundation/shortcuts';
-import { memoryStorageBroker } from '@src/foundation/storage';
+import { memoryBroker } from '@src/foundation/storage';
 import { xhrUploadTransport } from '@src/foundation/uploads';
 import { useVirtualList, type VirtualList } from '@src/foundation/virtualization';
 
-const wrappers: { unmount: () => void }[] = [];
+const wrappers: Array<{ unmount: () => void }> = [];
 function setup(fn: () => void) {
   const wrapper = mount(
     defineComponent({
@@ -41,9 +42,9 @@ afterEach(() => {
 
 describe('browser hooks lifetime boundaries', () => {
   it('delivers both storage frames when the persisted value has already advanced', () => {
-    const broker = memoryStorageBroker();
+    const broker = memoryBroker();
     const channel = createSyncChannel<string>('burst', { transport: 'storage', broker });
-    const messages: string[] = [];
+    const messages: Array<string> = [];
     channel.subscribe((message) => messages.push(message));
     const first = { sender: 'sender', seq: 0, timestamp: 1, message: 'first' };
     const second = { sender: 'sender', seq: 1, timestamp: 2, message: 'second' };
@@ -74,22 +75,24 @@ describe('browser hooks lifetime boundaries', () => {
     expect(escape).toHaveBeenCalledOnce();
   });
 
-  it('cancels an in-flight hold and drag when disabled changes', async () => {
+  it('cancels an in-flight hold and drag when isEnabled turns off', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const disabled = shallowRef(false);
+    const isEnabled = shallowRef(true);
     const element = document.createElement('div');
     const press = vi.fn(),
       start = vi.fn(),
       move = vi.fn(),
       end = vi.fn();
     setup(() => {
-      useLongPress(element, press, () => ({ disabled: disabled.value, delayMs: 20 }));
-      useDrag(element, { onDragStart: start, onDragMove: move, onDragEnd: end }, () => ({ disabled: disabled.value }));
+      useLongPress(element, press, () => ({ isEnabled: isEnabled.value, delayMs: 20 }));
+      useDrag(element, { onDragStart: start, onDragMove: move, onDragEnd: end }, () => ({
+        isEnabled: isEnabled.value,
+      }));
     });
     await nextTick();
     pointer(element, 'pointerdown');
     expect(start).toHaveBeenCalledOnce();
-    disabled.value = true;
+    isEnabled.value = false;
     await nextTick();
     pointer(window, 'pointermove');
     pointer(window, 'pointerup');
@@ -97,6 +100,73 @@ describe('browser hooks lifetime boundaries', () => {
     expect(press).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
     expect(end).not.toHaveBeenCalled();
+  });
+
+  it('keeps a hold and a drag under way when their target getter re-runs with the same element', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const tick = shallowRef(0);
+    const element = document.createElement('div');
+    const target = () => (tick.value < 0 ? null : element);
+    const press = vi.fn(),
+      end = vi.fn();
+    setup(() => {
+      useLongPress(target, press, { delayMs: 200 });
+      useDrag(target, { onDragEnd: end });
+    });
+    await nextTick();
+    pointer(element, 'pointerdown');
+    tick.value = 1;
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(200);
+    pointer(window, 'pointerup');
+    expect(press).toHaveBeenCalledOnce();
+    expect(end).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a mutation record that is still queued when the getters re-run with the same answer', async () => {
+    const tick = shallowRef(0);
+    const element = document.createElement('div');
+    const changed = vi.fn();
+    setup(() =>
+      useMutationObserver(
+        () => (tick.value < 0 ? null : element),
+        changed,
+        () => ({ isEnabled: tick.value >= 0 }),
+      ),
+    );
+    await nextTick();
+    // The update is queued first, so it runs while the observer still holds the record.
+    tick.value = 1;
+    element.append(document.createElement('p'));
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('observes an element once while its getters answer the same', async () => {
+    const observed: Array<Node> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(node: Node) {
+          observed.push(node);
+        }
+        disconnect() {}
+      },
+    );
+    const tick = shallowRef(0);
+    const element = document.createElement('div');
+    setup(() =>
+      useResizeObserver(
+        () => (tick.value < 0 ? null : element),
+        vi.fn(),
+        () => tick.value >= 0,
+      ),
+    );
+    await nextTick();
+    tick.value = 1;
+    await nextTick();
+    expect(observed).toEqual([element]);
   });
 
   it('ignores secondary-button gestures', async () => {
@@ -152,7 +222,7 @@ describe('browser hooks lifetime boundaries', () => {
   });
 
   it('drops a stale resize callback after a target is replaced', async () => {
-    const callbacks: ResizeObserverCallback[] = [];
+    const callbacks: Array<ResizeObserverCallback> = [];
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -177,7 +247,7 @@ describe('browser hooks lifetime boundaries', () => {
   });
 
   it('drops intersection entries for a removed target and a disconnected observer', async () => {
-    const observers: { callback: IntersectionObserverCallback; self: IntersectionObserver }[] = [];
+    const observers: Array<{ callback: IntersectionObserverCallback; self: IntersectionObserver }> = [];
     vi.stubGlobal(
       'IntersectionObserver',
       class {
@@ -192,9 +262,9 @@ describe('browser hooks lifetime boundaries', () => {
     const first = document.createElement('div'),
       second = document.createElement('div');
     const targets = shallowRef([first]);
-    const disabled = shallowRef(false);
+    const isEnabled = shallowRef(true);
     const changed = vi.fn();
-    setup(() => useIntersectionObserver(targets, changed, () => ({ disabled: disabled.value })));
+    setup(() => useIntersectionObserver(targets, changed, () => ({ isEnabled: isEnabled.value })));
     await nextTick();
     targets.value = [second];
     await nextTick();
@@ -203,23 +273,54 @@ describe('browser hooks lifetime boundaries', () => {
     expect(changed).not.toHaveBeenCalled();
     previous.callback([{ target: second } as unknown as IntersectionObserverEntry], previous.self);
     expect(changed).toHaveBeenCalledOnce();
-    disabled.value = true;
+    isEnabled.value = false;
     await nextTick();
     previous.callback([{ target: second } as unknown as IntersectionObserverEntry], previous.self);
     expect(changed).toHaveBeenCalledOnce();
   });
 
+  it('observes mutations by default and only while isEnabled', async () => {
+    const observed: Array<Node> = [];
+    let disconnects = 0;
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        observe(node: Node) {
+          observed.push(node);
+        }
+        disconnect() {
+          disconnects += 1;
+        }
+      },
+    );
+    const gated = document.createElement('div'),
+      plain = document.createElement('div');
+    const isEnabled = shallowRef(false);
+    setup(() => {
+      useMutationObserver(gated, vi.fn(), () => ({ isEnabled: isEnabled.value }));
+      useMutationObserver(plain, vi.fn());
+    });
+    await nextTick();
+    expect(observed).toEqual([plain]);
+    isEnabled.value = true;
+    await nextTick();
+    expect(observed).toEqual([plain, gated]);
+    isEnabled.value = false;
+    await nextTick();
+    expect(disconnects).toBe(1);
+  });
+
   it('retains measured sizes by item key when the data reorders', async () => {
     const keys = shallowRef(['a', 'b']);
-    const horizontal = shallowRef(false);
+    const isHorizontal = shallowRef(false);
     let list!: VirtualList;
     setup(() => {
       list = useVirtualList({
         count: () => keys.value.length,
-        getItemKey: (index) => keys.value[index]!,
+        getKey: (index) => keys.value[index]!,
         estimateSize: () => 10,
         initialViewportSize: 100,
-        horizontal,
+        isHorizontal,
       });
     });
     list.measureItem(0, 30);
@@ -230,9 +331,43 @@ describe('browser hooks lifetime boundaries', () => {
       ['b', 10],
       ['a', 30],
     ]);
-    horizontal.value = true;
+    isHorizontal.value = true;
     await nextTick();
     expect(list.totalSize.value).toBe(20);
+  });
+
+  it('reads a batch of measured rows against one build of the offsets', async () => {
+    const element = document.createElement('div');
+    Object.defineProperty(element, 'clientHeight', { value: 100 });
+    element.scrollTop = 200;
+    let reads = 0;
+    const count = shallowRef(100);
+    let list!: VirtualList;
+    setup(() => {
+      list = useVirtualList({ count, estimateSize: () => (reads++, 10), target: element });
+    });
+    await nextTick();
+    expect(list.totalSize.value).toBe(1000);
+    reads = 0;
+    list.measureItem(0, 15);
+    list.measureItem(1, 18);
+    /* Row 19 ends on the fold before the batch: it owes its growth whichever rows were measured first. */
+    list.measureItem(19, 30);
+    list.measureItem(0.5, 90);
+    list.measureItem(100, 90);
+    expect(reads).toBe(0);
+    expect(list.totalSize.value).toBe(1033);
+    expect(reads).toBe(97);
+    await nextTick();
+    expect(element.scrollTop).toBe(233);
+    list.measureItem(0, 25);
+    await nextTick();
+    expect(element.scrollTop).toBe(243);
+    /* A row added inside a batch is measured against a new build, not dropped as out of range. */
+    list.measureItem(0, 26);
+    count.value = 101;
+    list.measureItem(100, 40);
+    expect(list.totalSize.value).toBe(1084);
   });
 
   it('removes an upload abort listener if sending fails synchronously', async () => {

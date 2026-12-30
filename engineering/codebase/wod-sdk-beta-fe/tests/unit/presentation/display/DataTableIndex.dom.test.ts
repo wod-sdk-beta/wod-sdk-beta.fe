@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { h, type Component } from 'vue';
-import { DataTable, DataTableColumnAlign, type DataTableColumn } from '@src/presentation/display';
+import { DataTable, type DataTableColumn } from '@src/presentation/display';
 
 interface Person {
   readonly name: string;
@@ -10,10 +10,10 @@ interface Person {
 const people: ReadonlyArray<Person> = [{ name: 'Cleo' }, { name: 'Ada' }, { name: 'Bo' }];
 const columns: ReadonlyArray<DataTableColumn<Person>> = [
   { key: 'name', header: 'Name', accessor: (row) => row.name, isSortable: true },
-  { key: 'score', header: 'Score', accessor: () => 1, align: DataTableColumnAlign.Right },
+  { key: 'score', header: 'Score', accessor: () => 1 },
 ];
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
@@ -55,11 +55,5 @@ describe('DataTable index after sorting', () => {
       ['Bo', 2],
       ['Cleo', 0],
     ]);
-  });
-
-  it('aligns with logical sides, so right-aligned columns flip in right-to-left pages', () => {
-    const cell = mountSorted().element.querySelector('tbody td:nth-child(2)')!;
-    expect(cell.className).toContain('text-end');
-    expect(cell.className).not.toContain('text-right');
   });
 });

@@ -10,7 +10,7 @@ const Phone = { width: 375, height: 667 } as const;
 const Desktop = { width: 1280, height: 800 } as const;
 
 /** Fifteen memberships — more than the organization band shows at once. */
-const Organizations: readonly AccountMenuOrganization[] = Array.from({ length: 15 }, (_, index) => ({
+const Organizations: ReadonlyArray<AccountMenuOrganization> = Array.from({ length: 15 }, (_, index) => ({
   id: `org-${index}`,
   label: `Organization ${index + 1}`,
   description: index === 0 ? 'Owner' : 'Editor',
@@ -120,16 +120,16 @@ describe('AccountMenu panel width', () => {
   ] as const)('never scrolls sideways on a %s, and its separators still meet the surface edges', async (_, size) => {
     await render(size);
     const element = await openWithKeyboard();
-    const panel = element.firstElementChild as HTMLElement;
-    expect(getComputedStyle(panel).overflowY).toBe('auto');
-    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+    expect(getComputedStyle(element).overflowY).toBe('auto');
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
 
     const surfaceBox = element.getBoundingClientRect();
     const border = Number.parseFloat(getComputedStyle(element).borderLeftWidth);
-    const separators = [...panel.querySelectorAll<HTMLElement>(':scope > [role=separator]')];
+    const separators = [...element.querySelectorAll<HTMLElement>(':scope > [role=separator]')];
     expect(separators.length).toBeGreaterThan(0);
     for (const separator of separators) {
       const box = separator.getBoundingClientRect();
+      expect(box.height, 'a separator of a menu that scrolls keeps its line').toBe(1);
       expect(Math.round(box.left)).toBe(Math.round(surfaceBox.left + border));
       expect(Math.round(box.right)).toBeLessThanOrEqual(Math.round(surfaceBox.right - border));
     }

@@ -26,7 +26,7 @@ describe('configuration ownership and decoding', () => {
     const schema = { items: list({ defaultFactory: () => ['seed'] }) };
     const first = defineConfig(schema, { sources: [] });
     const second = defineConfig(schema, { sources: [] });
-    expectTypeOf(first.items).toEqualTypeOf<readonly string[]>();
+    expectTypeOf(first.items).toEqualTypeOf<ReadonlyArray<string>>();
     expect(first.items).not.toBe(second.items);
     expect(() => list({ default: [] })).toThrow('defaultFactory');
     expect(() => str({ default: undefined })).toThrow();
@@ -43,7 +43,7 @@ describe('configuration ownership and decoding', () => {
       () => {
         throw 'secret from decoder';
       },
-      { secret: true },
+      { isSecret: true },
     );
     expect(() => defineConfig({ token }, { sources: [{ token: '"secret from decoder"' }] })).toThrow('value redacted');
     try {

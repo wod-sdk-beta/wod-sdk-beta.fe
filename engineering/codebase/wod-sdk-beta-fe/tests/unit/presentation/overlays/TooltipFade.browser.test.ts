@@ -28,11 +28,11 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mountTooltip(fadeDuration?: number): VueWrapper {
+function mountTooltip(fadeDurationMs?: number): VueWrapper {
   wrapper = mount(
     {
       render: () =>
-        h(Tooltip, { content: 'Every attempt', openDelay: 0, fadeDuration }, () =>
+        h(Tooltip, { content: 'Every attempt', openDelayMs: 0, fadeDurationMs }, () =>
           h('button', { type: 'button' }, 'All'),
         ),
     },

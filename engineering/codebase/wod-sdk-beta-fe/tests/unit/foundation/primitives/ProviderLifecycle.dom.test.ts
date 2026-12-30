@@ -5,7 +5,7 @@ import ScrollViewport from '@src/foundation/primitives/scrollViewport/ScrollView
 import ColorModeProvider from '@src/foundation/primitives/colorModeProvider/ColorModeProvider.vue';
 import { useColorMode } from '@src/foundation/primitives/colorModeProvider/ColorModeContext';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   vi.restoreAllMocks();

@@ -20,9 +20,9 @@ declare const orientationLockFailure: OrientationLockFailure;
 
 const clipboardCode: 'denied' | 'unsupported' | 'failed' = clipboardFailure.code;
 const positionCode: 'denied' | 'unavailable' | 'timeout' | 'unsupported' | 'failed' = positionFailure.code;
-const shareCode: 'cancelled' | 'unsupported' | 'failed' = shareFailure.code;
-const screenCode: 'unsupported' | 'denied' | 'requires-gesture' | 'failed' = screenFailure.code;
-const orientationLockCode: 'unsupported' | 'denied' | 'requires-gesture' | 'failed' | 'requires-fullscreen' =
+const shareCode: 'cancelled' | 'unsupported' | 'denied' | 'failed' = shareFailure.code;
+const screenCode: 'unsupported' | 'denied' | 'requiresGesture' | 'failed' = screenFailure.code;
+const orientationLockCode: 'unsupported' | 'denied' | 'requiresGesture' | 'failed' | 'requiresFullscreen' =
   orientationLockFailure.code;
 
 // @ts-expect-error ClipboardFailure is named by `code`; `status` is gone

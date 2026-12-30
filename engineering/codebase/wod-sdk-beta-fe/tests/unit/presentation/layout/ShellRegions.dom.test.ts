@@ -3,7 +3,7 @@ import { h, nextTick } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { AppShell, AppShellContent, AppShellHeader, AppShellMain, AppShellSidebar } from '@src/presentation/layout';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = '';
@@ -49,6 +49,20 @@ describe('app shell header', () => {
     expect(header().classList).toContain('shadow-(--glass-shadow)');
     expect(header().classList).not.toContain('border-border');
     expect(header().classList).not.toContain('bg-card');
+  });
+});
+
+describe('app shell skip link', () => {
+  it.each([undefined, 'content'])('focuses the main region with the id %s', async (id) => {
+    wrappers.push(
+      mount(AppShell, {
+        slots: { default: () => h(AppShellMain, id === undefined ? null : { id }, () => 'Page') },
+        attachTo: document.body,
+      }),
+    );
+    await nextTick();
+    document.querySelector<HTMLElement>('a[href^="#"]')!.click();
+    expect(document.activeElement).toBe(document.querySelector('main'));
   });
 });
 

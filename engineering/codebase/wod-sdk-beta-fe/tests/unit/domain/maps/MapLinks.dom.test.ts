@@ -56,7 +56,7 @@ describe('MapLinks — the links', () => {
   });
 
   it('follows the providers prop: one, reversed, repeated and unknown', () => {
-    const cases: Array<[MapLinksProps['providers'], string[]]> = [
+    const cases: Array<[MapLinksProps['providers'], Array<string>]> = [
       [['google'], ['google']],
       [['yandex'], ['yandex']],
       [
@@ -89,7 +89,7 @@ describe('MapLinks — the links', () => {
 });
 
 describe('MapLinks — nothing to link', () => {
-  const empty: MapLinksProps[] = [
+  const empty: Array<MapLinksProps> = [
     {},
     { query: null },
     { query: '   ' },

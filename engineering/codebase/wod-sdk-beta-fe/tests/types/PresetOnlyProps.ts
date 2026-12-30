@@ -1,7 +1,8 @@
-import { ButtonSize, type ButtonProps } from '@src/presentation/actions/button';
+import type { ButtonProps } from '@src/presentation/actions/button';
+import { Size } from '@src/foundation/styles';
 import type { ToggleInputProps } from '@src/presentation/forms/toggleInput';
 import { AvatarSize, type AvatarProps } from '@src/presentation/display/avatar';
-import { CheckboxInputSize, type CheckboxInputProps } from '@src/presentation/forms/checkboxInput';
+import type { CheckboxInputProps } from '@src/presentation/forms/checkboxInput';
 // @ts-expect-error the size-union type left foundation/styles with the resolvers
 import type { SizeUnion } from '@src/foundation/styles';
 // @ts-expect-error the colour-override type left foundation/styles with the resolvers
@@ -10,7 +11,7 @@ import type { ColorProp } from '@src/foundation/styles';
 /* Compiled by vue-tsc: Button, ToggleInput, Avatar and CheckboxInput take presets only. Each `@ts-expect-error`
    marks a prop the SDK dropped; an unused directive means the knob came back. */
 
-const ok: ButtonProps = { size: ButtonSize.Lg, tone: 'danger', shape: 'pill' };
+const ok: ButtonProps = { size: Size.Lg, tone: 'danger', shape: 'pill' };
 
 // @ts-expect-error a raw number is not a size step
 const rawNumber: ButtonProps = { size: 36 };
@@ -46,7 +47,7 @@ const leadingSlot: ButtonProps = { leadingSlot: 'x' };
 const toggleColor: ToggleInputProps = { color: '#f00' };
 
 const avatarOk: AvatarProps = { size: AvatarSize.Xxl };
-const checkboxOk: CheckboxInputProps = { size: CheckboxInputSize.Sm };
+const checkboxOk: CheckboxInputProps = { size: Size.Sm };
 
 // @ts-expect-error a raw number is not an avatar step
 const avatarNumber: AvatarProps = { size: 48 };

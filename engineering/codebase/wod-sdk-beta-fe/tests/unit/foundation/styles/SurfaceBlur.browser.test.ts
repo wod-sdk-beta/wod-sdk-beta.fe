@@ -111,7 +111,7 @@ describe('surface-blur-{size}', () => {
 describe('the glass surface variants', () => {
   it('blur by the same 12px and 100% the glass utilities did before the axis', () => {
     const filter = reference('blur(12px) saturate(100%)');
-    for (const variant of ['glass', 'glass-outline', 'glass-side', 'glass-menu'] as const) {
+    for (const variant of ['glass', 'glassOutline', 'glassSide', 'glassMenu'] as const) {
       expect(backdrop(put(surfaceVariants({ variant }))), variant).toBe(filter);
     }
   });
@@ -119,7 +119,7 @@ describe('the glass surface variants', () => {
   it('follow --blur and --blur-saturate on a subtree', () => {
     const wrapperNode = put('', document.body, '--blur: 16px; --blur-saturate: 120%');
     const filter = reference('blur(16px) saturate(120%)');
-    for (const variant of ['glass', 'glass-outline', 'glass-side', 'glass-menu'] as const) {
+    for (const variant of ['glass', 'glassOutline', 'glassSide', 'glassMenu'] as const) {
       expect(backdrop(put(surfaceVariants({ variant }), wrapperNode)), variant).toBe(filter);
     }
   });

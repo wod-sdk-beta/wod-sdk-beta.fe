@@ -19,10 +19,10 @@ import {
 } from '@src/presentation/forms';
 import { TabsGroup, TabsGroupList, TabsGroupTab } from '@src/presentation/display';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
-function inRegion(content: () => VNode | VNode[], isFirstLoad = true): VueWrapper {
+function inRegion(content: () => VNode | Array<VNode>, isFirstLoad = true): VueWrapper {
   const wrapper = mount(DataRegion, { props: { isFirstLoad }, slots: { default: content } });
   wrappers.push(wrapper);
   return wrapper;
@@ -59,7 +59,7 @@ describe('text controls keep their box', () => {
     const wrapper = inRegion(() =>
       h(SelectPicker as Component, { defaultValue: 'a', isClearable: true }, () => [
         h(SelectPickerTrigger, { class: 'trigger', 'aria-label': 'Kind' }, () => h(SelectPickerValue)),
-        h(SelectPickerContent, null, () => h(SelectPickerItem, { itemKey: 'a', value: 'a', label: 'All' })),
+        h(SelectPickerContent, null, () => h(SelectPickerItem, { value: 'a', label: 'All' })),
       ]),
     );
     const trigger = wrapper.get('.trigger');

@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerFocusScope, type FocusScopeEntry } from '@src/foundation/primitives/focusScope/FocusScopeRegistry';
+import type { FocusScopeEntry } from '@src/foundation/primitives/focusScope/FocusScopeContext';
+import {
+  canHoldFocus,
+  registerFocusScope,
+  registerScopePortal,
+  scopeContains,
+} from '@src/foundation/primitives/focusScope/FocusScopeRegistry';
+import { PersistentPortalAttribute } from '@src/foundation/primitives/portal/PersistentPortal';
 
 /* `dom` project (happy-dom): the registry's observer lifetime, frame batching and inert diff with fake entries. */
 
@@ -13,20 +20,22 @@ function entry(node: HTMLElement, modal: boolean): FocusScopeEntry {
   return {
     parent: null,
     node: () => node,
-    trapped: () => modal,
-    modal: () => modal,
+    isTrapped: () => modal,
+    isModal: () => modal,
     recover: () => undefined,
     onKeydown: () => undefined,
     captureReturnFocus: () => undefined,
   };
 }
 
-/** Appends a child to `body`. */
-function add(tag = 'div'): HTMLElement {
-  const element = document.createElement(tag);
-  document.body.append(element);
+/** Appends a child to `body`, or to another parent. */
+function add(parent: HTMLElement = document.body): HTMLElement {
+  const element = document.createElement('div');
+  parent.append(element);
   return element;
 }
+
+const isInert = (node: HTMLElement): boolean => node.hasAttribute('inert');
 
 /** Counts `observe` and `disconnect` calls on every observer the document's window creates from now on. */
 function spyObservers(): { observe: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> } {
@@ -100,5 +109,54 @@ describe('focus scope registry', () => {
 
     release();
     expect(marked.getAttribute('inert')).toBe('already');
+  });
+
+  it('keeps a portal rendered from the modal reachable, until it unmounts', () => {
+    const dialog = add();
+    const panel = add();
+    const owner = entry(dialog, true);
+    const release = registerFocusScope(owner);
+    expect(isInert(panel)).toBe(true);
+
+    const releasePortal = registerScopePortal(owner, panel);
+    expect(isInert(panel)).toBe(false);
+    expect(scopeContains(owner, panel)).toBe(true);
+
+    releasePortal();
+    expect(isInert(panel)).toBe(true);
+    release();
+    expect(isInert(panel)).toBe(false);
+  });
+
+  it("makes a modal's own portals inert under a second modal opened from it", () => {
+    const outer = entry(add(), true);
+    const panel = add();
+    const releaseOuter = registerFocusScope(outer);
+    const releasePortal = registerScopePortal(outer, panel);
+    const inner = add();
+    const releaseInner = registerFocusScope({ ...entry(inner, true), parent: outer });
+    expect(isInert(panel)).toBe(true);
+    expect(isInert(inner)).toBe(false);
+
+    releaseInner();
+    expect(isInert(panel)).toBe(false);
+    releasePortal();
+    releaseOuter();
+  });
+
+  it('never makes a persistent portal inert, only what is beside it', () => {
+    const app = add();
+    const page = add(app);
+    const notice = add(app);
+    notice.setAttribute(PersistentPortalAttribute, '');
+    const action = add(notice);
+    const modal = entry(add(), true);
+    const release = registerFocusScope(modal);
+
+    expect([app, page, notice].map(isInert)).toEqual([false, true, false]);
+    expect(canHoldFocus(modal, action)).toBe(true);
+    expect(canHoldFocus(modal, page)).toBe(false);
+    expect(scopeContains(modal, action)).toBe(false);
+    release();
   });
 });

@@ -10,7 +10,7 @@ import {
 
 /** An `IntersectionObserver` stand-in that records its options and lets a test deliver entries. */
 class FakeIntersectionObserver {
-  static instances: FakeIntersectionObserver[] = [];
+  static instances: Array<FakeIntersectionObserver> = [];
   readonly targets = new Set<Element>();
 
   constructor(
@@ -32,7 +32,7 @@ class FakeIntersectionObserver {
     this.targets.clear();
   }
 
-  takeRecords(): IntersectionObserverEntry[] {
+  takeRecords(): Array<IntersectionObserverEntry> {
     return [];
   }
 
@@ -52,7 +52,7 @@ function liveObserver(): FakeIntersectionObserver | undefined {
   return [...FakeIntersectionObserver.instances].reverse().find((observer) => observer.targets.size > 0);
 }
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   vi.unstubAllGlobals();
@@ -155,7 +155,7 @@ describe('useAdaptiveList', () => {
 
   it('starts over on reset: aborts the load in flight, ignores its late page and loads the first page again', async () => {
     const pending: Array<(page: AdaptiveListPage<number, Cursor>) => void> = [];
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const load = vi.fn(
       (_cursor: Cursor | null, signal: AbortSignal) =>
         new Promise<AdaptiveListPage<number, Cursor>>((resolve) => {

@@ -22,7 +22,7 @@ describe('formatBytes', () => {
   it('formats SI sizes by default and IEC on request', () => {
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(1000)).toBe('1 KB');
-    expect(formatBytes(1024, { binary: true })).toBe('1 KiB');
+    expect(formatBytes(1024, { isBinary: true })).toBe('1 KiB');
   });
 
   it('rejects a non-finite input rather than rendering `NaN B`', () => {
@@ -35,6 +35,11 @@ describe('formatDuration', () => {
     expect(formatDuration(0)).toBeTypeOf('string');
     expect(formatDuration(90_000)).toContain('1');
   });
+
+  it('shows the milliseconds past one second only when asked', () => {
+    expect(formatDuration(61_005, { units: 3 })).toBe('1m 1s');
+    expect(formatDuration(61_005, { units: 3, showMs: true })).toBe('1m 1s 5ms');
+  });
 });
 
 describe('text helpers', () => {
@@ -43,6 +48,11 @@ describe('text helpers', () => {
     const cut = truncate('a much longer sentence than the limit', 10);
     expect(cut.length).toBeLessThanOrEqual(10);
     expect(cut).not.toBe('a much longer sentence than the limit');
+  });
+
+  it('cuts back to the last space when words are kept whole', () => {
+    expect(truncate('hello wonderful world', 12)).toBe('hello wonde…');
+    expect(truncate('hello wonderful world', 12, { keepWords: true })).toBe('hello…');
   });
 
   it('capitalizes and title-cases', () => {
@@ -78,6 +88,12 @@ describe('text helpers', () => {
 
   it('derives initials from a name', () => {
     expect(initials('Ada Lovelace')).toBe('AL');
+  });
+
+  it('never cuts an emoji in half', () => {
+    expect(initials('\u{1F680} Rocket')).toBe('\u{1F680}R');
+    expect(truncate('ab\u{1F680}cd', 4)).toBe('ab…');
+    expect(truncate('ab\u{1F680}cd', 5)).toBe('ab\u{1F680}…');
   });
 
   it('masks all but the tail of a secret', () => {

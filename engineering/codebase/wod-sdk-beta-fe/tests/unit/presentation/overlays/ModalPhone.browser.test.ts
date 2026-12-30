@@ -19,7 +19,7 @@ import '@src/index.css';
 const Phone = { width: 375, height: 812 } as const;
 
 let wrapper: VueWrapper | null = null;
-let opened: boolean[] = [];
+let opened: Array<boolean> = [];
 
 beforeAll(async () => {
   await page.viewport(Phone.width, Phone.height);

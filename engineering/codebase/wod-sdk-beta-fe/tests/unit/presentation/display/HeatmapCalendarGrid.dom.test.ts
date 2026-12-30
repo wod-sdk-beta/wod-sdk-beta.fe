@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h } from 'vue';
 import { Temporal } from 'temporal-polyfill';
-import { DirectionProvider } from '@src/foundation/primitives';
+import { DismissableLayer } from '@src/foundation/primitives';
 import { CoarseHitArea } from '@src/foundation/styles';
 import {
   HeatmapCalendarGrid,
@@ -10,18 +10,12 @@ import {
   type HeatmapCalendarGridCell,
   type HeatmapCalendarGridProps,
 } from '@src/presentation/display';
+import { settle } from '../../../support/Async';
 
 /*
  * The per-day activity calendar: the caller computes every day's tone, level, mark, split and label; the grid lays
  * them out, rings today and the chosen day, toggles a day, moves a roving tab stop and shows one shared tooltip.
  */
-
-const wrappers: Array<VueWrapper> = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-});
 
 const day = (text: string): Temporal.PlainDate => Temporal.PlainDate.from(text);
 
@@ -39,16 +33,8 @@ const cells: ReadonlyArray<HeatmapCalendarGridCell> = [
   { date: day('2026-11-17'), tone: 'danger', level: 1, mark: 'cross', split: 'success', label: 'Nov 17: mixed' },
 ];
 
-/** Lets the clock pass the millisecond the listeners attached in; Vue drops an event stamped within it. */
-async function settle(): Promise<void> {
-  await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 async function mountGrid(props: Partial<HeatmapCalendarGridProps> = {}): Promise<VueWrapper> {
   const wrapper = mount(HeatmapCalendarGrid, { props: { ...base, ...props }, attachTo: document.body });
-  wrappers.push(wrapper);
   await settle();
   return wrapper;
 }
@@ -65,10 +51,6 @@ function tooltip(): HTMLElement | null {
   return document.body.querySelector<HTMLElement>('[role="tooltip"]');
 }
 
-async function flush(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-}
-
 describe('HeatmapCalendarGrid layout', () => {
   it('draws one button per range day in week columns over weekday rows', async () => {
     const wrapper = await mountGrid();
@@ -76,26 +58,26 @@ describe('HeatmapCalendarGrid layout', () => {
     expect(days).toHaveLength(27);
     expect(days[0]!.attributes('data-date')).toBe('2026-11-02');
     expect(days.at(-1)!.attributes('data-date')).toBe('2026-11-28');
-    // Monday 2 November opens column one, row one; Saturday 28 November closes column four, row six.
+    // `en` weeks start on Sunday: Monday 2 November is row two of column one, Saturday 28 the last row of four.
     expect(cell(wrapper, '2026-11-02').attributes('style')).toContain('grid-column: 2');
-    expect(cell(wrapper, '2026-11-02').attributes('style')).toContain('grid-row: 2');
+    expect(cell(wrapper, '2026-11-02').attributes('style')).toContain('grid-row: 3');
     expect(cell(wrapper, '2026-11-28').attributes('style')).toContain('grid-column: 5');
-    expect(cell(wrapper, '2026-11-28').attributes('style')).toContain('grid-row: 7');
+    expect(cell(wrapper, '2026-11-28').attributes('style')).toContain('grid-row: 8');
     expect(wrapper.get('[role="group"]').attributes('style')).toContain('repeat(4, var(--heatmap-cell))');
   });
 
-  it('starts a column on Sunday with weekStart 0 and swaps the bounds when from follows to', async () => {
-    const wrapper = await mountGrid({ from: day('2026-11-28'), to: day('2026-11-02'), weekStart: 0 });
+  it('starts a column on Monday with weekStartsOn 1 and swaps the bounds when from follows to', async () => {
+    const wrapper = await mountGrid({ from: day('2026-11-28'), to: day('2026-11-02'), weekStartsOn: 1 });
     expect(wrapper.findAll('[data-date]')).toHaveLength(27);
-    // Monday is the second row under a Sunday start.
-    expect(cell(wrapper, '2026-11-02').attributes('style')).toContain('grid-row: 3');
+    // Monday is the top row under a Monday start.
+    expect(cell(wrapper, '2026-11-02').attributes('style')).toContain('grid-row: 2');
   });
 
   it('labels months above their first column and weekdays on every other row', async () => {
     const wrapper = await mountGrid({ from: day('2026-09-01'), to: day('2026-11-28') });
     const months = wrapper.findAll('[role="group"] > span').map((span) => span.text());
     expect(months.slice(0, 3)).toEqual(['Sep', 'Oct', 'Nov']);
-    expect(months.slice(3)).toEqual(['Mon', '', 'Wed', '', 'Fri', '', 'Sun']);
+    expect(months.slice(3)).toEqual(['Sun', '', 'Tue', '', 'Thu', '', 'Sat']);
   });
 
   it('drops a month label that would crowd the next one', async () => {
@@ -132,7 +114,7 @@ describe('HeatmapCalendarGrid layout', () => {
   });
 
   it('draws an empty range without throwing when cells are absent', async () => {
-    const wrapper = await mountGrid({ cells: undefined as unknown as HeatmapCalendarGridCell[] });
+    const wrapper = await mountGrid({ cells: undefined as unknown as Array<HeatmapCalendarGridCell> });
     expect(wrapper.findAll('[data-date]')).toHaveLength(27);
   });
 });
@@ -203,12 +185,25 @@ describe('HeatmapCalendarGrid today and the chosen day', () => {
     expect(today.get('[data-today="ring"]').classes()).toContain('motion-safe:animate-pulse');
   });
 
+  it('moves the ring and the default range to the next day at midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    // Local time, as the grid reads the viewer's day.
+    vi.setSystemTime(new Date(2026, 10, 28, 23, 59, 30));
+    const wrapper = mount(HeatmapCalendarGrid, { props: { cells: [] } });
+    const ringed = (): Array<string | undefined> =>
+      wrapper.findAll('[aria-current="date"]').map((button) => button.attributes('data-date'));
+    expect(ringed()).toEqual(['2026-11-28']);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ringed()).toEqual(['2026-11-29']);
+    expect(wrapper.find('[data-date="2025-11-29"]').exists()).toBe(false);
+  });
+
   it('rings the chosen day solid primary; chosen today keeps that ring and adds a dot', async () => {
-    const wrapper = await mountGrid({ selected: day('2026-11-10') });
+    const wrapper = await mountGrid({ modelValue: day('2026-11-10') });
     const chosen = cell(wrapper, '2026-11-10');
     expect(chosen.attributes('aria-pressed')).toBe('true');
     expect(chosen.classes()).toEqual(expect.arrayContaining(['ring-2', 'ring-primary']));
-    await wrapper.setProps({ selected: day('2026-11-28'), isLive: true });
+    await wrapper.setProps({ modelValue: day('2026-11-28'), isLive: true });
     const today = cell(wrapper, '2026-11-28');
     expect(today.classes()).toContain('ring-primary');
     expect(today.find('[data-today="ring"]').exists()).toBe(false);
@@ -218,15 +213,31 @@ describe('HeatmapCalendarGrid today and the chosen day', () => {
 
 describe('HeatmapCalendarGrid selection', () => {
   it('emits the clicked day, and null when the chosen day is clicked again', async () => {
-    const wrapper = await mountGrid({ selected: null });
+    const wrapper = await mountGrid({ modelValue: null });
     await cell(wrapper, '2026-11-10').trigger('click');
-    const first = wrapper.emitted('select')![0]![0] as Temporal.PlainDate;
+    const first = wrapper.emitted('update:modelValue')![0]![0] as Temporal.PlainDate;
     expect(first.toString()).toBe('2026-11-10');
     // Controlled: the prop, not the click, moves the ring.
     expect(cell(wrapper, '2026-11-10').attributes('aria-pressed')).toBe('false');
-    await wrapper.setProps({ selected: day('2026-11-10') });
+    await wrapper.setProps({ modelValue: day('2026-11-10') });
     await cell(wrapper, '2026-11-10').trigger('click');
-    expect(wrapper.emitted('select')![1]![0]).toBeNull();
+    expect(wrapper.emitted('update:modelValue')![1]![0]).toBeNull();
+  });
+
+  it('reports one choice through one event', async () => {
+    const wrapper = await mountGrid({ modelValue: null });
+    await cell(wrapper, '2026-11-10').trigger('click');
+    expect(String(wrapper.emitted('update:modelValue')![0]![0])).toBe('2026-11-10');
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
+    expect(wrapper.emitted('select')).toBeUndefined();
+  });
+
+  it('seeds its own choice from defaultValue', async () => {
+    const wrapper = await mountGrid({ defaultValue: day('2026-11-10') });
+    expect(cell(wrapper, '2026-11-10').attributes('aria-pressed')).toBe('true');
+    await cell(wrapper, '2026-11-10').trigger('click');
+    expect(cell(wrapper, '2026-11-10').attributes('aria-pressed')).toBe('false');
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null]]);
   });
 
   it('keeps its own choice when uncontrolled', async () => {
@@ -235,35 +246,35 @@ describe('HeatmapCalendarGrid selection', () => {
     expect(cell(wrapper, '2026-11-10').attributes('aria-pressed')).toBe('true');
     await cell(wrapper, '2026-11-10').trigger('click');
     expect(cell(wrapper, '2026-11-10').attributes('aria-pressed')).toBe('false');
-    expect(wrapper.emitted('select')).toHaveLength(2);
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(2);
   });
 });
 
 describe('HeatmapCalendarGrid keyboard', () => {
   it('holds one tab stop: the chosen day, else today, else the last day', async () => {
     expect(tabStops(await mountGrid())).toEqual(['2026-11-28']);
-    expect(tabStops(await mountGrid({ selected: day('2026-11-10') }))).toEqual(['2026-11-10']);
+    expect(tabStops(await mountGrid({ modelValue: day('2026-11-10') }))).toEqual(['2026-11-10']);
     expect(tabStops(await mountGrid({ today: day('2027-01-01') }))).toEqual(['2026-11-28']);
   });
 
   it('moves a week per arrow sideways, a day per arrow up and down, and to the ends on Home and End', async () => {
-    const wrapper = await mountGrid({ selected: day('2026-11-10') });
+    const wrapper = await mountGrid({ modelValue: day('2026-11-10') });
     await cell(wrapper, '2026-11-10').trigger('keydown', { key: 'ArrowRight' });
-    await flush();
+    await settle();
     expect(tabStops(wrapper)).toEqual(['2026-11-17']);
     expect(document.activeElement?.getAttribute('data-date')).toBe('2026-11-17');
     await cell(wrapper, '2026-11-17').trigger('keydown', { key: 'ArrowDown' });
-    await flush();
+    await settle();
     expect(tabStops(wrapper)).toEqual(['2026-11-18']);
     await cell(wrapper, '2026-11-18').trigger('keydown', { key: 'ArrowLeft' });
     await cell(wrapper, '2026-11-11').trigger('keydown', { key: 'ArrowUp' });
-    await flush();
+    await settle();
     expect(tabStops(wrapper)).toEqual(['2026-11-10']);
     await cell(wrapper, '2026-11-10').trigger('keydown', { key: 'Home' });
-    await flush();
+    await settle();
     expect(tabStops(wrapper)).toEqual(['2026-11-02']);
     await cell(wrapper, '2026-11-02').trigger('keydown', { key: 'End' });
-    await flush();
+    await settle();
     expect(tabStops(wrapper)).toEqual(['2026-11-28']);
   });
 
@@ -271,7 +282,7 @@ describe('HeatmapCalendarGrid keyboard', () => {
     const wrapper = await mountGrid();
     const event = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
     cell(wrapper, '2026-11-28').element.dispatchEvent(event);
-    await flush();
+    await settle();
     expect(event.defaultPrevented).toBe(true);
     expect(tabStops(wrapper)).toEqual(['2026-11-28']);
     const letter = new KeyboardEvent('keydown', { key: 'a', cancelable: true });
@@ -279,16 +290,11 @@ describe('HeatmapCalendarGrid keyboard', () => {
     expect(letter.defaultPrevented).toBe(false);
   });
 
-  it('mirrors the sideways arrows under a right-to-left direction', async () => {
-    const wrapper = mount(DirectionProvider, {
-      props: { dir: 'rtl' },
-      slots: { default: () => h(HeatmapCalendarGrid, { ...base, selected: day('2026-11-10') }) },
-      attachTo: document.body,
-    });
-    wrappers.push(wrapper);
-    await settle();
+  it('mirrors the sideways arrows where the grid itself runs right to left', async () => {
+    const wrapper = await mountGrid({ modelValue: day('2026-11-10') });
+    wrapper.get<HTMLElement>('.overflow-x-auto').element.style.direction = 'rtl';
     await wrapper.get('[data-date="2026-11-10"]').trigger('keydown', { key: 'ArrowLeft' });
-    await flush();
+    await settle();
     expect(wrapper.get('[data-date="2026-11-17"]').attributes('tabindex')).toBe('0');
   });
 });
@@ -297,26 +303,62 @@ describe('HeatmapCalendarGrid tooltip', () => {
   it('shows one tooltip in the body for a focused day and hides it on blur', async () => {
     const wrapper = await mountGrid({ cells });
     await cell(wrapper, '2026-11-10').trigger('focus');
-    await flush();
+    await settle();
     expect(document.body.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
     expect(tooltip()?.textContent?.trim()).toBe('Nov 10: 2 flagged');
     expect(wrapper.element.contains(tooltip())).toBe(false);
     await cell(wrapper, '2026-11-10').trigger('blur');
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
   });
 
   it('follows a hovering mouse but not a finger passing over', async () => {
     const wrapper = await mountGrid({ cells });
     cell(wrapper, '2026-11-03').element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
     cell(wrapper, '2026-11-03').element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
-    await flush();
+    await settle();
     expect(tooltip()?.textContent?.trim()).toBe('Nov 3: 3 done');
     cell(wrapper, '2026-11-03').element.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
+  });
+
+  it('redraws the tooltip alone, not the days, as a pointer moves across them', async () => {
+    const wrapper = await mountGrid({ cells });
+    // The grid's own render is wrapped to count it; a mock would keep the instance proxy it is called with.
+    const instance = wrapper.vm.$ as unknown as { render: (...args: Array<unknown>) => unknown };
+    const render = instance.render;
+    let renders = 0;
+    instance.render = function (this: unknown, ...args: Array<unknown>) {
+      renders += 1;
+      return render.apply(this, args);
+    };
+    for (const date of ['2026-11-03', '2026-11-10']) {
+      cell(wrapper, date).element.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      await settle();
+    }
+    expect(tooltip()?.textContent?.trim()).toBe('Nov 10: 2 flagged');
+    expect(renders).toBe(0);
+  });
+
+  it('closes on Escape without closing the layer around it', async () => {
+    const onEscape = vi.fn();
+    const wrapper = mount(DismissableLayer, {
+      props: { onEscape },
+      slots: { default: () => h(HeatmapCalendarGrid, { ...base, cells }) },
+      attachTo: document.body,
+    });
+    await settle();
+    await wrapper.get('[data-date="2026-11-03"]').trigger('focus');
+    await settle();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    expect(tooltip()).toBeNull();
+    expect(onEscape).not.toHaveBeenCalled();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(onEscape).toHaveBeenCalledTimes(1);
   });
 
   it('selects a tapped day and shows its label until a tap lands outside the grid', async () => {
@@ -326,11 +368,11 @@ describe('HeatmapCalendarGrid tooltip', () => {
     target.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
     target.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
     target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await flush();
-    expect((wrapper.emitted('select')![0]![0] as Temporal.PlainDate).toString()).toBe('2026-11-17');
+    await settle();
+    expect((wrapper.emitted('update:modelValue')![0]![0] as Temporal.PlainDate).toString()).toBe('2026-11-17');
     expect(tooltip()?.textContent?.trim()).toBe('Nov 17: mixed');
     document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
   });
 
@@ -339,13 +381,13 @@ describe('HeatmapCalendarGrid tooltip', () => {
     const target = cell(wrapper, '2026-11-03').element;
     target.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
     target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
     await cell(wrapper, '2026-11-03').trigger('focus');
-    await flush();
+    await settle();
     expect(tooltip()).not.toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await flush();
+    await settle();
     expect(tooltip()).toBeNull();
   });
 });

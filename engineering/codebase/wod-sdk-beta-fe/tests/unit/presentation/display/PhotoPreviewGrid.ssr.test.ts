@@ -4,7 +4,7 @@ import { renderToString } from 'vue/server-renderer';
 import { PhotoPreviewGrid, type PhotoPreviewGridProps } from '@src/presentation/display';
 
 async function render(props: PhotoPreviewGridProps): Promise<string> {
-  const warnings: string[] = [];
+  const warnings: Array<string> = [];
   const app = createSSRApp({ render: () => h(PhotoPreviewGrid, props) });
   app.config.warnHandler = (message) => {
     warnings.push(message);
@@ -21,7 +21,7 @@ describe('PhotoPreviewGrid SSR', () => {
       images: [
         { key: 'a', src: '/a.jpg' },
         { key: 'b', src: '/b.jpg' },
-        { key: 'c', unavailable: true },
+        { key: 'c', isUnavailable: true },
       ],
       total: 6,
     });

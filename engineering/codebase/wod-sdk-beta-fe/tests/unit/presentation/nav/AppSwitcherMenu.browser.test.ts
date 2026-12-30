@@ -10,7 +10,7 @@ import '@src/index.css';
 const Phone = { width: 375, height: 812 } as const;
 const Desktop = { width: 1280, height: 800 } as const;
 
-const Items: readonly AppSwitcherItem[] = [
+const Items: ReadonlyArray<AppSwitcherItem> = [
   { key: 'desk', label: 'Desk', description: 'Events and orders', href: 'https://desk.example.com/', kind: 'app' },
   { key: 'catalogue', label: 'Catalogue', description: 'Products', href: 'https://c.example.com/', kind: 'app' },
   {
@@ -163,7 +163,7 @@ describe('AppSwitcherMenu on a phone', () => {
 });
 
 /** Every tile and site link in the open panel — the `a` and `button` the reader taps. */
-function targets(): HTMLElement[] {
+function targets(): Array<HTMLElement> {
   return [...document.querySelectorAll<HTMLElement>('[role=dialog] :is(li > :is(a, button))')];
 }
 

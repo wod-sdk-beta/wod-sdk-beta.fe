@@ -4,7 +4,7 @@ import { distanceBetween, EarthRadiusMetres } from '@src/foundation/geolocation'
 import { ExactNumber } from '@src/foundation/numbers';
 import { applySort, applyFilters } from '@src/foundation/selection';
 import { createUploadQueue } from '@src/foundation/uploads';
-import { buildMeasurements, withMeasuredSize, findIndexByOffsetAccessor } from '@src/foundation/virtualization';
+import { findIndexByOffsetAccessor } from '@src/foundation/virtualization';
 import { createSocketClient, type SocketClient } from '@src/foundation/net';
 
 afterEach(() => {
@@ -40,7 +40,7 @@ describe('browser capability regression coverage', () => {
     election.close();
     expect(subscribe).toHaveBeenCalledOnce();
     expect(stop).toHaveBeenCalledOnce();
-    expect(channel.closed).toBe(false);
+    expect(channel.isClosed).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     channel.close();
   });
@@ -91,11 +91,6 @@ describe('browser capability regression coverage', () => {
     queue.clear();
     pending.resolve();
     await pending.promise;
-  });
-
-  it('rejects fractional measurement indices without corrupting offsets', () => {
-    const original = buildMeasurements(3, () => 10);
-    expect(withMeasuredSize(original, 0.5, 20)).toBe(original);
   });
 
   it('searches a large virtual range without truncating indices to uint32', () => {

@@ -18,10 +18,10 @@ import {
   TableRow,
 } from '@src/presentation/display';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
 
-function inRegion(content: () => VNode | VNode[]): VueWrapper {
+function inRegion(content: () => VNode | Array<VNode>): VueWrapper {
   const wrapper = mount(DataRegion, { props: { isFirstLoad: true }, slots: { default: content } });
   wrappers.push(wrapper);
   return wrapper;

@@ -6,7 +6,7 @@ import { Density } from '@src/foundation/styles';
 import { Button } from '@src/presentation/actions/button';
 import { TextInput } from '@src/presentation/forms/textInput';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';

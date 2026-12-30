@@ -1,13 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { MentionInput, type MentionOption } from '@src/presentation/forms';
-
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-});
 
 const people: ReadonlyArray<MentionOption> = [
   { value: 'ada', label: 'Ada Lovelace', description: 'Analyst' },
@@ -21,7 +15,6 @@ function mountMention(props: Record<string, unknown> = {}): VueWrapper {
     attrs: { 'aria-label': 'Comment' },
     attachTo: document.body,
   });
-  wrappers.push(wrapper);
   return wrapper;
 }
 
@@ -43,7 +36,7 @@ async function press(wrapper: VueWrapper, key: string): Promise<void> {
   await nextTick();
 }
 
-function listed(): string[] {
+function listed(): Array<string> {
   return [...document.querySelectorAll('[role=option]')].map(
     (option) => option.querySelector('.truncate')?.textContent?.trim() ?? '',
   );

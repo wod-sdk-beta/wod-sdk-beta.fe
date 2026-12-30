@@ -2,7 +2,7 @@ import { effectScope, type EffectScope } from 'vue';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useConfirmation } from '@src/foundation/hooks';
 
-const scopes: EffectScope[] = [];
+const scopes: Array<EffectScope> = [];
 
 afterEach(() => {
   for (const scope of scopes.splice(0)) scope.stop();

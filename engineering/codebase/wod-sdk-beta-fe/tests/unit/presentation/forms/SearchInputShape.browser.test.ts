@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { SearchInput, SearchInputShape } from '@src/presentation/forms';
+import { Shape } from '@src/foundation/styles';
+import { SearchInput } from '@src/presentation/forms';
 import '@src/index.css';
 
 // The pill shape rounds the whole control: the field's ends and the clear button inside it, so the button's hover
@@ -32,20 +33,20 @@ function radius(element: HTMLElement): number {
 
 describe('SearchInput shape pill', () => {
   it('rounds the clear button into a circle: its radius reaches half its side', () => {
-    const { clear } = mountSearch({ shape: SearchInputShape.Pill });
+    const { clear } = mountSearch({ shape: Shape.Pill });
     const box = clear.getBoundingClientRect();
     expect(Math.round(box.width)).toBe(32);
     expect(radius(clear)).toBeGreaterThanOrEqual(box.height / 2);
   });
 
   it('rounds the field and the clear button by the same full radius', () => {
-    const { input, clear } = mountSearch({ shape: SearchInputShape.Pill });
+    const { input, clear } = mountSearch({ shape: Shape.Pill });
     expect(radius(input)).toBeGreaterThanOrEqual(input.getBoundingClientRect().height / 2);
     expect(getComputedStyle(clear).borderTopLeftRadius).toBe(getComputedStyle(input).borderTopLeftRadius);
   });
 
   it('keeps the clear button inside the field and its place at the right edge', () => {
-    const { input, clear } = mountSearch({ shape: SearchInputShape.Pill });
+    const { input, clear } = mountSearch({ shape: Shape.Pill });
     const field = input.getBoundingClientRect();
     const button = clear.getBoundingClientRect();
     expect(button.right).toBeLessThanOrEqual(field.right);
@@ -62,7 +63,7 @@ describe('SearchInput default shape', () => {
   });
 
   it('keeps the field at the control corner too', () => {
-    const { input } = mountSearch({ shape: SearchInputShape.Default });
+    const { input } = mountSearch({ shape: Shape.Default });
     expect(radius(input)).toBeLessThan(input.getBoundingClientRect().height / 2);
   });
 });

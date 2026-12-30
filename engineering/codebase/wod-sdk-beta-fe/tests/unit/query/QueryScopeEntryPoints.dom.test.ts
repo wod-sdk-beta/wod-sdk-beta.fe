@@ -10,7 +10,7 @@ import {
   useAppSuspenseQuery,
   type AppQueryClient,
 } from '@src/query';
-import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestUtils';
+import { runWithQuery } from '@src/query/adapters/tanstack/QueryTestHarness';
 import { queryScope, scopedQueryFn } from '@src/query/adapters/tanstack/QueryLifetime';
 import { ApiFailureFactory, type ApiFailure } from '@src/foundation/http';
 import { ResultExtensions as R, type Result } from '@src/foundation/results';
@@ -111,7 +111,7 @@ describe('useAppQuery, useAppInfiniteQuery and useAppPaginatedQuery run their fe
   it.each(wrappedHooks)('%s aborts the fetcher signal on a session change', async (_name, mount) => {
     const client = ownedClient();
     const pending = deferred<Result<string, ApiFailure>>();
-    const signals: AbortSignal[] = [];
+    const signals: Array<AbortSignal> = [];
     const queryFn: Fetcher = ({ signal }) => {
       signals.push(signal);
       return signals.length === 1 ? pending.promise : Promise.resolve(R.ok('bob'));

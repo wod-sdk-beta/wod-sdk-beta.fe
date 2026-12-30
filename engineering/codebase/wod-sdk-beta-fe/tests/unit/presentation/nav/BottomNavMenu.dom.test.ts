@@ -1,16 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
+import { Inbox } from 'lucide-vue-next';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { BottomNavMenu, BottomNavMenuItem } from '@src/presentation/nav';
 
-const wrappers: VueWrapper[] = [];
-afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-});
-
 function mountBar(props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}): VueWrapper {
-  const wrapper = mount(BottomNavMenu, {
+  return mount(BottomNavMenu, {
     props,
     attrs,
     slots: {
@@ -21,8 +17,6 @@ function mountBar(props: Record<string, unknown> = {}, attrs: Record<string, unk
       ],
     },
   });
-  wrappers.push(wrapper);
-  return wrapper;
 }
 
 describe('BottomNavMenu', () => {
@@ -76,13 +70,20 @@ describe('BottomNavMenu', () => {
     expect(nav.classes()).not.toContain('bg-background');
   });
 
-  it('keeps a long label on one line whichever branch renders it: min-w-0 lets the item shrink, truncate clips it', () => {
-    const wrapper = mountBar();
-    for (const link of wrapper.findAll('li > a')) {
-      expect(link.classes()).toEqual(
-        expect.arrayContaining(['min-w-0', 'overflow-hidden', 'truncate', 'flex-col', 'items-center']),
-      );
-    }
+  it('draws its icon prop at 20px, with the badge on its corner, and lets the icon slot replace it', () => {
+    const item = mount(BottomNavMenuItem, {
+      props: { icon: Inbox },
+      slots: { default: () => 'Inbox', badge: () => h('b', '3') },
+    });
+    expect(item.get('svg').attributes('width')).toBe('20');
+    expect(item.get('b').element.parentElement!.className).toContain('absolute');
+
+    const own = mount(BottomNavMenuItem, {
+      props: { icon: Inbox },
+      slots: { default: () => 'Inbox', icon: () => h('i') },
+    });
+    expect(own.find('i').exists()).toBe(true);
+    expect(own.find('svg').exists()).toBe(false);
   });
 
   it('localizes the default landmark name', () => {
@@ -94,7 +95,6 @@ describe('BottomNavMenu', () => {
           ),
       }),
     );
-    wrappers.push(wrapper);
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Hauptmenü');
   });
 });

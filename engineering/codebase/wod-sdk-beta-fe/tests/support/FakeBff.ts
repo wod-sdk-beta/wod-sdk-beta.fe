@@ -18,7 +18,7 @@ export interface FakeBffSession {
   /** The organization's handle, or `null` for a token that names none. */
   readonly organizationSlug: string | null;
   readonly role: string;
-  readonly permissions: readonly string[];
+  readonly permissions: ReadonlyArray<string>;
   readonly csrfToken: string;
   readonly expiresAt: string;
 }
@@ -33,7 +33,7 @@ export function createFakeBff(prefix = '/api/identity') {
   let issued = 0;
   let session: FakeBffSession | null = null;
   let fail: ((path: string) => Response | null) | null = null;
-  const calls: FakeBffCall[] = [];
+  const calls: Array<FakeBffCall> = [];
 
   const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 

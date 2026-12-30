@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
-import { Size } from '@src/foundation/styles';
-import { Tag, TagShape } from '@src/presentation/display';
+import { Shape, Size } from '@src/foundation/styles';
+import { Tag } from '@src/presentation/display';
 
 describe('Tag size and shape', () => {
   it('keeps the compact tag by default', () => {
@@ -19,16 +19,8 @@ describe('Tag size and shape', () => {
   });
 
   it('draws fully rounded ends for the pill shape', () => {
-    const wrapper = mount(Tag, { props: { shape: TagShape.Pill, size: Size.Lg }, slots: { default: 'beta' } });
+    const wrapper = mount(Tag, { props: { shape: Shape.Pill, size: Size.Lg }, slots: { default: 'beta' } });
     expect(wrapper.classes()).toContain('rounded-full');
     expect(wrapper.classes()).not.toContain('rounded-md');
-  });
-
-  it('shows the close button only when it is bound, whatever the size', () => {
-    const wrapper = mount(Tag, {
-      props: { size: Size.Md, closeLabel: 'Remove beta filter', onClose: () => {} },
-      slots: { default: 'beta' },
-    });
-    expect(wrapper.get('button').attributes('aria-label')).toBe('Remove beta filter');
   });
 });

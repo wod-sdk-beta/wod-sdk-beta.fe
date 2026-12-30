@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { Tooltip } from '@src/presentation/overlays';
@@ -20,28 +20,19 @@ beforeEach(() => {
       }) as unknown as MediaQueryList,
   );
 });
-afterEach(() => {
-  wrapper?.unmount();
-  wrapper = undefined;
-  neighbour?.unmount();
-  neighbour = undefined;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  document.body.innerHTML = '';
-});
 
-function mountTooltip(props: { fadeDuration?: number; openDelay?: number } = {}): VueWrapper {
+function mountTooltip(props: { fadeDurationMs?: number; openDelayMs?: number } = {}): VueWrapper {
   wrapper = mount(Tooltip, {
-    props: { content: 'Filter options', openDelay: 0, closeDelay: 0, ...props },
+    props: { content: 'Filter options', openDelayMs: 0, closeDelayMs: 0, ...props },
     slots: { default: '<button>Filter</button>' },
     attachTo: document.body,
   });
   return wrapper;
 }
 
-function mountNeighbour(props: { openDelay: number }): VueWrapper {
+function mountNeighbour(props: { openDelayMs: number }): VueWrapper {
   neighbour = mount(Tooltip, {
-    props: { content: 'Next hint', fadeDuration: 300, closeDelay: 0, ...props },
+    props: { content: 'Next hint', fadeDurationMs: 300, closeDelayMs: 0, ...props },
     slots: { default: '<button>Next</button>' },
     attachTo: document.body,
   });
@@ -52,13 +43,13 @@ function body(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=tooltip]');
 }
 
-function bodies(): (string | null)[] {
+function bodies(): Array<string | null> {
   return Array.from(document.querySelectorAll('[role=tooltip]'), (node) => node.textContent);
 }
 
 /** Collects the inline style every body had before each change, which shows whether one began transparent. */
-function recordStyles(): { readonly styles: string[]; stop: () => void } {
-  const styles: string[] = [];
+function recordStyles(): { readonly styles: Array<string>; stop: () => void } {
+  const styles: Array<string> = [];
   const observer = new MutationObserver((records) => {
     for (const record of records) styles.push(record.oldValue ?? '');
   });
@@ -83,7 +74,7 @@ async function close(trigger: ReturnType<VueWrapper['get']>): Promise<void> {
 
 describe('Tooltip with an immediate transition', () => {
   it('mounts and unmounts at once, with no style of its own on the body', async () => {
-    const trigger = mountTooltip({ fadeDuration: 0 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 0 }).get('button');
     await open(trigger);
     expect(body()?.textContent).toBe('Filter options');
     expect(body()?.hasAttribute('style')).toBe(false);
@@ -93,9 +84,9 @@ describe('Tooltip with an immediate transition', () => {
     expect(document.querySelector('[data-portal-name]')).toBeNull();
   });
 
-  it('treats a zero or negative fadeDuration as no fade', async () => {
-    for (const fadeDuration of [0, -50]) {
-      const trigger = mountTooltip({ fadeDuration }).get('button');
+  it('treats a zero or negative fadeDurationMs as no fade', async () => {
+    for (const fadeDurationMs of [0, -50]) {
+      const trigger = mountTooltip({ fadeDurationMs }).get('button');
       await open(trigger);
       expect(body()?.hasAttribute('style')).toBe(false);
       await close(trigger);
@@ -105,9 +96,9 @@ describe('Tooltip with an immediate transition', () => {
   });
 });
 
-describe('Tooltip with fadeDuration', () => {
+describe('Tooltip with fadeDurationMs', () => {
   it('mounts the body transparent and turns it opaque through an opacity transition of that length', async () => {
-    const styles: string[] = [];
+    const styles: Array<string> = [];
     const observer = new MutationObserver((records) => {
       for (const record of records) styles.push(record.oldValue ?? '');
     });
@@ -118,7 +109,7 @@ describe('Tooltip with fadeDuration', () => {
       attributeOldValue: true,
     });
     try {
-      const trigger = mountTooltip({ fadeDuration: 300 }).get('button');
+      const trigger = mountTooltip({ fadeDurationMs: 300 }).get('button');
       await open(trigger);
       await nextTick();
       expect(body()?.textContent).toBe('Filter options');
@@ -131,7 +122,7 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('keeps the body mounted, turned transparent, while it fades out, then removes it and its portal', async () => {
-    const trigger = mountTooltip({ fadeDuration: 300 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 300 }).get('button');
     await open(trigger);
     const element = body();
 
@@ -148,7 +139,7 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('keeps the same body, opaque again, when the pointer returns during the fade-out', async () => {
-    const trigger = mountTooltip({ fadeDuration: 300 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 300 }).get('button');
     await open(trigger);
     const element = body();
 
@@ -162,12 +153,12 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('mounts a body that takes the page from a visible tooltip opaque at once, then fades it out as usual', async () => {
-    await open(mountTooltip({ fadeDuration: 300 }).get('button'));
+    await open(mountTooltip({ fadeDurationMs: 300 }).get('button'));
     expect(bodies()).toEqual(['Filter options']);
 
     const record = recordStyles();
     try {
-      const next = mountNeighbour({ openDelay: 0 }).get('button');
+      const next = mountNeighbour({ openDelayMs: 0 }).get('button');
       await open(next);
       await nextTick();
       expect(bodies()).toEqual(['Next hint']);
@@ -184,14 +175,14 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('mounts a body that takes the page from a tooltip fading out opaque at once', async () => {
-    const first = mountTooltip({ fadeDuration: 300 }).get('button');
+    const first = mountTooltip({ fadeDurationMs: 300 }).get('button');
     await open(first);
     await close(first);
     expect(body()?.style.opacity).toBe('0');
 
     const record = recordStyles();
     try {
-      await open(mountNeighbour({ openDelay: 0 }).get('button'));
+      await open(mountNeighbour({ openDelayMs: 0 }).get('button'));
       await nextTick();
       expect(bodies()).toEqual(['Next hint']);
       expect(body()?.style.opacity).toBe('1');
@@ -202,12 +193,12 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('still fades in a body that takes the page from a tooltip that never opened', async () => {
-    await mountTooltip({ fadeDuration: 300, openDelay: 100 }).get('button').trigger('pointerenter');
+    await mountTooltip({ fadeDurationMs: 300, openDelayMs: 100 }).get('button').trigger('pointerenter');
     expect(body()).toBeNull();
 
     const record = recordStyles();
     try {
-      await open(mountNeighbour({ openDelay: 0 }).get('button'));
+      await open(mountNeighbour({ openDelayMs: 0 }).get('button'));
       await nextTick();
       expect(bodies()).toEqual(['Next hint']);
       expect(body()?.style.opacity).toBe('1');
@@ -218,7 +209,7 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('fades out after Escape as well', async () => {
-    const trigger = mountTooltip({ fadeDuration: 200 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 200 }).get('button');
     await open(trigger);
     const element = body();
 
@@ -231,7 +222,7 @@ describe('Tooltip with fadeDuration', () => {
   });
 
   it('leaves nothing behind when it unmounts mid-fade', async () => {
-    const trigger = mountTooltip({ fadeDuration: 300 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 300 }).get('button');
     await open(trigger);
     await close(trigger);
     expect(body()).not.toBeNull();
@@ -244,7 +235,7 @@ describe('Tooltip with fadeDuration', () => {
 
   it('plays no fade for a reader who asked for reduced motion', async () => {
     isReducedMotion = true;
-    const trigger = mountTooltip({ fadeDuration: 300 }).get('button');
+    const trigger = mountTooltip({ fadeDurationMs: 300 }).get('button');
     await open(trigger);
     expect(body()).not.toBeNull();
     expect(body()?.hasAttribute('style')).toBe(false);

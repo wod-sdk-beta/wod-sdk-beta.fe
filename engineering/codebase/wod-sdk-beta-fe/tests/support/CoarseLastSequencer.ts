@@ -15,10 +15,29 @@ function usesCoarsePointer(specification: TestSpecification): boolean {
   return CoarsePointerImport.test(readFileSync(file, 'utf8'));
 }
 
-/** Vitest's own order, with every file that imports `support/CoarsePointer` moved behind the rest. */
+/** A Fisher-Yates shuffle driven by the seed, so one seed always gives one order. */
+function shuffled(files: ReadonlyArray<TestSpecification>, seed: number): Array<TestSpecification> {
+  const result = [...files];
+  let state = (seed % 2147483646) + 1;
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    state = (state * 48271) % 2147483647;
+    const other = state % (index + 1);
+    [result[index], result[other]] = [result[other]!, result[index]!];
+  }
+  return result;
+}
+
+/**
+ * Vitest's own order, with every file that imports `support/CoarsePointer` moved behind the rest. A given
+ * `--sequence.seed` shuffles the files of each project instead: a custom sequencer disables `--sequence.shuffle.files`.
+ */
 export class CoarseLastSequencer extends BaseSequencer {
-  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const sorted = await super.sort(files);
+  override async sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
+    const { seed } = this.ctx.config.sequence;
+    const sorted =
+      seed === undefined
+        ? await super.sort(files)
+        : shuffled(files, seed).sort((a, b) => a.project.name.localeCompare(b.project.name));
     const coarse = sorted.filter(usesCoarsePointer);
     return [...sorted.filter((specification) => !coarse.includes(specification)), ...coarse];
   }

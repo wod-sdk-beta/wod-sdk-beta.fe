@@ -1,9 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { loadGoogleIdentity, provideGoogleIdentity } from '@src/foundation/oauth';
+import type * as OAuth from '@src/foundation/oauth';
 
 const ScriptSelector = 'script[src="https://accounts.google.com/gsi/client"]';
+
+let loadGoogleIdentity: typeof OAuth.loadGoogleIdentity;
+let provideGoogleIdentity: typeof OAuth.provideGoogleIdentity;
+
+/* The loader caches its client per document, which the files of the dom project share: each test takes a fresh one. */
+beforeEach(async () => {
+  vi.resetModules();
+  ({ loadGoogleIdentity, provideGoogleIdentity } = await import('@src/foundation/oauth'));
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

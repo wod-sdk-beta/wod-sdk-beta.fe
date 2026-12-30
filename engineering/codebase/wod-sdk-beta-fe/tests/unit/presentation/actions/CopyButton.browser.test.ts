@@ -25,7 +25,7 @@ afterEach(() => {
 function mountButton(props: Record<string, unknown> = {}): VueWrapper {
   wrapper = mount(CopyButton, {
     attachTo: document.body,
-    props: { text: Text, 'aria-label': 'Copy key', copiedAriaLabel: 'Key copied', resetAfter: 0, ...props },
+    props: { text: Text, 'aria-label': 'Copy key', copiedLabel: 'Key copied', resetAfterMs: 0, ...props },
   });
   return wrapper;
 }
@@ -39,8 +39,8 @@ function stubClipboard(value: unknown): void {
 }
 
 /** Records what each `copy` event would put on the clipboard: the selection of the focused textarea. */
-function captureCopies(): string[] {
-  const copies: string[] = [];
+function captureCopies(): Array<string> {
+  const copies: Array<string> = [];
   const listener = (): void => {
     const active = document.activeElement;
     if (active instanceof HTMLTextAreaElement)
@@ -103,7 +103,7 @@ describe('CopyButton in a real browser', () => {
     restores.push(() => dialog.remove());
     wrapper = mount(CopyButton, {
       attachTo: dialog,
-      props: { text: Text, 'aria-label': 'Copy key', resetAfter: 0 },
+      props: { text: Text, 'aria-label': 'Copy key', resetAfterMs: 0 },
     });
     const trap = (event: FocusEvent): void => {
       if (event.target instanceof Node && !dialog.contains(event.target)) wrapper?.get('button').element.focus();
@@ -119,7 +119,7 @@ describe('CopyButton in a real browser', () => {
   it('shows the failure state, announces it and emits when every path refuses', async () => {
     stubClipboard(undefined);
     vi.spyOn(document, 'execCommand').mockReturnValue(false);
-    const target = mountButton({ failedAriaLabel: 'Copy failed' });
+    const target = mountButton({ failedLabel: 'Copy failed' });
     const button = await click(target);
     await vi.waitFor(() => expect(button.getAttribute('data-error')).toBe('true'), { timeout: SettleTimeoutMs });
     expect(button.getAttribute('aria-label')).toBe('Copy failed');
@@ -132,10 +132,10 @@ describe('CopyButton in a real browser', () => {
     vi.spyOn(document, 'execCommand').mockReturnValue(false);
     wrapper = mount(CopyButton, {
       attachTo: document.body,
-      props: { text: Text, 'aria-label': 'Copy key', resetAfter: 0 },
+      props: { text: Text, 'aria-label': 'Copy key', resetAfterMs: 0 },
       slots: {
-        default: ({ copied, error }: { copied: boolean; error: Error | null }) =>
-          h('span', error ? 'failed' : copied ? 'done' : 'copy'),
+        default: ({ isCopied, error }: { isCopied: boolean; error: Error | null }) =>
+          h('span', error ? 'failed' : isCopied ? 'done' : 'copy'),
       },
     });
     const button = await click(wrapper);

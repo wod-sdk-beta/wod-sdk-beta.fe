@@ -40,6 +40,8 @@ describe('gallery fixture ownership', () => {
       setup() {
         throw new Error('broken demo');
       },
+      // Vue falls back to this once the setup threw, and warns about a component with no render function without it.
+      render: () => null,
     });
     const wrapper = mount(Demo, { props: { name: 'Broken example' }, slots: { default: () => h(broken) } });
     await wrapper.vm.$nextTick();

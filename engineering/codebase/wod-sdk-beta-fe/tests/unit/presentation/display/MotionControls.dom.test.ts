@@ -1,18 +1,27 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import { Carousel, MarqueeGroup, TypewriterText } from '@src/presentation/display';
 
-const mounted: VueWrapper[] = [];
 const advance = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-afterEach(() => {
-  for (const wrapper of mounted.splice(0)) wrapper.unmount();
+
+describe('marquee gap', () => {
+  it('spaces the copies by a step of the spacing token, half of it at each end, `Step12` by default', async () => {
+    const wrapper = mount(MarqueeGroup, { slots: { default: '<span>Item</span>' } });
+    const copy = (): CSSStyleDeclaration => wrapper.get<HTMLElement>('[aria-hidden="false"]').element.style;
+    expect(copy().gap).toBe('calc(var(--spacing) * 12)');
+    expect(copy().paddingInline).toBe('calc(var(--spacing) * 12 / 2)');
+
+    await wrapper.setProps({ gap: '3', direction: 'up' });
+    expect(copy().gap).toBe('calc(var(--spacing) * 3)');
+    expect(copy().paddingBlock).toBe('calc(var(--spacing) * 3 / 2)');
+    expect(wrapper.get('[role="marquee"]').attributes('style')).toContain('--marquee-gap: calc(var(--spacing) * 3)');
+  });
 });
 
 describe('persistent motion controls', () => {
   it('keeps marquee pause after the pointer leaves and makes the duplicate inert', async () => {
     const wrapper = mount(MarqueeGroup, { slots: { default: '<a href="#target">Item</a>' } });
-    mounted.push(wrapper);
     await wrapper.get('button').trigger('click');
     await wrapper.trigger('mouseleave');
     expect(wrapper.get('button').attributes('aria-pressed')).toBe('true');
@@ -21,8 +30,7 @@ describe('persistent motion controls', () => {
   });
 
   it('stops typewriter timers until the reader resumes', async () => {
-    const wrapper = mount(TypewriterText, { props: { text: ['First', 'Second'], typeSpeed: 10 } });
-    mounted.push(wrapper);
+    const wrapper = mount(TypewriterText, { props: { text: ['First', 'Second'], typeDelayMs: 10 } });
     await advance(30);
     await wrapper.get('button').trigger('click');
     const before = wrapper.get('[aria-hidden="true"]').text();
@@ -35,8 +43,7 @@ describe('persistent motion controls', () => {
   });
 
   it('pauses a carousel while hovered and keeps a reader pause after the pointer leaves', async () => {
-    const wrapper = mount(Carousel, { props: { slidesCount: 3, autoPlay: 20, canLoop: true } });
-    mounted.push(wrapper);
+    const wrapper = mount(Carousel, { props: { slideCount: 3, autoPlayMs: 20, canLoop: true } });
     await nextTick();
     // The root has a leading comment, so the wrapper's element is the mount host: use the carousel root for events.
     const root = wrapper.get('[class~="group/carousel"]');

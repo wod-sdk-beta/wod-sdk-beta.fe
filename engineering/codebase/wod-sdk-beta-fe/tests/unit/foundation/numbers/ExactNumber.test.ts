@@ -147,8 +147,11 @@ describe('ExactNumber', () => {
     expect(text(n('1.005').round(rounding(2)))).toBe('1');
     expect(text(n('3.5').round(rounding(0)))).toBe('4');
     expect(text(n('-0.001').round(rounding(2)))).toBe('0');
-    expect(n('1').divide(n('0'), rounding(2))).toMatchObject({ ok: false, failure: { code: 'DivisionByZero' } });
-    expect(n('1').modulo(n('-0'))).toMatchObject({ ok: false, failure: { code: 'DivisionByZero' } });
+    expect(n('1').divide(n('0'), rounding(2))).toMatchObject({
+      ok: false,
+      failure: { code: NumberFailureCode.DivisionByZero },
+    });
+    expect(n('1').modulo(n('-0'))).toMatchObject({ ok: false, failure: { code: NumberFailureCode.DivisionByZero } });
     for (const options of [
       undefined,
       {},
@@ -158,7 +161,7 @@ describe('ExactNumber', () => {
     ]) {
       expect(n('1').divide(n('2'), options as never)).toMatchObject({
         ok: false,
-        failure: { code: 'InvalidRounding' },
+        failure: { code: NumberFailureCode.InvalidRounding },
       });
     }
   });
@@ -178,8 +181,11 @@ describe('ExactNumber', () => {
     expect(ok(n('-9223372036854775808').toBigInt())).toBe(-9223372036854775808n);
     expect(ok(n('9223372036854775807').toBigInt())).toBe(9223372036854775807n);
     expect(ok(n('1.20e1').toBigInt())).toBe(12n);
-    expect(n('1.2').toBigInt()).toMatchObject({ ok: false, failure: { code: 'NonInteger' } });
-    expect(n('9007199254740993').toSafeInteger()).toMatchObject({ ok: false, failure: { code: 'UnsafeConversion' } });
+    expect(n('1.2').toBigInt()).toMatchObject({ ok: false, failure: { code: NumberFailureCode.NonInteger } });
+    expect(n('9007199254740993').toSafeInteger()).toMatchObject({
+      ok: false,
+      failure: { code: NumberFailureCode.UnsafeConversion },
+    });
     expect(ok(n('9007199254740991').toSafeInteger())).toBe(Number.MAX_SAFE_INTEGER);
     expect(ok(ExactNumber.fromBigInt(9223372036854775807n)).toString()).toBe('9223372036854775807');
     expect(ExactNumber.fromSafeInteger(0.1).ok).toBe(false);
@@ -189,7 +195,7 @@ describe('ExactNumber', () => {
   });
   it('preserves huge exponents at transport while bounding arithmetic and allocation', () => {
     const huge = n('1e999999999999999999999999');
-    expect(huge.add(n('1'))).toMatchObject({ ok: false, failure: { code: 'ResourceLimit' } });
+    expect(huge.add(n('1'))).toMatchObject({ ok: false, failure: { code: NumberFailureCode.ResourceLimit } });
     expect(huge.toBigInt().ok).toBe(false);
     expect(n('1e-999999999999999999999999').isInteger()).toBe(false);
     expect(text(n('0e999999999999999999999999').add(n('1')))).toBe('1');

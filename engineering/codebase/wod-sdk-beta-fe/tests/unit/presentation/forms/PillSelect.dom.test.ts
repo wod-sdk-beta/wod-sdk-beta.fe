@@ -1,32 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { defineComponent, h, nextTick, ref, type Ref } from 'vue';
+import { defineComponent, h, ref, type Ref } from 'vue';
 import { Heart, Star } from 'lucide-vue-next';
 import { LocaleProvider } from '@src/foundation/i18n';
 import { PillSelect, type PillSelectOption } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
 type Value = string | ReadonlyArray<string> | null;
 
-const wrappers: VueWrapper[] = [];
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockReturnValue(true);
 });
 afterEach(() => {
-  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   resizeCallbacks.length = 0;
 });
 
-async function settle(): Promise<void> {
-  for (let tick = 0; tick < 4; tick += 1) await nextTick();
-  const at = Date.now();
-  while (Date.now() === at) await Promise.resolve();
-}
-
 /** Icons, an empty option, an option with no icon, one with no count, and one with a hint. */
-const formatOptions = (): PillSelectOption[] => [
+const formatOptions = (): Array<PillSelectOption> => [
   {
     value: 'conference',
     label: 'Conference',
@@ -40,7 +30,7 @@ const formatOptions = (): PillSelectOption[] => [
   { value: 'online', label: 'Online', icon: Heart },
 ];
 
-const stageOptions = (): PillSelectOption[] => [
+const stageOptions = (): Array<PillSelectOption> => [
   { value: 'open', label: 'Open', count: 5, icon: Star },
   { value: 'closed', label: 'Closed', count: 0 },
 ];
@@ -67,7 +57,6 @@ function mountSelect(initial: Value = [], props: Readonly<Record<string, unknown
     }),
     { attachTo: document.body },
   );
-  wrappers.push(wrapper);
   return { wrapper, value };
 }
 
@@ -81,7 +70,7 @@ function fieldOf(wrapper: VueWrapper): HTMLElement {
 }
 
 /** The pills a field shows, `+N` included — never the off-screen row that measures them. */
-function pillsOf(field: HTMLElement): HTMLElement[] {
+function pillsOf(field: HTMLElement): Array<HTMLElement> {
   return [
     ...field.querySelectorAll<HTMLElement>(
       '[data-pill-select-pills] > [data-pill-select-pill], [data-pill-select-pills] > [data-pill-select-more]',
@@ -101,7 +90,7 @@ function listbox(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role=listbox]');
 }
 
-function rows(): HTMLElement[] {
+function rows(): Array<HTMLElement> {
   return [...document.querySelectorAll<HTMLElement>('[role=option]')];
 }
 
@@ -209,7 +198,6 @@ describe('PillSelect field', () => {
     const { wrapper } = mountSelect(['conference', 'fair', 'expo', 'forum'], { selectedLabel: '{count} chosen' });
     expect(fieldOf(wrapper).getAttribute('aria-label')).toBe('Format: 4 chosen');
     wrapper.unmount();
-    wrappers.pop();
     document.body.innerHTML = '';
 
     const localized = mount(
@@ -221,7 +209,6 @@ describe('PillSelect field', () => {
       }),
       { attachTo: document.body },
     );
-    wrappers.push(localized);
     expect(fieldOf(localized).getAttribute('aria-label')).toBe('Stage: Hammasi');
   });
 
@@ -238,7 +225,7 @@ describe('PillSelect field', () => {
 });
 
 /** The `ResizeObserver` callbacks the last mount registered, so a test can resize the field and report it. */
-const resizeCallbacks: Array<(entries: ResizeObserverEntry[]) => void> = [];
+const resizeCallbacks: Array<(entries: Array<ResizeObserverEntry>) => void> = [];
 
 /**
  * Lays the field out without a layout engine: the pill strip is `strip.value` px wide and every pill of the off-screen
@@ -248,7 +235,7 @@ function stubLayout(strip: { value: number }, pill = 28): void {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+      constructor(callback: (entries: Array<ResizeObserverEntry>) => void) {
         resizeCallbacks.push(callback);
       }
       observe(): void {}
@@ -342,7 +329,6 @@ describe('PillSelect overflow', () => {
     await settle();
     expect(pillsOf(fieldOf(wrapper)).at(-1)!.getAttribute('aria-label')).toBe('3 more');
     wrapper.unmount();
-    wrappers.pop();
     document.body.innerHTML = '';
 
     const localized = mount(
@@ -354,7 +340,6 @@ describe('PillSelect overflow', () => {
       }),
       { attachTo: document.body },
     );
-    wrappers.push(localized);
     await settle();
     expect(pillsOf(fieldOf(localized)).at(-1)!.getAttribute('aria-label')).toBe('3 ta yana');
   });
@@ -489,7 +474,6 @@ describe('PillSelect panel', () => {
       props: { options: formatOptions(), isMultiple: true, label: 'Format', defaultValue: ['expo'] },
       attachTo: document.body,
     });
-    wrappers.push(wrapper);
     expect(pillNames(fieldOf(wrapper))).toEqual(['Expo']);
     await openField(fieldOf(wrapper));
     row('Fair').click();
@@ -595,8 +579,8 @@ describe('PillSelect option hints', () => {
     await vi.advanceTimersByTimeAsync(0);
   }
 
-  it('opens the option hint card on hover after hintOpenDelay', async () => {
-    const { wrapper } = mountSelect([], { hintOpenDelay: 200 });
+  it('opens the option hint card on hover after hintOpenDelayMs', async () => {
+    const { wrapper } = mountSelect([], { hintOpenDelayMs: 200 });
     await openPanel(wrapper);
     const conference = row('Conference');
     conference.dispatchEvent(new PointerEvent('pointerenter'));
@@ -620,7 +604,7 @@ describe('PillSelect option hints', () => {
   });
 
   it('shows the image instead of the icon, with its alt text, and leaves the count line out without a count', async () => {
-    const options: PillSelectOption[] = [
+    const options: Array<PillSelectOption> = [
       {
         value: 'fair',
         label: 'Fair',
@@ -630,7 +614,7 @@ describe('PillSelect option hints', () => {
       },
       { value: 'forum', label: 'Forum', hint: { description: 'Open discussions.' } },
     ];
-    const { wrapper } = mountSelect([], { options, hintOpenDelay: 0 });
+    const { wrapper } = mountSelect([], { options, hintOpenDelayMs: 0 });
     await openPanel(wrapper);
     row('Fair').dispatchEvent(new PointerEvent('pointerenter'));
     await vi.advanceTimersByTimeAsync(0);
@@ -648,7 +632,7 @@ describe('PillSelect option hints', () => {
   });
 
   it('opens the card of the option the keyboard moves to, and closes it when the keyboard moves on', async () => {
-    const { wrapper } = mountSelect([], { hintOpenDelay: 100 });
+    const { wrapper } = mountSelect([], { hintOpenDelayMs: 100 });
     fieldOf(wrapper).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     await vi.advanceTimersByTimeAsync(0);
     await settle();
@@ -667,7 +651,7 @@ describe('PillSelect option hints', () => {
   });
 
   it('gives an option without a hint no tooltip and no extra DOM', async () => {
-    const { wrapper } = mountSelect([], { hintOpenDelay: 0 });
+    const { wrapper } = mountSelect([], { hintOpenDelayMs: 0 });
     await openPanel(wrapper);
     const expo = row('Expo');
     expo.dispatchEvent(new PointerEvent('pointerenter'));
@@ -688,8 +672,8 @@ describe('PillSelect option hints', () => {
     expect(document.querySelector<HTMLElement>('[role=tooltip]')!.style.transition).toBe('opacity 200ms ease-out');
   });
 
-  it('fades the card over hintFadeDuration, keeping it mounted while it fades out', async () => {
-    const { wrapper } = mountSelect([], { hintOpenDelay: 0, hintFadeDuration: 250 });
+  it('fades the card over hintFadeDurationMs, keeping it mounted while it fades out', async () => {
+    const { wrapper } = mountSelect([], { hintOpenDelayMs: 0, hintFadeDurationMs: 250 });
     await openPanel(wrapper);
     const conference = row('Conference');
     conference.dispatchEvent(new PointerEvent('pointerenter'));
@@ -705,7 +689,7 @@ describe('PillSelect option hints', () => {
   });
 
   it('opens the selected pill’s hint after the delay and dismisses it when the panel opens', async () => {
-    const { wrapper } = mountSelect(['conference'], { hintOpenDelay: 200 });
+    const { wrapper } = mountSelect(['conference'], { hintOpenDelayMs: 200 });
     const field = fieldOf(wrapper);
     field.dispatchEvent(new PointerEvent('pointerenter'));
     field.dispatchEvent(new FocusEvent('focus'));
@@ -732,14 +716,13 @@ describe('PillSelect option hints', () => {
         options: formatOptions(),
         defaultValue: ['conference'],
         isMultiple: true,
-        hintOpenDelay: 0,
+        hintOpenDelayMs: 0,
       },
       slots: {
         hint: ({ option, surface }: { option: PillSelectOption; surface: 'pill' | 'row' }) =>
           surface === 'pill' ? h('span', `${option.label} pill hint`) : [],
       },
     });
-    wrappers.push(wrapper);
     await settle();
 
     const [pill] = pillsOf(fieldOf(wrapper));

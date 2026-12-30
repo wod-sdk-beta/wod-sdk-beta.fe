@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { ImageEditor, ImageEditRecipeExtensions, type ImageEditRecipe } from '@src/presentation/forms';
+import { h, nextTick } from 'vue';
+import {
+  ImageEditFormat,
+  ImageEditIssue,
+  ImageEditRecipeExtensions,
+  type ImageEditRecipe,
+} from '@src/domain/imageEditing';
+import { ImageEditor } from '@src/presentation/forms';
+import { settle } from '../../../support/Async';
 
-const wrappers: VueWrapper[] = [];
+const wrappers: Array<VueWrapper> = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   vi.restoreAllMocks();
@@ -24,6 +32,11 @@ function recipe(wrapper: Pick<VueWrapper, 'emitted'>): ImageEditRecipe {
 }
 
 describe('ImageEditor', () => {
+  it('takes its format and issue members from the image editing domain', () => {
+    expect(Object.values(ImageEditFormat)).toEqual(['png', 'jpeg', 'webp']);
+    expect(ImageEditIssue.Background).toBe('background');
+  });
+
   it('emits processing intents only on request and never fetches or changes the source', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const wrapper = editor();
@@ -115,8 +128,8 @@ describe('ImageEditor', () => {
     expect(button(wrapper, 'Apply as new image').attributes('disabled')).toBeUndefined();
   });
 
-  it('blocks busy, disabled and read-only intents, announcing supplied failures', async () => {
-    for (const flag of ['isBusy', 'isDisabled', 'isReadOnly']) {
+  it('blocks loading, disabled and read-only intents, announcing supplied failures', async () => {
+    for (const flag of ['isLoading', 'isDisabled', 'isReadOnly']) {
       const wrapper = editor({ [flag]: true, error: 'Worker unavailable' });
       await button(wrapper, 'Rotate right').trigger('click');
       await button(wrapper, 'Apply as new image').trigger('click');
@@ -173,6 +186,22 @@ describe('ImageEditor', () => {
     expect(recipe(inner).rotate).toBe(90);
   });
 
+  it('asks a controlled owner for the default the caller passed on a form reset', async () => {
+    const modelValue: ImageEditRecipe = { ...ImageEditRecipeExtensions.create(), rotate: 90 };
+    const defaultValue: ImageEditRecipe = { ...ImageEditRecipeExtensions.create(), rotate: 180 };
+    const onUpdate = vi.fn();
+    const props = { src: '/a.png', naturalWidth: 800, naturalHeight: 600, modelValue, defaultValue };
+    const host = mount(
+      { render: () => h('form', [h(ImageEditor, { ...props, 'onUpdate:modelValue': onUpdate })]) },
+      { attachTo: document.body },
+    );
+    wrappers.push(host);
+    (host.get('form').element as HTMLFormElement).reset();
+    await settle();
+    expect(onUpdate.mock.calls).toEqual([[defaultValue]]);
+    expect(onUpdate.mock.calls[0]![0]).not.toBe(defaultValue);
+  });
+
   it('supports format and quality changes and exposes named keyboard controls', async () => {
     const wrapper = editor();
     await button(wrapper, 'JPEG').trigger('click');
@@ -181,5 +210,46 @@ describe('ImageEditor', () => {
     expect(wrapper.find('[aria-label="Rotate and flip"]').exists()).toBe(true);
     expect(wrapper.find('[aria-label="Edit history"]').exists()).toBe(true);
     expect(wrapper.findAll('label').map((entry) => entry.text())).toContain('Keep proportions');
+  });
+
+  it('keeps a preset crop inside an image whose sides do not divide by the ratio', async () => {
+    const wrapper = editor({ naturalHeight: 102 });
+    await button(wrapper, 'Portrait 4:5').trigger('click');
+    const { crop } = recipe(wrapper);
+    expect(crop!.y).toBeGreaterThanOrEqual(0);
+    expect(crop!.y + crop!.height).toBeLessThanOrEqual(102);
+    expect(wrapper.find('[role=alert]').exists()).toBe(false);
+  });
+
+  it('keeps the output size when the reader only presses the crop box', async () => {
+    const wrapper = editor({
+      defaultValue: { ...ImageEditRecipeExtensions.create(), resize: { width: 400, height: 300 } },
+    });
+    const image = wrapper.get('img').element as HTMLImageElement;
+    Object.defineProperty(image, 'naturalWidth', { value: 800 });
+    Object.defineProperty(image, 'naturalHeight', { value: 600 });
+    image.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect;
+    await wrapper.get('img').trigger('load');
+    const box = wrapper.get('[data-crop-box]');
+    await box.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 50, clientY: 50 });
+    await box.trigger('pointerup', { pointerId: 1, clientX: 50, clientY: 50 });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('asks for nothing when another source finds no edits to drop', async () => {
+    const wrapper = editor();
+    await wrapper.setProps({ src: '/new.png' });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+
+  it('describes a read-only editor as read only', async () => {
+    const wrapper = mount(ImageEditor, {
+      props: { src: '/original.png', naturalWidth: 800, naturalHeight: 600, isReadOnly: true },
+      attachTo: document.body,
+    });
+    wrappers.push(wrapper);
+    await nextTick();
+    const ids = wrapper.attributes('aria-describedby')!.split(' ');
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toEqual(['Read only']);
   });
 });

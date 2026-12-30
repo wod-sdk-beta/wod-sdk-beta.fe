@@ -34,6 +34,28 @@ describe('roving focus live DOM ownership', () => {
     expect(document.activeElement?.textContent).toBe('c');
   });
 
+  it.each([
+    ['Alt', 'ArrowLeft', { altKey: true }],
+    ['Ctrl', 'Home', { ctrlKey: true }],
+    ['Meta', 'ArrowRight', { metaKey: true }],
+    ['the IME', 'ArrowRight', { keyCode: 229 }],
+  ])('leaves a key held with %s to the browser: %s', async (_holder, key, init) => {
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () => h(RovingFocusGroup, {}, () => ['a', 'b'].map((label) => h(Item, { label }))),
+      }),
+      { attachTo: document.body },
+    );
+    wrappers.push(wrapper);
+    const last = wrapper.findAll('button')[1]!.element;
+    last.focus();
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    last.dispatchEvent(event);
+    await nextTick();
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(last);
+  });
+
   it('tracks a replaced item root and its disabled attributes', async () => {
     const replacement = ref(false);
     const wrapper = mount(

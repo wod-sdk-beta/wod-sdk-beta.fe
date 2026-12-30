@@ -10,7 +10,7 @@ describe('command operation results', () => {
       failure: { code: CommandRunFailureCode.NotFound },
     });
     const run = vi.fn();
-    registry.register({ id: 'blocked', title: 'Blocked', enabled: false, run });
+    registry.register({ id: 'blocked', title: 'Blocked', isEnabled: false, run });
     expect(await registry.run('blocked')).toEqual({
       ok: false,
       failure: { code: CommandRunFailureCode.Unavailable },
@@ -36,6 +36,25 @@ describe('command operation results', () => {
       ok: false,
       failure: { code: CommandRunFailureCode.Failed, error },
     });
+  });
+
+  it('keeps a registration removable and the other subscribers told when one subscriber throws', () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const registry = createCommandRegistry();
+    const failure = new Error('subscriber down');
+    registry.subscribe(() => {
+      throw failure;
+    });
+    const seen = vi.fn();
+    registry.subscribe(seen);
+    const dispose = registry.register({ id: 'save', title: 'Save', run: vi.fn() });
+    expect(seen).toHaveBeenCalledOnce();
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
+    dispose();
+    expect(registry.get('save')).toBeUndefined();
+    expect(seen).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
   });
 
   it('reports and preserves programmer exceptions from handlers and predicates', async () => {

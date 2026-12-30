@@ -3,16 +3,16 @@ import type { MapProvider } from './MapProvider';
 
 /** Defines props for the mark of a web map's brand. */
 export interface MapBrandMarkProps {
-  /** The map whose mark to draw: `yandex` or `google`. */
+  /** The map whose mark to draw. */
   readonly provider: MapProvider;
 
-  /** The pixel size of the square mark. Default 16. */
+  /** The side of the square mark (px), 16 by default. */
   readonly size?: number;
 
-  /** Paints the mark with `currentColor` instead of the brand's own colors. Default `false`. */
+  /** Paints with `currentColor` in place of the brand colors. */
   readonly isMonochrome?: boolean;
 
-  /** The accessible name. Without it the mark is decorative (`aria-hidden`). */
+  /** The accessible name; without it the mark is decorative. */
   readonly label?: string;
 }
 </script>
@@ -23,14 +23,7 @@ import type { ClassValue } from 'clsx';
 import { cn } from '../../foundation/styles';
 import { MapBrandMarkData } from './MapBrandMarkData';
 
-/**
- * Draws the mark of a web map — the Yandex Maps pin or the Google Maps pin — as inline SVG, so a link can name the map
- * it opens without a network request.
- *
- * - Full color by default; `isMonochrome` paints with `currentColor`, so the mark follows the surrounding text color.
- * - A provider the SDK has no mark for draws nothing.
- * - Without `label` the mark is decorative (`aria-hidden`); with it, `role="img"` and `aria-label`.
- */
+/** Draws the pin of a web map as inline SVG, and nothing for a provider without one. */
 defineOptions({ name: 'MapBrandMark', inheritAttrs: false });
 
 const props = withDefaults(defineProps<MapBrandMarkProps>(), { size: 16, isMonochrome: false, label: undefined });
@@ -40,7 +33,7 @@ const rest = computed(() => {
   return others;
 });
 
-/** The drawn art, or `undefined` for a provider the SDK has no mark for — nothing is drawn, never a broken box. */
+/** The drawn art, or `undefined` for a provider without a mark. */
 const art = computed(() => {
   if (!Object.hasOwn(MapBrandMarkData, props.provider)) return undefined;
   const entry = MapBrandMarkData[props.provider];

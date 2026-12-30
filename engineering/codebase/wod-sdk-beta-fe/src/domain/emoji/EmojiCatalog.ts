@@ -1,45 +1,45 @@
 import type { EmojiCategory } from './EmojiCategory';
 import { emojiCatalogData } from './EmojiCatalogData';
 
-/** Represents one catalog emoji — its glyph, display label, search tags, and display category. */
+/** Defines one emoji of the catalog. */
 export interface EmojiCatalogEntry {
-  /** The emoji glyph (a base emoji, no skin-tone variant). */
+  /** The base emoji, without a skin tone. */
   readonly glyph: string;
 
-  /** The human-readable display name. */
+  /** The display name. */
   readonly label: string;
 
-  /** The lowercase keywords the search matches against. */
+  /** The lower case keywords the search matches. */
   readonly tags: ReadonlyArray<string>;
 
-  /** The top-level category the entry is grouped under. */
+  /** The category. */
   readonly category: EmojiCategory;
 }
 
-/** Returns every catalog emoji in `category`, preserving display order. */
+/** The frozen catalog in display order. */
 const entries: ReadonlyArray<EmojiCatalogEntry> = Object.freeze(emojiCatalogData);
 for (const entry of entries) {
   Object.freeze(entry.tags);
   Object.freeze(entry);
 }
 
+/** Returns the emoji of one category, in display order. */
 function byCategory(category: EmojiCategory): ReadonlyArray<EmojiCatalogEntry> {
   return entries.filter((entry) => entry.category === category);
 }
 
 /**
- * Searches the catalog by a free-text keyword, case-insensitively.
- * Matches on label and tags; ranks label matches above tag-only matches, and a
- * label-prefix hit above a label-substring hit. Ties keep display order. A blank
- * keyword returns the whole catalog.
+ * Searches labels and tags in any case; a blank keyword returns the whole catalog.
+ *
+ * @remarks A label prefix ranks first, then a label match, then a tag match.
  */
 function search(keyword: string): ReadonlyArray<EmojiCatalogEntry> {
   const needle = keyword.trim().toLowerCase();
   if (!needle) return entries;
 
-  const ranked: { entry: EmojiCatalogEntry; rank: number; order: number }[] = [];
+  const ranked: Array<{ entry: EmojiCatalogEntry; rank: number; order: number }> = [];
   for (let order = 0; order < entries.length; order++) {
-    // `noUncheckedIndexedAccess` widens the element; the loop is length-bound, so this never trips.
+    // The loop is bound by the length; the check is for `noUncheckedIndexedAccess`.
     const entry = entries[order];
     if (entry === undefined) continue;
     const label = entry.label.toLowerCase();
@@ -57,7 +57,7 @@ function search(keyword: string): ReadonlyArray<EmojiCatalogEntry> {
   return ranked.map((hit) => hit.entry);
 }
 
-/** Provides the standard emoji set, base only, plus its category and search lookups. */
+/** The standard emoji set, base forms only, with its category and search lookups. */
 export const EmojiCatalog = {
   /** Every catalog emoji, in display order. */
   all: entries,

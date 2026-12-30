@@ -1,6 +1,4 @@
-// maps — domain module. Links that open a place in Yandex Maps and Google Maps: the URL builder, each map's brand mark
-// and the row of icon links. The marks are vendored in `MapBrandMarkData.ts` with their sources; nothing here
-// reaches a network or a browser API.
+// Links that open a place in a web map; the marks are vendored and nothing calls the network.
 
 export { default as MapLinks, type MapLinksProps } from './MapLinks.vue';
 export { default as MapBrandMark, type MapBrandMarkProps } from './MapBrandMark.vue';

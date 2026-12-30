@@ -1,47 +1,49 @@
 import { MapProvider } from './MapProvider';
 
-/** What names a place to a map: the place's text, its coordinates, or both, plus the language to open the map in. */
+/** Defines what names a place to a map. */
 export interface MapSearchTarget {
-  /** The place's text — a name or an address. The map searches it; no geocoding happens here. */
+  /** The place's name or address, which the map searches. */
   readonly query?: string | null;
 
-  /** The latitude in degrees, −90 to 90. Counts only together with a valid `lng`. */
+  /** The latitude, -90 to 90; counts only with a valid `lng`. */
   readonly lat?: number | null;
 
-  /** The longitude in degrees, −180 to 180. Counts only together with a valid `lat`. */
+  /** The longitude, -180 to 180; counts only with a valid `lat`. */
   readonly lng?: number | null;
 
-  /** A BCP-47 tag (`uz`, `ru`, `pt-BR`) for the map's interface; Google honors it, Yandex has no such parameter. */
+  /** The BCP 47 tag of the map's interface language, which only Google honors. */
   readonly locale?: string | null;
 }
 
-/** The longest place text a link carries; anything longer is cut, which keeps a URL far under Google's 2,048 limit. */
+/** The longest place text a link carries, far under Google's URL limit. */
 export const MapQueryMaxLength = 256;
 
-/** The Yandex zoom (1 to 19) a coordinate pin opens at: a street-level view. */
+/** The street-level zoom of a Yandex coordinate pin, on its scale of 1 to 19. */
 const YandexPinZoom = 16;
 
+/** The search addresses of each map. */
 const YandexMapsUrl = 'https://yandex.com/maps/';
 const GoogleSearchUrl = 'https://www.google.com/maps/search/?api=1';
 
-/** A lone UTF-16 surrogate, which `encodeURIComponent` refuses with a `URIError`. */
+/** A lone UTF-16 surrogate, which `encodeURIComponent` refuses. */
 const LoneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
-/** A language, then an optional two-letter or three-digit region: `uz`, `pt-BR`, `es-419`. Script tags are dropped. */
+/** A language and an optional region, as `uz`, `pt-BR` or `es-419`; a script tag is dropped. */
 const LocaleTag = /^([A-Za-z]{2,3})(?:-[A-Za-z]{4})?(?:-([A-Za-z]{2}|\d{3}))?(?:-|$)/;
 
-/** Collapses whitespace, caps the length and replaces a lone surrogate; returns `undefined` for blank text. */
+/** Collapses whitespace and caps the length; `undefined` for a blank text. */
 function normalizeQuery(query: string | null | undefined): string | undefined {
   if (typeof query !== 'string') return undefined;
   const text = query.replace(/\s+/g, ' ').trim().slice(0, MapQueryMaxLength).trim().replace(LoneSurrogate, '�');
   return text === '' ? undefined : text;
 }
 
+/** Checks for a finite number within `limit` of zero. */
 function isInRange(value: number | null | undefined, limit: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit;
 }
 
-/** The coordinates when both are valid, rounded to six decimals (about 10 cm) so the URL never carries an exponent. */
+/** Returns both coordinates rounded to six decimals, so no URL carries an exponent. */
 function normalizeCoordinates(
   lat: number | null | undefined,
   lng: number | null | undefined,
@@ -51,7 +53,7 @@ function normalizeCoordinates(
   return { lat: format(lat), lng: format(lng) };
 }
 
-/** The tag's language and region joined (`pt-BR`), or `undefined` for anything that is not a BCP-47 tag. */
+/** Returns the tag's language and region, or `undefined` for no BCP 47 tag. */
 function normalizeLocale(locale: string | null | undefined): string | undefined {
   const match = typeof locale === 'string' ? LocaleTag.exec(locale.trim()) : null;
   if (!match) return undefined;
@@ -61,17 +63,9 @@ function normalizeLocale(locale: string | null | undefined): string | undefined 
 }
 
 /**
- * Builds the `https` URL that opens a place in a map, or `undefined` when the target names no place (no text and no
- * valid coordinate pair).
+ * Builds the `https` URL that opens a place in a map, or `undefined` when the target names none.
  *
- * - Yandex: `https://yandex.com/maps/?text={query}` for text; `&pt={lng},{lat}&z=16` adds a pin, and `?pt=…&z=16`
- *   alone is a pin without a search. Yandex takes longitude first.
- * - Google: `https://www.google.com/maps/search/?api=1&query={query}`, or `&query={lat}%2C{lng}` with no text. Google's
- *   `query` holds one thing, so text wins over coordinates when both are given. `&hl={locale}` sets the interface
- *   language.
- * - The text is encoded with `encodeURIComponent`; coordinates are numbers and never need it, except Google's comma.
- *
- * The URL is a search, not a pointer: the map decides what the text means, and may find nothing.
+ * @remarks Yandex takes longitude first; in Google the text wins over coordinates. See MapLinks.spec.md.
  */
 export function mapSearchUrl(provider: MapProvider, target: MapSearchTarget): string | undefined {
   const query = normalizeQuery(target.query);
@@ -79,7 +73,7 @@ export function mapSearchUrl(provider: MapProvider, target: MapSearchTarget): st
   if (query === undefined && coordinates === undefined) return undefined;
 
   if (provider === MapProvider.Yandex) {
-    const parts: string[] = [];
+    const parts: Array<string> = [];
     if (query !== undefined) parts.push(`text=${encodeURIComponent(query)}`);
     if (coordinates !== undefined) parts.push(`pt=${coordinates.lng},${coordinates.lat}`, `z=${YandexPinZoom}`);
     return `${YandexMapsUrl}?${parts.join('&')}`;

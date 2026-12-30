@@ -1,15 +1,15 @@
-/** Defines a top-level emoji picker category, in display order (Telegram / Windows-keyboard parity). */
+/** Defines the emoji picker categories, in display order. */
 export const EmojiCategory = {
-  /** Refers to smileys, emotion, and people. */
-  SmileysPeople: 'smileys-people',
+  /** Refers to smileys, emotion and people. */
+  SmileysPeople: 'smileysPeople',
   /** Refers to animals and nature. */
-  AnimalsNature: 'animals-nature',
+  AnimalsNature: 'animalsNature',
   /** Refers to food and drink. */
-  FoodDrink: 'food-drink',
-  /** Refers to activities, sport, and events. */
+  FoodDrink: 'foodDrink',
+  /** Refers to activities, sport and events. */
   Activity: 'activity',
   /** Refers to travel and places. */
-  TravelPlaces: 'travel-places',
+  TravelPlaces: 'travelPlaces',
   /** Refers to objects. */
   Objects: 'objects',
   /** Refers to symbols. */

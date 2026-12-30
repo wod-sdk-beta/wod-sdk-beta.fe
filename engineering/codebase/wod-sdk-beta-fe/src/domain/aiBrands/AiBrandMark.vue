@@ -1,23 +1,25 @@
 <script lang="ts">
+import { AiBrandMarkVariant } from './AiBrandMarkVariant';
 import type { AiBrand } from './AiBrands';
 
+/** Defines props for the mark of an AI brand. */
 export interface AiBrandMarkProps {
-  /** The brand to draw. Wins over `provider` and `model`; `null` draws the neutral pill. */
+  /** The brand to draw, over `provider` and `model`; `null` draws the neutral pill. */
   readonly brand?: AiBrand | null;
 
-  /** The operator's provider key (`anthropic`, `openai`…), resolved to a brand when `brand` is absent. */
+  /** The operator's provider key, read when `brand` is absent. */
   readonly provider?: string | null;
 
-  /** The model id (`claude-haiku-5-5`, `gpt-4.1-mini`…), resolved to a brand when `brand` is absent. */
+  /** The model id, read when `brand` is absent. */
   readonly model?: string | null;
 
-  /** The pixel size of the square mark. Default 20. */
+  /** The side of the square mark (px), 20 by default. */
   readonly size?: number;
 
-  /** `color` draws the brand's own colors; `mono` paints with `currentColor`. Default `color`. */
-  readonly variant?: 'color' | 'mono';
+  /** The artwork drawn, `color` by default. */
+  readonly variant?: AiBrandMarkVariant;
 
-  /** The accessible name. Without it the mark is decorative (`aria-hidden`). */
+  /** The accessible name; without it the mark is decorative. */
   readonly label?: string;
 }
 </script>
@@ -32,24 +34,17 @@ import { cn } from '../../foundation/styles';
 import { resolveAiBrand } from './AiBrands';
 import { aiBrandIdToken, aiBrandMarkData } from './AiBrandMarkData';
 
-/**
- * Draws the mark of the AI brand that named a model — Claude, Gemini, OpenAI and the other providers — or, for a brand
- * it does not know, a neutral pill with a processor glyph, never an empty box.
- *
- * - `brand` draws that brand; without it, `provider` and `model` resolve one (`resolveAiBrand`).
- * - Without `label` the mark is decorative (`aria-hidden`); with it, `role="img"` and `aria-label`.
- * - Every gradient id is prefixed with an id unique to the instance, so two marks on a page never share one.
- */
+/** Draws the mark of the AI brand that named a model, or a neutral pill for an unknown one. */
 defineOptions({ name: 'AiBrandMark', inheritAttrs: false });
 
-const props = withDefaults(defineProps<AiBrandMarkProps>(), { size: 20, variant: 'color' });
+const props = withDefaults(defineProps<AiBrandMarkProps>(), { size: 20, variant: AiBrandMarkVariant.Color });
 const attrs = useAttrs();
 const rest = computed(() => {
   const { class: _class, ...others } = attrs;
   return others;
 });
 
-/** Unique per mounted instance and stable across a server render and its hydration; `-` keeps it a valid `url(#…)`. */
+/** Unique per instance and the same on server and client; `-` keeps it valid in `url(#…)`. */
 const instanceId = useId('mark').replace(/[^\w-]/g, '-');
 
 const resolvedBrand = computed<AiBrand | null>(() =>
@@ -60,11 +55,11 @@ const resolvedBrand = computed<AiBrand | null>(() =>
 const drawn = computed(() => {
   if (resolvedBrand.value === null) return null;
   const entry = aiBrandMarkData[resolvedBrand.value];
-  const art = props.variant === 'color' ? (entry.color ?? entry.mono) : entry.mono;
+  const art = props.variant === AiBrandMarkVariant.Color ? (entry.color ?? entry.mono) : entry.mono;
   return { art, isMono: art === entry.mono };
 });
 
-/** The inner markup is generated, allow-listed data (see `AiBrandMarkData.ts`), never caller input. */
+/** The inner markup is generated, allow-listed data, never caller input. */
 const markup = computed(() => drawn.value?.art.markup.replaceAll(aiBrandIdToken, instanceId) ?? '');
 
 const isNamed = computed(() => props.label !== undefined && props.label !== '');
@@ -81,7 +76,7 @@ const glyphSize = computed(() => Math.max(8, Math.round(props.size * 0.6)));
     :viewBox="drawn.art.viewBox"
     :fill="drawn.isMono ? 'currentColor' : undefined"
     :data-ai-brand="resolvedBrand"
-    :data-variant="drawn.isMono ? 'mono' : 'color'"
+    :data-variant="drawn.isMono ? AiBrandMarkVariant.Mono : AiBrandMarkVariant.Color"
     :role="isNamed ? 'img' : undefined"
     :aria-label="isNamed ? label : undefined"
     :aria-hidden="isNamed ? undefined : 'true'"

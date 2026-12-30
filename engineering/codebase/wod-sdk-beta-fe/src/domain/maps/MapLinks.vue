@@ -1,30 +1,33 @@
 <script lang="ts">
-import type { MapProvider } from './MapProvider';
+import { MapProvider } from './MapProvider';
+
+/** The side of a mark when `size` is not a positive number (px). */
+const DefaultSize = 16;
 
 /** Defines props for the row of map links that opens a place in Yandex Maps and Google Maps. */
 export interface MapLinksProps {
-  /** The place's text — a name or an address. Each map searches it, so no geocoding is needed. */
+  /** The place's name or address, which each map searches. */
   readonly query?: string | null;
 
-  /** The latitude in degrees. Counts only together with `lng`. */
+  /** The latitude in degrees; counts only with `lng`. */
   readonly lat?: number | null;
 
-  /** The longitude in degrees. Counts only together with `lat`. */
+  /** The longitude in degrees; counts only with `lat`. */
   readonly lng?: number | null;
 
-  /** The maps to link, in display order. Default both, Yandex first; an unknown or repeated provider is skipped. */
+  /** The maps in display order, both by default; an unknown or repeated one is skipped. */
   readonly providers?: ReadonlyArray<MapProvider>;
 
-  /** The pixel size of each mark. Default 16; the link around it adds `0.5rem` of hit area. */
+  /** The side of each mark (px), 16 by default; the link adds `0.5rem` of hit area. */
   readonly size?: number;
 
-  /** A BCP-47 tag for the map's interface language, such as `uz`; Google honors it, Yandex has no such parameter. */
+  /** The BCP 47 tag of the map's interface language, which only Google honors. */
   readonly locale?: string | null;
 
-  /** The Yandex link's accessible name and tooltip. Without it the nearest locale provider answers, else English. */
+  /** The Yandex link's name and tooltip; else the locale provider's, else English. */
   readonly yandexLabel?: string;
 
-  /** The Google link's accessible name and tooltip. Without it the nearest locale provider answers, else English. */
+  /** The Google link's name and tooltip; else the locale provider's, else English. */
   readonly googleLabel?: string;
 }
 </script>
@@ -38,18 +41,7 @@ import MapBrandMark from './MapBrandMark.vue';
 import { isMapProvider, MapProviders } from './MapProvider';
 import { mapSearchUrl } from './MapSearchUrl';
 
-/**
- * Renders an inline row of icon-only links that open a place in Yandex Maps and Google Maps, such as right after an
- * event's location text.
- *
- * - Each link searches the place's `query` (or its coordinates) in that map, in a new tab with `rel="noopener
- *   noreferrer"`. It carries the map's brand mark, an accessible name and a tooltip.
- * - The marks are muted at rest (the text color, faded) and show full brand color on hover and focus; the focus ring is
- *   visible.
- * - Renders nothing when no URL can be built: no text and no valid coordinate pair, or no provider.
- * - The row sits above a stretched card link (`z-20`) and stops a click from bubbling, so it never opens the card.
- * - The names come from the nearest locale provider under `MapLinks.yandexLabel` and `MapLinks.googleLabel`.
- */
+/** Renders icon links that open a place in each map; nothing when no URL can be built. */
 defineOptions({ name: 'MapLinks', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<MapLinksProps>(), {
@@ -57,7 +49,7 @@ const componentProps = withDefaults(defineProps<MapLinksProps>(), {
   lat: undefined,
   lng: undefined,
   providers: () => MapProviders,
-  size: 16,
+  size: DefaultSize,
   locale: undefined,
   yandexLabel: undefined,
   googleLabel: undefined,
@@ -69,20 +61,15 @@ const props = useLocaleDefaults(componentProps, 'MapLinks', {
 
 const attrs = useAttrs();
 
-/* A row of inline links; `z-20` lifts it over a card's stretched link, the way a MediaCard's top controls sit. */
+// `z-20` lifts the row over a card's stretched link.
 const RowClass = 'relative z-20 inline-flex items-center gap-0.5 align-middle';
 
-/* The hit area is the mark plus `p-1` on each side: 24px at the default size. The ring shows on keyboard focus only. */
+// The hit area is the mark plus `p-1` on each side, 24px at the default size.
 const LinkClass =
   'group/map-link inline-grid place-items-center rounded-sm p-1 text-inherit ' +
   'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
 
-/*
- * Two marks share one grid cell. At rest the monochrome one shows in the surrounding text color at `opacity-60`, so it
- * stays legible on a light page and on a dark card panel alike; on hover and keyboard focus the brand-colored one
- * replaces it, and under touch a press does (`group-active`). Fading opacity, not a gray filter, keeps the muted
- * state tied to the text color, never to a fixed gray.
- */
+// Two marks share a cell and swap by opacity, so the muted one stays tied to the text color.
 const RestMarkClass =
   'col-start-1 row-start-1 opacity-60 motion-safe:transition-opacity motion-safe:duration-150 ' +
   'group-hover/map-link:opacity-0 group-active/map-link:opacity-0 group-focus-visible/map-link:opacity-0';
@@ -92,17 +79,20 @@ const ColorMarkClass =
 
 const classes = computed(() => cn(RowClass, attrs.class as ClassValue));
 
-/** Everything but `class`, which is re-applied through `cn` above. */
+/** Every attribute but `class`, which `cn` applies above. */
 const rest = computed(() => {
   const { class: _class, ...others } = attrs;
   return others;
 });
 
-const markSize = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : 16));
+const markSize = computed(() => (Number.isFinite(props.size) && props.size > 0 ? props.size : DefaultSize));
 
-/** The links to draw: known providers once each, in the caller's order, each with a URL and its name. */
+/** The known providers once each, in the caller's order, with their URL and name. */
 const links = computed(() => {
-  const names: Record<MapProvider, string> = { yandex: props.yandexLabel, google: props.googleLabel };
+  const names: Record<MapProvider, string> = {
+    [MapProvider.Yandex]: props.yandexLabel,
+    [MapProvider.Google]: props.googleLabel,
+  };
   const seen = new Set<MapProvider>();
   const result: Array<{ provider: MapProvider; href: string; label: string }> = [];
   for (const provider of props.providers) {

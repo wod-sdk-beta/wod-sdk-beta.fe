@@ -17,7 +17,7 @@ export const MapProviderNames: Readonly<Record<MapProvider, string>> = Object.fr
   [MapProvider.Google]: 'Google Maps',
 });
 
-/** Narrows a value to a known provider; anything else — including `__proto__` or `constructor` — is `false`. */
+/** Checks for a known provider, which `__proto__` and `constructor` are not. */
 export function isMapProvider(value: unknown): value is MapProvider {
   return typeof value === 'string' && MapProviders.some((provider) => provider === value);
 }

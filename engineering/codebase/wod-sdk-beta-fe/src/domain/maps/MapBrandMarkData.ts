@@ -1,17 +1,4 @@
-// VENDORED — the path data below is copied, not drawn. Change a mark only by re-copying it from its source.
-//
-// google — Google Maps pin.
-//   Source:  simple-icons 16.38.0, `icons/googlemaps.svg` (viewBox 0 0 24 24, one path), brand color `#4285F4` from
-//            `data/simple-icons.json` (`hex`). npm: https://www.npmjs.com/package/simple-icons/v/16.38.0
-//   Color:   simple-icons holds one color per brand, so the color variant paints the whole pin `#4285F4`, not
-//            Google's four-color artwork.
-//
-// yandex — Yandex Maps pin (the service's own favicon).
-//   Source:  https://yandex.ru/maps/favicon.svg, as mirrored by Wikimedia Commons `File:Yandex_Maps_icon.svg`
-//            (viewBox 0 0 16 16, a red `#FF4433` pin and a white dot), page
-//            https://commons.wikimedia.org/wiki/File:Yandex_Maps_icon.svg
-//
-// The mono variant paints `currentColor`; the Yandex dot becomes a cut-out (`evenodd`) instead of a white disc.
+// VENDORED path data, copied from the sources MapLinks.spec.md lists; change a mark only by re-copying it.
 
 import type { MapProvider } from './MapProvider';
 

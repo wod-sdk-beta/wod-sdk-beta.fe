@@ -1,83 +1,87 @@
 import { GradientType } from './GradientType';
 
-/** Defines one color stop of a foreground gradient (the start / end of a two-stop fill). */
+/** Defines one color stop of a gradient. */
 export interface GradientStop {
   /** The stop color, `#RRGGBB`. */
-  color: string;
+  readonly color: string;
 
-  /** The stop's position along the gradient, `0..1`. */
-  offset: number;
+  /** The position along the gradient, `0..1`. */
+  readonly offset: number;
 }
 
-/** Defines the shared gradient data — the color stops, independent of projection. */
+/** Defines what both projections share. */
 interface GradientBase {
-  /** The ordered color stops (two: start, end). */
-  stops: ReadonlyArray<GradientStop>;
+  /** The color stops in order, the start and the end. */
+  readonly stops: ReadonlyArray<GradientStop>;
 }
 
-/** Defines a linear (directional) gradient. */
+/** Defines a directional gradient. */
 export interface LinearGradient extends GradientBase {
-  /** Discriminant — a linear projection. */
-  type: typeof GradientType.Linear;
+  /** The linear discriminant. */
+  readonly type: typeof GradientType.Linear;
 
-  /** Direction in degrees; `0` = left→right, `90` = top→bottom. */
-  angle: number;
+  /** The direction in degrees: `0` left to right, `90` top to bottom. */
+  readonly angle: number;
 }
 
-/** Defines a radial (center-out) gradient. */
+/** Defines a center-out gradient. */
 export interface RadialGradient extends GradientBase {
-  /** Discriminant — a radial projection. */
-  type: typeof GradientType.Radial;
+  /** The radial discriminant. */
+  readonly type: typeof GradientType.Radial;
 
-  /** Extent as a fraction (`0..1`) of the canvas half-size — smaller is tighter. */
-  radius: number;
+  /** The extent, `0..1` of half the canvas. */
+  readonly radius: number;
 }
 
-/** Defines a foreground gradient — a linear or radial projection over shared stops. */
+/** Defines a foreground gradient, linear or radial. */
 export type Gradient = LinearGradient | RadialGradient;
 
-/** Returns the gradient with one stop's color replaced (by index). */
+/** Returns the gradient with the color of one stop replaced. */
 function withStop(gradient: Gradient, index: number, color: string): Gradient {
   const stops = gradient.stops.map((stop, i) => (i === index ? { ...stop, color } : stop));
   return { ...gradient, stops };
 }
 
-/** Returns the gradient with its stop colors mirrored end-to-end, each offset kept, at any stop count. */
+/** Returns the gradient with its colors reversed, each offset kept. */
 function reverseStops(gradient: Gradient): Gradient {
   const last = gradient.stops.length - 1;
   const stops = gradient.stops.map((stop, i) => ({ ...stop, color: gradient.stops[last - i]!.color }));
   return { ...gradient, stops };
 }
 
-/** Returns the gradient with its linear angle set (no-op on a radial gradient). */
+/** Returns the gradient with its angle set; a radial one is unchanged. */
 function withAngle(gradient: Gradient, angle: number): Gradient {
   return gradient.type === GradientType.Linear ? { ...gradient, angle } : gradient;
 }
 
-/** Returns the gradient with its radial radius set (no-op on a linear gradient). */
+/** Returns the gradient with its radius set; a linear one is unchanged. */
 function withRadius(gradient: Gradient, radius: number): Gradient {
   return gradient.type === GradientType.Radial ? { ...gradient, radius } : gradient;
 }
 
-/** Returns the gradient switched to `type`, keeping stops and seeding the target's field from `defaults`. */
-function withType(gradient: Gradient, type: GradientType, defaults: { angle: number; radius: number }): Gradient {
+/** Returns the gradient as `type`, keeping its stops and taking the new field from `defaults`. */
+function withType(
+  gradient: Gradient,
+  type: GradientType,
+  defaults: { readonly angle: number; readonly radius: number },
+): Gradient {
   if (gradient.type === type) return gradient;
   return type === GradientType.Linear
     ? { type: GradientType.Linear, angle: defaults.angle, stops: gradient.stops }
     : { type: GradientType.Radial, radius: defaults.radius, stops: gradient.stops };
 }
 
-/** Creates a linear gradient from `stops` + `angle` (degrees). */
+/** Creates a linear gradient, its angle in degrees. */
 function linear(stops: ReadonlyArray<GradientStop>, angle: number): LinearGradient {
   return { type: GradientType.Linear, angle, stops };
 }
 
-/** Creates a radial gradient from `stops` + `radius` (0..1 extent). */
+/** Creates a radial gradient, its radius `0..1`. */
 function radial(stops: ReadonlyArray<GradientStop>, radius: number): RadialGradient {
   return { type: GradientType.Radial, radius, stops };
 }
 
-/** Creates a two-stop linear gradient from a start + end color (offsets `0` and `1`). */
+/** Creates a linear gradient of two colors at offsets 0 and 1. */
 function twoStop(start: string, end: string, angle: number): LinearGradient {
   return linear(
     [
@@ -88,7 +92,7 @@ function twoStop(start: string, end: string, angle: number): LinearGradient {
   );
 }
 
-/** Operations over a `Gradient` value — the companion to the `Gradient` type. */
+/** The operations on a `Gradient` value. */
 export const Gradient = {
   linear,
   twoStop,

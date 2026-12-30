@@ -6,14 +6,14 @@ Draws the mark of the AI brand that named a model — Claude, Gemini, OpenAI and
 
 ## Props
 
-| Prop       | Type                       | Default | Meaning                                                                                 |
-| ---------- | -------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `brand`    | `AiBrand \| null`          | —       | The brand to draw. Wins over `provider` and `model`; `null` draws the pill.             |
-| `provider` | `string \| null`           | —       | The operator's provider key, resolved to a brand when `brand` is absent.                |
-| `model`    | `string \| null`           | —       | The model id, resolved to a brand when `brand` is absent.                               |
-| `size`     | `number`                   | `20`    | Pixel size of the square mark. A caller `class` (`size-8`) overrides it.                |
-| `variant`  | `'color' \| 'mono'`        | `color` | `color` draws the brand's own colors; `mono` paints with `currentColor`.                |
-| `label`    | `string`                   | —       | The accessible name. Absent or empty: decorative (`aria-hidden`).                       |
+| Prop       | Type                 | Default | Meaning                                                                     |
+| ---------- | -------------------- | ------- | --------------------------------------------------------------------------- |
+| `brand`    | `AiBrand \| null`    | —       | The brand to draw. Wins over `provider` and `model`; `null` draws the pill. |
+| `provider` | `string \| null`     | —       | The operator's provider key, resolved to a brand when `brand` is absent.    |
+| `model`    | `string \| null`     | —       | The model id, resolved to a brand when `brand` is absent.                   |
+| `size`     | `number`             | `20`    | Pixel size of the square mark. A caller `class` (`size-8`) overrides it.    |
+| `variant`  | `AiBrandMarkVariant` | `color` | `color` draws the brand's own colors; `mono` paints with `currentColor`.    |
+| `label`    | `string`             | —       | The accessible name. Absent or empty: decorative (`aria-hidden`).           |
 
 Other attributes fall through to the root (`inheritAttrs: false`; `class` merges through `cn`). The root is an `<svg>` carrying `data-ai-brand` (the brand id) and `data-variant` (`color` or `mono`, whichever was drawn), or, for the pill, a `<span data-ai-brand="unknown">`.
 
@@ -50,13 +50,13 @@ Provider keys, case-insensitive: every brand id (`anthropic`, `openai`, `google`
 
 `aiModelLabel(model)` writes a model id the way a person reads it:
 
-| Id                              | Label               |
-| ------------------------------- | ------------------- |
-| `claude-haiku-5-5`              | `Claude Haiku 5.5`  |
-| `claude-3-5-sonnet-20241022`    | `Claude 3.5 Sonnet` |
-| `gpt-4.1-mini`                  | `GPT-4.1 mini`      |
-| `gemini-2.5-flash`              | `Gemini 2.5 Flash`  |
-| `deepseek-chat` (any other id)  | unchanged           |
+| Id                             | Label               |
+| ------------------------------ | ------------------- |
+| `claude-haiku-5-5`             | `Claude Haiku 5.5`  |
+| `claude-3-5-sonnet-20241022`   | `Claude 3.5 Sonnet` |
+| `gpt-4.1-mini`                 | `GPT-4.1 mini`      |
+| `gemini-2.5-flash`             | `Gemini 2.5 Flash`  |
+| `deepseek-chat` (any other id) | unchanged           |
 
 A trailing date stamp (`-20250514`, `-2024-08-06`, `@20250514`) and a Bedrock `-v1:0` suffix are dropped. A missing model reads as `''`. `AiBrandNames` maps a brand id to its display name (`xai` → `xAI`, `openai` → `OpenAI`).
 

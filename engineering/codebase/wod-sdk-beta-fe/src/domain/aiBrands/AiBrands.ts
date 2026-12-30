@@ -1,72 +1,71 @@
-/**
- * The AI brands that have a mark. A literal union rather than a const-object enum: `AiBrandMark` takes it as a prop
- * type, and the SFC compiler resolves a literal union but not a `(typeof X)[keyof typeof X]` alias.
- */
-export type AiBrand =
-  | 'claude'
-  | 'anthropic'
-  | 'openai'
-  | 'chatgpt'
-  | 'gemini'
-  | 'google'
-  | 'meta'
-  | 'mistral'
-  | 'deepseek'
-  | 'qwen'
-  | 'grok'
-  | 'xai'
-  | 'groq'
-  | 'ollama'
-  | 'openrouter'
-  | 'cohere'
-  | 'perplexity'
-  | 'azure';
+/** Defines the AI brands that have a mark, in display order. */
+export const AiBrand = {
+  /** Refers to Claude. */
+  Claude: 'claude',
+  /** Refers to Anthropic. */
+  Anthropic: 'anthropic',
+  /** Refers to OpenAI. */
+  OpenAi: 'openai',
+  /** Refers to ChatGPT. */
+  ChatGpt: 'chatgpt',
+  /** Refers to Gemini. */
+  Gemini: 'gemini',
+  /** Refers to Google. */
+  Google: 'google',
+  /** Refers to Meta. */
+  Meta: 'meta',
+  /** Refers to Mistral. */
+  Mistral: 'mistral',
+  /** Refers to DeepSeek. */
+  DeepSeek: 'deepseek',
+  /** Refers to Qwen. */
+  Qwen: 'qwen',
+  /** Refers to Grok. */
+  Grok: 'grok',
+  /** Refers to xAI. */
+  Xai: 'xai',
+  /** Refers to Groq. */
+  Groq: 'groq',
+  /** Refers to Ollama. */
+  Ollama: 'ollama',
+  /** Refers to OpenRouter. */
+  OpenRouter: 'openrouter',
+  /** Refers to Cohere. */
+  Cohere: 'cohere',
+  /** Refers to Perplexity. */
+  Perplexity: 'perplexity',
+  /** Refers to Azure. */
+  Azure: 'azure',
+} as const;
+
+export type AiBrand = (typeof AiBrand)[keyof typeof AiBrand];
 
 /** Every brand id, in display order. */
-export const AiBrandIds: ReadonlyArray<AiBrand> = Object.freeze([
-  'claude',
-  'anthropic',
-  'openai',
-  'chatgpt',
-  'gemini',
-  'google',
-  'meta',
-  'mistral',
-  'deepseek',
-  'qwen',
-  'grok',
-  'xai',
-  'groq',
-  'ollama',
-  'openrouter',
-  'cohere',
-  'perplexity',
-  'azure',
-] as const satisfies ReadonlyArray<AiBrand>);
+export const AiBrandIds: ReadonlyArray<AiBrand> = Object.freeze(Object.values(AiBrand));
 
 /** The brand's display name, as its owner writes it. */
 export const AiBrandNames: Readonly<Record<AiBrand, string>> = Object.freeze({
-  claude: 'Claude',
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  chatgpt: 'ChatGPT',
-  gemini: 'Gemini',
-  google: 'Google',
-  meta: 'Meta',
-  mistral: 'Mistral',
-  deepseek: 'DeepSeek',
-  qwen: 'Qwen',
-  grok: 'Grok',
-  xai: 'xAI',
-  groq: 'Groq',
-  ollama: 'Ollama',
-  openrouter: 'OpenRouter',
-  cohere: 'Cohere',
-  perplexity: 'Perplexity',
-  azure: 'Azure',
+  [AiBrand.Claude]: 'Claude',
+  [AiBrand.Anthropic]: 'Anthropic',
+  [AiBrand.OpenAi]: 'OpenAI',
+  [AiBrand.ChatGpt]: 'ChatGPT',
+  [AiBrand.Gemini]: 'Gemini',
+  [AiBrand.Google]: 'Google',
+  [AiBrand.Meta]: 'Meta',
+  [AiBrand.Mistral]: 'Mistral',
+  [AiBrand.DeepSeek]: 'DeepSeek',
+  [AiBrand.Qwen]: 'Qwen',
+  [AiBrand.Grok]: 'Grok',
+  [AiBrand.Xai]: 'xAI',
+  [AiBrand.Groq]: 'Groq',
+  [AiBrand.Ollama]: 'Ollama',
+  [AiBrand.OpenRouter]: 'OpenRouter',
+  [AiBrand.Cohere]: 'Cohere',
+  [AiBrand.Perplexity]: 'Perplexity',
+  [AiBrand.Azure]: 'Azure',
 });
 
-/** One drawn variant of a mark: the SVG's viewBox and its inner markup. */
+/** Defines one drawn variant of a mark. */
 export interface AiBrandMarkArt {
   /** The `viewBox` of the mark. */
   readonly viewBox: string;
@@ -75,16 +74,16 @@ export interface AiBrandMarkArt {
   readonly markup: string;
 }
 
-/** One brand's marks. */
+/** Defines the marks of one brand. */
 export interface AiBrandMarkEntry {
-  /** The full-color mark, or `null` where the source has none — the color variant then draws `mono`. */
+  /** The full-color mark; `null` where the source has none, and `mono` is drawn. */
   readonly color: AiBrandMarkArt | null;
 
   /** The single-color mark; it paints with `currentColor`. */
   readonly mono: AiBrandMarkArt;
 }
 
-/** What names a model: the operator's provider key and the model id, either of which may be missing. */
+/** Defines what names a model, either part of which may be missing. */
 export interface AiBrandSource {
   /** The operator's provider key (`anthropic`, `openai`, `groq`…). */
   readonly provider?: string | null;
@@ -93,11 +92,7 @@ export interface AiBrandSource {
   readonly model?: string | null;
 }
 
-/**
- * Lowercases a model id and strips the routing around it: a gateway path (`anthropic/claude-3.5-sonnet`,
- * `models/gemini-2.5-flash`) keeps its last segment, and a Bedrock id (`us.anthropic.claude-3-5-sonnet…`) loses its
- * region and vendor prefix.
- */
+/** Lower-cases a model id without its gateway path and its Bedrock region and vendor prefix. */
 function normalizeModel(model: string): string {
   const id = model.trim().toLowerCase();
   return id
@@ -105,29 +100,29 @@ function normalizeModel(model: string): string {
     .replace(/^(?:[a-z]{2,6}\.)?(?:anthropic|meta|mistral|cohere|deepseek|amazon|ai21)\./, '');
 }
 
-/** A family is the model id's leading word, so `gptq-int4` or `ollama-x` never match `gpt` or `llama`. */
+/** The families by the id's leading word, so `gptq-int4` never matches `gpt`. */
 const ModelFamilies: ReadonlyArray<readonly [RegExp, AiBrand]> = [
-  [/^claude(?:$|[-._\d])/, 'claude'],
-  [/^gemini(?:$|[-._\d])/, 'gemini'],
-  [/^(?:gpt|chatgpt)(?:$|[-._\d])/, 'openai'],
-  [/^o[134](?:$|-)/, 'openai'],
-  [/^llama(?:$|[-._\d])/, 'meta'],
-  [/^(?:mistral|mixtral|codestral)(?:$|[-._\d])/, 'mistral'],
-  [/^deepseek(?:$|[-._\d])/, 'deepseek'],
-  [/^qwen/, 'qwen'],
-  [/^grok(?:$|[-._\d])/, 'grok'],
+  [/^claude(?:$|[-._\d])/, AiBrand.Claude],
+  [/^gemini(?:$|[-._\d])/, AiBrand.Gemini],
+  [/^(?:gpt|chatgpt)(?:$|[-._\d])/, AiBrand.OpenAi],
+  [/^o[134](?:$|-)/, AiBrand.OpenAi],
+  [/^llama(?:$|[-._\d])/, AiBrand.Meta],
+  [/^(?:mistral|mixtral|codestral)(?:$|[-._\d])/, AiBrand.Mistral],
+  [/^deepseek(?:$|[-._\d])/, AiBrand.DeepSeek],
+  [/^qwen/, AiBrand.Qwen],
+  [/^grok(?:$|[-._\d])/, AiBrand.Grok],
 ];
 
-/** Provider keys by brand id, plus `vertex` (Google's hosted models). A `Map`, so `constructor` is not a key. */
+/** The brands of provider keys, plus Google's `vertex`; a `Map`, so `constructor` is no key. */
 const ProviderAliases: ReadonlyMap<string, AiBrand> = new Map<string, AiBrand>([
   ...AiBrandIds.map((id): [string, AiBrand] => [id, id]),
-  ['vertex', 'google'],
+  ['vertex', AiBrand.Google],
 ]);
 
 /**
- * Resolves the brand that names a model: the model's family first (`claude-*` → `claude`, `gpt-*` → `openai`…), then
- * the provider key. The model leads because a provider key is the operator's own label — an OpenAI-compatible key can
- * host Groq or DeepSeek models. Returns `null` for anything unknown, never a guess.
+ * Returns the brand behind a model, by its family and then the provider key; `null` when unknown.
+ *
+ * @remarks The model leads: a provider key is the operator's label and may host other models.
  */
 export function resolveAiBrand(source: AiBrandSource): AiBrand | null {
   const model = source.model?.trim();
@@ -139,12 +134,13 @@ export function resolveAiBrand(source: AiBrandSource): AiBrand | null {
   return provider ? (ProviderAliases.get(provider) ?? null) : null;
 }
 
+/** Upper-cases the first letter. */
 const capitalize = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** Joins the digit-only tokens that sit side by side (`5`, `5`) with `joiner`, and capitalizes every other word. */
-function wordsOf(tokens: ReadonlyArray<string>, joiner: string): string[] {
-  const words: string[] = [];
-  let digits: string[] = [];
+/** Joins neighbouring number tokens with `joiner` and capitalizes the other words. */
+function wordsOf(tokens: ReadonlyArray<string>, joiner: string): Array<string> {
+  const words: Array<string> = [];
+  let digits: Array<string> = [];
   const flush = (): void => {
     if (digits.length > 0) words.push(digits.join(joiner));
     digits = [];
@@ -162,9 +158,9 @@ function wordsOf(tokens: ReadonlyArray<string>, joiner: string): string[] {
 }
 
 /**
- * Writes a model id the way a person reads it: `claude-haiku-5-5` → `Claude Haiku 5.5`, `gpt-4.1-mini` →
- * `GPT-4.1 mini`, `gemini-2.5-flash` → `Gemini 2.5 Flash`. A trailing date stamp (`-20250514`, `-2024-08-06`,
- * `@20250514`) and a Bedrock version suffix are dropped. Any other id comes back unchanged.
+ * Writes a model id as a person reads it: `claude-haiku-5-5` gives `Claude Haiku 5.5`.
+ *
+ * @remarks A trailing date stamp and a Bedrock suffix are dropped; an unknown id comes back as it is.
  */
 export function aiModelLabel(model: string | null | undefined): string {
   if (!model) return '';

@@ -1,5 +1,4 @@
-// emoji — domain module. The bundled emoji catalog the picker consumes: full base-emoji set,
-// categorized, searchable. Pure types/ops (no Vue, no upward deps).
+// The bundled emoji catalog of the picker; no Vue.
 
 export { EmojiCategory } from './EmojiCategory';
 export { EmojiCatalog } from './EmojiCatalog';

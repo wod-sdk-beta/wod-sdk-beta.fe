@@ -8,8 +8,8 @@ Renders an inline row of icon-only links that open a place in Yandex Maps and Go
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
+| Element             | Touch change                                                                                         | Kind   |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
 | brand-coloured mark | shows while the link is pressed (`group-active`); at rest the monochrome mark stays, as with a mouse | reveal |
 
 ## Props
@@ -69,7 +69,7 @@ Google's own artwork has four colors; simple-icons holds one color per brand, so
 
 ### Marks and their sources
 
-The marks are vendored by hand into `MapBrandMarkData.ts`, whose header repeats this table. The path data is copied, never drawn; change a mark only by re-copying it from its source.
+The marks are vendored by hand into `MapBrandMarkData.ts`. The path data is copied, never drawn; change a mark only by re-copying it from its source. The mono variant paints `currentColor`, and the Yandex dot becomes a cut-out (`evenodd`).
 
 | Mark   | Source                                                                                                                             |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |

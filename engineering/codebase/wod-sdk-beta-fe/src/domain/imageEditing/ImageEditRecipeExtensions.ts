@@ -1,9 +1,23 @@
-import type { ImageEditBounds, ImageEditIssue, ImageEditRecipe } from './ImageEditRecipe';
+import {
+  ImageEditFormat,
+  ImageEditIssue,
+  type ImageEditBounds,
+  type ImageEditRecipe,
+  type ImageEditRotation,
+} from './ImageEditRecipe';
 
+/** The quarter turns a recipe may name. */
+const Rotations: ReadonlyArray<ImageEditRotation> = [0, 90, 180, 270];
+
+/** The encoders a recipe may name. */
+const Formats: ReadonlyArray<ImageEditFormat> = Object.values(ImageEditFormat);
+
+/** Checks for a positive whole number. */
 const isDimension = (value: number) => Number.isSafeInteger(value) && value > 0;
 
-/** Pure editing values and validation, independent of a rendering or transport engine. */
+/** Extends an edit recipe with its defaults, copy, output size and validation. */
 export const ImageEditRecipeExtensions = {
+  /** Returns a recipe that changes nothing and writes PNG. */
   create(): ImageEditRecipe {
     return {
       crop: null,
@@ -11,10 +25,11 @@ export const ImageEditRecipeExtensions = {
       flipHorizontal: false,
       flipVertical: false,
       resize: null,
-      output: { format: 'png', quality: 90 },
+      output: { format: ImageEditFormat.Png, quality: 90 },
       removeBackground: false,
     };
   },
+  /** Returns a deep copy. */
   copy(recipe: ImageEditRecipe): ImageEditRecipe {
     return {
       ...recipe,
@@ -23,15 +38,18 @@ export const ImageEditRecipeExtensions = {
       output: { ...recipe.output },
     };
   },
-  size(recipe: ImageEditRecipe, width: number, height: number): { width: number; height: number } {
+  /** Returns the size after the crop and the rotation. */
+  size(recipe: ImageEditRecipe, width: number, height: number): { readonly width: number; readonly height: number } {
     const crop = recipe.crop ?? { width, height };
     return recipe.rotate === 90 || recipe.rotate === 270
       ? { width: crop.height, height: crop.width }
       : { width: crop.width, height: crop.height };
   },
+  /** Returns the first thing wrong with a recipe, or `undefined`. */
   validate(recipe: ImageEditRecipe, bounds: ImageEditBounds): ImageEditIssue | undefined {
     const { naturalWidth: width, naturalHeight: height, maxDimension, maxPixels } = bounds;
-    if (![width, height, maxDimension, maxPixels].every(isDimension) || width * height > maxPixels) return 'source';
+    if (![width, height, maxDimension, maxPixels].every(isDimension) || width * height > maxPixels)
+      return ImageEditIssue.Source;
     const crop = recipe.crop;
     if (
       crop &&
@@ -44,9 +62,9 @@ export const ImageEditRecipeExtensions = {
         crop.x + crop.width > width ||
         crop.y + crop.height > height)
     )
-      return 'crop';
-    if (![0, 90, 180, 270].includes(recipe.rotate)) return 'rotation';
-    const size = recipe.resize ?? this.size(recipe, width, height);
+      return ImageEditIssue.Crop;
+    if (!Rotations.includes(recipe.rotate)) return ImageEditIssue.Rotation;
+    const size = recipe.resize ?? ImageEditRecipeExtensions.size(recipe, width, height);
     if (
       !isDimension(size.width) ||
       !isDimension(size.height) ||
@@ -54,15 +72,15 @@ export const ImageEditRecipeExtensions = {
       size.height > maxDimension ||
       size.width * size.height > maxPixels
     )
-      return 'resize';
+      return ImageEditIssue.Resize;
     if (
-      !['png', 'jpeg', 'webp'].includes(recipe.output.format) ||
+      !Formats.includes(recipe.output.format) ||
       !Number.isSafeInteger(recipe.output.quality) ||
       recipe.output.quality < 1 ||
       recipe.output.quality > 100
     )
-      return 'output';
-    if (recipe.removeBackground && !bounds.canRemoveBackground) return 'background';
+      return ImageEditIssue.Output;
+    if (recipe.removeBackground && !bounds.canRemoveBackground) return ImageEditIssue.Background;
     return undefined;
   },
 } as const;

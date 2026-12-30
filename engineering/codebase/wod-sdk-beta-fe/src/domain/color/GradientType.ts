@@ -1,8 +1,8 @@
-/** Defines the foreground gradient projection — linear or radial. */
+/** Defines the projection of a foreground gradient. */
 export const GradientType = {
-  /** Refers to a linear (directional) gradient. */
+  /** Refers to a directional gradient. */
   Linear: 'linear',
-  /** Refers to a radial (center-out) gradient. */
+  /** Refers to a center-out gradient. */
   Radial: 'radial',
 } as const;
 

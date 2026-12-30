@@ -1,209 +1,219 @@
 <script lang="ts">
-import type { Placement } from '@floating-ui/vue';
+import type { EqualityComparer } from '../../../foundation/collections';
+import { Placement } from '../../../foundation/primitives';
+import type { PickerOption } from '../PickerOption';
+import type { MultiSelectPickerPartDefaults } from './MultiSelectPickerContext';
 
-export interface MultiSelectPickerProps {
-  /** The selected values, controlled. The `v-model` binding target. */
-  readonly modelValue?: ReadonlyArray<string>;
+/** Defines props for the multi-select picker; `TOption` is the caller's own option type, for the `option` slot. */
+export interface MultiSelectPickerProps<
+  T = string,
+  TOption extends PickerOption<T> = PickerOption<T>,
+> extends MultiSelectPickerPartDefaults {
+  /** The choices. With no default slot they are the rows; with one they only label the closed control. */
+  readonly options?: ReadonlyArray<TOption & PickerOption<T>>;
 
-  /** The initial selected values when uncontrolled. */
-  readonly defaultValue?: ReadonlyArray<string>;
+  /** The picked values, controlled. The `v-model` binding target. */
+  readonly modelValue?: ReadonlyArray<T>;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The initial values when uncontrolled. */
+  readonly defaultValue?: ReadonlyArray<T>;
+
+  /** Compares two values other than `null`. Default `Equality.strictEquals`. */
+  readonly isEqual?: EqualityComparer<T>;
+
+  /** The disabled state. Falls back to the surrounding field's state. */
   readonly isDisabled?: boolean;
-  /** Prevents editing while preserving selected values in form submission. */
+
+  /** Prevents changes while keeping the values submitted. Falls back to the surrounding field's state. */
   readonly isReadOnly?: boolean;
 
-  /** The hidden-input name; one hidden input is rendered per selected value. */
-  readonly name?: string;
+  /** The required state. Falls back to the surrounding field's state. */
+  readonly isRequired?: boolean;
 
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
+  /** The invalid state. Falls back to the surrounding field's state. */
   readonly isInvalid?: boolean;
 
-  /** The initial open state of the dropdown when uncontrolled. */
-  readonly defaultOpen?: boolean;
+  /** The closed control's id. Auto-filled from `Field` context when omitted. */
+  readonly id?: string;
 
-  /** The dropdown open state, controlled. The `v-model:open` binding target. */
+  /** The name submitted with the form, once per picked value. */
+  readonly name?: string;
+
+  /** Writes a value for the form. Default `String(value)`. */
+  readonly serializeValue?: (value: T) => string;
+
+  /** Labels a value no option carries. */
+  readonly getOptionLabel?: (value: T) => string | number | null;
+
+  /** The panel's open state, controlled. The `v-model:open` binding target. */
   readonly open?: boolean;
 
-  /** The floating placement of the dropdown. */
-  readonly placement?: Placement;
+  /** The initial open state when uncontrolled. Default `false`. */
+  readonly defaultOpen?: boolean;
 
-  /**
-   * Resolves a pill label for a value no row carries, and for the server render — `null` when unknown.
-   *
-   * A closed panel mounts its `MultiSelectPickerItem` rows off-document, so rows already label a
-   * preselected value before the first open. The mirror of `SelectPicker`'s prop of the same name.
-   */
-  readonly getOptionLabel?: (value: string) => string | number | null;
+  /** The side of the closed control the panel opens on. Default `bottom`. */
+  readonly placement?: Placement;
 }
+
+/** The gap between the closed control and its panel, in px. */
+const PanelOffsetPx = 6;
 </script>
 
-<script setup lang="ts">
-import { claimFieldWiring } from '../UseFieldWiring';
-import { useTemplateRef } from 'vue';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, provide, ref } from 'vue';
-import { useControlled } from '../../../foundation/state';
+<script setup lang="ts" generic="T = string, TOption extends PickerOption<T> = PickerOption<T>">
+import { computed, provide, shallowRef, useTemplateRef, watch } from 'vue';
 import { useId } from '../../../foundation/identifiers';
-import { useFormControl } from '../../../foundation/primitives';
+import { useControlled, useOpenState } from '../../../foundation/state';
 import { Popover } from '../../overlays';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { useOptionRegistry } from '../UseOptionRegistry';
+import MultiSelectPickerContent from './MultiSelectPickerContent.vue';
 import { multiSelectContextKey, type MultiSelectPickerContextValue } from './MultiSelectPickerContext';
+import MultiSelectPickerTrigger from './MultiSelectPickerTrigger.vue';
 
-/** Renders a many-choice dropdown — the popover hosting trigger and panel, plus one hidden input per value. */
+/** Renders a control that opens a list to pick any number of values from, and shows the picked ones as tags. */
 defineOptions({ name: 'MultiSelectPicker', inheritAttrs: false });
 
-/** The MultiSelectPicker tree — trigger and content. React's `children`. */
-defineSlots<{ default(): unknown }>();
-
-const props = withDefaults(defineProps<MultiSelectPickerProps>(), {
+const props = withDefaults(defineProps<MultiSelectPickerProps<T, TOption>>(), {
   defaultOpen: false,
-  placement: 'bottom',
-  /* Explicit `undefined` defaults are load-bearing: `useControlled` keys on `=== undefined`,
-     and Vue casts an absent `boolean` prop to `false`. Without these, `open` would
-     read as "controlled, and closed" — pinning the dropdown shut and making `defaultOpen`
-     dead — and `isDisabled`/`isInvalid` would shadow the surrounding `<Field>` context. */
-  modelValue: undefined,
+  placement: Placement.Bottom,
+  /* Explicit `undefined`: a cast `false` would shadow the field's flag, a part's default and uncontrolled `open`. */
   open: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
+  isSearchable: undefined,
+  hasTriggerWidth: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader adds or removes a selection — the `v-model` half, carrying the whole set. */
-  'update:modelValue': [values: ReadonlyArray<string>];
-  /** Fires when the reader opens or dismisses the dropdown — the `v-model:open` half. */
+  /** Fires when the reader adds or removes a value, with the whole set: the `v-model` half. */
+  'update:modelValue': [values: ReadonlyArray<T>];
+  /** Fires when the reader opens or closes the panel: the `v-model:open` half. */
   'update:open': [open: boolean];
 }>();
 
-/* `field` is a live-getter object — read fields off it, never destructure. */
-const field = useFormControl();
-/* The trigger or input carries the field's id; the panel it opens must not repeat it. */
-claimFieldWiring();
+const slots = defineSlots<{
+  /** The parts, in place of the default ones: a `MultiSelectPickerTrigger` and a `MultiSelectPickerContent`. */
+  default?(): unknown;
+  /** Replaces the content of an option's row while `options` draw the list. */
+  option?(props: { option: TOption }): unknown;
+}>();
 
-const finalDisabled = computed(() => props.isDisabled ?? field?.isDisabled ?? false);
-const finalReadOnly = computed(() => props.isReadOnly ?? field?.isReadOnly ?? false);
-const inactive = computed(() => finalDisabled.value || finalReadOnly.value);
-const finalInvalid = computed(() => props.isInvalid ?? field?.isInvalid);
-
+const control = useFieldControl(props, { owned: ['form'], isHost: true });
 const listboxId = useId('multi-select-listbox');
 
-const openCtl = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (next) => {
-    emit('update:open', next);
-  },
-});
-
-const valuesCtl = useControlled<ReadonlyArray<string>>({
+const { open, setOpen: requestOpen } = useOpenState(props, emit);
+const controlled = useControlled<ReadonlyArray<T>>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? [],
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
+});
+const values = controlled.value;
+
+const isEqual = computed(() => PickerOptionExtensions.comparerOf(props.isEqual));
+
+const query = shallowRef('');
+const activeDescendant = shallowRef<string | null>(null);
+const triggerEl = shallowRef<HTMLElement | null>(null);
+
+watch(open, (isOpen) => {
+  if (isOpen) return;
+  query.value = '';
+  activeDescendant.value = null;
 });
 
-const labels = ref<Record<string, string | number>>({});
-
-function registerLabel(value: string, label: string | number): void {
-  if (labels.value[value] === label) return;
-  labels.value = { ...labels.value, [value]: label };
+/** Opens or closes the panel; a locked picker only closes. */
+function setOpen(next: boolean): void {
+  if (!next || !control.isInactive) requestOpen(next);
 }
 
-function unregisterLabel(value: string): void {
-  if (!(value in labels.value)) return;
-  const next = { ...labels.value };
-  delete next[value];
-  labels.value = next;
+function setValues(next: ReadonlyArray<unknown>): void {
+  if (!control.isInactive) controlled.setValue([...new Set(next as ReadonlyArray<T>)]);
 }
 
-/* Wrapped rather than passed through: the context field is non-optional, so consumers read
-   one shape whether or not the prop was supplied. The `Fn` suffix is not cosmetic — a local
-   named exactly like a declared prop trips `vue/no-dupe-keys`, which is why `SelectPicker` spells
-   its own the same way. */
-function getOptionLabelFn(value: string): string | number | null {
-  return props.getOptionLabel?.(value) ?? null;
-}
+const registry = useOptionRegistry({ options: () => props.options, isEqual: () => isEqual.value });
 
-/* A disabled or read-only picker only closes: a read-only trigger is focusable, so its click reaches the popover. */
-function onOpenChange(next: boolean): void {
-  if (!next || !inactive.value) openCtl.setValue(next);
-}
+const serialize = (value: T): string => props.serializeValue?.(value) ?? String(value);
 
-provide<MultiSelectPickerContextValue>(multiSelectContextKey, {
+const labelOf = (value: unknown): string | number =>
+  registry.labelOf(value) ?? props.getOptionLabel?.(value as T) ?? serialize(value as T);
+
+const needsOptionCollection = computed(
+  () => !props.options?.length || values.value.some((value) => !registry.isListed(value)),
+);
+
+const context: MultiSelectPickerContextValue = {
+  control,
+  partDefaults: props,
   get open() {
-    return openCtl.value.value;
+    return open.value;
   },
-  setOpen: onOpenChange,
+  setOpen,
   get values() {
-    return valuesCtl.value.value;
+    return values.value;
   },
-  setValues: (next) => {
-    if (!inactive.value) valuesCtl.setValue([...new Set(next)]);
+  get isEqual() {
+    return isEqual.value;
   },
-  get labels() {
-    return labels.value;
+  setValues,
+  get items() {
+    return registry.items.value;
   },
-  registerLabel,
-  unregisterLabel,
-  getOptionLabel: getOptionLabelFn,
-  get isDisabled() {
-    return inactive.value;
+  registerItem: registry.registerItem,
+  unregisterItem: registry.unregisterItem,
+  get needsOptionCollection() {
+    return needsOptionCollection.value;
   },
-  get isReadOnly() {
-    return finalReadOnly.value && !finalDisabled.value;
+  labelOf,
+  get query() {
+    return query.value;
   },
-  get name() {
-    return props.name;
+  setQuery: (next) => {
+    query.value = next;
   },
-  get isInvalid() {
-    return finalInvalid.value;
+  listboxId,
+  get activeDescendant() {
+    return activeDescendant.value;
   },
-  get listboxId() {
-    return listboxId;
+  setActiveDescendant: (id) => {
+    activeDescendant.value = id;
   },
-  get fieldId() {
-    return field?.id;
-  },
-  get labelId() {
-    return field?.labelledBy;
-  },
-  get describedBy() {
-    return field?.describedBy;
-  },
+  triggerEl,
+};
+provide(multiSelectContextKey, context);
+
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, () => {
+  requestOpen(props.defaultOpen);
+  controlled.reset();
 });
 
-const isOpenNow = computed(() => openCtl.value.value);
-const selected = computed(() => valuesCtl.value.value);
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  openCtl.reset();
-  valuesCtl.reset();
-});
+/** The button of the closed control. */
+defineExpose({ el: triggerEl });
 </script>
 
 <template>
-  <Popover :key="formResetRevision" :open="isOpenNow" :placement="placement" :offset="6" @update:open="onOpenChange">
-    <slot />
-    <!-- Always-rendered — inside PopoverContent they would vanish from form submission when closed. -->
-    <template v-if="name">
-      <input
-        v-for="v in selected"
-        :key="v"
-        type="hidden"
-        :disabled="finalDisabled"
-        :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-        :name="name"
-        :value="v"
-      />
+  <Popover
+    :key="formResetRevision"
+    :open="open"
+    :placement="props.placement"
+    :offset="PanelOffsetPx"
+    @update:open="setOpen"
+  >
+    <slot v-if="slots.default" />
+    <template v-else>
+      <MultiSelectPickerTrigger v-bind="control.passthroughAttrs" :class="$attrs.class" />
+      <MultiSelectPickerContent>
+        <template v-if="slots.option" #option="row">
+          <slot name="option" :option="row.option as TOption" />
+        </template>
+      </MultiSelectPickerContent>
     </template>
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <!-- Outside the panel, which unmounts while closed and would take the values out of the form. -->
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="values.map(serialize)" />
   </Popover>
 </template>

@@ -1,36 +1,40 @@
 # CalendarPicker
 
-Renders a month grid where one day is picked, navigated by keyboard and bounded by min/max.
+Renders a month grid where one day is picked, navigated by keyboard and bounded by `min` and `max`.
 
-Source: [CalendarPicker.vue](CalendarPicker.vue).
+Source: [CalendarPicker.vue](CalendarPicker.vue) · look: [CalendarPicker.variants.ts](CalendarPicker.variants.ts).
 
 Public import: `import { CalendarPicker } from '@wod-sdk-beta/fe/presentation/forms';`.
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The grid is [MonthGrid](../MonthGrid.spec.md) and the field wiring [UseCalendarControl](../UseCalendarControl.spec.md).
+- The calendar's rows start on `weekStartsOn`, else on the locale's first day: Sunday for `en`, Monday for `ru` and `uz` ([WeekStart](../../../foundation/datetime/WeekStart.spec.md)).
+- Inside a `Field`, or while read-only, the root is a `group` that the field's label names and its messages, the caller's `aria-describedby` and a "Read only" hint describe.
+- A caller's `aria-label` names the grid, else `CalendarPicker.label` (`Calendar`); `class` merges into the root and other attributes reach it.
+- `isDisabled` and `isReadOnly` lock every day and are separate from `isDateDisabled`.
+- The value follows the shared controlled-state helper. With a `name` the picked date submits as an ISO date, an empty string for none. A native form reset of the surrounding form restores the default.
 
 ## Props
 
-| Prop           | Type                                    | Required | Default | Meaning                                                                                                                                    |
-| -------------- | --------------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `modelValue`   | `Temporal.PlainDate \| null`            | no       | —       | The selected date, controlled. The `v-model` binding target.                                                                               |
-| `defaultValue` | `Temporal.PlainDate \| null`            | no       | —       | The uncontrolled initial selection.                                                                                                        |
-| `defaultMonth` | `Temporal.PlainDate`                    | no       | —       | The initial visible month (uncontrolled).                                                                                                  |
-| `min`          | `Temporal.PlainDate \| null`            | no       | —       | The minimum selectable date.                                                                                                               |
-| `max`          | `Temporal.PlainDate \| null`            | no       | —       | The maximum selectable date.                                                                                                               |
-| `isDateDisabled` | `(date: Temporal.PlainDate) => boolean` | no | — | The custom per-day disable predicate. |
-| `isDisabled` | `boolean \| ((date: Temporal.PlainDate) => boolean)` | no | `undefined` | The disabled state; falls back to the surrounding field. A function is the deprecated spelling of `isDateDisabled`. |
+| Prop             | Type                                    | Required | Default      | Meaning                                                      |
+| ---------------- | --------------------------------------- | -------- | ------------ | ------------------------------------------------------------ |
+| `modelValue`     | `Temporal.PlainDate \| null`            | no       | —            | The picked date, controlled.                                 |
+| `defaultValue`   | `Temporal.PlainDate \| null`            | no       | —            | The initial date when uncontrolled.                          |
+| `defaultMonth`   | `Temporal.PlainDate`                    | no       | —            | The month shown first; else the picked date's, else today's. |
+| `min` / `max`    | `Temporal.PlainDate \| null`            | no       | —            | The inclusive bounds.                                        |
+| `isDateDisabled` | `(date: Temporal.PlainDate) => boolean` | no       | —            | The custom per-day disable predicate.                        |
+| `weekStartsOn`   | `Weekday`                               | no       | the locale's | The first weekday of the calendar's rows, any of the seven.  |
+| `isDisabled`     | `boolean`                               | no       | Field state  | Blocks every day.                                            |
+| `isReadOnly`     | `boolean`                               | no       | Field state  | Keeps the value but blocks changes.                          |
+| `name`           | `string`                                | no       | —            | The hidden input's name, which submits the ISO date.         |
 
 ## Emits
 
-| Event               | Signature                                                  | Meaning                                                            |
-| ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| `update:modelValue` | `'update:modelValue': [date: Temporal.PlainDate \| null];` | Fires when the reader picks a day in the grid. The `v-model` half. |
+| Event               | Signature                            | Meaning                                                                           |
+| ------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `update:modelValue` | `[date: Temporal.PlainDate \| null]` | Fires when the reader picks another day.                                          |
+| `select`            | `[date: Temporal.PlainDate]`         | Fires on every pick, the picked day pressed again included, so a panel can close. |
 
 ## Slots
 
@@ -38,14 +42,9 @@ None declared.
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }` — the root element.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DateTimeControls.dom.test.ts](../../../../tests/unit/presentation/forms/DateTimeControls.dom.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Whole-control `disabled` and `readonly` inherit Field state and are separate from `isDisabled(date)`. Inactive date buttons and callbacks cannot change selection. Month/day labels use the active LocaleProvider. Reset clears pending range gestures as well as the value.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts), for render and SSR compatibility.
+- Focused tests: [DateGrids.dom.test.ts](../../../../tests/unit/presentation/forms/DateGrids.dom.test.ts), [DateTimeControls.dom.test.ts](../../../../tests/unit/presentation/forms/DateTimeControls.dom.test.ts), [DateControlWiring.dom.test.ts](../../../../tests/unit/presentation/forms/DateControlWiring.dom.test.ts), [WeekStartsOn.dom.test.ts](../../../../tests/unit/presentation/forms/WeekStartsOn.dom.test.ts).

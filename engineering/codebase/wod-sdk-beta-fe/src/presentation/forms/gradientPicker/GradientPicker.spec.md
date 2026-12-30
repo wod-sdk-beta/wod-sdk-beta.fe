@@ -16,24 +16,40 @@ Public import: `import { GradientPicker } from '@wod-sdk-beta/fe/presentation/fo
 
 ## Props
 
-| Prop           | Type       | Required | Default     | Meaning                                                                        |
-| -------------- | ---------- | -------- | ----------- | ------------------------------------------------------------------------------ |
-| `modelValue`   | `Gradient` | no       | `undefined` | The gradient, controlled. The `v-model` binding target.                        |
-| `defaultValue` | `Gradient` | no       | `undefined` | The initial gradient when uncontrolled.                                        |
-| `isDisabled`   | `boolean`  | no       | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly`   | `boolean`  | no       | `undefined` | Keeps the gradient but blocks changes; the fields stay focusable. Falls back to the surrounding form control's `isReadOnly`. |
-| `name`         | `string`   | no       | —           | The hidden input name; the hidden input emits the CSS string.                  |
-| `id`           | `string`   | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.         |
+| Prop           | Type                  | Required | Default     | Meaning                                                                                                 |
+| -------------- | --------------------- | -------- | ----------- | ------------------------------------------------------------------------------------------------------- |
+| `modelValue`   | `GradientPickerValue` | no       | `undefined` | The gradient, controlled. The `v-model` binding target.                                                 |
+| `defaultValue` | `GradientPickerValue` | no       | `undefined` | The initial gradient when uncontrolled. Default a two-stop linear one at 90°.                           |
+| `isDisabled`   | `boolean`             | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.                                 |
+| `isReadOnly`   | `boolean`             | no       | `undefined` | Keeps the gradient and refuses changes; the fields stay focusable. Falls back to the surrounding field. |
+| `name`         | `string`              | no       | —           | The hidden input name; the hidden input emits the CSS string.                                           |
+| `id`           | `string`              | no       | —           | The control's id. Auto-filled from the surrounding field when omitted.                                  |
 
 ## Emits
 
-| Event               | Signature                                 | Meaning                                                                       |
-| ------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: Gradient];` | Fires when the reader edits the kind, angle or any stop — the `v-model` half. |
+| Event               | Signature                                            | Meaning                                                                       |
+| ------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `update:modelValue` | `'update:modelValue': [value: GradientPickerValue];` | Fires when the reader edits the kind, angle or any stop — the `v-model` half. |
 
 ## Slots
 
 None declared.
+
+## Types
+
+`GradientPickerValue` is `{ kind, angle, stops }`, `GradientPickerStop` is `{ color, position }`. `GradientKind` holds `Linear`, `Radial` and `Conic`. `gradientToCss(gradient)` writes the CSS value the hidden input submits.
+
+## Anatomy
+
+The root `group` (the field's id, name and messages) holds a segmented [ToggleGroup](../toggleGroup/ToggleGroup.spec.md) for the kind, an angle field (not for a radial gradient), a preview bar, one row per stop (colour, hex text, position, remove), the add button and the CSS value.
+
+The colour field reads six hex digits only: it shows a short or translucent hex as its opaque long form and black for any other CSS colour, which the text field keeps. Hex text and the CSS value read left to right in every page.
+
+A press on the pressed kind keeps it. A gradient keeps at least two stops. A number field's value is kept in range: 0–360 for the angle, 0–100 for a position.
+
+## Accessible names
+
+`GradientPicker.gradientKind`, `linear`, `radial`, `conic`, `angle`, `stopColor`, `stopColorHex`, `stopPosition`, `removeStop`, `addStop`.
 
 ## Exposed handle
 
@@ -42,6 +58,7 @@ None declared.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Behaviour: [GradientPicker.dom.test.ts](../../../../tests/unit/presentation/forms/GradientPicker.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees

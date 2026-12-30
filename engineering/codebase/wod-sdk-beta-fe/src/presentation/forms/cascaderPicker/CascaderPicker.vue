@@ -1,25 +1,11 @@
 <script lang="ts">
-import type { SelectPickerSize } from '../selectPicker';
-
-/** Defines one option of a cascader — a branch with children, or a pickable leaf. */
-export interface CascaderOption {
-  /** The option's identity among its siblings. */
-  readonly value: string;
-
-  /** The visible text. */
-  readonly label: string;
-
-  /** The next column's options; an option with children is a branch. */
-  readonly children?: ReadonlyArray<CascaderOption>;
-
-  /** Blocks picking the leaf or opening the branch. */
-  readonly isDisabled?: boolean;
-}
+import type { InputSize } from '../InputStyles';
+import type { PickerOptionNode } from '../PickerOption';
 
 /** Defines props for the cascading-columns picker. */
 export interface CascaderPickerProps {
-  /** The first column's options. */
-  readonly options: ReadonlyArray<CascaderOption>;
+  /** The first column's options. One with children opens another column and cannot be picked itself. */
+  readonly options: ReadonlyArray<PickerOptionNode>;
 
   /** The picked path of values, root first, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: ReadonlyArray<string> | null;
@@ -33,8 +19,8 @@ export interface CascaderPickerProps {
   /** The joiner between path labels on the trigger. Default `" / "`. */
   readonly separator?: string;
 
-  /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  /** The trigger size. Default `md`. */
+  readonly size?: InputSize;
 
   /** The trigger's id. Auto-filled from `Field` context when omitted. */
   readonly id?: string;
@@ -45,22 +31,29 @@ export interface CascaderPickerProps {
   /** Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. */
   readonly isReadOnly?: boolean;
 
+  /** The required state. Falls back to the surrounding field's state. */
+  readonly isRequired?: boolean;
+
   /** The invalid state. Falls back to the surrounding field's state. */
   readonly isInvalid?: boolean;
+
+  /** Whether a × button over the trigger sets the value back to `null`. Default `false`. */
+  readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
 
   /** The hidden input name; each path value ships as its own entry, root first. */
   readonly name?: string;
 }
 
-/** @internal Whether an option opens another column. */
-function isBranch(option: CascaderOption): boolean {
-  return (option.children?.length ?? 0) > 0;
-}
-
-/** @internal The options along a path, stopping at the first value no option matches. */
-function resolvePath(options: ReadonlyArray<CascaderOption>, path: ReadonlyArray<string>): CascaderOption[] {
-  const resolved: CascaderOption[] = [];
-  let level: ReadonlyArray<CascaderOption> = options;
+/** Returns the options along a path, up to the first value no option matches. */
+function resolvePath(
+  options: ReadonlyArray<PickerOptionNode>,
+  path: ReadonlyArray<string>,
+): ReadonlyArray<PickerOptionNode> {
+  const resolved: Array<PickerOptionNode> = [];
+  let level: ReadonlyArray<PickerOptionNode> = options;
   for (const value of path) {
     const option = level.find((candidate) => candidate.value === value);
     if (!option) break;
@@ -72,68 +65,59 @@ function resolvePath(options: ReadonlyArray<CascaderOption>, path: ReadonlyArray
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
 import { ChevronDown, ChevronRight } from 'lucide-vue-next';
-import { AriaAttribute } from '../../../foundation/dom';
+import { Key, KeyExtensions, isRightToLeft } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
 import { useId } from '../../../foundation/identifiers';
-import { useFormControl } from '../../../foundation/primitives';
+import { Placement } from '../../../foundation/primitives';
 import { useControlled } from '../../../foundation/state';
 import { cn } from '../../../foundation/styles';
-import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
-import { InputState } from '../InputStyles';
-import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
-import ReadOnlyHint from '../ReadOnlyHint.vue';
+import { Popover, PopoverContent } from '../../overlays';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import PickerOptionContent from '../PickerOptionContent.vue';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
+import PickerTrigger from '../PickerTrigger.vue';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
 
-/**
- * Renders a trigger that opens side-by-side columns — each pick opens the next level — and shows the picked
- * path, such as country → region → city.
- */
+/** Renders a trigger that opens columns side by side, one per level, and shows the picked path. */
 defineOptions({ name: 'CascaderPicker', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<CascaderPickerProps>(), {
-  modelValue: undefined,
-  defaultValue: null,
   separator: ' / ',
-  size: undefined,
-  id: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
-  name: undefined,
+  isClearable: false,
 });
 const props = useLocaleDefaults(componentProps, 'CascaderPicker', { placeholder: 'Pick an option' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a leaf — the `v-model` half, carrying the path root first. */
+  /** Fires when the reader picks a leaf, with its path root first, or clears it to `null`: the `v-model` half. */
   'update:modelValue': [path: ReadonlyArray<string> | null];
 }>();
 
-const attrs = useAttrs();
-const field = useFormControl();
+const control = useFieldControl(props, { owned: ['form'], hasReadOnlyHint: true });
 const baseId = useId('cascader');
-
-const disabled = computed(() => props.isDisabled ?? field?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? field?.isReadOnly ?? false);
-const invalid = computed(() => props.isInvalid ?? field?.isInvalid ?? false);
 
 const controlled = useControlled<ReadonlyArray<string> | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 const value = controlled.value;
 
-const open = ref(false);
+/** Whether no path is picked. */
+const isEmpty = computed(() => !value.value?.length);
+
+const open = shallowRef(false);
 const columnsEl = useTemplateRef<HTMLElement>('columnsEl');
 
-/** The path the reader is browsing — seeded from the pick whenever the popover opens. */
-const browsePath = ref<string[]>([]);
+/** The path the reader is browsing, which starts at the picked one on every opening. */
+const browsePath = shallowRef<ReadonlyArray<string>>([]);
 watch(open, (isOpen) => {
   if (isOpen) browsePath.value = resolvePath(props.options, value.value ?? []).map((option) => option.value);
 });
@@ -142,22 +126,22 @@ const browsed = computed(() => resolvePath(props.options, browsePath.value));
 
 /** The visible columns: the roots, then the children of every browsed branch. */
 const columns = computed(() => {
-  const list: ReadonlyArray<CascaderOption>[] = [props.options];
+  const list: Array<ReadonlyArray<PickerOptionNode>> = [props.options];
   for (const option of browsed.value) {
-    if (!isBranch(option)) break;
+    if (!PickerOptionExtensions.isBranch(option)) break;
     list.push(option.children!);
   }
   return list;
 });
 
-/** The option each column's roving tab stop sits on — the browsed one, else the first enabled. */
+/** Returns the option of a column that Tab reaches: the browsed one, else the first enabled. */
 function tabStop(column: number): string | undefined {
   const onPath = browsed.value[column]?.value;
   if (onPath !== undefined) return onPath;
   return columns.value[column]?.find((option) => !option.isDisabled)?.value;
 }
 
-function optionId(column: number, option: CascaderOption): string {
+function optionId(column: number, option: PickerOptionNode): string {
   return `${baseId}-${column}-${option.value}`;
 }
 
@@ -165,15 +149,15 @@ async function focusOption(column: number, value: string | undefined): Promise<v
   await nextTick();
   if (value === undefined) return;
   const option = columns.value[column]?.find((candidate) => candidate.value === value);
-  if (option) document.getElementById(optionId(column, option))?.focus();
+  if (option) columnsEl.value?.ownerDocument.getElementById(optionId(column, option))?.focus();
 }
 
 /** Opens a branch's column, or picks a leaf and closes. */
-function activate(column: number, option: CascaderOption, isKeyboard: boolean): void {
-  if (option.isDisabled || disabled.value || readOnly.value) return;
+function activate(column: number, option: PickerOptionNode, isKeyboard: boolean): void {
+  if (option.isDisabled || control.isInactive) return;
   const path = [...browsePath.value.slice(0, column), option.value];
   browsePath.value = path;
-  if (isBranch(option)) {
+  if (PickerOptionExtensions.isBranch(option)) {
     if (isKeyboard) void focusOption(column + 1, tabStop(column + 1));
     return;
   }
@@ -181,26 +165,24 @@ function activate(column: number, option: CascaderOption, isKeyboard: boolean): 
   open.value = false;
 }
 
-/** `1` in a left-to-right layout, `-1` in a right-to-left one — the direction deeper columns sit on screen. */
-function deeper(): 1 | -1 {
-  return columnsEl.value && getComputedStyle(columnsEl.value).direction === 'rtl' ? -1 : 1;
-}
-
-function onOptionKeydown(event: KeyboardEvent, column: number, option: CascaderOption): void {
+/** Walks a column, opens the next level, or goes back to the one before. */
+function onOptionKeydown(event: KeyboardEvent, column: number, option: PickerOptionNode): void {
   const siblings = columns.value[column]!.filter((candidate) => !candidate.isDisabled);
   const position = siblings.findIndex((candidate) => candidate.value === option.value);
-  const inward = deeper() === 1 ? 'ArrowRight' : 'ArrowLeft';
-  const outward = deeper() === 1 ? 'ArrowLeft' : 'ArrowRight';
+  const inline = KeyExtensions.inlineKeys(isRightToLeft(columnsEl.value));
   let target: string | undefined;
-  if (event.key === 'ArrowDown') target = siblings[Math.min(siblings.length - 1, position + 1)]?.value;
-  else if (event.key === 'ArrowUp') target = siblings[Math.max(0, position - 1)]?.value;
-  else if (event.key === 'Home') target = siblings[0]?.value;
-  else if (event.key === 'End') target = siblings[siblings.length - 1]?.value;
-  else if (event.key === 'Enter' || event.key === ' ' || (event.key === inward && isBranch(option))) {
+  if (event.key === Key.ArrowDown) target = siblings[Math.min(siblings.length - 1, position + 1)]?.value;
+  else if (event.key === Key.ArrowUp) target = siblings[Math.max(0, position - 1)]?.value;
+  else if (event.key === Key.Home) target = siblings[0]?.value;
+  else if (event.key === Key.End) target = siblings.at(-1)?.value;
+  else if (
+    KeyExtensions.isActivation(event) ||
+    (event.key === inline.next && PickerOptionExtensions.isBranch(option))
+  ) {
     event.preventDefault();
     activate(column, option, true);
     return;
-  } else if (event.key === outward && column > 0) {
+  } else if (event.key === inline.previous && column > 0) {
     event.preventDefault();
     browsePath.value = browsePath.value.slice(0, column);
     void focusOption(column - 1, browsePath.value[column - 1]);
@@ -212,90 +194,59 @@ function onOptionKeydown(event: KeyboardEvent, column: number, option: CascaderO
 
 const picked = computed(() => resolvePath(props.options, value.value ?? []));
 const displayText = computed(() => {
-  if (value.value === null || value.value.length === 0) return props.placeholder;
+  if (!value.value?.length) return props.placeholder;
   return picked.value.length === value.value.length
     ? picked.value.map((option) => option.label).join(props.separator)
     : value.value.join(props.separator);
 });
 
-/** The column's accessible name — the branch it lists, or the picker's own name for the roots. */
+/** Returns a column's `aria-label`: the branch it lists, or the picker's for the first, unless a label names it. */
 function columnName(column: number): string | undefined {
-  if (column === 0) return (attrs[AriaAttribute.Label] as string | undefined) ?? props.placeholder;
-  return browsed.value[column - 1]?.label;
+  if (column === 0) return control.ariaLabel ?? (control.labelledBy ? undefined : props.placeholder);
+  const branch = browsed.value[column - 1];
+  return branch && String(branch.label);
 }
 
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel`. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-
-/* A read-only trigger is a `button`, whose role has no `aria-readonly`: the state is its accessible description. */
-const readOnlyTrigger = computed(() => readOnly.value && !disabled.value);
-const readOnlyHint = useReadOnlyHint(readOnlyTrigger);
-const describedBy = computed(() =>
-  readOnlyHint.describedBy((attrs[AriaAttribute.DescribedBy] as string | undefined) ?? field?.describedBy),
-);
-const labelledBy = computed(() => (ariaLabel.value ? undefined : field?.labelledBy));
-const formId = computed(() => (typeof attrs.form === 'string' ? attrs.form : undefined));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'form', AriaAttribute.Label, AriaAttribute.DescribedBy]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* A read-only trigger stays focusable but neither opens its panel nor changes the value: `PopoverTrigger` skips a
-   click its caller prevented, and a keyboard activation arrives as a click. */
-function onTriggerClick(event: MouseEvent): void {
-  if (readOnly.value) event.preventDefault();
-}
-
-const triggerClass = computed(() =>
-  cn(
-    selectTriggerVariants({ size: props.size, state: invalid.value ? InputState.Invalid : InputState.Default }),
-    attrs.class as ClassValue,
-  ),
-);
-const labelClass = computed(() => cn('truncate', value.value === null && 'text-muted-foreground'));
-
-function optionClass(column: number, option: CascaderOption): string {
+function optionClass(column: number, option: PickerOptionNode): string {
   const isOnPath = browsed.value[column]?.value === option.value;
   return cn(
-    'flex h-8 cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-hidden transition-colors',
+    'flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-hidden transition-colors',
     'hover:bg-muted active:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
     isOnPath && 'bg-primary-soft text-primary-soft-foreground hover:bg-primary-soft active:bg-primary-soft',
     option.isDisabled && 'pointer-events-none opacity-40',
   );
 }
 
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 </script>
 
 <template>
-  <Popover :key="formResetRevision" v-model:open="open" placement="bottom-start" :offset="6">
-    <PopoverTrigger
-      :id="props.id ?? field?.id"
-      :disabled="disabled"
-      :data-readonly="readOnlyTrigger || undefined"
-      :aria-invalid="invalid || undefined"
-      :aria-label="ariaLabel"
-      :aria-labelledby="labelledBy"
-      :aria-describedby="describedBy"
-      :class="triggerClass"
-      v-bind="passthroughAttrs"
-      @click="onTriggerClick"
+  <Popover :key="formResetRevision" v-model:open="open" :placement="Placement.BottomStart" :offset="6">
+    <PickerTrigger
+      :control="control"
+      :size="props.size"
+      :icon="ChevronDown"
+      :is-empty="isEmpty"
+      :is-clearable="props.isClearable"
+      :clear-label="props.clearLabel"
+      :class="$attrs.class"
+      @clear="controlled.setValue(null)"
     >
-      <span :class="labelClass">{{ displayText }}</span>
-      <ChevronDown class="h-4 w-4 shrink-0 text-muted-foreground" />
-    </PopoverTrigger>
-    <ReadOnlyHint v-if="readOnlyTrigger" :id="readOnlyHint.hintId" />
-    <PopoverContent class="max-w-[calc(100vw-2rem)] overflow-x-auto p-0">
+      {{ displayText }}
+    </PickerTrigger>
+    <PopoverContent
+      :aria-label="columnName(0)"
+      :aria-labelledby="control.labelledBy"
+      class="max-w-[calc(100vw-2rem)] overflow-x-auto p-0"
+    >
       <div ref="columnsEl" class="flex divide-x divide-border rtl:divide-x-reverse">
         <div
           v-for="(options, column) in columns"
           :key="`${column}-${browsePath.slice(0, column).join('/')}`"
           role="listbox"
           :aria-label="columnName(column)"
+          :aria-labelledby="column === 0 ? control.labelledBy : undefined"
           class="flex max-h-72 min-w-40 flex-col gap-0.5 overflow-y-auto p-1"
           :data-column="column"
         >
@@ -306,29 +257,21 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
             role="option"
             :aria-selected="browsed[column]?.value === option.value"
             :aria-disabled="option.isDisabled || undefined"
-            :aria-haspopup="isBranch(option) ? 'listbox' : undefined"
+            :aria-haspopup="PickerOptionExtensions.isBranch(option) ? 'listbox' : undefined"
             :tabindex="tabStop(column) === option.value ? 0 : -1"
             :class="optionClass(column, option)"
             @click="activate(column, option, false)"
             @keydown="onOptionKeydown($event, column, option)"
           >
-            <span class="flex-1 truncate">{{ option.label }}</span>
-            <ChevronRight v-if="isBranch(option)" class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+            <PickerOptionContent :option="option" class="flex-1 [&_[data-option-text]]:truncate" />
+            <ChevronRight
+              v-if="PickerOptionExtensions.isBranch(option)"
+              class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+            />
           </div>
         </div>
       </div>
     </PopoverContent>
-    <template v-if="props.name">
-      <input
-        v-for="(segment, depth) in value ?? []"
-        :key="depth"
-        type="hidden"
-        :disabled="disabled"
-        :form="formId"
-        :name="props.name"
-        :value="segment"
-      />
-    </template>
-    <input ref="formResetAnchor" type="hidden" :form="formId" aria-hidden="true" />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="isEmpty ? null : value" />
   </Popover>
 </template>

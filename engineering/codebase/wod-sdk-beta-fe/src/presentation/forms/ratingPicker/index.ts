@@ -1,1 +1,2 @@
-export { default as RatingPicker, RatingPickerSize, RatingStep, type RatingPickerProps } from './RatingPicker.vue';
+export { default as RatingPicker, type RatingPickerProps } from './RatingPicker.vue';
+export { RatingStep } from './RatingStep';

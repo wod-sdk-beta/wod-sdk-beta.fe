@@ -1,19 +1,21 @@
 <script lang="ts">
-import type { NativeInputAttributes } from '../NativeControlAttributes';
 import type { Temporal } from 'temporal-polyfill';
-import type { InputSize, InputState, InputBorder, InputRing } from '../InputStyles';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
+import type { InputBorder, InputRing, InputSize } from '../InputStyles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
+/** Defines props for the typed date and time field. */
 export interface DateTimeInputProps extends /* @vue-ignore */ NativeInputAttributes<'min' | 'max'> {
   /** The control size. */
   readonly size?: InputSize;
-  /** The validity surface. */
-  readonly state?: InputState;
+
   /** The border weight. */
   readonly border?: InputBorder;
+
   /** The focus-ring weight. */
   readonly ring?: InputRing;
 
-  /** The value, controlled. The `v-model` binding target. `null` is the cleared state. */
+  /** The value, controlled. The `v-model` binding target; `null` is the cleared state. */
   readonly modelValue?: Temporal.PlainDateTime | null;
 
   /** The initial value when uncontrolled. */
@@ -25,104 +27,74 @@ export interface DateTimeInputProps extends /* @vue-ignore */ NativeInputAttribu
   /** The latest selectable wall-clock instant. */
   readonly max?: Temporal.PlainDateTime | null;
 
-  /**
-   * Renders a bare `<input type="datetime-local">` and drops the popover.
-   *
-   * Opt-in only. The browser owns that control's picker panel — it cannot be themed, so it
-   * lands a system-chrome popup in the middle of a design-system form. Reach for it when the
-   * platform picker is the point (a mobile-first form wanting the OS wheels, for instance).
-   */
-  readonly isNative?: boolean;
-  /** @deprecated Use `isNative`; this alias is removed next release. */
-  readonly native?: boolean;
+  /** The first weekday of the calendar's rows, not of the native panel's. Default the locale's. */
+  readonly weekStartsOn?: Weekday;
 
-  /** The minute interval offered in the popover. Default 5. Ignored when `isNative`. */
+  /** Renders a bare `<input type="datetime-local">` in place of the popover: the browser's own, unstyled panel. */
+  readonly isNative?: boolean;
+
+  /** The minute interval offered in the popover and as the native step. Default 5. */
   readonly minuteStep?: number;
 
-  /** The empty-state text. Ignored when `isNative` — that control renders its own mask. */
+  /** The empty-state text of the typed field. */
   readonly placeholder?: string;
 
-  /** The hidden input name; when set, a hidden input ships the ISO value with form submission. */
+  /** The name of a hidden input that submits the ISO value. */
   readonly name?: string;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Default the surrounding field's. */
   readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
 
   /** The required state. Falls back to the surrounding field's `isRequired`. */
   readonly isRequired?: boolean;
 
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { claimFieldWiring } from '../UseFieldWiring';
-import { useLocale } from '../../../foundation/i18n';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, useTemplateRef } from 'vue';
 import { CalendarClock } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
 import {
+  clampDate,
+  clampDateTime,
   formatPlainDateTime,
   isDateTimeInBounds,
   isSameTemporal,
-  clampDateTime,
-  clampDate,
   normalizeMinuteStep,
   parsePlainDate,
   parsePlainDateTime,
   today,
 } from '../../../foundation/datetime/TemporalExtensions';
+import { SecondsPerMinute } from '../../../foundation/datetime/TimeUnits';
+import { useLocale } from '../../../foundation/i18n';
+import { useControlled } from '../../../foundation/state';
 import CalendarPicker from '../calendarPicker/CalendarPicker.vue';
+import HiddenFormInput from '../HiddenFormInput.vue';
 import TimeColumns from '../TimeColumns.vue';
+import TypedPopoverInput, { NativePickerType } from '../TypedPopoverInput.vue';
+import { useDraftValue } from '../UseDraftValue';
+import { useFieldControl } from '../UseFieldControl';
 
-/**
- * Renders a typed `YYYY-MM-DD HH:MM` field with a `CalendarPicker` plus hour/minute popover on its button.
- * Accepts and emits `Temporal.PlainDateTime` (calendar wall-clock, no zone).
- *
- * The popover is ours, not the browser's: an `<input type="datetime-local">` opens an
- * unstylable system panel, which is what `isNative` is for.
- */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a typed `YYYY-MM-DD HH:MM` field, a wall clock without a zone, with a calendar and time columns. */
 defineOptions({ name: 'DateTimeInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<DateTimeInputProps>(), {
-  isNative: undefined,
-  native: undefined,
   minuteStep: 5,
   placeholder: 'YYYY-MM-DD HH:MM',
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form
-     control context, and Vue casts an absent `boolean` prop to `false` — which would
-     shadow the context with a hard "not disabled / not required". */
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
   isRequired: undefined,
-  required: undefined,
+  isInvalid: undefined,
 });
-
-/** `isNative` first, then the deprecated `native`. */
-const usesNativeControl = computed(() => props.isNative ?? props.native ?? false);
 
 const emit = defineEmits<{
   /** Fires when the reader types or picks a date and time — the `v-model` half. */
@@ -131,271 +103,117 @@ const emit = defineEmits<{
   invalid: [draft: string];
 }>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-/* The trigger or input carries the field's id; the panel it opens must not repeat it. */
-claimFieldWiring();
+const locale = useLocale();
+const control = useFieldControl(props, { owned: ['value'], isHost: true });
 
 const controlled = useControlled<Temporal.PlainDateTime | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
+});
+const value = controlled.value;
+
+const draft = useDraftValue({
+  controlled,
+  format: formatDraft,
+  parse: parseDateTimeText,
+  isAllowed,
+  isSame: isSameTemporal,
+  isInactive: () => control.isInactive,
+  onInvalid: (text) => emit('invalid', text),
 });
 
-const committed = controlled.value;
+const input = useTemplateRef<{ el: HTMLInputElement | null }>('input');
 
-const open = ref(false);
+const calendarValue = computed(() => value.value?.toPlainDate() ?? null);
+const minDate = computed(() => props.min?.toPlainDate() ?? null);
+const maxDate = computed(() => props.max?.toPlainDate() ?? null);
+const panelDate = computed(resolvePanelDate);
+const minTime = computed(() => (minDate.value?.equals(panelDate.value) ? (props.min?.toPlainTime() ?? null) : null));
+const maxTime = computed(() => (maxDate.value?.equals(panelDate.value) ? (props.max?.toPlainTime() ?? null) : null));
+const timeValue = computed(() => value.value?.toPlainTime() ?? null);
 
-/** The ISO form the native control and form submission both speak. */
-const isoValue = computed(() => formatPlainDateTime(committed.value));
+/** Returns the day the panel edits: the picked one, else today within the bounds. */
+function resolvePanelDate(): Temporal.PlainDate {
+  return clampDate(calendarValue.value ?? today(), minDate.value, maxDate.value);
+}
 
-/** The typed form — the same ISO with the `T` softened to a space. */
-const displayText = computed(() => isoValue.value.replace('T', ' '));
+/** Writes the ISO text a native input takes, or with a space for the `T` in the typed field. */
+function formatDraft(dateTime: Temporal.PlainDateTime | null): string {
+  const iso = formatPlainDateTime(dateTime);
+  return props.isNative ? iso : iso.replace('T', ' ');
+}
 
-/** The in-flight text — free-form while typing, reconciled with `committed` on commit. */
-const draft = ref<string>(displayText.value);
-
-/** Whether the last commit found the draft not to be a date and time; the draft stays so the reader can correct it. */
-const isDraftInvalid = ref(false);
-
-/* Syncs the draft when the committed value changes from the outside (or from the popover). */
-watch(displayText, (next) => {
-  draft.value = next;
-  isDraftInvalid.value = false;
-});
-
-/** Accepts `YYYY-MM-DD HH:MM`, its `T` spelling, and a bare `YYYY-MM-DD` (→ midnight). */
+/** Reads `YYYY-MM-DD HH:MM`, its `T` spelling, or a bare date as its midnight. */
 function parseDateTimeText(text: string): Temporal.PlainDateTime | null {
-  const normalised = text.trim().replace(/\s+/, 'T');
-  const full = parsePlainDateTime(normalised);
-  if (full) return full;
-  const dateOnly = parsePlainDate(normalised);
-  return dateOnly ? dateOnly.toPlainDateTime() : null;
+  const normalized = text.trim().replace(/\s+/, 'T');
+  return parsePlainDateTime(normalized) ?? parsePlainDate(normalized)?.toPlainDateTime() ?? null;
 }
 
-/** Commits the draft; an unparseable draft stays on screen, marked invalid, until the reader fixes it. */
-function commit(): void {
-  if (finalDisabled.value || finalReadOnly.value) return;
-  const text = draft.value.trim();
-  /* The draft still shows what the model holds, so tabbing through the field changes nothing. */
-  if (text === displayText.value) {
-    isDraftInvalid.value = false;
-    return;
-  }
-  if (!text) {
-    isDraftInvalid.value = false;
-    controlled.setValue(null);
-    draft.value = '';
-    return;
-  }
-  const next = parseDateTimeText(text);
-  if (next && isDateTimeInBounds(next, props.min, props.max)) {
-    isDraftInvalid.value = false;
-    if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
-    draft.value = formatPlainDateTime(next).replace('T', ' ');
-  } else {
-    isDraftInvalid.value = true;
-    emit('invalid', draft.value);
-  }
+function isAllowed(dateTime: Temporal.PlainDateTime): boolean {
+  return isDateTimeInBounds(dateTime, props.min, props.max);
 }
 
-function onDraftInput(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) return;
-  isDraftInvalid.value = false;
-  draft.value = (event.target as HTMLInputElement).value;
-}
-
-/* Runs after any caller-supplied `@blur` — declared after `v-bind`, so Vue chains theirs first. */
-function onBlur(): void {
-  commit();
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented) return;
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    commit();
-  }
-}
-
-/** The `isNative` path keeps the original ISO-string round trip. */
-function onNativeInput(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) return;
-  const input = event.target as HTMLInputElement;
-  /* `badInput` is a half-typed native value: leave it to the reader. `valueMissing` clears the model; custom, range
-     and step flags are validation's business, not a reason to rewrite what was typed. */
-  if (input.validity.badInput) return;
-  const next = parsePlainDateTime(input.value);
-  if (!isSameTemporal(committed.value, next)) controlled.setValue(next);
-}
-
-/* A date pick keeps the time that was already set; a time pick keeps the date. Neither
-   closes the popover — the other half still has to be chosen. */
+/** Keeps the time already set when the day changes; the panel stays open for the other half. */
 function onCalendarChange(date: Temporal.PlainDate | null): void {
-  if (finalDisabled.value || finalReadOnly.value) return;
+  if (control.isInactive) return;
   if (!date) {
     controlled.setValue(null);
     return;
   }
-  const next = clampDateTime(date.toPlainDateTime(committed.value?.toPlainTime()), props.min, props.max);
-  if (isDateTimeInBounds(next, props.min, props.max)) controlled.setValue(next);
+  const next = clampDateTime(date.toPlainDateTime(value.value?.toPlainTime()), props.min, props.max);
+  if (isAllowed(next)) controlled.setValue(next);
 }
 
+/** Puts a picked time on the panel's day. */
 function onColumnsChange(time: Temporal.PlainTime): void {
-  if (finalDisabled.value || finalReadOnly.value) return;
-  const date = clampDate(committed.value?.toPlainDate() ?? today(), props.min?.toPlainDate(), props.max?.toPlainDate());
-  const next = date.toPlainDateTime(time);
-  if (isDateTimeInBounds(next, props.min, props.max)) controlled.setValue(next);
+  if (control.isInactive) return;
+  const next = resolvePanelDate().toPlainDateTime(time);
+  if (isAllowed(next)) controlled.setValue(next);
 }
 
-const calendarValue = computed(() => committed.value?.toPlainDate() ?? null);
-const calendarMonth = computed(() =>
-  clampDate(calendarValue.value ?? today(), props.min?.toPlainDate(), props.max?.toPlainDate()),
-);
-const minTime = computed(() => (props.min?.toPlainDate().equals(calendarMonth.value) ? props.min.toPlainTime() : null));
-const maxTime = computed(() => (props.max?.toPlainDate().equals(calendarMonth.value) ? props.max.toPlainTime() : null));
-const timeValue = computed(() => committed.value?.toPlainTime() ?? null);
-
-/* The day bounds the calendar can express — the hour half of `min`/`max` stays the typed
-   field's business, exactly as it was under the native control. */
-const minDate = computed(() => props.min?.toPlainDate() ?? null);
-const maxDate = computed(() => props.max?.toPlainDate() ?? null);
-const minValue = computed(() => formatPlainDateTime(props.min));
-const maxValue = computed(() => formatPlainDateTime(props.max));
-
-/* A draft that is not a value is invalid, whatever the field says. */
-const finalState = computed(() =>
-  isDraftInvalid.value
-    ? InputStateValue.Invalid
-    : (props.state ?? (ctx?.isInvalid ? InputStateValue.Invalid : InputStateValue.Default)),
-);
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly ?? false);
-watch([finalDisabled, finalReadOnly], ([disabled, readOnly]) => {
-  if (disabled || readOnly) open.value = false;
-});
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const isInvalid = computed(() => finalState.value === InputStateValue.Invalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'value']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* The caller's `class` sizes the field and the input keeps `w-full` from the variants —
-   the adorned-input idiom already used by `PasswordInput` / `SearchInput`. */
-const wrapperClass = computed(() => cn('relative', attrs.class as ClassValue));
-
-const inputClass = computed(() =>
-  cn(
-    inputBaseVariants({
-      size: props.size,
-      state: finalState.value,
-      border: props.border,
-      ring: props.ring,
-    }),
-    !usesNativeControl.value && 'pr-10',
-  ),
-);
-
-const root = useTemplateRef<HTMLInputElement>('root');
-
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(root, controlled.reset, () => {
-  if (root.value) root.value.value = String(isoValue.value ?? '');
-});
-
-defineExpose({ el: root });
-
-const locale = useLocale();
+/** The rendered `<input>`. */
+defineExpose({ el: computed(() => input.value?.el ?? null) });
 </script>
 
 <template>
-  <div :class="wrapperClass">
-    <!-- The unstylable-system-panel path, kept for callers that want the platform picker. -->
-    <input
-      v-if="usesNativeControl"
-      ref="root"
-      type="datetime-local"
-      :step="normalizeMinuteStep(minuteStep) * 60"
-      :id="inputId"
-      :value="isoValue"
-      :min="minValue"
-      :max="maxValue"
-      :disabled="finalDisabled"
-      :readonly="finalReadOnly"
-      :required="finalRequired"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
-      :class="inputClass"
-      v-bind="passthroughAttrs"
-      @input="onNativeInput"
-    />
-
-    <Popover v-else v-model:open="open" placement="bottom-start" :offset="6">
-      <input
-        ref="root"
-        type="text"
-        autocomplete="off"
-        :spellcheck="false"
-        :id="inputId"
-        :value="draft"
-        :placeholder="placeholder"
-        :disabled="finalDisabled"
-        :readonly="finalReadOnly"
-        :required="finalRequired"
-        :aria-invalid="isInvalid"
-        :aria-describedby="describedBy"
-        :class="inputClass"
-        v-bind="passthroughAttrs"
-        @input="onDraftInput"
-        @blur="onBlur"
-        @keydown="onKeydown"
-      />
-      <PopoverTrigger
-        :aria-label="locale.t('DateTimeInput.chooseDateAndTime', undefined, 'Choose date and time')"
-        :disabled="finalDisabled || finalReadOnly"
-        class="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        <CalendarClock class="h-4 w-4" />
-      </PopoverTrigger>
-      <PopoverContent is-bare>
-        <div class="flex items-start gap-2">
-          <CalendarPicker
-            :model-value="calendarValue"
-            :is-disabled="Boolean(finalDisabled || finalReadOnly)"
-            :default-month="calendarMonth"
-            :min="minDate"
-            :max="maxDate"
-            @update:modelValue="onCalendarChange"
-          />
-          <TimeColumns
-            :is-disabled="finalDisabled || finalReadOnly"
-            :min="minTime"
-            :max="maxTime"
-            :model-value="timeValue"
-            :minute-step="minuteStep"
-            @update:modelValue="onColumnsChange"
-          />
-        </div>
-      </PopoverContent>
-    </Popover>
-
-    <input
-      v-if="name"
-      type="hidden"
-      :disabled="finalDisabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="isoValue"
-    />
-  </div>
+  <TypedPopoverInput
+    ref="input"
+    :control="control"
+    :draft="draft"
+    :native-type="props.isNative ? NativePickerType.DateTime : undefined"
+    :min="formatPlainDateTime(props.min)"
+    :max="formatPlainDateTime(props.max)"
+    :step="normalizeMinuteStep(props.minuteStep) * SecondsPerMinute"
+    :placeholder="props.placeholder"
+    :size="props.size"
+    :border="props.border"
+    :ring="props.ring"
+    :icon="CalendarClock"
+    :open-label="locale.t('DateTimeInput.chooseDateAndTime', undefined, 'Choose date and time')"
+    :class="$attrs.class"
+  >
+    <template #panel>
+      <div class="flex items-start gap-2">
+        <CalendarPicker
+          :model-value="calendarValue"
+          :is-disabled="control.isInactive"
+          :default-month="panelDate"
+          :min="minDate"
+          :max="maxDate"
+          :week-starts-on="props.weekStartsOn"
+          @update:model-value="onCalendarChange"
+        />
+        <TimeColumns
+          :is-disabled="control.isInactive"
+          :min="minTime"
+          :max="maxTime"
+          :model-value="timeValue"
+          :minute-step="props.minuteStep"
+          @update:model-value="onColumnsChange"
+        />
+      </div>
+    </template>
+    <HiddenFormInput :control="control" :name="props.name" :value="formatPlainDateTime(value)" />
+  </TypedPopoverInput>
 </template>

@@ -11,25 +11,22 @@ Public import: `import { MaskedInput } from '@wod-sdk-beta/fe/presentation/forms
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- Inside a `Field` the control takes its id, disabled, read-only, required and invalid states; a set prop wins, and the caller's `aria-describedby` joins the field's description.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop           | Type         | Required | Default     | Meaning                                                                                       |
-| -------------- | ------------ | -------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `size`         | `InputSize`  | no       | —           | The control size.                                                                             |
-| `state`        | `InputState` | no       | —           | The validity surface.                                                                         |
-| `mask`         | `string`     | yes      | —           | The mask pattern. `#` = digit, `A` = alpha, `*` = alphanumeric, anything else = literal.      |
-| `modelValue`   | `string`     | no       | —           | The value, controlled. The `v-model` binding target.                                          |
-| `defaultValue` | `string`     | no       | —           | The initial value when uncontrolled.                                                          |
-| `id`           | `string`     | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.                        |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
-| `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |
-| `isRequired` | `boolean` | no | `undefined` | The required state. Falls back to the surrounding field's `isRequired`. |
-| `required` | `boolean` | no | `undefined` | Deprecated alias of `isRequired`; removed next release. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
-| `readOnly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `readonly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
+| Prop           | Type        | Required | Default     | Meaning                                                                                               |
+| -------------- | ----------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `size`         | `InputSize` | no       | —           | The control size.                                                                                     |
+| `mask`         | `string`    | yes      | —           | The mask pattern. `#` = digit, `A` = alpha, `*` = alphanumeric, anything else = literal.              |
+| `modelValue`   | `string`    | no       | —           | The value, controlled. The `v-model` binding target.                                                  |
+| `defaultValue` | `string`    | no       | —           | The initial value when uncontrolled.                                                                  |
+| `id`           | `string`    | no       | —           | The control's id. Auto-filled from `Field` context when omitted.                                      |
+| `isDisabled`   | `boolean`   | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.                               |
+| `isRequired`   | `boolean`   | no       | `undefined` | The required state. Falls back to the surrounding field's `isRequired`.                               |
+| `isReadOnly`   | `boolean`   | no       | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`.               |
+| `isInvalid`    | `boolean`   | no       | `undefined` | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. |
 
 ## Emits
 

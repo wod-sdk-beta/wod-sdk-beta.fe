@@ -1,128 +1,119 @@
 <script lang="ts">
-import type { InputState } from '../InputStyles';
-import type { SelectPickerSize } from '../selectPicker/SelectPicker.variants';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the multi-select picker's closed control; an omitted one takes the root's. */
 export interface MultiSelectPickerTriggerProps {
-  /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  /** The trigger size. Default `md`. */
+  readonly size?: InputSize;
 
-  /** The validity surface. */
-  readonly state?: InputState;
-
-  /**
-   * The pill budget handed to the default `<MultiSelectPickerTags />` — past it the rest collapse
-   * into a `+N` block. Ignored when the trigger's default slot is filled.
-   */
-  readonly maxVisibleTags?: number;
+  /** The number of tags shown before the rest collapse into `+N`; the default slot replaces the tags. */
+  readonly maxVisible?: number;
 }
-/* React also inherited `Omit<SelectPickerTriggerVariants, 'size' | 'state'>` — the `border` / `ring`
-   axes — but never forwarded them to `selectTriggerVariants`, so they were dead props that
-   landed on the DOM as unknown attributes. Only the two axes the original consumed are here. */
+
+/** Contains the height a trigger grows from as its tags wrap, per size. */
+const MinHeightClass: Record<InputSize, string> = {
+  xs: 'min-h-7 py-0.5',
+  sm: 'min-h-8 py-1',
+  md: 'min-h-10 py-1.5',
+  lg: 'min-h-12 py-2',
+};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
+import { computed, useAttrs, useTemplateRef, watchSyncEffect } from 'vue';
 import type { ClassValue } from 'clsx';
 import { ChevronDown } from 'lucide-vue-next';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { AriaAttribute, ButtonType, Key, KeyExtensions } from '../../../foundation/dom';
+import { Size, cn, useRootAttrs } from '../../../foundation/styles';
 import { PopoverTrigger } from '../../overlays';
-import { InputState as InputStateValue } from '../InputStyles';
-import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
+import { SelectIconClass, selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
+import { joinIds } from '../UseFieldControl';
 import { useMultiSelectContext } from './MultiSelectPickerContext';
 import MultiSelectPickerTags from './MultiSelectPickerTags.vue';
 
-/** Renders the button that opens the dropdown, showing the selected pills and a chevron; Backspace drops the last. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call, and so the rest
-   of the attrs land on the inner `<button>`. */
+/** Renders the button that opens the panel: the picked values as tags and a chevron. Backspace drops the last tag. */
 defineOptions({ name: 'MultiSelectPickerTrigger', inheritAttrs: false });
-
-/** The trigger content — defaults to `<MultiSelectPickerTags />`. React's `children`. */
-defineSlots<{ default?(): unknown }>();
 
 const props = defineProps<MultiSelectPickerTriggerProps>();
 
-const attrs = useAttrs();
-const slots = useSlots();
-const root = useTemplateRef<HTMLButtonElement>('root');
+defineSlots<{
+  /** The content before the chevron. Default a `MultiSelectPickerTags`. */
+  default?(): unknown;
+}>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useMultiSelectContext();
+const attrs = useAttrs();
+const { rest } = useRootAttrs(undefined, [AriaAttribute.DescribedBy, 'onKeydown']);
 
-/* `aria-label` is read off `attrs`, never declared: a declared `'aria-label'` prop arrives as
-   `props.ariaLabel`, so `props['aria-label']` is always undefined and no accessible name
-   renders. Left in the fallthrough set, it also still lands on the button. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
+const finalSize = computed(() => props.size ?? ctx.partDefaults.size ?? Size.Md);
+const ariaLabel = computed(() => (attrs[AriaAttribute.Label] as string | undefined) ?? ctx.control.ariaLabel);
+const describedBy = computed(() =>
+  joinIds(ctx.control.describedBy, attrs[AriaAttribute.DescribedBy] as string | undefined),
+);
 
-const triggerState = computed(() => props.state ?? (ctx.isInvalid ? InputStateValue.Invalid : InputStateValue.Default));
-
-/* Names the trigger from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (!ariaLabel.value ? ctx.labelId : undefined));
-
+/** Runs the caller's handler first, then opens on an arrow key or drops the last value on Backspace. */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  /* Runs after any caller-supplied `@keydown` (declared after `v-bind`), exactly as React's
-     `onKeyDown?.(e)` ran before this body. */
-  if (event.defaultPrevented) return;
-  /* A combobox opens on the arrow keys; `setOpen` ignores the request while the picker is read-only or disabled. */
-  if (!ctx.open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+  (attrs.onKeydown as ((event: KeyboardEvent) => void) | undefined)?.(event);
+  if (event.defaultPrevented || KeyExtensions.isComposing(event)) return;
+  if (!ctx.open && (event.key === Key.ArrowDown || event.key === Key.ArrowUp)) {
     event.preventDefault();
     ctx.setOpen(true);
-    return;
-  }
-  if (event.key === 'Backspace' && ctx.values.length > 0) {
+  } else if (event.key === Key.Backspace && ctx.values.length > 0) {
     ctx.setValues(ctx.values.slice(0, -1));
   }
 }
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
 const buttonClass = computed(() =>
   cn(
-    selectTriggerVariants({ size: props.size, state: triggerState.value }),
-    'h-auto min-h-10 flex-wrap py-1.5',
+    selectTriggerVariants({ size: finalSize.value, state: ctx.control.state }),
+    'h-auto flex-wrap',
+    MinHeightClass[finalSize.value],
     attrs.class as ClassValue,
   ),
 );
 
-/* Chevron rotate kept; gated motion-safe so reduced-motion users get an instant flip, not a
-   tween. Panel pop-in/out is owned by PopoverContent (Presence + --animate-pop-*). */
-const chevronClass = computed(() =>
-  cn('h-4 w-4 shrink-0 self-center text-muted-foreground motion-safe:transition-transform', ctx.open && 'rotate-180'),
-);
+const root = useTemplateRef<HTMLButtonElement>('root');
+watchSyncEffect(() => {
+  ctx.triggerEl.value = root.value;
+});
 
-const hasContent = computed(() => Boolean(slots.default));
-
-const ChevronDownIcon = ChevronDown;
-
-/** The rendered `<button>` — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered button. */
 defineExpose({ el: root });
 </script>
 
 <template>
   <PopoverTrigger as-child>
+    <!-- A read-only trigger is not disabled: it keeps its focus, and `aria-readonly` names its state. -->
     <button
       ref="root"
-      type="button"
+      :type="ButtonType.Button"
       role="combobox"
-      :id="ctx.fieldId"
-      :disabled="ctx.isDisabled && !ctx.isReadOnly"
-      :aria-readonly="ctx.isReadOnly || undefined"
+      :id="ctx.control.id"
+      :disabled="ctx.control.isDisabled"
+      :aria-readonly="(ctx.control.isReadOnly && !ctx.control.isDisabled) || undefined"
+      :aria-required="ctx.control.isRequired || undefined"
       aria-haspopup="listbox"
       :aria-controls="ctx.listboxId"
-      :aria-invalid="triggerState === 'invalid' || undefined"
-      :aria-labelledby="labelledBy"
-      :aria-describedby="ctx.describedBy"
+      :aria-activedescendant="ctx.open ? (ctx.activeDescendant ?? undefined) : undefined"
+      :aria-invalid="ctx.control.isInvalid || undefined"
+      :aria-label="ariaLabel"
+      :aria-labelledby="ariaLabel ? undefined : ctx.control.labelledBy"
+      :aria-describedby="describedBy"
       :class="buttonClass"
-      v-bind="passthroughAttrs"
+      v-bind="rest"
       @keydown="onKeydown"
     >
-      <slot v-if="hasContent" />
-      <MultiSelectPickerTags v-else :max-visible="maxVisibleTags" />
-      <ChevronDownIcon :class="chevronClass" />
+      <slot><MultiSelectPickerTags :max-visible="props.maxVisible" /></slot>
+      <ChevronDown
+        :class="
+          cn(
+            SelectIconClass[finalSize],
+            'shrink-0 self-center text-muted-foreground motion-safe:transition-transform',
+            ctx.open && 'rotate-180',
+          )
+        "
+      />
     </button>
   </PopoverTrigger>
 </template>

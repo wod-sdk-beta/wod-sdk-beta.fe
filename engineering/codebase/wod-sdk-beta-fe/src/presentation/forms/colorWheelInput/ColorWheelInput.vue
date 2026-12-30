@@ -1,243 +1,196 @@
 <script lang="ts">
+import { ColorExtensions } from '../../../domain/color';
+
+/** Defines props for the circular hue input. */
 export interface ColorWheelInputProps {
-  /** The hue, controlled. The `v-model` binding target. */
+  /** The hue in degrees, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 
-  /** The initial hue when uncontrolled. */
+  /** The initial hue when uncontrolled. Default 0. */
   readonly defaultValue?: number;
 
   /** The outer diameter in pixels. Default 200. */
   readonly size?: number;
 
-  /** The ring thickness in pixels. Default 30. */
+  /** The ring's thickness in pixels. Default 30. */
   readonly thickness?: number;
 
-  /** The arrow-key increment. */
+  /** The arrow-key step in degrees; Shift and the Page keys move ten times as far. Default 1. */
   readonly step?: number;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The control's id. Auto-filled from the surrounding field when omitted. */
+  readonly id?: string;
+
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
-  /** Prevents editing without removing keyboard focus. */
+
+  /** Keeps the hue and refuses changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
-  readonly id?: string;
+  /** The hidden input's name, which submits the hue. */
+  readonly name?: string;
 }
 
-function angleFromCenter(clientX: number, clientY: number, rect: DOMRect): number {
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
-  const dx = clientX - cx;
-  const dy = clientY - cy;
-  const angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
-  return (angle + 360) % 360;
-}
+/** @internal The step that stands in for one that is no positive number. */
+const DefaultStep = 1;
+
+/** @internal How many steps Shift and the Page keys move. */
+const PageStepFactor = 10;
+
+/** @internal The highest hue a key jumps to: 360 is the same colour as 0. */
+const LastHue = 359;
+
+/** @internal The ring's colours, clockwise from the top. */
+const RingGradient =
+  'conic-gradient(from 0deg, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))';
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef, type StyleValue } from 'vue';
+import { dataAttr, KeyExtensions } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { clampHue } from '../ColorExtensions';
+import { useRootAttrs } from '../../../foundation/styles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { SliderKeyExtensions } from '../SliderKeyExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { useTrackDrag, type TrackPoint } from '../UseTrackDrag';
+import { colorWheelInputVariants } from './ColorWheelInput.variants';
 
-/** Renders a circular hue ring, pointer-draggable and fully keyboard-operable as an ARIA slider. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a hue ring whose handle is dragged around it or stepped as a slider. */
 defineOptions({ name: 'ColorWheelInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ColorWheelInputProps>(), {
   size: 200,
   thickness: 30,
-  step: 1,
-  /* Explicit `undefined` default: the flag falls back to the form control context, and Vue
-     casts an absent `boolean` prop to `false` — which would shadow it. */
+  step: DefaultStep,
+  modelValue: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when a drag or arrow key lands the thumb on a new hue — the `v-model` half. */
+  /** Fires when a drag or a key lands the handle on a new hue — the `v-model` half. */
   'update:modelValue': [hue: number];
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
+const control = useFieldControl(props, { owned: ['form', 'aria-label', 'aria-labelledby'] });
 
 const controlled = useControlled<number>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? 0,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 
-const hue = controlled.value;
+/** The hue the handle sits at, taken round the circle. */
+const hue = computed(() => ColorExtensions.clampHue(controlled.value.value));
 
-/* Inherits id/disabled/invalid/labelling from a surrounding <Field>; explicit props win. */
-const ctx = useFormControl();
-const disabled = computed(() => props.isDisabled ?? ctx?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? ctx?.isReadOnly ?? false);
-const inactive = computed(() => disabled.value || readOnly.value);
+/** The hue in whole degrees, as a screen reader hears it. */
+const degrees = computed(() => Math.round(hue.value) % 360);
 
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel` and
-   stop reaching the DOM. It is read off the attrs so it can be relocated onto the wheel. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
+const wheel = useTemplateRef<HTMLDivElement>('wheel');
 
-/* Names the wheel from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (!ariaLabel.value ? ctx?.labelledBy : undefined));
+const drag = useTrackDrag({
+  el: wheel,
+  isInactive: () => control.isInactive,
+  onStart: () => wheel.value?.focus({ preventScroll: true }),
+  onMove: (point) => commit(hueAt(point)),
+});
 
-const track = useTemplateRef<HTMLDivElement>('track');
-
-/* `getBoundingClientRect` is safe unguarded — pointer handlers never run on the server. */
-function updateFromClient(clientX: number, clientY: number): void {
-  const node = track.value;
-  if (!node) return;
-  const rect = node.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-  controlled.setValue(clampHue(angleFromCenter(clientX, clientY, rect)));
+/** The hue at a place on the square around the ring: its angle from the centre, clockwise from the top. */
+function hueAt({ x, y }: TrackPoint): number {
+  return (Math.atan2(x - 0.5, 0.5 - y) * 180) / Math.PI;
 }
 
-function onPointerdown(event: PointerEvent): void {
-  if (event.defaultPrevented) return;
-  if (inactive.value) return;
-  if (event.button !== 0) return;
-  event.preventDefault();
-  track.value?.focus();
-  (event.target as Element).setPointerCapture?.(event.pointerId);
-  updateFromClient(event.clientX, event.clientY);
-}
-
-function onPointermove(event: PointerEvent): void {
-  if (event.defaultPrevented) return;
-  if (inactive.value || event.buttons !== 1) return;
-  updateFromClient(event.clientX, event.clientY);
+/** Requests a hue, taken round the circle. */
+function commit(next: number): void {
+  if (!control.isInactive && Number.isFinite(next)) controlled.setValue(ColorExtensions.clampHue(next));
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented) return;
-  if (inactive.value) return;
-  let next = hue.value;
-  switch (event.key) {
-    case 'ArrowRight':
-    case 'ArrowDown':
-      next = hue.value + props.step;
-      break;
-    case 'ArrowLeft':
-    case 'ArrowUp':
-      next = hue.value - props.step;
-      break;
-    case 'PageUp':
-      next = hue.value + props.step * 10;
-      break;
-    case 'PageDown':
-      next = hue.value - props.step * 10;
-      break;
-    case 'Home':
-      next = 0;
-      break;
-    case 'End':
-      next = 359;
-      break;
-    default:
-      return;
-  }
+  if (control.isInactive || KeyExtensions.isComposing(event) || event.defaultPrevented) return;
+  const step = Number.isFinite(props.step) && props.step > 0 ? props.step : DefaultStep;
+  const next = SliderKeyExtensions.next(event.key, {
+    value: hue.value,
+    min: 0,
+    max: LastHue,
+    step,
+    largeStep: step * PageStepFactor,
+    isShift: event.shiftKey,
+  });
+  if (next === null) return;
   event.preventDefault();
-  controlled.setValue(clampHue(next));
+  commit(next);
 }
 
-const radius = computed(() => (props.size - props.thickness) / 2);
+const styles = computed(() =>
+  colorWheelInputVariants({ isDisabled: control.isDisabled, isReadOnly: control.isReadOnly }),
+);
 
-/* Numeric CSS lengths are spelled with their unit — React's style object auto-appended `px`,
-   Vue's does not, so a bare `200` would be dropped as an invalid declaration. */
-const wheelStyle = computed<StyleValue>(() => {
-  const inner = radius.value - props.thickness / 2;
-  const outer = radius.value + props.thickness / 2;
+const { classes: rootClass } = useRootAttrs(() => styles.value.root());
+
+const boxStyle = computed<StyleValue>(() => ({ width: `${props.size}px`, height: `${props.size}px` }));
+
+/* The mask cuts the ring out of its own layer: on the root it would cut off the focus ring too. */
+const ringStyle = computed<StyleValue>(() => {
+  const outer = props.size / 2;
+  const inner = outer - props.thickness;
   const mask = `radial-gradient(circle, transparent ${inner}px, black ${inner + 1}px, black ${outer}px, transparent ${outer + 1}px)`;
-  return {
-    width: `${props.size}px`,
-    height: `${props.size}px`,
-    background:
-      'conic-gradient(from 0deg, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))',
-    WebkitMaskImage: mask,
-    maskImage: mask,
-  };
+  return { background: RingGradient, WebkitMaskImage: mask, maskImage: mask };
 });
 
-const thumbStyle = computed<StyleValue>(() => {
-  const angleRad = (hue.value * Math.PI) / 180;
+const handleStyle = computed<StyleValue>(() => {
+  const radians = (hue.value * Math.PI) / 180;
+  const radius = (props.size - props.thickness) / 2;
   return {
-    left: `${props.size / 2 + radius.value * Math.sin(angleRad)}px`,
-    top: `${props.size / 2 - radius.value * Math.cos(angleRad)}px`,
+    left: `${props.size / 2 + radius * Math.sin(radians)}px`,
+    top: `${props.size / 2 - radius * Math.cos(radians)}px`,
     backgroundColor: `hsl(${hue.value}, 100%, 50%)`,
   };
 });
 
-const controlId = computed(() => props.id ?? ctx?.id);
-const finalAriaLabel = computed(() => ariaLabel.value ?? (labelledBy.value ? undefined : 'Hue'));
-const valueNow = computed(() => Math.round(hue.value));
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'style', AriaAttribute.Label]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
+/** The caller's name, else none while the field's label names the wheel. */
+const ariaLabel = computed(
+  () => control.ariaLabel ?? (control.labelledBy ? undefined : locale.t('ColorWheelInput.label', undefined, 'Hue')),
 );
 
-const rootClass = computed(() =>
-  cn(
-    'relative inline-block select-none rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    disabled.value && 'pointer-events-none opacity-50',
-    attrs.class as ClassValue,
-  ),
-);
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: track });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
+defineExpose({ el: wheel });
 </script>
 
 <template>
   <div
     :key="formResetRevision"
-    ref="track"
+    ref="wheel"
     role="slider"
-    :id="controlId"
-    :tabindex="disabled ? -1 : 0"
-    :aria-label="finalAriaLabel"
-    :aria-labelledby="labelledBy"
+    :id="control.id"
+    :tabindex="control.isDisabled ? -1 : 0"
+    :aria-label="ariaLabel"
+    :aria-labelledby="control.labelledBy"
+    :aria-describedby="control.describedBy"
     :aria-valuemin="0"
     :aria-valuemax="360"
-    :aria-valuenow="valueNow"
-    :aria-invalid="isInvalid"
-    :aria-describedby="describedBy"
-    :aria-disabled="disabled || undefined"
-    :aria-readonly="readOnly || undefined"
-    :data-disabled="disabled ? '' : undefined"
-    :style="wheelStyle"
+    :aria-valuenow="degrees"
+    :aria-valuetext="`${degrees}°`"
+    :aria-invalid="control.isInvalid || undefined"
+    :aria-disabled="control.isDisabled || undefined"
+    :aria-readonly="control.isReadOnly || undefined"
+    :data-disabled="dataAttr(control.isDisabled)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :data-dragging="dataAttr(drag.isDragging.value)"
     :class="rootClass"
-    v-bind="passthroughAttrs"
-    @pointerdown="onPointerdown"
-    @pointermove="onPointermove"
+    v-bind="control.passthroughAttrs"
+    :style="boxStyle"
+    v-on="drag.listeners"
     @keydown="onKeydown"
   >
-    <div
-      aria-hidden="true"
-      :style="thumbStyle"
-      class="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-md ring-1 ring-shade-30"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <div aria-hidden="true" class="absolute inset-0 rounded-full" :style="ringStyle" />
+    <div aria-hidden="true" :class="styles.thumb()" :style="handleStyle" />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="String(hue)" />
   </div>
 </template>

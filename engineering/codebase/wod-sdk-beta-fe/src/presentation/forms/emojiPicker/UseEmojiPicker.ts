@@ -1,69 +1,72 @@
-import { computed, onMounted, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue';
-
-import { EmojiCatalog, EmojiCategory, type EmojiCatalogEntry } from '../../../domain/emoji';
-import { useRecentItems } from '../../../foundation/storage';
-import { type StorageBroker } from '../../../foundation/storage';
-
+import {
+  computed,
+  onMounted,
+  ref,
+  shallowRef,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+  type Ref,
+} from 'vue';
+/* Types only: the catalog's 220 KB load apart from the picker's own code. */
+import type { EmojiCatalog, EmojiCatalogEntry } from '../../../domain/emoji';
+import { EmojiCategory } from '../../../domain/emoji/EmojiCategory';
+import { useRecentItems, type StorageBroker } from '../../../foundation/storage';
 import { type CategoryKey, EmojiRecentsKey, RecentCategory } from './EmojiPicker.variants';
 
-/** Identifies a recent emoji by its glyph. */
-const emojiGlyphIdentity = (entry: EmojiCatalogEntry): string => entry.glyph;
+/** The catalog once it has loaded, so the next picker shows it with its first paint. */
+let loadedCatalog: typeof EmojiCatalog | null = null;
 
-/** Defines the inputs the picker view-model binds to the live selection value. */
+/** Defines the inputs of the picker's state. */
 export interface UseEmojiPickerOptions {
-  /** The current emoji entry, or `null` for none. Pass a getter to keep it reactive. */
+  /** The current emoji, or `null` for none; a getter keeps it reactive. */
   readonly value: MaybeRefOrGetter<EmojiCatalogEntry | null>;
 
-  /** Emits the next emoji entry, or `null` to clear it. */
+  /** Takes the next emoji, or `null` to clear it. */
   readonly onChange: (entry: EmojiCatalogEntry | null) => void;
 
-  /** The persistence contract backing recents — keeps the picker storage-agnostic (localStorage, Redux, …). */
+  /** The storage of the recently used emoji. */
   readonly storage: StorageBroker;
 
-  /**
-   * When `true` and recents is empty at mount, the initial category is the first real category,
-   * not the recents bucket. Default `false`.
-   */
+  /** Whether a picker with no recent emoji opens on the first category instead. Default `false`. */
   readonly showFirstCategoryWhenRecentsEmpty?: MaybeRefOrGetter<boolean>;
 }
 
-/**
- * Represents the headless picker state — layout-agnostic, shared by every nav variant.
- *
- * React exposed `setSearchKeyword` / `setActiveCategory` alongside the values; here
- * both are writable refs, which already are their own setters, so the paired setters
- * are gone.
- */
+/** Defines the state of an emoji picker, whatever its layout. */
 export interface EmojiPickerModel {
-  /** The current search keyword. Writable. */
+  /** The search keyword. Writable. */
   readonly searchKeyword: Ref<string>;
 
-  /** The active category (or the synthetic recents bucket). Writable. */
+  /** The active category, or the recents. Writable. */
   readonly activeCategory: Ref<CategoryKey>;
 
-  /** Whether a non-empty keyword is driving the visible list, bypassing categories. */
+  /** Whether a keyword drives the visible list, past the categories. */
   readonly showSearch: ComputedRef<boolean>;
 
-  /** The emoji to render right now — search results, recents, or the active category. */
+  /** The emoji to render: search results, recents or the active category. Empty while the catalog loads. */
   readonly visibleEmojis: ComputedRef<ReadonlyArray<EmojiCatalogEntry>>;
 
-  /** The most-recently-used emoji, most-recent-first. */
+  /** Whether the visible list waits for the catalog, which loads when the picker mounts. */
+  readonly isLoading: ComputedRef<boolean>;
+
+  /** Whether the catalog did not load; the next category or keyword tries again. */
+  readonly hasLoadError: Readonly<Ref<boolean>>;
+
+  /** The recently used emoji, the latest first. */
   readonly recents: ComputedRef<ReadonlyArray<EmojiCatalogEntry>>;
 
-  /** The selected emoji entry, or `null` for none. */
+  /** The current emoji, or `null` for none. */
   readonly selected: ComputedRef<EmojiCatalogEntry | null>;
 
-  /** Picks an emoji — sets the selection to that entry and records it as recent. */
+  /** Picks an emoji and records it as recent. */
   readonly selectEmoji: (entry: EmojiCatalogEntry) => void;
 
-  /** Clears the selected emoji. */
+  /** Clears the current emoji. */
   readonly clearSelection: () => void;
 }
 
-/**
- * Manages the emoji picker independent of layout: owns the keyword, the active category, the derived
- * visible list, and the recents MRU — and folds a pick back into the selection entry + the recents list.
- */
+/** Runs an emoji picker without a layout: its keyword, category, visible list and recents. */
 export function useEmojiPicker({
   value,
   onChange,
@@ -71,15 +74,12 @@ export function useEmojiPicker({
   showFirstCategoryWhenRecentsEmpty = false,
 }: UseEmojiPickerOptions): EmojiPickerModel {
   const { recents, push } = useRecentItems<EmojiCatalogEntry>(EmojiRecentsKey, {
-    identify: emojiGlyphIdentity,
+    identify: (entry) => entry.glyph,
     broker: storage,
   });
 
   const searchKeyword = ref('');
-  /* Default to the recents bucket; when asked and there are no recents yet, open on the first real category
-     instead. Recents hydrate from the broker on mount (SSR-safe), so setup never sees them: the first category is
-     the provisional pick, settled once on mount — the persistent state's hydrate hook was registered first and
-     has already run. Decided once, so a later arrival of recents never yanks the reader's category away. */
+  /* Recents hydrate on mount, so the first category is provisional; settled once, a later recent never moves it. */
   const wantsFirstCategory = toValue(showFirstCategoryWhenRecentsEmpty);
   const activeCategory = ref<CategoryKey>(wantsFirstCategory ? EmojiCategory.SmileysPeople : RecentCategory);
   if (wantsFirstCategory) {
@@ -90,16 +90,37 @@ export function useEmojiPicker({
     });
   }
 
+  const catalog = shallowRef<typeof EmojiCatalog | null>(null);
+  const hasLoadError = ref(false);
+
   const trimmedKeyword = computed(() => searchKeyword.value.trim());
   const showSearch = computed(() => trimmedKeyword.value.length > 0);
+  const showRecents = computed(() => !showSearch.value && activeCategory.value === RecentCategory);
 
   const visibleEmojis = computed<ReadonlyArray<EmojiCatalogEntry>>(() => {
-    if (showSearch.value) return EmojiCatalog.search(trimmedKeyword.value);
-    if (activeCategory.value === RecentCategory) return recents.value;
-    return EmojiCatalog.byCategory(activeCategory.value);
+    const category = activeCategory.value;
+    if (showSearch.value) return catalog.value?.search(trimmedKeyword.value) ?? [];
+    if (category === RecentCategory) return recents.value;
+    return catalog.value?.byCategory(category) ?? [];
   });
-
+  const isLoading = computed(() => !showRecents.value && catalog.value === null && !hasLoadError.value);
   const selected = computed<EmojiCatalogEntry | null>(() => toValue(value));
+
+  watch([trimmedKeyword, activeCategory], () => {
+    if (hasLoadError.value) void load();
+  });
+  onMounted(load);
+
+  async function load(): Promise<void> {
+    hasLoadError.value = false;
+    try {
+      loadedCatalog ??= (await import('../../../domain/emoji/EmojiCatalog')).EmojiCatalog;
+      catalog.value = loadedCatalog;
+    } catch {
+      // Offline, or a release replaced the file: the picker says so.
+      hasLoadError.value = true;
+    }
+  }
 
   function selectEmoji(entry: EmojiCatalogEntry): void {
     onChange(entry);
@@ -115,6 +136,8 @@ export function useEmojiPicker({
     activeCategory,
     showSearch,
     visibleEmojis,
+    isLoading,
+    hasLoadError,
     recents,
     selected,
     selectEmoji,

@@ -6,78 +6,73 @@ export interface OptionTileGroupFieldProps {
   /** The group's accessible name. */
   readonly label: string;
 
-  /** The disabled state — greys + blocks every tile via a native `<fieldset disabled>`. */
+  /** The group's id. Default the surrounding field's. */
+  readonly id?: string;
+
+  /** Disables every tile through a native `<fieldset disabled>`. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
+  /** Keeps the choice and refuses changes on every tile. Default the surrounding field's. */
+  readonly isReadOnly?: boolean;
 
-  /** Lets tiles flow onto multiple rows. Default `false` (single row). */
+  /** Whether the tiles may flow onto several rows. Default `false`. */
   readonly canWrap?: boolean;
-  /** @deprecated Use `canWrap`; this alias is removed next release. */
-  readonly wrap?: boolean;
 
-  /** The main-axis alignment of the tiles. Default `start`. */
+  /** The tiles' alignment along the row. Default `start`. */
   readonly align?: Align;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { AriaAttribute, dataAttr } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
 import { FieldsetLayout } from '../../layout/fieldsetLayout';
+import { useFieldControl } from '../UseFieldControl';
+import { isolateFieldWiring } from '../UseFieldWiring';
 import { optionTileGroupVariants } from './OptionTileGroupField.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/* `inheritAttrs: false` so `class` merges with the row's own classes. */
 /** Renders a named `<fieldset>` around a row of option tiles, disabling every tile at once. */
 defineOptions({ name: 'OptionTileGroupField', inheritAttrs: false });
 
-/* `children` has no prop counterpart — the `OptionTilePicker` children are the default slot — and the
-   React `className` prop is Vue's `class` fallthrough attr. */
-/* Explicit `undefined` defaults keep Vue's boolean casting from turning an absent prop into
-   `false` — `canWrap` and `wrap` must stay undefined so the variants config's own default decides. */
+/* Explicit `undefined`: the flag falls back to the field, and the variants keep their own `wrap` default. */
 const props = withDefaults(defineProps<OptionTileGroupFieldProps>(), {
   isDisabled: undefined,
-  disabled: undefined,
+  isReadOnly: undefined,
   canWrap: undefined,
-  wrap: undefined,
 });
 
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled);
-
 defineSlots<{
-  /** The `OptionTilePicker` children the fieldset groups and disables together. */
+  /** The `OptionTilePicker` tiles. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
+const control = useFieldControl(props, { owned: [AriaAttribute.Label], isHost: true });
+/* The tiles take the group's read-only, not the field's; `FieldsetLayout` below hands them its disabled lock. */
+isolateFieldWiring(control);
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* `FieldsetLayout` owns the `m-0 min-w-0 border-0 p-0` reset, so only the layout variants are
-   composed here — the same split the React original had. */
-const rootClass = computed(() =>
-  cn(optionTileGroupVariants({ wrap: props.canWrap ?? props.wrap, align: props.align }), attrs.class as ClassValue),
-);
+/* `FieldsetLayout` owns the box reset, so only the row's layout is composed here. */
+const { classes: rootClass } = useRootAttrs(() => optionTileGroupVariants({ wrap: props.canWrap, align: props.align }));
 
 const root = useTemplateRef<{ el: HTMLFieldSetElement | null }>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered `<fieldset>`. */
 defineExpose({ el: computed(() => root.value?.el ?? null) });
 </script>
 
 <template>
-  <!--
-    Renders a labelled group of `OptionTilePicker`s — a reset `<fieldset>` (native
-    `disabled` greys + blocks the whole group) laid out as a tile row, with the
-    group's accessible name on `aria-label`.
-  -->
-  <FieldsetLayout ref="root" :disabled="finalDisabled" :aria-label="label" :class="rootClass" v-bind="passthroughAttrs">
+  <FieldsetLayout
+    ref="root"
+    :id="control.id"
+    :is-disabled="control.isDisabled"
+    :aria-label="props.label"
+    :aria-describedby="control.describedBy"
+    :data-invalid="dataAttr(control.isInvalid)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :class="rootClass"
+    v-bind="control.passthroughAttrs"
+  >
     <slot />
   </FieldsetLayout>
 </template>

@@ -1,58 +1,66 @@
 <script lang="ts">
+/** Defines props for one row of a multi-select picker's panel. */
 export interface MultiSelectPickerItemProps {
-  /** The value this row contributes to the selection. */
-  readonly value: string;
+  /** The value a pick adds or removes. */
+  readonly value: unknown;
 
-  /** The disabled state for this row. */
-  readonly isDisabled?: boolean;
-
-  /**
-   * The pill text registered for the trigger. Defaults to `value`.
-   *
-   * React registered the row's `children` (a `ReactNode`); a slot cannot be captured into
-   * the label registry, so the scalar lives here and the default slot renders the row.
-   */
+  /** The text of the row, and of its tag once picked. Default the value. */
   readonly label?: string | number;
+
+  /** The text a search and type-to-select match. Default the label. */
+  readonly searchText?: string;
+
+  /** Whether the row is listed but cannot be picked. Default `false`. */
+  readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, inject, useTemplateRef, watch } from 'vue';
-import { ListboxPickerItem } from '../listboxPicker';
+import { computed, onBeforeUnmount, watch } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
+import ListboxPickerItem from '../listboxPicker/ListboxPickerItem.vue';
 import { useOptionCollection } from '../OptionCollection';
-import { multiSelectSearchKey, useMultiSelectContext } from './MultiSelectPickerContext';
+import { OptionSearchExtensions } from '../OptionSearchExtensions';
+import type { PickerOption } from '../PickerOption';
+import { useMultiSelectContext } from './MultiSelectPickerContext';
 
-/** Renders one togglable row of the panel, and registers the pill text the trigger shows for it. */
+/** Renders one row to pick or drop, hidden while it misses the panel's search. */
 defineOptions({ name: 'MultiSelectPickerItem', inheritAttrs: false });
-
-/** The row content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<MultiSelectPickerItemProps>(), { isDisabled: false });
 
-const el = useTemplateRef<InstanceType<typeof ListboxPickerItem>>('el');
+defineSlots<{
+  /** The content of the row, richer than its `label`. */
+  default?(): unknown;
+}>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useMultiSelectContext();
+const locale = useLocale();
 
-/* Inside a closed panel's collection the row only registers, so the tags label it before the first open. */
+/* Inside a closed panel's collection the row only registers, so the tags can label it. */
 const isCollected = useOptionCollection();
+const owner = Symbol('MultiSelectPickerItem');
 
-const registeredLabel = computed<string | number>(() => props.label ?? props.value);
-const query = inject(multiSelectSearchKey, undefined);
-const matchesSearch = computed(() =>
-  String(registeredLabel.value)
-    .toLowerCase()
-    .includes(query?.value ?? ''),
+const option = computed<PickerOption>(() => ({ ...props, label: props.label ?? String(props.value) }));
+watch(option, (next) => ctx.registerItem(owner, next), { immediate: true });
+onBeforeUnmount(() => ctx.unregisterItem(owner));
+
+const isShown = computed(
+  () =>
+    !isCollected &&
+    OptionSearchExtensions.matches(OptionSearchExtensions.textOf(option.value), ctx.query, locale.locale.value),
 );
-
-/* Registers only — never unregisters; a removed row's label keeps labelling its value. `immediate`
-   because the first registration has to happen on mount, and nothing in this watcher touches the DOM. */
-watch([() => props.value, registeredLabel], ([value, label]) => ctx.registerLabel(value, label), { immediate: true });
 </script>
 
 <template>
-  <ListboxPickerItem v-if="!isCollected && matchesSearch" ref="el" :value="value" :is-disabled="isDisabled">
-    <slot />
+  <ListboxPickerItem
+    v-if="isShown"
+    v-bind="$attrs"
+    :value="props.value"
+    :search-text="props.searchText"
+    :is-disabled="props.isDisabled"
+  >
+    <slot>{{ option.label }}</slot>
   </ListboxPickerItem>
 </template>

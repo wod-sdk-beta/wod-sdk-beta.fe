@@ -1,88 +1,79 @@
 <script lang="ts">
-import type { Orientation } from '../../../foundation/styles';
+import { Orientation } from '../../../foundation/styles';
 
+/** Defines props for the group of checkboxes. */
 export interface CheckboxGroupProps {
-  /** The group legend (label-equivalent for fieldset). Fill the `legend` slot for richer content. */
-  readonly legend?: string | number;
+  /** The group's legend; the `label` slot replaces it. */
+  readonly label?: string | number;
 
-  /** The selected values, controlled. The `v-model` binding target. */
+  /** The name every ticked box submits under. */
+  readonly name?: string;
+
+  /** The selected values, controlled: the `v-model` target. */
   readonly modelValue?: ReadonlyArray<string>;
 
-  /** The initial values (uncontrolled). */
+  /** The initial values when uncontrolled. */
   readonly defaultValue?: ReadonlyArray<string>;
 
-  /** The disabled state for the whole group. */
+  /** The disabled state of every item. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** The layout direction. Default `vertical`. */
+  /** Whether the selection is kept and changes are refused. Default the surrounding field's. */
+  readonly isReadOnly?: boolean;
+
+  /** The direction the items run in. Default `vertical`. */
   readonly orientation?: Orientation;
 
-  /** The group's id. Auto-filled from `FormControl` context when omitted. */
+  /** The group's id. Default the surrounding field's. */
   readonly id?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, provide, useAttrs, useSlots, useTemplateRef } from 'vue';
+import { computed, provide, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
-import { cn, Orientation as OrientationValue } from '../../../foundation/styles';
+import { AriaAttribute } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import FieldsetLayout from '../../layout/fieldsetLayout/FieldsetLayout.vue';
-import LegendText from '../../display/legendText/LegendText.vue';
+import ChoiceGroupLayout from '../ChoiceGroupLayout.vue';
+import { useFieldControl } from '../UseFieldControl';
 import { CheckboxGroupKey, type CheckboxGroupContextValue } from './CheckboxGroupContext';
 
-/**
- * Renders a fieldset of `CheckboxField` children as one multi-select group, keyed by each child's `modelValue`.
- *
- * Form-aware at GROUP level: inside a `Field` the fieldset takes the
- * context id (so the `Field` label's `htmlFor` resolves) plus `aria-labelledby`/
- * `aria-describedby`/`aria-invalid`, and the flags cascade to every item — the
- * items themselves sever the group context's id so they keep unique ids.
- */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a fieldset of `CheckboxField` items as one multi-select group, keyed by each item's `value`. */
+/* `inheritAttrs: false` so `class` and the other attributes reach the fieldset by hand. */
 defineOptions({ name: 'CheckboxGroup', inheritAttrs: false });
 
 const props = withDefaults(defineProps<CheckboxGroupProps>(), {
-  orientation: OrientationValue.Vertical,
-  /* Explicit `undefined` default: the flag falls back to the form control context, and Vue
-     casts an absent `boolean` prop to `false` — which would shadow it. */
+  orientation: Orientation.Vertical,
+  /* Explicit `undefined`: each flag falls back to the field. */
   isDisabled: undefined,
+  isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader ticks or unticks an item — the `v-model` half. */
+  /** Fires when the reader ticks or unticks an item. */
   'update:modelValue': [value: ReadonlyArray<string>];
 }>();
 
-/** The `<CheckboxField>` children with `value="…"` attached — React's `children`. */
+/** The `CheckboxField` items, each with its `value`. */
 defineSlots<{
   default(): unknown;
-  legend?(): unknown;
+  label?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-
-const isGroupDisabled = computed(() => props.isDisabled ?? ctx?.isDisabled);
-const isGroupInvalid = computed(() => ctx?.isInvalid ?? false);
+/* The fieldset takes the field's id, so the items keep their own. */
+const control = useFieldControl(props, { owned: [AriaAttribute.Label, AriaAttribute.LabelledBy], isHost: true });
 
 const controlled = useControlled<ReadonlyArray<string>>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? [],
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 
 const selected = controlled.value;
 
 const context: CheckboxGroupContextValue = {
+  name: () => props.name,
+  form: () => control.formId,
   isSelected: (value) => value !== undefined && selected.value.includes(value),
   toggle: (value) => {
     if (value === undefined) return;
@@ -90,64 +81,29 @@ const context: CheckboxGroupContextValue = {
       selected.value.includes(value) ? selected.value.filter((x) => x !== value) : [...selected.value, value],
     );
   },
-  isDisabled: () => isGroupDisabled.value,
-  isInvalid: () => isGroupInvalid.value,
+  isDisabled: () => control.isDisabled,
+  isReadOnly: () => control.isReadOnly,
+  isInvalid: () => control.isInvalid,
 };
 
 provide(CheckboxGroupKey, context);
 
-const hasLegend = computed(() => Boolean(props.legend) || Boolean(slots.legend));
+const layout = useTemplateRef<{ el: HTMLFieldSetElement | null }>('layout');
 
-const groupId = computed(() => props.id ?? ctx?.id);
-const labelledBy = computed(() => ctx?.labelledBy);
-const describedBy = computed(() => ctx?.describedBy);
-const ariaInvalid = computed(() => isGroupInvalid.value || undefined);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn(attrs.class as ClassValue));
-
-const listClass = computed(() =>
-  cn('flex gap-3', props.orientation === OrientationValue.Vertical ? 'flex-col' : 'flex-row flex-wrap'),
-);
-
-const root = useTemplateRef<{ el: HTMLFieldSetElement | null }>('root');
-
-/** The rendered `<fieldset>` — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: computed(() => root.value?.el ?? null) });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
+/** The rendered `<fieldset>`. */
+defineExpose({ el: computed(() => layout.value?.el ?? null) });
 </script>
 
 <template>
-  <FieldsetLayout
-    :key="formResetRevision"
-    ref="root"
-    :id="groupId"
-    :disabled="isGroupDisabled"
-    :aria-labelledby="labelledBy"
-    :aria-describedby="describedBy"
-    :aria-invalid="ariaInvalid"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
+  <ChoiceGroupLayout
+    ref="layout"
+    :control="control"
+    :label="props.label"
+    :orientation="props.orientation"
+    :class="$attrs.class as ClassValue"
+    @form-reset="controlled.reset"
   >
-    <LegendText v-if="hasLegend">
-      <slot name="legend">{{ legend }}</slot>
-    </LegendText>
-    <div :class="listClass">
-      <slot />
-    </div>
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
-  </FieldsetLayout>
+    <template v-if="$slots.label" #label><slot name="label" /></template>
+    <slot />
+  </ChoiceGroupLayout>
 </template>

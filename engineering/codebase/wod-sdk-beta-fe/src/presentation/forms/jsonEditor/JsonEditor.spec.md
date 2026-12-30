@@ -1,6 +1,6 @@
 # JsonEditor
 
-Renders a JSON document as an inline-editable tree or as raw text, switched by a mode toggle.
+Renders a JSON document as a tree edited in place or as text, switched by the reader.
 
 Source: [JsonEditor.vue](JsonEditor.vue).
 
@@ -8,50 +8,60 @@ Public import: `import { JsonEditor } from '@wod-sdk-beta/fe/presentation/forms'
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The value is controlled through `v-model` or seeded once by its default. Only the reader's own edits emit.
+- The view switch is a group of toggle buttons, usable while the editor is locked, since another view changes no value.
+- `null` is a document: only an absent value stands for an uncontrolled editor, and an absent default for `{}`.
+- A number JavaScript cannot hold exactly is refused in both views, since the document would come back with other digits.
+- With a `name` the form submits the document as one line of JSON in both views.
+- A switch of the view keeps the open branches and an unfinished text.
+- The document is never changed in place: an edit emits a new one, which shares what did not change.
+- The caller's `aria-label` and the field's label name the view on show, the tree or the text box.
+- Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included. Read-only keeps the value submitted.
+- A form reset asks for the first value again, once, through the outermost owner; a cancelled reset changes nothing.
 
 ## Touch
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
+| Element                   | Touch change                                                                           | Kind   |
+| ------------------------- | -------------------------------------------------------------------------------------- | ------ |
 | a node's copy-path button | shown at rest under `(hover: none)`; with a mouse it shows on hover and keyboard focus | reveal |
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `unknown` | no | `undefined` | The document, controlled. The `v-model` binding target. |
-| `defaultValue` | `unknown` | no | `undefined` | The initial document when uncontrolled. Defaults to `{}`. |
-| `mode` | `JsonEditorMode` | no | `undefined` | The render mode, controlled. The `v-model:mode` binding target. |
-| `defaultMode` | `JsonEditorMode` | no | `undefined` | The initial render mode when uncontrolled. Default `tree`. |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly` | `boolean` | no | `undefined` | The read-only state. Falls back to the surrounding form control's `isReadOnly`. |
-| `isInvalid` | `boolean` | no | `undefined` | The invalid surface override. Falls back to the surrounding form control's `isInvalid`. |
-| `indent` | `number` | no | `2` | The `JSON.stringify` indent used by text mode. Default `2`. |
-| `minHeight` | `string` | no | `'14rem'` | The CSS minHeight on the surface (default `14rem`). |
+| Prop           | Type             | Required | Default   | Meaning                                                                                    |
+| -------------- | ---------------- | -------- | --------- | ------------------------------------------------------------------------------------------ |
+| `modelValue`   | `unknown`        | no       | —         | The document, controlled. The `v-model` binding target.                                    |
+| `defaultValue` | `unknown`        | no       | —         | The initial document when uncontrolled. Default `{}`.                                      |
+| `mode`         | `JsonEditorMode` | no       | —         | The view on show, controlled. The `v-model:mode` binding target.                           |
+| `defaultMode`  | `JsonEditorMode` | no       | —         | The initial view when uncontrolled. Default `tree`.                                        |
+| `indent`       | `number`         | no       | `2`       | The spaces of one indent level in the text view. Default `2`.                              |
+| `minHeight`    | `SizeValue`      | no       | `'14rem'` | The editor's lowest height, as a CSS length. Default `14rem`.                              |
+| `isInvalid`    | `boolean`        | no       | —         | The invalid state. Falls back to the surrounding field's `isInvalid`.                      |
+| `isDisabled`   | `boolean`        | no       | —         | The disabled state. Falls back to the surrounding field's `isDisabled`.                    |
+| `isReadOnly`   | `boolean`        | no       | —         | Keeps the document but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
+| `name`         | `string`         | no       | —         | The name the form submits the document's text under, in both views.                        |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [value: unknown];` | Fires when the reader edits the document — the `v-model` half. |
-| `update:mode` | `'update:mode': [mode: JsonEditorMode];` | Fires when the reader picks a different mode — the `v-model:mode` half. |
+| Event               | Payload                  | Meaning                                                              |
+| ------------------- | ------------------------ | -------------------------------------------------------------------- |
+| `update:modelValue` | `[value: unknown]`       | Fires when the reader changes the document. The `v-model` half.      |
+| `update:mode`       | `[mode: JsonEditorMode]` | Fires when the reader picks the other view. The `v-model:mode` half. |
 
 ## Slots
 
 None declared.
 
+## Parts
+
+[JsonEditorTreeView](JsonEditorTreeView.spec.md) with a [JsonEditorTreeNode](JsonEditorTreeNode.spec.md) per value, and [JsonEditorTextView](JsonEditorTextView.spec.md). `JsonEditorExtensions` holds the paths, the types and the parsing, and `JsonNumberExtensions` finds the numbers that would lose digits.
+
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered root.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [TextEditors.dom.test.ts](../../../../tests/unit/presentation/forms/TextEditors.dom.test.ts), [JsonNumberExtensions.dom.test.ts](../../../../tests/unit/presentation/forms/JsonNumberExtensions.dom.test.ts).

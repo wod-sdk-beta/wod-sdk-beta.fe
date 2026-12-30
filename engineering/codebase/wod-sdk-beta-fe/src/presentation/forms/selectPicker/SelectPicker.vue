@@ -1,439 +1,278 @@
 <script lang="ts">
-import type { Placement } from '@floating-ui/vue';
 import type { EqualityComparer } from '../../../foundation/collections';
-import type { SelectPickerOption } from './SelectPickerContext';
+import { Placement } from '../../../foundation/primitives';
+import type { PickedValue, PickerOption } from '../PickerOption';
+import type { SelectPickerPartDefaults } from './SelectPickerContext';
 
-/** Represents the prop surface of the `SelectPicker` root. */
-export interface SelectPickerProps<K, V = K> {
-  /** The selected key, controlled — the `v-model` target. `null` = explicit clear, `undefined` = uncontrolled. */
-  readonly modelValue?: K | null;
+/** Defines props for the select picker; `TOption` is the caller's own option type, which the `option` slot gets. */
+export interface SelectPickerProps<
+  T,
+  TOption extends PickerOption<T> = PickerOption<T>,
+  TClearable extends boolean = boolean,
+> extends SelectPickerPartDefaults {
+  /** The choices. With no default slot they are the rows; with one they only label the closed control. */
+  readonly options?: ReadonlyArray<TOption & PickerOption<T>>;
 
-  /** The initial selected key for uncontrolled use. */
-  readonly defaultValue?: K | null;
+  /** The picked value, controlled. The `v-model` binding target; `null` is none, or the option whose value it is. */
+  readonly modelValue?: T | null;
 
-  /** The equality comparer for keys; defaults to `Equality.strictEquals`. */
-  readonly keyEquals?: EqualityComparer<K>;
+  /** The initial value when uncontrolled. */
+  readonly defaultValue?: T | null;
 
-  /** The disabled state, blocking interaction when true. */
-  readonly isDisabled?: boolean;
+  /** Compares two values other than `null`. Default `Equality.strictEquals`. */
+  readonly isEqual?: EqualityComparer<T>;
 
-  /** Prevents selection changes while preserving the submitted value. */
-  readonly isReadOnly?: boolean;
+  /** Whether a × button over the closed control sets the value back to `null`. Default `false`. */
+  readonly isClearable?: boolean & TClearable;
 
-  /** The loading state, showing a spinner in the trigger and blocking interaction. */
-  readonly isLoading?: boolean;
-
-  /** The label for the loading state on the polite live region + in-list row; defaults to `'Loading options…'`. */
-  readonly loadingLabel?: string;
-
-  /** The clearable state, rendering a clear (×) button in the trigger when a value is set. */
-  readonly isClearable?: boolean;
-
-  /** The label for the clear (×) button for assistive tech; defaults to `'Clear selection'`. */
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
   readonly clearLabel?: string;
 
-  /** The name of the hidden form input that ships the serialized key. */
-  readonly name?: string;
+  /** Whether the options are still on their way: a spinner replaces the chevron and nothing can be picked. */
+  readonly isLoading?: boolean;
 
-  /** The key serializer for the hidden form input; defaults to `String(key)`. */
-  readonly serializeKey?: (key: K) => string;
+  /** The text announced and shown in the panel while loading. Default `"Loading options…"`, localized. */
+  readonly loadingLabel?: string;
 
-  /** The label resolver for a key no option carries, and for the server render; options win when present.
-   *  Slotted `SelectPickerItem`s label a closed trigger on their own. */
-  readonly getOptionLabel?: (key: K) => string | number | null;
+  /** The disabled state. Falls back to the surrounding field's state. */
+  readonly isDisabled?: boolean;
 
-  /** The option set seeded into the item registry + label cache on mount, server render included.
-   *  `<SelectPickerItem>` children still render the list; a mounted child wins on a shared key (via
-   *  `keyEquals`). When it labels the selection, the closed panel skips its off-document item mount. */
-  readonly options?: ReadonlyArray<SelectPickerOption<K, V>>;
+  /** Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. */
+  readonly isReadOnly?: boolean;
 
-  /** The invalid state, styling the trigger as invalid (red border, error ring). */
+  /** The required state. Falls back to the surrounding field's state. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's state. */
   readonly isInvalid?: boolean;
 
-  /** The initial open state of the dropdown when uncontrolled. */
-  readonly defaultOpen?: boolean;
+  /** The closed control's id. Auto-filled from `Field` context when omitted. */
+  readonly id?: string;
 
-  /** The dropdown open state, controlled. The `v-model:open` binding target. */
+  /** The hidden input name submitted with the form. */
+  readonly name?: string;
+
+  /** Writes a value for the form. Default `String(value)`. */
+  readonly serializeValue?: (value: T) => string;
+
+  /** Labels a value no option carries. */
+  readonly getOptionLabel?: (value: T) => string | number | null;
+
+  /** The panel's open state, controlled. The `v-model:open` binding target. */
   readonly open?: boolean;
 
-  /** The floating placement of the dropdown. */
+  /** The initial open state when uncontrolled. Default `false`. */
+  readonly defaultOpen?: boolean;
+
+  /** The side of the closed control the panel opens on. Default `bottom`. */
   readonly placement?: Placement;
 }
+
+/** The gap between the closed control and its panel, in px. */
+const PanelOffsetPx = 4;
 </script>
 
-<script setup lang="ts" generic="K, V = K">
-import { claimFieldWiring } from '../UseFieldWiring';
+<script
+  setup
+  lang="ts"
+  generic="T, TOption extends PickerOption<T> = PickerOption<T>, TClearable extends boolean = false"
+>
+import { computed, provide, shallowRef, useTemplateRef, watch } from 'vue';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useTemplateRef } from 'vue';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, provide, ref, shallowRef, watch } from 'vue';
-import { Equality } from '../../../foundation/collections';
-import { useControlled } from '../../../foundation/state';
 import { useId } from '../../../foundation/identifiers';
+import { useControlled, useOpenState } from '../../../foundation/state';
 import { Popover } from '../../overlays';
-import {
-  extractText,
-  selectContextKey,
-  type ItemRegistryEntry,
-  type SelectPickerContextValue,
-} from './SelectPickerContext';
-import { useFormControl } from '../../../foundation/primitives';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { useOptionRegistry } from '../UseOptionRegistry';
+import { selectContextKey, type SelectPickerContextValue } from './SelectPickerContext';
+import SelectPickerContent from './SelectPickerContent.vue';
+import SelectPickerTrigger from './SelectPickerTrigger.vue';
 
-/** Renders a single-choice dropdown — the popover hosting trigger and panel, plus the hidden key input. */
+/** Renders a control that opens a list to pick one value from: from its `options`, or from the parts in its slot. */
 defineOptions({ name: 'SelectPicker', inheritAttrs: false });
 
-/** The SelectPicker tree — `SelectPickerTrigger` and `SelectPickerContent`. React's `children`. */
-defineSlots<{ default(): unknown }>();
-
-const inputProps = withDefaults(defineProps<SelectPickerProps<K, V>>(), {
+const props = withDefaults(defineProps<SelectPickerProps<T, TOption, TClearable>>(), {
   isLoading: false,
-
-  isClearable: false,
-
   defaultOpen: false,
-  placement: 'bottom',
-  /* Explicit `undefined` defaults are load-bearing: `useControlled` keys on `=== undefined`,
-     and Vue casts an absent `boolean` prop to `false`. Without these, `open` would
-     read as "controlled, and closed" — pinning the dropdown shut and making `defaultOpen`
-     dead — and `isDisabled`/`isInvalid` would shadow the surrounding `<Field>` context. */
+  placement: Placement.Bottom,
+  /* Explicit `undefined`: a cast `false` would shadow the field's flag, a part's default and uncontrolled `open`. */
   open: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
+  isFullWidth: undefined,
+  isSearchable: undefined,
+  hasTriggerWidth: undefined,
 });
-const props = inputProps;
-const labels = useLocaleDefaults(
-  {
-    get loadingLabel() {
-      return inputProps.loadingLabel;
-    },
-    get clearLabel() {
-      return inputProps.clearLabel;
-    },
-  },
+const texts = useLocaleDefaults(
+  props as Pick<SelectPickerProps<unknown>, 'loadingLabel' | 'clearLabel'>,
   'SelectPicker',
   { loadingLabel: 'Loading options…', clearLabel: 'Clear selection' },
 );
 
 const emit = defineEmits<{
-  /** Fires when the reader picks an option or clears it — the `v-model` half, carrying the key. */
-  'update:modelValue': [key: K | null];
-  /** Fires when the reader opens or dismisses the dropdown — the `v-model:open` half. */
+  /** Fires when the reader picks an option, or clears the value to `null` — the `v-model` half. */
+  'update:modelValue': [value: PickedValue<T, TClearable>];
+  /** Fires when the reader opens or closes the panel — the `v-model:open` half. */
   'update:open': [open: boolean];
 }>();
 
-/* `field` is a live-getter object — read fields off it, never destructure. */
-const field = useFormControl();
-/* The trigger or input carries the field's id; the panel it opens must not repeat it. */
-claimFieldWiring();
+const slots = defineSlots<{
+  /** The parts, in place of the default ones: a `SelectPickerTrigger` and a `SelectPickerContent`. */
+  default?(): unknown;
+  /** Replaces the content of an option's row while `options` draw the list. */
+  option?(props: { option: TOption }): unknown;
+}>();
 
-const finalDisabled = computed(() => props.isDisabled ?? field?.isDisabled ?? false);
-const finalReadOnly = computed(() => props.isReadOnly ?? field?.isReadOnly ?? false);
-const inactive = computed(() => finalDisabled.value || finalReadOnly.value || props.isLoading);
-const finalInvalid = computed(() => props.isInvalid ?? field?.isInvalid ?? false);
+const control = useFieldControl(props, { owned: ['form'], isHost: true });
+const listboxId = useId('select-listbox');
 
-const openCtl = useControlled<boolean>({
-  controlled: () => props.open,
-  default: () => props.defaultOpen,
-  onChange: (value) => {
-    emit('update:open', value);
-  },
-});
-
-const keyCtl = useControlled<K | null>({
+const { open, setOpen: requestOpen } = useOpenState(props, emit);
+const controlled = useControlled<T | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (value) => emit('update:modelValue', value),
+  onChange: (next) => emit('update:modelValue', next as PickedValue<T, TClearable>),
 });
+const value = controlled.value;
 
-/* Reactive, unlike ListboxPicker's plain array: `SelectPickerValue` resolves its label from this set and
-   `SelectPickerContent` counts visible rows off it, both at render time. Keyed by option instance: a closed
-   panel's off-document collection and the panel's own rows overlap while the panel opens or animates out. */
-const registrations = shallowRef<ReadonlyArray<{ owner: symbol; entry: ItemRegistryEntry }>>([]);
+const isEditable = computed(() => !control.isInactive && !props.isLoading);
+const hasSelection = computed(() => value.value !== null && value.value !== undefined);
+const isEqual = computed(() => PickerOptionExtensions.comparerOf(props.isEqual));
 
-/* Labels survive panel unmount. Keys retain identity; serialization is only a wire concern. */
-const labelCache = new Map<unknown, string | number>();
-function cachedKey(key: unknown): unknown {
-  if (!props.keyEquals || labelCache.has(key)) return key;
-  for (const existing of labelCache.keys()) if (keyEqualsFn.value(existing, key)) return existing;
-  return key;
-}
-function cacheLabel(key: unknown, label: string | number): void {
-  labelCache.set(cachedKey(key), label);
-}
+const query = shallowRef('');
+const activeDescendant = shallowRef<string | null>(null);
+const triggerEl = shallowRef<HTMLElement | null>(null);
 
-const query = ref('');
-const activeDescendant = ref<string | null>(null);
-const listboxId = useId('select-listbox');
-const listboxEl = shallowRef<HTMLElement | null>(null);
-
-/* Captures `{ itemKey, label }` at selection time, keeping the label while the panel's rows hand over to
-   the closed panel's collection. */
-const selectedEntry = shallowRef<{ itemKey: unknown; label: string | number } | null>(null);
-
-const keyEqualsFn = computed<EqualityComparer<unknown>>(
-  () => (props.keyEquals as EqualityComparer<unknown> | undefined) ?? Equality.strictEquals,
-);
-
-const serializeKeyFn = computed<(key: unknown) => string>(
-  () => (props.serializeKey as ((key: unknown) => string) | undefined) ?? ((key) => String(key)),
-);
-
-function getOptionLabelFn(key: unknown): string | number | null {
-  const fn = props.getOptionLabel as ((key: unknown) => string | number | null) | undefined;
-  return fn ? fn(key) : null;
-}
-
-function registerItem(owner: symbol, entry: ItemRegistryEntry): void {
-  /* Persist the label so a closed trigger can still resolve it after this item unmounts. */
-  cacheLabel(entry.itemKey, entry.label);
-  const list = registrations.value;
-  const idx = list.findIndex((r) => r.owner === owner);
-  if (idx === -1) {
-    registrations.value = [...list, { owner, entry }];
-    return;
-  }
-  const existing = list[idx]?.entry;
-  if (
-    existing &&
-    Object.is(existing.itemKey, entry.itemKey) &&
-    existing.label === entry.label &&
-    existing.text === entry.text &&
-    existing.isDisabled === entry.isDisabled &&
-    Object.is(existing.value, entry.value)
-  ) {
-    return;
-  }
-  const next = list.slice();
-  next[idx] = { owner, entry };
-  registrations.value = next;
-}
-
-/* Drops the option instance on unmount so a removed option no longer satisfies search, typeahead or value
-   resolution. The label stays in `labelCache`, so the trigger keeps its label after close. */
-function unregisterItem(owner: symbol): void {
-  const list = registrations.value;
-  if (!list.some((r) => r.owner === owner)) return;
-  registrations.value = list.filter((r) => r.owner !== owner);
-}
-
-/* One entry per key, first registration first, so the collection and the open panel never list a row twice. */
-const items = computed<ReadonlyArray<ItemRegistryEntry>>(() => {
-  const equals = keyEqualsFn.value;
-  const unique: ItemRegistryEntry[] = [];
-  for (const { entry } of registrations.value) {
-    if (!unique.some((i) => equals(i.itemKey, entry.itemKey))) unique.push(entry);
-  }
-  return unique;
-});
-
-function getCachedLabel(key: unknown): string | number | undefined {
-  return labelCache.get(cachedKey(key));
-}
-
-/* Maps the eager `options` prop to registry entries, mirroring what a `SelectPickerItem` registers. */
-const seedItems = computed<ReadonlyArray<ItemRegistryEntry>>(() => {
-  if (!props.options) return [];
-  return props.options.map((option) => ({
-    itemKey: option.itemKey,
-    value: (option.value ?? option.itemKey) as unknown,
-    label: option.label,
-    text: extractText(option.label),
-    isDisabled: option.isDisabled ?? false,
-  }));
-});
-
-/* Merges seeded options with the live (compound-child) registrations, deduped by `keyEquals`.
-   A mounted `<SelectPickerItem>` wins on key collision — its value/label/text supersede the seed —
-   while compound-only items append. Seed order is preserved so closed-trigger typeahead follows
-   `options`. When no options are given this is exactly the live `items` set (no behavior change). */
-const mergedItems = computed<ReadonlyArray<ItemRegistryEntry>>(() => {
-  const seeds = seedItems.value;
-  const live = items.value;
-  if (seeds.length === 0) return live;
-  if (live.length === 0) return seeds;
-  const equals = keyEqualsFn.value;
-  const merged = seeds.map((s) => live.find((i) => equals(i.itemKey, s.itemKey)) ?? s);
-  const extras = live.filter((i) => !seeds.some((s) => equals(s.itemKey, i.itemKey)));
-  return extras.length > 0 ? [...merged, ...extras] : merged;
-});
-
-/* Seeds the persistent label cache from `options` so a controlled value resolves its label
-   before any item mounts. Only fills gaps — a mounted `SelectPickerItem` (via `registerItem`) writes
-   the cache unconditionally and therefore always wins. */
-watch(
-  seedItems,
-  (seeds) => {
-    if (seeds.length === 0) return;
-    for (const seed of seeds) {
-      cacheLabel(seed.itemKey, seed.label);
-    }
-  },
-  { immediate: true },
-);
-
-const hasSelection = computed(() => keyCtl.value.value !== null && keyCtl.value.value !== undefined);
-
-/* A closed panel mounts its options off-document so the trigger labels the selection before the first open.
-   Skipped when `options` already labels the selection, so a long seeded list mounts no second copy. */
-const needsOptionCollection = computed(() => {
-  const seeds = seedItems.value;
-  if (seeds.length === 0) return true;
-  if (!hasSelection.value) return false;
-  return !seeds.some((seed) => keyEqualsFn.value(seed.itemKey, keyCtl.value.value));
-});
-
-/* Drops the captured label when the key changed externally (controlled updates). */
-const selectedLabel = computed<string | number | null>(() => {
-  const captured = selectedEntry.value;
-  if (!captured || !hasSelection.value) return null;
-  return keyEqualsFn.value(captured.itemKey, keyCtl.value.value) ? captured.label : null;
-});
-
-function onSelect(entry: ItemRegistryEntry): void {
-  if (inactive.value || entry.isDisabled) return;
-  keyCtl.setValue(entry.itemKey as K | null);
-  selectedEntry.value = { itemKey: entry.itemKey, label: entry.label };
-  openCtl.setValue(false);
+watch(open, (isOpen) => {
+  if (isOpen) return;
   query.value = '';
+  activeDescendant.value = null;
+});
+
+/** Opens or closes the panel; a locked or loading picker only closes. */
+function setOpen(next: boolean): void {
+  if (!next || isEditable.value) requestOpen(next);
 }
 
-function onClear(): void {
-  if (inactive.value) return;
-  keyCtl.setValue(null);
-  selectedEntry.value = null;
+const registry = useOptionRegistry({ options: () => props.options, isEqual: () => isEqual.value });
+
+const serializedValue = computed(() =>
+  hasSelection.value ? (props.serializeValue?.(value.value as T) ?? String(value.value)) : null,
+);
+
+const selectedLabel = computed<string | number | null>(() => {
+  const known = registry.labelOf(value.value);
+  if (known !== undefined || !hasSelection.value) return known ?? null;
+  return props.getOptionLabel?.(value.value as T) ?? (props.isLoading ? null : serializedValue.value || null);
+});
+
+const needsOptionCollection = computed(
+  () => !props.options?.length || (hasSelection.value && !registry.isListed(value.value)),
+);
+
+function select(next: unknown): void {
+  if (!isEditable.value) return;
+  controlled.setValue(next as T);
+  setOpen(false);
 }
 
-function onPopoverOpenChange(next: boolean): void {
-  if (next && inactive.value) return;
-  openCtl.setValue(next);
-  if (!next) {
-    query.value = '';
-    activeDescendant.value = null;
-  }
+function clear(): void {
+  if (isEditable.value) controlled.setValue(null);
 }
 
 const context: SelectPickerContextValue = {
+  control,
+  partDefaults: props,
   get open() {
-    return openCtl.value.value;
+    return open.value;
   },
-  setOpen: onPopoverOpenChange,
-  get selectedKey() {
-    return keyCtl.value.value;
+  setOpen,
+  get value() {
+    return value.value;
   },
   get hasSelection() {
     return hasSelection.value;
   },
-  get selectedLabel() {
-    return selectedLabel.value;
+  get isEqual() {
+    return isEqual.value;
   },
-  onSelect,
-  onClear,
-  get keyEquals() {
-    return keyEqualsFn.value;
+  get isEditable() {
+    return isEditable.value;
   },
+  select,
+  clear,
   get items() {
-    return mergedItems.value;
+    return registry.items.value;
   },
-  registerItem,
-  unregisterItem,
+  registerItem: registry.registerItem,
+  unregisterItem: registry.unregisterItem,
   get needsOptionCollection() {
     return needsOptionCollection.value;
   },
-  getCachedLabel,
+  get selectedLabel() {
+    return selectedLabel.value;
+  },
   get query() {
     return query.value;
   },
   setQuery: (next) => {
     query.value = next;
   },
-  get isDisabled() {
-    return finalDisabled.value || finalReadOnly.value;
-  },
-  get isReadOnly() {
-    return finalReadOnly.value && !finalDisabled.value;
-  },
   get isLoading() {
     return props.isLoading;
   },
   get loadingLabel() {
-    return labels.loadingLabel;
+    return texts.loadingLabel;
   },
   get isClearable() {
-    return props.isClearable;
+    return Boolean(props.isClearable);
   },
   get clearLabel() {
-    return labels.clearLabel;
+    return texts.clearLabel;
   },
-  get serializeKey() {
-    return serializeKeyFn.value;
-  },
-  getOptionLabel: getOptionLabelFn,
-  get name() {
-    return props.name;
-  },
-  get isInvalid() {
-    return finalInvalid.value;
-  },
-  get listboxId() {
-    return listboxId;
-  },
+  listboxId,
   get activeDescendant() {
     return activeDescendant.value;
   },
   setActiveDescendant: (id) => {
     activeDescendant.value = id;
   },
-  listboxEl,
-  get fieldId() {
-    return field?.id;
-  },
-  get labelId() {
-    return field?.labelledBy;
-  },
-  get describedBy() {
-    return field?.describedBy;
-  },
+  triggerEl,
 };
-
 provide(selectContextKey, context);
 
-const isOpenNow = computed(() => openCtl.value.value);
-const serializedKey = computed(() => serializeKeyFn.value(keyCtl.value.value));
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  openCtl.reset();
-  keyCtl.reset();
-
-  query.value = '';
-  activeDescendant.value = null;
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, () => {
+  requestOpen(props.defaultOpen);
+  controlled.reset();
 });
+
+/** The button of the closed control. */
+defineExpose({ el: triggerEl });
 </script>
 
 <template>
   <Popover
     :key="formResetRevision"
-    :open="isOpenNow"
-    :placement="placement"
-    :offset="4"
-    @update:open="onPopoverOpenChange"
+    :open="open"
+    :placement="props.placement"
+    :offset="PanelOffsetPx"
+    @update:open="setOpen"
   >
-    <slot />
-    <!-- Always-rendered — inside PopoverContent it would vanish from form submission when closed. -->
-    <input
-      v-if="name && hasSelection"
-      type="hidden"
-      :disabled="finalDisabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="serializedKey"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <slot v-if="slots.default" />
+    <template v-else>
+      <SelectPickerTrigger v-bind="control.passthroughAttrs" :class="$attrs.class" />
+      <SelectPickerContent>
+        <template v-if="slots.option" #option="row">
+          <slot name="option" :option="row.option as TOption" />
+        </template>
+      </SelectPickerContent>
+    </template>
+    <!-- Outside the panel, which unmounts while closed and would take the value out of the form. -->
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="serializedValue" />
   </Popover>
 </template>

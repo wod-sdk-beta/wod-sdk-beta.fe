@@ -1,102 +1,100 @@
 <script lang="ts">
-import type { InputSize, InputState } from '../InputStyles';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the edit-mode input. */
 export interface EditableInputInputProps {
   /** The control size. */
   readonly size?: InputSize;
 
-  /** The validity surface. */
-  readonly state?: InputState;
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
 }
-/* React also inherited `Omit<InputBaseVariants, 'size' | 'state'>` — the `border` / `ring`
-   axes — but never forwarded them to `inputBaseVariants`, so they were dead props that landed
-   on the DOM as unknown attributes. They are not re-declared here; the two axes the original
-   actually consumed are. */
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, useAttrs, watch } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { inputBaseVariants } from '../InputStyles';
+import { computed, onMounted, watch } from 'vue';
+import { AriaAttribute, Key, KeyExtensions } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { inputBaseVariants, InputState } from '../InputStyles';
 import { useEditableContext } from './EditableInputContext';
 
 /** Renders the edit-mode input, shown only while editing, focused with the caret at the end on entry. */
 defineOptions({ name: 'EditableInputInput', inheritAttrs: false });
 
-const props = defineProps<EditableInputInputProps>();
+const props = withDefaults(defineProps<EditableInputInputProps>(), {
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
+  isInvalid: undefined,
+});
 
-const attrs = useAttrs();
+/* A live-getter object: read fields off it, never destructure. */
+const context = useEditableContext();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useEditableContext();
+const isShownInvalid = computed(() => props.isInvalid ?? context.isInvalid);
+const { classes: inputClass, rest } = useRootAttrs(() =>
+  inputBaseVariants({ size: props.size, state: isShownInvalid.value ? InputState.Invalid : InputState.Default }),
+);
 
-/* Focus + caret-to-end on entering edit mode. Reached only from `onMounted` (React's effect
-   also ran on mount, which is what focuses an `defaultEditing` control) and from a NON-immediate
-   post-flush watcher — an `immediate: true, flush: 'post'` watcher would run during SSR and
-   throw on the element access. */
+/** The attributes of the input: the caller's, and the name of the root unless the caller gave the input its own. */
+const inputAttrs = computed(() => {
+  const isNamed = Boolean(rest.value[AriaAttribute.Label] ?? rest.value[AriaAttribute.LabelledBy]);
+  const name = { [AriaAttribute.Label]: context.ariaLabel, [AriaAttribute.LabelledBy]: context.labelledBy };
+  return isNamed ? rest.value : { ...name, ...rest.value };
+});
+
+/* Client-only: reached from `onMounted`, which covers `defaultEditing`, and from a later post-flush watcher. */
+onMounted(focusEnd);
+watch(() => context.isEditing, focusEnd, { flush: 'post' });
+
 function focusEnd(): void {
-  const input = ctx.inputEl.value;
-  if (!ctx.isEditing || !input) return;
+  const input = context.inputEl.value;
+  if (!context.isEditing || !input) return;
   input.focus();
   const end = input.value.length;
   input.setSelectionRange(end, end);
 }
 
-onMounted(focusEnd);
-watch(() => ctx.isEditing, focusEnd, { flush: 'post' });
-
 function setRef(node: unknown): void {
-  ctx.inputEl.value = (node ?? null) as HTMLInputElement | null;
+  context.inputEl.value = (node ?? null) as HTMLInputElement | null;
 }
 
 function onInput(event: Event): void {
   if ((event as InputEvent).isComposing) return;
-  ctx.setDraft((event.target as HTMLInputElement).value);
+  context.setDraft((event.target as HTMLInputElement).value);
 }
 
-/* Runs after any caller-supplied `@keydown` (declared after `v-bind`), exactly as React's
-   `onKeyDown?.(e)` ran before this body. */
+/* Runs after any `@keydown` of the caller, which is bound first. */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented) return;
-  if (ctx.canSubmitOnEnter && event.key === 'Enter') {
+  if (KeyExtensions.isComposing(event) || event.defaultPrevented) return;
+  if (context.canSubmitOnEnter && event.key === Key.Enter) {
     event.preventDefault();
-    ctx.submit();
-  } else if (ctx.canCancelOnEscape && event.key === 'Escape') {
+    context.submit();
+  } else if (context.canCancelOnEscape && event.key === Key.Escape) {
     event.preventDefault();
-    ctx.cancel();
+    context.cancel();
   }
 }
 
+/* An input that edit mode has just left blurs as it goes; its draft is settled by then. */
 function onBlur(event: FocusEvent): void {
-  if (event.defaultPrevented) return;
-  if (ctx.canSubmitOnBlur) ctx.submit();
+  if (event.defaultPrevented || !context.isEditing) return;
+  if (context.canSubmitOnBlur) context.submit();
 }
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const inputClass = computed(() =>
-  cn(inputBaseVariants({ size: props.size, state: props.state }), attrs.class as ClassValue),
-);
-
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: ctx.inputEl });
+/** The rendered `<input>`. */
+defineExpose({ el: context.inputEl });
 </script>
 
 <template>
   <input
-    v-if="ctx.isEditing"
+    v-if="context.isEditing"
     :ref="setRef"
     type="text"
-    :value="ctx.draft"
-    :disabled="ctx.isDisabled"
-    :readonly="ctx.isReadOnly"
+    :value="context.draft"
+    :disabled="context.isDisabled"
+    :readonly="context.isReadOnly"
+    :aria-invalid="isShownInvalid || undefined"
     :class="inputClass"
-    v-bind="passthroughAttrs"
+    v-bind="inputAttrs"
     @input="onInput"
     @compositionend="onInput"
     @keydown="onKeydown"

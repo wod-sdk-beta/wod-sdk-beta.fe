@@ -1,14 +1,15 @@
 <script lang="ts">
 import type { NativeInputAttributes } from '../NativeControlAttributes';
-import type { InputSize, InputState, InputBorder, InputRing } from '../InputStyles';
+import type { InputSize, InputBorder, InputRing } from '../InputStyles';
 
+/** Defines props for the single-line text field. */
 export interface TextInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The control size. */
   readonly size?: InputSize;
-  /** The validity surface. */
-  readonly state?: InputState;
+
   /** The border weight. */
   readonly border?: InputBorder;
+
   /** The focus-ring weight. */
   readonly ring?: InputRing;
 
@@ -18,29 +19,20 @@ export interface TextInputProps extends /* @vue-ignore */ NativeInputAttributes 
   /** The initial value when uncontrolled. */
   readonly defaultValue?: string;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Auto-filled from `Field` context when omitted. */
   readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-
   /** The required state. Falls back to the surrounding field's `isRequired`. */
   readonly isRequired?: boolean;
-
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
 
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
 
   /** Draws the control as its own placeholder, inert; defaults to the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
@@ -48,31 +40,24 @@ export interface TextInputProps extends /* @vue-ignore */ NativeInputAttributes 
 </script>
 
 <script setup lang="ts">
-import { useInputControl } from '../UseInputControl';
-import { useNativeFormReset } from '../UseNativeFormReset';
 import { computed, useAttrs, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
 import { useControlled } from '../../../foundation/state';
+import { cn } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { inputBaseVariants } from '../InputStyles';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset } from '../UseNativeFormReset';
 
 /** Renders a single-line text input; email, tel, url, number, password and search have dedicated components. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 defineOptions({ name: 'TextInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<TextInputProps>(), {
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form
-     control context, and Vue casts an absent `boolean` prop to `false` — which would
-     shadow the context with a hard "not disabled / not required / not read-only". */
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
-  disabled: undefined,
   isRequired: undefined,
-  required: undefined,
-  readOnly: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
+  isInvalid: undefined,
   isSkeleton: undefined,
 });
 
@@ -82,48 +67,38 @@ const emit = defineEmits<{
 }>();
 
 const attrs = useAttrs();
+const control = useFieldControl(props, { owned: ['value'] });
 
 const controlled = useControlled<string>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? '',
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
+const value = controlled.value;
 
-const currentValue = controlled.value;
+/* The control keeps its height, radius and border width; its fill, border colour, value and placeholder are masked. */
+const skeleton = useSkeletonState(() => props.isSkeleton);
+
+const root = useTemplateRef<HTMLInputElement>('root');
+
+const rootClass = computed(() =>
+  cn(
+    inputBaseVariants({ size: props.size, state: control.state, border: props.border, ring: props.ring }),
+    attrs.class as ClassValue,
+    skeleton.boxClass.value,
+  ),
+);
+
+useNativeFormReset(root, controlled.reset, () => {
+  if (root.value) root.value.value = value.value;
+});
 
 function onInput(event: Event): void {
   if ((event as InputEvent).isComposing) return;
   controlled.setValue((event.target as HTMLInputElement).value);
 }
 
-const { finalState, inputId, finalDisabled, finalRequired, finalReadOnly, isInvalid, describedBy, passthroughAttrs } =
-  useInputControl(props, attrs);
-
-/* The control keeps its height, radius and border width; its fill, border colour, value and placeholder are masked. */
-const skeleton = useSkeletonState(() => props.isSkeleton);
-
-const rootClass = computed(() =>
-  cn(
-    inputBaseVariants({
-      size: props.size,
-      state: finalState.value,
-      border: props.border,
-      ring: props.ring,
-    }),
-    attrs.class as ClassValue,
-    skeleton.boxClass.value,
-  ),
-);
-
-const root = useTemplateRef<HTMLInputElement>('root');
-
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(root, controlled.reset, () => {
-  if (root.value) root.value.value = currentValue.value ?? '';
-});
-
+/** The rendered `<input>`. */
 defineExpose({ el: root });
 </script>
 
@@ -131,17 +106,11 @@ defineExpose({ el: root });
   <input
     ref="root"
     type="text"
-    :id="inputId"
-    :value="currentValue"
-    :disabled="finalDisabled"
-    :required="finalRequired"
-    :readonly="finalReadOnly"
-    :aria-invalid="isInvalid"
-    :aria-describedby="describedBy"
+    :value="value"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :inert="skeleton.isSkeleton.value || undefined"
+    v-bind="control.inputAttrs"
     :class="rootClass"
-    v-bind="passthroughAttrs"
     @input="onInput"
     @compositionend="onInput"
   />

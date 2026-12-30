@@ -3,55 +3,40 @@ import type { CountryOption } from './CountryPickerExtensions';
 
 /** Defines props for the rows of a `CountryPicker`. */
 export interface CountryPickerOptionsProps {
-  /** The countries listed first, in the order given. */
-  readonly preferred: ReadonlyArray<CountryOption>;
+  /** The countries to list, in the order given. */
+  readonly options: ReadonlyArray<CountryOption>;
 
-  /** The remaining countries, in the order given. */
-  readonly rest: ReadonlyArray<CountryOption>;
+  /** The number of countries before the rule. */
+  readonly preferredCount: number;
 }
 </script>
 
 <script setup lang="ts">
-import { ListboxPickerSeparator } from '../listboxPicker';
-import { SelectPickerItem } from '../selectPicker';
+import ListboxPickerSeparator from '../listboxPicker/ListboxPickerSeparator.vue';
+import SelectPickerItem from '../selectPicker/SelectPickerItem.vue';
 import { useSelectContext } from '../selectPicker/SelectPickerContext';
 
-/** Renders the option rows of a `CountryPicker`, with a rule between the preferred ones and the rest. */
+/** Renders the rows of a `CountryPicker`, with a rule between the preferred ones and the rest. */
 defineOptions({ name: 'CountryPickerOptions' });
 
-defineProps<CountryPickerOptionsProps>();
+const props = defineProps<CountryPickerOptionsProps>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useSelectContext();
+
+/** Reports whether the rule follows a row. A search narrows both sides, so it hides the rule. */
+const hasRuleAfter = (index: number): boolean =>
+  !ctx.query && index === props.preferredCount - 1 && index < props.options.length - 1;
 </script>
 
 <template>
-  <SelectPickerItem
-    v-for="option in preferred"
-    :key="option.code"
-    :item-key="option.code"
-    :value="option.code"
-    :label="option.label"
-    :text="option.text"
-  >
-    <span class="inline-flex min-w-0 items-center gap-2">
-      <span aria-hidden="true">{{ option.flag }}</span>
-      <span class="truncate">{{ option.name }}</span>
-    </span>
-  </SelectPickerItem>
-  <!-- The rule only divides a full list: a search narrows both sides, and a rule beside nothing is noise. -->
-  <ListboxPickerSeparator v-if="preferred.length > 0 && rest.length > 0 && !ctx.query" />
-  <SelectPickerItem
-    v-for="option in rest"
-    :key="option.code"
-    :item-key="option.code"
-    :value="option.code"
-    :label="option.label"
-    :text="option.text"
-  >
-    <span class="inline-flex min-w-0 items-center gap-2">
-      <span aria-hidden="true">{{ option.flag }}</span>
-      <span class="truncate">{{ option.name }}</span>
-    </span>
-  </SelectPickerItem>
+  <template v-for="(option, index) in props.options" :key="option.value">
+    <SelectPickerItem :value="option.value" :label="option.label" :search-text="option.searchText">
+      <span class="inline-flex min-w-0 items-center gap-2">
+        <span aria-hidden="true">{{ option.flag }}</span>
+        <span class="truncate">{{ option.name }}</span>
+      </span>
+    </SelectPickerItem>
+    <ListboxPickerSeparator v-if="hasRuleAfter(index)" />
+  </template>
 </template>

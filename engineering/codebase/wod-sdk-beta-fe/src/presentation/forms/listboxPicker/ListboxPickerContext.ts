@@ -1,59 +1,54 @@
 import { inject, type InjectionKey } from 'vue';
+import type { EqualityComparer } from '../../../foundation/collections';
 
-/** Represents a function that matches items against the current selection. */
-export type EqualityFn<T> = (a: T, b: T) => boolean;
-
-/** Provides the default equality (Object.is) — primitives + reference equality. */
-export const defaultEquals: EqualityFn<unknown> = (a, b) => Object.is(a, b);
-
-/** Defines the selection-indicator style applied to every item under this listbox. */
+/** Defines the mark that shows a picked row. */
 export const ListboxPickerIndicator = {
-  /** Refers to a trailing check icon on the selected item. */
+  /** Refers to a check after a picked row. */
   Check: 'check',
-  /** Refers to a leading checkbox box per item. */
+  /** Refers to a checkbox before every row. */
   Checkbox: 'checkbox',
-  /** Refers to a leading radio dot per item. */
+  /** Refers to a radio dot before every row. */
   Radio: 'radio',
-  /** Refers to a leading filled dot per item. */
+  /** Refers to a filled dot before a picked row. */
   Dot: 'dot',
-  /** Refers to no indicator. */
+  /** Refers to no mark. */
   None: 'none',
 } as const;
 
 export type ListboxPickerIndicator = (typeof ListboxPickerIndicator)[keyof typeof ListboxPickerIndicator];
 
-/** Represents the per-item registry entry maintained by the listbox. */
+/** Defines one mounted row of a listbox. */
 export interface ItemEntry {
-  id: string;
-  value: unknown;
-  isDisabled: boolean;
+  /** The id of the row's element. */
+  readonly id: string;
+  readonly value: unknown;
+  readonly isDisabled: boolean;
+
+  /** The text type-to-select matches, in place of the one the row shows. */
+  readonly searchText?: string;
 }
 
-/**
- * Represents the shape of the listbox context shared with descendants.
- *
- * Every reactive field is a live getter, so `ctx.activeId` re-reads on each
- * access — the Vue counterpart of React's context object being rebuilt each
- * render. Destructuring takes a one-time snapshot; bind to the object instead.
- */
+/** Defines what a `ListboxPicker` shares with its rows. A live-getter object: read fields off it, never destructure. */
 export interface ListboxPickerContextValue {
   readonly isMultiple: boolean;
   readonly values: ReadonlyArray<unknown>;
-  readonly isEqual: EqualityFn<unknown>;
+  readonly isEqual: EqualityComparer<unknown>;
   readonly activeId: string | null;
   readonly indicator: ListboxPickerIndicator;
+
+  /** Whether no row can be picked: the list is disabled or read-only. */
   readonly isDisabled: boolean;
-  onItemSelect: (value: unknown) => void;
-  registerItem: (entry: ItemEntry) => void;
-  unregisterItem: (id: string) => void;
-  setActiveId: (id: string | null) => void;
+  readonly onItemSelect: (value: unknown) => void;
+  readonly registerItem: (entry: ItemEntry) => void;
+  readonly unregisterItem: (id: string) => void;
+  readonly setActiveId: (id: string | null) => void;
 }
 
 export const listboxContextKey: InjectionKey<ListboxPickerContextValue> = Symbol('wod.listbox');
 
-/** Reads the surrounding listbox context; throws when used outside a `<ListboxPicker>`. */
+/** Reads the surrounding `ListboxPicker`; throws outside one. */
 export function useListboxContext(): ListboxPickerContextValue {
-  const ctx = inject(listboxContextKey, null);
-  if (!ctx) throw new Error('ListboxPicker.Item / Group / Separator must be used inside <ListboxPicker>');
-  return ctx;
+  const context = inject(listboxContextKey, null);
+  if (!context) throw new Error('ListboxPickerItem must be used inside <ListboxPicker>');
+  return context;
 }

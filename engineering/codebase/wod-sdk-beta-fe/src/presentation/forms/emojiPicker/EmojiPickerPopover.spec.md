@@ -1,6 +1,6 @@
 # EmojiPickerPopover
 
-Renders a trigger opening a popover that holds the full `EmojiPicker` — the chat/toolbar-friendly variant.
+Renders a button that opens an `EmojiPicker` in a popover and closes it on a pick.
 
 Source: [EmojiPickerPopover.vue](EmojiPickerPopover.vue).
 
@@ -8,52 +8,50 @@ Public import: `import { EmojiPickerPopover } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests null (clear) through the caller-owned value; a controlled value remains rendered until the caller accepts. Nested picker reset is handled once by its outer owner.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- The value is always controlled; the open state is controlled through `v-model:open` or seeded by `defaultOpen`.
+- A pick closes the popover; None leaves it open.
+- The built-in trigger carries the field's id, name, description and state. A custom `trigger` takes the popover wiring and the read-only marks only.
+- Disabled, the trigger cannot be pressed. Read-only, it takes focus, says "Read only" and opens nothing.
+- A form reset closes the popover and asks for the emoji it started with, `null` when it started with none.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `EmojiCatalogEntry \| null` | no | — | The current emoji catalog entry, or `null` for none. The `v-model` binding target. |
-| `storage` | `StorageBroker` | yes | — | The persistence contract backing the "recently used" list. |
-| `categoryNavVariant` | `CategoryNavVariant` | no | — | The category-navigation affordance. Default `strip`. |
-| `size` | `EmojiPickerSizeInput` | no | — | The element scale — one value for every element, or a per-element `{ search, nav, tile }`. Default `md`. |
-| `tileShape` | `EmojiTileShape` | no | — | The emoji-tile frame — rounded pill or circle. Default `rounded`. |
-| `rowsCount` | `number` | no | — | The scrollable tile viewport's height, in tile rows. Default `6`. |
-| `label` | `string` | no | — | The heading rendered above the picker. Default `Emoji`. |
-| `showFirstCategoryWhenRecentsEmpty` | `boolean` | no | — | When `true` and no emoji has been used yet, opens on the first real category. Default `false`. |
-| `scrollThumbColor` | `string` | no | — | The scrollbar thumb color for the tile viewport — any CSS color. |
-| `placement` | `Placement` | no | `'bottom'` | The popover placement relative to the trigger. Default `bottom`. |
-| `open` | `boolean` | no | `undefined` | The open state, controlled. The `v-model:open` binding target. |
-| `defaultOpen` | `boolean` | no | `false` | The initial open state when uncontrolled. Default `false`. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the emoji but blocks changes: the trigger stays focusable and never opens the panel. Falls back to the surrounding field's `isReadOnly`. |
+| Prop                                | Type                        | Required | Default            | Meaning                                                                                                   |
+| ----------------------------------- | --------------------------- | -------- | ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `modelValue`                        | `EmojiCatalogEntry \| null` | no       | —                  | The current emoji, or `null` for none, always controlled. The `v-model` binding target.                   |
+| `storage`                           | `StorageBroker`             | yes      | —                  | The storage of the recently used emoji: `localStorageBroker`, `memoryBroker()` or one of your own.        |
+| `categoryNavVariant`                | `CategoryNavVariant`        | no       | —                  | The layout of the category switch. Default `strip`.                                                       |
+| `size`                              | `EmojiPickerSizeInput`      | no       | —                  | One size for every element, or a size per element: `{ search, nav, tile, icon }`. Default `md`.           |
+| `tileShape`                         | `EmojiTileShape`            | no       | —                  | The tiles' frame. Default `rounded`.                                                                      |
+| `rowCount`                          | `number`                    | no       | —                  | The height of the scrolling grid, in tile rows. Default `6`.                                              |
+| `label`                             | `string`                    | no       | —                  | The heading above the picker. Default `"Emoji"`, localized.                                               |
+| `showFirstCategoryWhenRecentsEmpty` | `boolean`                   | no       | —                  | Whether a picker with no recent emoji opens on the first category instead. Default `false`.               |
+| `scrollThumbColor`                  | `string`                    | no       | —                  | The scrollbar thumb's CSS color. Default `var(--color-border-strong)`.                                    |
+| `placement`                         | `Placement`                 | no       | `Placement.Bottom` | The panel's side and alignment against the trigger. Default `bottom`.                                     |
+| `open`                              | `boolean`                   | no       | —                  | The open state, controlled. The `v-model:open` binding target.                                            |
+| `defaultOpen`                       | `boolean`                   | no       | `false`            | The initial open state when uncontrolled. Default `false`.                                                |
+| `isDisabled`                        | `boolean`                   | no       | —                  | Disables the trigger. Falls back to the surrounding field's `isDisabled`.                                 |
+| `isReadOnly`                        | `boolean`                   | no       | —                  | Keeps the emoji but blocks changes: the trigger takes focus and opens nothing. Falls back to the field's. |
+| `id`                                | `string`                    | no       | —                  | The built-in trigger's id. Default the surrounding field's.                                               |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [entry: EmojiCatalogEntry \| null];` | Fires when the reader picks an emoji in the panel — the `v-model` half. |
-| `update:open` | `'update:open': [open: boolean];` | Fires when the popover opens or closes — the `v-model:open` half. |
+| Event               | Payload                              | Meaning                                                                |
+| ------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `update:modelValue` | `[entry: EmojiCatalogEntry \| null]` | Fires when the reader picks an emoji or clears it. The `v-model` half. |
+| `update:open`       | `[open: boolean]`                    | Fires when the popover opens or closes. The `v-model:open` half.       |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `trigger` | `trigger?(): unknown` | See the declared signature. |
+| Slot      | Props | Meaning                                                                                               |
+| --------- | ----- | ----------------------------------------------------------------------------------------------------- |
+| `trigger` | —     | A custom trigger: one focusable element, which takes the popover wiring and the read-only marks only. |
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Read-only: the trigger stays focusable with a default cursor and the "Read only" description, never opens the panel and never emits a change.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [EmojiPicker.dom.test.ts](../../../../tests/unit/presentation/forms/EmojiPicker.dom.test.ts), [ReadOnlyAria.dom.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyAria.dom.test.ts), [ReadOnlyControls.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyControls.browser.test.ts) (read-only look).

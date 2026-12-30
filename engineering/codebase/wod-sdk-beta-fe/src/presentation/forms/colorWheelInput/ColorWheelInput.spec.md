@@ -1,6 +1,6 @@
 # ColorWheelInput
 
-Renders a circular hue ring, pointer-draggable and fully keyboard-operable as an ARIA slider.
+Renders a hue ring whose handle is dragged around it or stepped as a slider.
 
 Source: [ColorWheelInput.vue](ColorWheelInput.vue).
 
@@ -8,29 +8,33 @@ Public import: `import { ColorWheelInput } from '@wod-sdk-beta/fe/presentation/f
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The hue uses the shared controlled-state helper: `modelValue` / `update:modelValue`, seeded by `defaultValue` (default 0). A requested hue is always in `0..360`; a supplied one is shown round the circle and never emitted for. `aria-valuetext` reads it in degrees.
+- A primary press takes the angle under it, focuses the wheel and drags until release, wherever the pointer goes. A pointer pressed elsewhere changes nothing.
+- ArrowUp and ArrowRight raise the hue, ArrowDown and ArrowLeft lower it, Shift+arrows and Page Up / Page Down move ten steps, past either end it goes round; Home is 0, End is 359.
+- Disabled, read-only and invalid states and the id fall back to the surrounding `Field`. A disabled wheel takes no pointer and leaves the tab order; a read-only one stays focusable and draws a muted, flat handle.
+- The accessible name is the caller's `aria-label`, else the field's label, else the localized `ColorWheelInput.label`.
+- The ring's mask sits on its own layer, so the focus ring around the wheel stays visible.
+- Native form reset requests the seed through the value owner. With a `name` the hue submits.
 
 ## Props
 
-| Prop           | Type      | Required | Default     | Meaning                                                                        |
-| -------------- | --------- | -------- | ----------- | ------------------------------------------------------------------------------ |
-| `modelValue`   | `number`  | no       | —           | The hue, controlled. The `v-model` binding target.                             |
-| `defaultValue` | `number`  | no       | —           | The initial hue when uncontrolled.                                             |
-| `size`         | `number`  | no       | `200`       | The outer diameter in pixels. Default 200.                                     |
-| `thickness`    | `number`  | no       | `30`        | The ring thickness in pixels. Default 30.                                      |
-| `step`         | `number`  | no       | `1`         | The arrow-key increment.                                                       |
-| `isDisabled`   | `boolean` | no       | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `id`           | `string`  | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.         |
+| Prop           | Type      | Required | Default     | Meaning                                                 |
+| -------------- | --------- | -------- | ----------- | ------------------------------------------------------- |
+| `modelValue`   | `number`  | no       | —           | The hue, controlled. The `v-model` binding target.      |
+| `defaultValue` | `number`  | no       | `0`         | The initial hue when uncontrolled.                      |
+| `size`         | `number`  | no       | `200`       | The outer diameter in pixels.                           |
+| `thickness`    | `number`  | no       | `30`        | The ring's thickness in pixels.                         |
+| `step`         | `number`  | no       | `1`         | The arrow-key step in degrees.                          |
+| `id`           | `string`  | no       | —           | The wheel's id; auto-filled from the surrounding field. |
+| `isDisabled`   | `boolean` | no       | `undefined` | The disabled state; falls back to the field.            |
+| `isReadOnly`   | `boolean` | no       | `undefined` | Keeps the hue and refuses changes.                      |
+| `name`         | `string`  | no       | —           | The hidden input's name, which submits the hue.         |
 
 ## Emits
 
-| Event               | Signature                             | Meaning                                                                           |
-| ------------------- | ------------------------------------- | --------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [hue: number];` | Fires when a drag or arrow key lands the thumb on a new hue — the `v-model` half. |
+| Event               | Signature                             | Meaning                              |
+| ------------------- | ------------------------------------- | ------------------------------------ |
+| `update:modelValue` | `'update:modelValue': [hue: number];` | Fires when the handle lands on a hue. |
 
 ## Slots
 
@@ -38,13 +42,8 @@ None declared.
 
 ## Exposed handle
 
-`{ el: track }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }` — the wheel element.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Field disabled/read-only state is checked at mutation boundaries, including synthetic events. Read-only prevents edits without discarding the current value. Where a named hidden mirror is provided, it forwards `form`, omits disabled values and retains read-only values. Localizable default labels follow LocaleProvider while explicit caller text takes precedence.
+- [ColorControls.dom.test.ts](../../../../tests/unit/presentation/forms/ColorControls.dom.test.ts).

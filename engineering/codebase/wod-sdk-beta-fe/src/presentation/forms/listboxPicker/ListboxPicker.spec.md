@@ -1,6 +1,6 @@
 # ListboxPicker
 
-Renders a keyboard-navigable option list with type-to-select, single or multi selection, and per-item indicators.
+Renders a list of rows to pick one or several from, by click, by arrow keys and by typing.
 
 Source: [ListboxPicker.vue](ListboxPicker.vue).
 
@@ -8,63 +8,61 @@ Public import: `import { ListboxPicker } from '@wod-sdk-beta/fe/presentation/for
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The payload is a `ChoiceValue<T, TMultiple>` (`src/presentation/forms/ChoiceValue.ts`): `T | null` while `isMultiple` is off, `ReadonlyArray<T>` while it is on. `null` means nothing chosen, so no option reads selected; an uncontrolled single list starts at `null`, a multiple one at `[]`. A bare `is-multiple` attribute turns the multiple mode on.
-- `isMultiple` is fixed for the component's lifetime; its behaviour on a runtime switch is unspecified. To switch, change the component's `key` so it remounts.
-- A non-literal `:is-multiple="flag"` (type `boolean`) types the payload as the union `T | null | ReadonlyArray<T>`, so the handler narrows it.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The value is a `ChoiceValue<T, TMultiple>`: `T | null`, or `ReadonlyArray<T>` while `isMultiple`. `null` is none, and marks the row whose value it is, if there is one. An uncontrolled list starts at `null`, or at `[]`.
+- `isMultiple` is fixed for the component's life; give it another `key` to switch. A non-literal `:is-multiple="flag"` types the value as the union, which the handler narrows.
+- `select` reports every accepted click, Enter or Space, after `update:modelValue`. Picking the picked row of a single list changes nothing and still reports, so a popover that closes on a pick listens to `select`.
+- The arrows, Home, End, Page Up and Page Down move the highlight, and typing jumps to the next row that starts with the text (its `searchText`, else what it shows), whatever its accents and apostrophes. The focus stays on the list, which points at the highlighted row. A caller's `@keydown` runs first, and preventing it stops the list's own.
+- The highlight starts at the first picked row, else the first enabled one, and the list scrolls to it without moving the page. A move redraws the two rows it touches, not the list. When rows come, go or become disabled it is settled once per update, however many did, so a search over hundreds of rows moves it once; a move per row would exceed Vue's recursive-update limit.
+- With a `name` the picked value submits in a hidden input, an empty string for none, and once per member while `isMultiple`; `serializeValue` writes it. `form` names the form it belongs to, which also resets it to its default. A picker that hosts the list submits by itself.
+- The field's id, label and messages land on the list unless a picker around it already carries them.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
 
 ## Touch
 
-Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
-
-| Element     | Touch change                                                                                                  | Kind           |
-| ----------- | ------------------------------------------------------------------------------------------------------------- | -------------- |
-| option rows | at least 44px tall (`pointer-coarse:min-h-11`), content centred: a dense list's 44px row is the platform norm | visible height |
+Under a coarse pointer a row is at least 44px tall with its content centred, against 32px under a fine one.
 
 ## Props
 
-| Prop           | Type                        | Required | Default        | Meaning                                                                             |
-| -------------- | --------------------------- | -------- | -------------- | ----------------------------------------------------------------------------------- |
-| `variant`      | `SurfaceVariant`            | no       | —              | The surface style.                                                                  |
-| `tone`         | `SurfaceTone`               | no       | —              | The surface tone.                                                                   |
-| `radius`       | `SurfaceRadius`             | no       | —              | The corner radius.                                                                  |
-| `padding`      | `SurfacePadding`            | no       | —              | The inner padding. Default `xs` (p-1), for items breathing room.                    |
-| `elevation`    | `SurfaceElevation`          | no       | —              | The elevation / shadow step.                                                        |
-| `isMultiple`   | `boolean & TMultiple`       | no       | `false`        | The multi-select state — the value becomes an array and items toggle.               |
-| `modelValue`   | `ChoiceValue<T, TMultiple>` | no       | —              | The selection, controlled. The `v-model` binding target.                            |
-| `defaultValue` | `ChoiceValue<T, TMultiple>` | no       | `null` or `[]` | The initial selection when uncontrolled. `null` (single) or `[]` (multiple).        |
-| `isDisabled`   | `boolean`                   | no       | `undefined`    | Disables all items when true.                                                       |
-| `isEqual`      | `EqualityFn<T>`             | no       | —              | Compares item values for equality; defaults to `Object.is`.                         |
-| `indicator`    | `ListboxPickerIndicator`    | no       | —              | Sets the selection-indicator style; default `check` (single) or `checkbox` (multi). |
-| `tabindex`     | `number`                    | no       | —              | The tab index of the list container. Defaults to `0`, or `-1` while disabled.       |
+| Prop             | Type                        | Required | Default                                   | Meaning                                                                                      |
+| ---------------- | --------------------------- | -------- | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `variant`        | `SurfaceVariant`            | no       | —                                         | The visual recipe.                                                                           |
+| `tone`           | `Tone`                      | no       | —                                         | The color tone the recipe is tinted with.                                                    |
+| `radius`         | `SurfaceRadius`             | no       | —                                         | The corner rounding.                                                                         |
+| `padding`        | `SurfacePadding`            | no       | `xs`                                      | The inner spacing step.                                                                      |
+| `elevation`      | `SurfaceElevation`          | no       | —                                         | The shadow depth.                                                                            |
+| `isMultiple`     | `boolean & TMultiple`       | no       | `false`                                   | Whether the value is a set and a pick toggles one member of it.                              |
+| `modelValue`     | `ChoiceValue<T, TMultiple>` | no       | —                                         | The selection, controlled. The `v-model` binding target.                                     |
+| `defaultValue`   | `ChoiceValue<T, TMultiple>` | no       | none                                      | The initial selection when uncontrolled.                                                     |
+| `isDisabled`     | `boolean`                   | no       | —                                         | The disabled state. Falls back to the surrounding field's state.                             |
+| `isReadOnly`     | `boolean`                   | no       | —                                         | Prevents changes while the list stays in reach. Falls back to the surrounding field's state. |
+| `isRequired`     | `boolean`                   | no       | —                                         | The required state. Falls back to the surrounding field's state.                             |
+| `isInvalid`      | `boolean`                   | no       | —                                         | The invalid state. Falls back to the surrounding field's state.                              |
+| `isEqual`        | `EqualityComparer<T>`       | no       | `Equality.strictEquals`                   | Compares two values other than `null`.                                                       |
+| `indicator`      | `ListboxPickerIndicator`    | no       | a check, or a checkbox while `isMultiple` | The mark of a picked row.                                                                    |
+| `id`             | `string`                    | no       | —                                         | The list's id. Auto-filled from `Field` context when omitted.                                |
+| `name`           | `string`                    | no       | —                                         | The name submitted with the form, once per picked value while `isMultiple`.                  |
+| `serializeValue` | `(value: T) => string`      | no       | `String(value)`                           | Writes a value for the form.                                                                 |
+| `tabindex`       | `number`                    | no       | `0`, or `-1` while disabled               | The list's tab index.                                                                        |
 
 ## Emits
 
-| Event               | Signature                                                  | Meaning                                                                                      |
-| ------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: ChoiceValue<T, TMultiple>];` | Fires when the reader picks an option, or toggles one in multiple mode — the `v-model` half. |
-| `active-change`     | `'active-change': [id: string \| null];`                   | Fires when the highlighted option changes by key, pointer or the auto-highlight on mount.    |
+| Event               | Payload                              | Meaning                                                                                                |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `update:modelValue` | `[value: ChoiceValue<T, TMultiple>]` | Fires when the reader picks a row, or toggles one while `isMultiple`: the `v-model` half.              |
+| `select`            | `[value: T]`                         | Fires on every accepted activation of a row, after the value; picking the picked row again counts too. |
+| `active-change`     | `[id: string \| null]`               | Fires when another row is highlighted, with its id.                                                    |
 
 ## Slots
 
-| Slot      | Signature             | Meaning                                                              |
-| --------- | --------------------- | -------------------------------------------------------------------- |
-| `default` | `default(): unknown;` | The options, as `ListboxPickerItem` / `ListboxPickerGroup` children. |
+| Slot      | Signature            | Meaning                                                                                              |
+| --------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `default` | `default(): unknown` | The rows: `ListboxPickerItem`, `ListboxPickerGroup`, `ListboxPickerSeparator`, `ListboxPickerEmpty`. |
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered list.
 
 ## Verification
 
-- Active row while a search hides rows: [ListboxActiveReconcile.dom.test.ts](../../../../tests/unit/presentation/forms/ListboxActiveReconcile.dom.test.ts) — 240 leading rows hidden, the active one included, with no recursive-update error.
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-The active option reconciles once per update flush, after its jobs, when items register, unregister or become disabled, however many do, so a search that hides hundreds of rows moves the active option once. The selected enabled option wins; otherwise the first enabled option becomes active. Empty registries expose no stale active id. Disabled and read-only state inherit Field context and guard keyboard, pointer and selection callbacks.
+- [ListboxPicker.dom.test.ts](../../../../tests/unit/presentation/forms/ListboxPicker.dom.test.ts), [ListboxActiveReconcile.dom.test.ts](../../../../tests/unit/presentation/forms/ListboxActiveReconcile.dom.test.ts), [OptionPick.dom.test.ts](../../../../tests/unit/presentation/forms/OptionPick.dom.test.ts), [RegistryOrder.dom.test.ts](../../../../tests/unit/presentation/forms/RegistryOrder.dom.test.ts), [PickerSafety.dom.test.ts](../../../../tests/unit/presentation/forms/PickerSafety.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

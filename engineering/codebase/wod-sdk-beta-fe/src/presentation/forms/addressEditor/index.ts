@@ -1,1 +1,1 @@
-export { default as AddressEditor, AddressCountries, type Address, type AddressEditorProps } from './AddressEditor.vue';
+export { default as AddressEditor, type Address, type AddressEditorProps } from './AddressEditor.vue';

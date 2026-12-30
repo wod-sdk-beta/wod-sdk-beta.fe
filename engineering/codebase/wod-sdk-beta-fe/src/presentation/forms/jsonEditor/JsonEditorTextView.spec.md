@@ -1,28 +1,31 @@
 # JsonEditorTextView
 
-Renders the document as a pretty-printed JSON textarea that parses on blur and shows parse errors.
+Renders the document as text that is read back when the reader leaves it; Escape drops the edit.
 
 Source: [JsonEditorTextView.vue](JsonEditorTextView.vue).
 
-Internal implementation: compose through the family’s public exports in [index.ts](index.ts).
+Internal: not exported.
 
 ## Contract
 
-- Mount within the owner supplying `useJsonEditorContext`; a compound part is not an independent root.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Rendered inside a `JsonEditor`, which provides its context.
+- The text is read back when the reader leaves it, and only if it changed. A document the owner declines puts the old text back.
+- A text that is no JSON, or holds a number that would lose digits, marks the box invalid and explains itself in an alert that also describes the box. Escape drops the edit, and stays with the box only while there is one.
+- A hidden view keeps its unfinished text, until the document changes.
+- Keys of an input method in progress are ignored, Safari's confirming key included (`KeyExtensions.isComposing`).
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `value` | `unknown` | yes | — | The document rendered as pretty-printed JSON. |
-| `indent` | `number` | yes | — | The `JSON.stringify` indent. |
+| Prop     | Type      | Required | Default | Meaning                         |
+| -------- | --------- | -------- | ------- | ------------------------------- |
+| `value`  | `unknown` | yes      | —       | The document.                   |
+| `indent` | `number`  | yes      | —       | The spaces of one indent level. |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `commit` | `commit: [value: unknown];` | Fires when the reader leaves the textarea and the edited source parses as valid JSON. |
+| Event    | Payload            | Meaning                                                         |
+| -------- | ------------------ | --------------------------------------------------------------- |
+| `commit` | `[value: unknown]` | Fires when the reader leaves an edited text that is valid JSON. |
 
 ## Slots
 
@@ -30,9 +33,8 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- This internal part is exercised through its owning family; no independent public render fixture is claimed.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Behaviour: [TextEditors.dom.test.ts](../../../../tests/unit/presentation/forms/TextEditors.dom.test.ts).

@@ -1,8 +1,2 @@
-export {
-  default as RecurrenceEditor,
-  RecurrenceFreq,
-  RecurrenceWeekday,
-  RecurrenceEndMode,
-  type RecurrenceEditorProps,
-  type RecurrenceRule,
-} from './RecurrenceEditor.vue';
+export { default as RecurrenceEditor, type RecurrenceEditorProps } from './RecurrenceEditor.vue';
+export { RecurrenceEndMode, RecurrenceFreq, RecurrenceWeekday, type RecurrenceRule } from './RecurrenceRule';

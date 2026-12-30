@@ -1,200 +1,117 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
 
+/** Defines props for the single-day calendar. */
 export interface CalendarPickerProps {
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
-
-  /** The selected date, controlled. The `v-model` binding target. */
+  /** The picked date, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainDate | null;
 
-  /** The uncontrolled initial selection. */
+  /** The initial date when uncontrolled. */
   readonly defaultValue?: Temporal.PlainDate | null;
 
-  /** The initial visible month (uncontrolled). */
+  /** The month shown first. Default the picked date's, else today's. */
   readonly defaultMonth?: Temporal.PlainDate;
 
-  /** The minimum selectable date. */
+  /** The earliest selectable date. */
   readonly min?: Temporal.PlainDate | null;
 
-  /** The maximum selectable date. */
+  /** The latest selectable date. */
   readonly max?: Temporal.PlainDate | null;
 
-  /** The custom per-day disable predicate. Kept a prop: it returns a value. */
+  /** The custom per-day disable predicate. */
   readonly isDateDisabled?: (date: Temporal.PlainDate) => boolean;
 
-  /**
-   * The disabled state. Falls back to the surrounding field's `isDisabled`. A function here is the deprecated
-   * spelling of `isDateDisabled`, still honoured this release.
-   */
-  readonly isDisabled?: boolean | ((date: Temporal.PlainDate) => boolean);
+  /** The first weekday of the calendar's rows. Default the locale's: Sunday for `en`, Monday for `ru` and `uz`. */
+  readonly weekStartsOn?: Weekday;
+
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  readonly isDisabled?: boolean;
 
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
+
+  /** The hidden input's name, which submits the ISO date. */
+  readonly name?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { useFieldWiring } from '../UseFieldWiring';
-import { useFormControl } from '../../../foundation/primitives';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { formatPlainDate, isSameDay } from '../../../foundation/datetime/TemporalExtensions';
+import { AriaAttribute, dataAttr } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
 import { useControlled } from '../../../foundation/state';
-import {
-  isDateDisabled as isOutOfBounds,
-  isSameDay,
-  isToday,
-  startOfMonth,
-  today,
-} from '../../../foundation/datetime/TemporalExtensions';
-import MonthGrid from '../MonthGrid.vue';
-import type { MonthGridDayProps } from '../MonthGrid.vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import MonthGrid, { type MonthGridDayMeta, type MonthGridDayProps } from '../MonthGrid.vue';
+import ReadOnlyHint from '../ReadOnlyHint.vue';
+import { useCalendarControl } from '../UseCalendarControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { calendarDayVariants } from './CalendarPicker.variants';
 
-/** Renders a month grid where one day is picked, navigated by keyboard and bounded by min/max. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a month grid where one day is picked, navigated by keyboard and bounded by min and max. */
 defineOptions({ name: 'CalendarPicker', inheritAttrs: false });
 
 const props = withDefaults(defineProps<CalendarPickerProps>(), {
   isDateDisabled: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
-  disabled: undefined,
-  readonly: undefined,
 });
-/** The per-day predicate: `isDateDisabled`, or the deprecated function form of `isDisabled`. */
-const dayPredicate = computed(
-  () => props.isDateDisabled ?? (typeof props.isDisabled === 'function' ? props.isDisabled : undefined),
-);
-
-/** The boolean `isDisabled`, ignoring its deprecated predicate form. */
-const disabledFlag = computed(() => (typeof props.isDisabled === 'boolean' ? props.isDisabled : undefined));
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a day in the grid. The `v-model` half. */
+  /** Fires when the reader picks another day — the `v-model` half. */
   'update:modelValue': [date: Temporal.PlainDate | null];
+  /** Fires on every pick, the picked day pressed again included, so a panel can close. */
+  select: [date: Temporal.PlainDate];
 }>();
 
-const attrs = useAttrs();
-const field = useFormControl();
-const wiring = useFieldWiring();
-const inactive = computed(
-  () =>
-    (disabledFlag.value ?? props.disabled ?? field?.isDisabled ?? false) ||
-    (props.isReadOnly ?? props.readonly ?? field?.isReadOnly ?? false),
-);
-
 const controlled = useControlled<Temporal.PlainDate | null>({
-  /* `??` is wrong here — `null` is a MEANINGFUL selection ("nothing selected"), and `??`
-     would fall through it to `modelValue`. Only `undefined` means "not controlled". */
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
-
 const selected = controlled.value;
 
-/* `today()` reads the host time zone through `Temporal.Now` — universal, not a browser
-   global, so both seeds are safe on the server. */
-const viewMonth = ref<Temporal.PlainDate>(startOfMonth(props.defaultMonth ?? selected.value ?? today()));
-const focusedDate = ref<Temporal.PlainDate>(selected.value ?? today());
+const { classes } = useRootAttrs();
+const locale = useLocale();
+const { control, groupAttrs, viewMonth, focusedDate, isDayDisabled } = useCalendarControl(props, selected.value);
 
-function setViewMonth(next: Temporal.PlainDate): void {
-  viewMonth.value = next;
+const root = useTemplateRef<HTMLDivElement>('root');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
+
+function onDayActivate(date: Temporal.PlainDate): void {
+  if (isDayDisabled(date)) return;
+  if (!isSameDay(selected.value, date)) controlled.setValue(date);
+  emit('select', date);
 }
 
-function setFocusedDate(next: Temporal.PlainDate): void {
-  focusedDate.value = next;
-}
-
-function isDayDisabled(d: Temporal.PlainDate): boolean {
-  return inactive.value || isOutOfBounds(d, { min: props.min, max: props.max, isDisabled: dayPredicate.value });
-}
-
-function onDayActivate(d: Temporal.PlainDate): void {
-  if (isDayDisabled(d)) return;
-  controlled.setValue(d);
-}
-
-/*
- * `hover:text-primary-foreground` is load-bearing, not decoration: `MonthGrid`'s base carries
- * `hover:text-foreground`, and tailwind-merge only drops a class from the same utility group
- * AND the same variant — a plain `text-primary-foreground` does not displace a `hover:text-*`.
- * Without it the selected day's number flipped to near-black on `bg-primary` while hovered.
- *
- * `hover:bg-primary/90` (the package's solid-surface hover, see `Button.variants`) rather than
- * a flat `hover:bg-primary`, so hovering the selected day still reads as a hover.
- */
-function dayProps(date: Temporal.PlainDate): MonthGridDayProps {
-  const isSelectedCell = isSameDay(selected.value, date);
+function dayProps(date: Temporal.PlainDate, { isToday }: MonthGridDayMeta): MonthGridDayProps {
+  const isSelected = isSameDay(selected.value, date);
   return {
-    [AriaAttribute.Selected]: isSelectedCell,
-    'data-selected': isSelectedCell ? '' : undefined,
-    class: cn(
-      'rounded-sm',
-      isToday(date) && !isSelectedCell && 'border border-border',
-      isSelectedCell &&
-        'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90 hover:text-primary-foreground active:text-primary-foreground',
-    ),
+    [AriaAttribute.Selected]: isSelected,
+    'data-selected': dataAttr(isSelected),
+    class: calendarDayVariants({ isSelected, isMarkedToday: isToday && !isSelected }),
   };
 }
 
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel`. It is
-   read off the attrs so it can be relocated onto the inner grid. */
-const ariaLabel = computed(() => (attrs[AriaAttribute.Label] as string | undefined) ?? 'Calendar');
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn(attrs.class as ClassValue));
-
-const root = useTemplateRef<HTMLDivElement>('root');
-
 /** The rendered element. */
 defineExpose({ el: root });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
 </script>
 
 <template>
-  <div
-    :key="formResetRevision"
-    ref="root"
-    :role="wiring ? 'group' : undefined"
-    :id="wiring?.id"
-    :aria-labelledby="wiring?.labelledBy"
-    :aria-describedby="wiring?.describedBy"
-    :data-invalid="wiring?.isInvalid || undefined"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
-  >
+  <div :key="formResetRevision" ref="root" v-bind="groupAttrs" :class="classes">
     <MonthGrid
-      :view-month="viewMonth"
-      @update:viewMonth="setViewMonth"
-      :focused-date="focusedDate"
-      @update:focusedDate="setFocusedDate"
+      v-model:view-month="viewMonth"
+      v-model:focused-date="focusedDate"
       :is-day-disabled="isDayDisabled"
       :on-day-activate="onDayActivate"
       :day-props="dayProps"
-      :aria-label="ariaLabel"
+      :week-starts-on="props.weekStartsOn"
+      :label="control.ariaLabel ?? locale.t('CalendarPicker.label', undefined, 'Calendar')"
     />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="formatPlainDate(selected)" />
   </div>
 </template>

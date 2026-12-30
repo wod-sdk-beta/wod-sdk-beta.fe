@@ -1,0 +1,2 @@
+/* Scan only PointInput's compiled modules; consumers provide Tailwind and semantic theme tokens. */
+@source './PointInput*.js';

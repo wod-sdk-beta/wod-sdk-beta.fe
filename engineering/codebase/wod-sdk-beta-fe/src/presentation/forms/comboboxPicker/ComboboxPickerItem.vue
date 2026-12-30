@@ -1,58 +1,46 @@
 <script lang="ts">
+/** Defines props for one row of a combobox picker's panel. */
 export interface ComboboxPickerItemProps {
-  /** The value this option selects. */
-  readonly value: string;
+  /** The value a pick sets. */
+  readonly value: string | number;
 
-  /** The disabled state for this option. Default `false`. */
-  readonly isDisabled?: boolean;
-
-  /**
-   * The plain-text label registered for the input's fill-on-select. Defaults to `value`.
-   *
-   * React registered the row's `children` (a `ReactNode`) and narrowed it with a
-   * `typeof === 'string'` check; a slot cannot be captured into the registry, so the scalar
-   * lives here and the default slot renders the row.
-   */
+  /** The text of the row, and of the box once picked. Default the value. */
   readonly label?: string | number;
+
+  /** Whether the row is listed but cannot be picked. Default `false`. */
+  readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue';
 import { Check } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
 import { useId } from '../../../foundation/identifiers';
+import { useRootAttrs } from '../../../foundation/styles';
 import { listboxItemVariants, ListboxPickerItemState } from '../listboxPicker/ListboxPicker.variants';
 import { useComboboxContext, type ComboboxPickerItemEntry } from './ComboboxPickerContext';
 
-/** Renders one selectable option row with a tick when selected, registering itself for keyboard nav. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call. */
+/** Renders one row to pick, with a tick while it is the picked one. */
 defineOptions({ name: 'ComboboxPickerItem', inheritAttrs: false });
-
-/** The row content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<ComboboxPickerItemProps>(), { isDisabled: false });
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
+defineSlots<{
+  /** The content of the row, richer than its `label`. */
+  default?(): unknown;
+}>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useComboboxContext();
 
 const id = useId('combobox-item');
-
 const entry = computed<ComboboxPickerItemEntry>(() => ({
   id,
   value: props.value,
-  isDisabled: props.isDisabled,
   label: props.label ?? props.value,
+  isDisabled: props.isDisabled,
 }));
 
-/* `immediate` so the option is in the registry from mount — nothing here touches the DOM, so
-   it is safe during SSR. Seeding the first active id lives in `ComboboxPickerContent`, which watches
-   the registry once instead of every item doing it. */
 watch(entry, (next) => ctx.registerItem(next), { immediate: true });
 onBeforeUnmount(() => ctx.unregisterItem(id));
 
@@ -65,45 +53,40 @@ const state = computed(() => {
   return isActive.value ? ListboxPickerItemState.Active : ListboxPickerItemState.Default;
 });
 
-/* Runs after any caller-supplied `@click` (declared after `v-bind`), exactly as React's
-   `onClick?.(e)` ran before this body. */
+const { classes, rest } = useRootAttrs(() => listboxItemVariants({ state: state.value }));
+
+/** Picks the row; bound after the caller's own handler, whose prevented event it leaves alone. */
 function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || props.isDisabled) return;
-  ctx.selectItem(entry.value);
+  if (!event.defaultPrevented) ctx.select(entry.value);
 }
 
 function onPointerenter(): void {
   if (!props.isDisabled) ctx.setActiveId(id);
 }
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const root = useTemplateRef<HTMLDivElement>('root');
 
-const rowClass = computed(() => cn(listboxItemVariants({ state: state.value }), attrs.class as ClassValue));
-
-const CheckIcon = Check;
-
-/** The rendered row `<div>` — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el });
+/** The rendered row. */
+defineExpose({ el: root });
 </script>
 
 <template>
   <div
-    ref="el"
+    ref="root"
     :id="id"
     role="option"
     :aria-selected="isSelected"
-    :aria-disabled="isDisabled || undefined"
+    :aria-disabled="props.isDisabled || undefined"
     :data-active="isActive ? '' : undefined"
     :data-selected="isSelected ? '' : undefined"
-    :class="rowClass"
-    v-bind="passthroughAttrs"
+    :class="classes"
+    v-bind="rest"
     @click="onClick"
     @pointerenter="onPointerenter"
   >
-    <span class="flex-1"><slot /></span>
-    <CheckIcon v-if="isSelected" class="h-4 w-4 opacity-80" />
+    <span class="min-w-0 flex-1"
+      ><slot>{{ entry.label }}</slot></span
+    >
+    <Check v-if="isSelected" class="size-4 shrink-0 opacity-80" />
   </div>
 </template>

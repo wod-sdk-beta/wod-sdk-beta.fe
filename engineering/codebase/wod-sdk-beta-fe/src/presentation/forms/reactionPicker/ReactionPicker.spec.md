@@ -1,6 +1,6 @@
 # ReactionPicker
 
-Renders a quick-pick row of common emoji reactions, plus a `+` that hands off to a fuller picker.
+Renders a toolbar of emoji toggles, plus a `+` that hands off to a fuller picker.
 
 Source: [ReactionPicker.vue](ReactionPicker.vue).
 
@@ -8,24 +8,36 @@ Public import: `import { ReactionPicker } from '@wod-sdk-beta/fe/presentation/fo
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The pressed emoji are one model: `modelValue` / `update:modelValue`, seeded by `defaultValue`. A press adds the emoji,
+  a second press releases it. With a `name` the form gets each pressed emoji once; a form's reset puts the default back.
+- The root is a `role="toolbar"` with one tab stop: the arrow keys move it (mirrored right to left), Home and End jump,
+  and focus arriving by pointer moves it too. Each button says whether it is pressed through `aria-pressed`.
+- `onMore` renders the trailing `+` button. It is a prop, not an emit: Vue strips a declared emit's listener from the
+  attributes, so the component could not tell whether to draw the button.
+- A surrounding `Field` hands it the id, label, description, invalid, disabled and read-only state. Disabled buttons
+  leave the tab order. A read-only toolbar stays focusable, refuses presses and `onMore`, carries `data-readonly` and is
+  described as "Read only", since a toolbar has no `aria-readonly`.
+- Automatic attribute inheritance is disabled; `class` and the other attributes reach the toolbar.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `emojis` | `ReadonlyArray<string>` | no | `() => DefaultReactions` | The list of emoji shortcuts shown as quick-pick buttons. |
-| `selected` | `ReadonlyArray<string>` | no | — | The currently active emoji keys (highlighted). |
-| `onMore` | `() => void` | no | — | Fires when the trailing "more" button is clicked (open full picker). Kept a PROP, not an emit: its presence is what renders the button at all, and Vue strips a declared emit's listener out of `useAttrs()` — an emit could never be detected, so the button would either always or never render. |
-| `isMoreHidden` | `boolean` | no | `undefined` | The hidden state for the trailing "more" button. |
-| `size` | `Size` | no | `SizeValue.Md` | The compact button size. |
+| Prop           | Type                    | Required | Default                | Meaning                                                                               |
+| -------------- | ----------------------- | -------- | ---------------------- | ------------------------------------------------------------------------------------- |
+| `emojis`       | `ReadonlyArray<string>` | no       | seven common reactions | The emoji offered as buttons.                                                         |
+| `modelValue`   | `ReadonlyArray<string>` | no       | —                      | The pressed emoji, controlled: the `v-model` target.                                  |
+| `defaultValue` | `ReadonlyArray<string>` | no       | `[]`                   | The initially pressed emoji when uncontrolled.                                        |
+| `onMore`       | `() => void`            | no       | —                      | Opens the full picker from the trailing button, which renders only with this handler. |
+| `size`         | `'sm' \| 'md'`          | no       | `'md'`                 | The button size.                                                                      |
+| `id`           | `string`                | no       | field's                | The id of the toolbar.                                                                |
+| `isDisabled`   | `boolean`               | no       | field's                | The disabled state.                                                                   |
+| `isReadOnly`   | `boolean`               | no       | field's                | Keeps the pressed emoji and refuses changes.                                          |
+| `name`         | `string`                | no       | —                      | The name the form submits each pressed emoji under.                                   |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `select` | `select: [emoji: string];` | Fires when the reader picks one of the reactions, carrying that emoji. |
+| Event               | Signature                                              | Meaning                                             |
+| ------------------- | ------------------------------------------------------ | --------------------------------------------------- |
+| `update:modelValue` | `'update:modelValue': [value: ReadonlyArray<string>];` | Fires when the reader presses or releases an emoji. |
 
 ## Slots
 
@@ -37,5 +49,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).
+- Toolbar keys: [Pickers.dom.test.ts](../../../../tests/unit/presentation/forms/Pickers.dom.test.ts). Model and locks: [ChoiceProps.dom.test.ts](../../../../tests/unit/presentation/forms/ChoiceProps.dom.test.ts).

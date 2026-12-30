@@ -1,249 +1,117 @@
 <script lang="ts">
-import type { ColorTone } from '../../../foundation/styles';
-import type { CheckboxInputSize, CheckboxInputVariant, CheckboxInputVariants } from './CheckboxInput.variants';
+import { Size, Tone, type ColorTone } from '../../../foundation/styles';
+import { ButtonVariant } from '../../actions/button';
+import type { ChoiceVariant } from '../ChoiceVariant';
 
+/** Defines props for the checkbox. */
 export interface CheckboxInputProps {
-  /** The size step (`xs|sm|md|lg|xl`) — box and icon scale together. Default `md`. */
-  readonly size?: CheckboxInputSize;
+  /** The size step; box and tick scale together. Default `md`. */
+  readonly size?: Size;
 
-  /** The visual surface style. */
-  readonly variant?: CheckboxInputVariant;
+  /** The visual surface style. Default `solid`. */
+  readonly variant?: ChoiceVariant;
 
-  /** The semantic tone palette. */
+  /** The semantic tone palette. Default `primary`. */
   readonly tone?: ColorTone;
 
-  /** The tristate visual state — input stays unchecked but renders as a dash with the same checked-state styling. */
+  /** Whether the box draws a dash in the checked look, while the input keeps its own checked state. */
   readonly isIndeterminate?: boolean;
 
-  /** The checked state, controlled. The `v-model` binding target. */
+  /** The checked state, controlled: the `v-model` target. */
   readonly modelValue?: boolean;
 
   /** The initial checked state when uncontrolled. */
   readonly defaultValue?: boolean;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  /** The disabled state. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  /** Whether the value is kept and changes are refused. Default the surrounding field's. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
-
-  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  /** The required state. Default the surrounding field's. */
   readonly isRequired?: boolean;
 
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
-
-  /** Draws the box as its own placeholder, inert; defaults to the nearest `DataRegion` first load. */
+  /** Whether the box draws as its own placeholder, inert. Default the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
-
-const ComponentName = 'CheckboxInput';
-
-/* Outer wrapper box dim per step; the `Record` key locks the set against `CheckboxInputSize`. */
-const BoxSizeClass: Record<CheckboxInputSize, string> = {
-  xs: 'h-3.5 w-3.5', // 14px — dense / mobile-tight (consumer must ensure ≥24px hit target via wrapping label)
-  sm: 'h-4 w-4', // 16px
-  md: 'h-5 w-5', // 20px (default)
-  lg: 'h-6 w-6', // 24px (WCAG-compliant standalone)
-  xl: 'h-7 w-7', // 28px (emphasis / a11y-first)
-};
-
-/* Inner icon dim per step — scales proportionally to box. */
-const IconSizeClass: Record<CheckboxInputSize, string> = {
-  xs: 'h-2.5 w-2.5',
-  sm: 'h-3 w-3',
-  md: 'h-3.5 w-3.5',
-  lg: 'h-4 w-4',
-  xl: 'h-5 w-5',
-};
-
-/* When indeterminate=true, apply the compound's checked classes regardless of peer-checked state. */
-const IndeterminateCheckedClass: Record<
-  NonNullable<CheckboxInputVariants['variant']>,
-  Record<NonNullable<CheckboxInputVariants['tone']>, string>
-> = {
-  solid: {
-    primary: 'bg-primary border-primary text-primary-foreground',
-    neutral: 'bg-foreground border-foreground text-background',
-    danger: 'bg-destructive border-destructive text-destructive-foreground',
-    success: 'bg-success border-success text-success-foreground',
-    warning: 'bg-warning border-warning text-warning-foreground',
-  },
-  soft: {
-    primary: 'bg-primary text-primary-foreground',
-    neutral: 'bg-foreground text-background',
-    danger: 'bg-destructive text-destructive-foreground',
-    success: 'bg-success text-success-foreground',
-    warning: 'bg-warning text-warning-foreground',
-  },
-  outline: {
-    primary: 'bg-primary text-primary-foreground',
-    neutral: 'bg-foreground text-background',
-    danger: 'bg-destructive text-destructive-foreground',
-    success: 'bg-success text-success-foreground',
-    warning: 'bg-warning text-warning-foreground',
-  },
-  ghost: {
-    primary: 'bg-primary/10 text-primary',
-    neutral: 'bg-muted text-foreground',
-    danger: 'bg-destructive/10 text-destructive',
-    success: 'bg-success/10 text-success',
-    warning: 'bg-warning/10 text-warning',
-  },
-  /* Glass family keeps the dark glass bg in the indeterminate state, matching checked. The Minus
-     icon renders unconditionally; text-white from the variant base is what makes it visible. */
-  glass: {
-    primary: 'text-white',
-    neutral: 'text-white',
-    danger: 'text-white',
-    success: 'text-white',
-    warning: 'text-white',
-  },
-  'glass-surface': {
-    primary: 'text-white border-frost-80',
-    neutral: 'text-white border-frost-80',
-    danger: 'text-white border-frost-80',
-    success: 'text-white border-frost-80',
-    warning: 'text-white border-frost-80',
-  },
-};
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, nextTick, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, watch } from 'vue';
 import { Check, Minus } from 'lucide-vue-next';
-import { cn, ColorTone as ColorToneValue } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
-import { checkboxVariants, CheckboxInputVariant as CheckboxInputVariantValue } from './CheckboxInput.variants';
+import { CheckedInputClass } from '../CheckedInputStyles';
+import { useCheckedInput } from '../UseCheckedInput';
+import { useFieldControl } from '../UseFieldControl';
+import {
+  CheckboxBoxClass,
+  CheckboxIconClass,
+  CheckboxMixedClass,
+  CheckboxReadOnlyClass,
+  checkboxVariants,
+} from './CheckboxInput.variants';
 
-/** Renders a native checkbox behind a custom visual — 6 variants × 5 tones, plus an indeterminate dash. */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
-defineOptions({ name: ComponentName, inheritAttrs: false });
+/** Renders a native checkbox behind a custom visual, with a mixed state drawn as a dash. */
+defineOptions({ name: 'CheckboxInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<CheckboxInputProps>(), {
-  size: 'md',
-  variant: CheckboxInputVariantValue.Solid,
-  tone: ColorToneValue.Primary,
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context or to a meaningful tri-state, and Vue casts an absent `boolean` prop to `false`. */
+  size: Size.Md,
+  variant: ButtonVariant.Solid,
+  tone: Tone.Primary,
+  /* Explicit `undefined` keeps each flag falling back to the field and the model uncontrolled. */
   isIndeterminate: undefined,
   modelValue: undefined,
   defaultValue: undefined,
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
   isRequired: undefined,
-  required: undefined,
   isSkeleton: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the user ticks or unticks the box — the `v-model` half. */
+  /** Fires when the reader ticks or unticks the box. */
   'update:modelValue': [checked: boolean];
 }>();
 
-const attrs = useAttrs();
+const control = useFieldControl(props, { owned: ['checked'] });
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-
-const controlled = useControlled<boolean>({
-  controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? false,
-  onChange: (next) => {
-    emit('update:modelValue', next);
+const { input, isChecked, settle, onChange, onClick } = useCheckedInput(props, {
+  control,
+  onChange: (next) => emit('update:modelValue', next),
+  /* `indeterminate` has no attribute, and every press of the box clears it. */
+  onSettle: (box) => {
+    box.indeterminate = Boolean(props.isIndeterminate);
   },
 });
-
-const isChecked = controlled.value;
-
-function onChange(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) {
-    (event.target as HTMLInputElement).checked = isChecked.value;
-    return;
-  }
-  const box = event.target as HTMLInputElement;
-  controlled.setValue(box.checked);
-  /* A controlled owner that declines the change keeps its prop, and Vue skips an unchanged binding — so the
-     native box would keep the reader's toggle. Re-syncs it once the owner's update has flushed. */
-  void nextTick(() => {
-    box.checked = isChecked.value;
-  });
-}
-
-const input = useTemplateRef<HTMLInputElement>('input');
-
-/*
- * Syncs the native `indeterminate` property — it has no attribute, so it is only reachable
- * imperatively. `flush: 'post'` runs after the DOM patch; `immediate` is safe here ONLY
- * because the body touches the template ref rather than a browser global, and the ref is
- * `null` on the server, where the guard below short-circuits.
- */
-watch(
-  [input, () => props.isIndeterminate],
-  ([node, indeterminate]) => {
-    if (node) node.indeterminate = Boolean(indeterminate);
-  },
-  { immediate: true, flush: 'post' },
-);
-
-const boxClass = computed(() => BoxSizeClass[props.size]);
-const iconClass = computed(() => IconSizeClass[props.size]);
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly ?? false);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const ariaChecked = computed(() => (props.isIndeterminate ? 'mixed' : undefined));
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'checked']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const wrapperClass = computed(() => cn('relative inline-flex shrink-0', boxClass.value, attrs.class as ClassValue));
 
 /* In skeleton mode the box keeps its size, radius and border width as the placeholder; the tick hides. */
 const skeleton = useSkeletonState(() => props.isSkeleton);
 
-const visualClass = computed(() =>
-  skeleton.isSkeleton.value
-    ? cn('pointer-events-none grid h-full w-full place-items-center rounded-sm border', skeleton.boxClass.value)
-    : visualStateClass.value,
-);
+/** The box around the input, which takes the caller's class. */
+const { classes: wrapperClass } = useRootAttrs(() => ['relative inline-flex shrink-0', CheckboxBoxClass[props.size]]);
 
-const visualStateClass = computed(() =>
-  cn(
+const visualClass = computed(() => {
+  if (skeleton.isSkeleton.value) {
+    return cn('pointer-events-none grid h-full w-full place-items-center rounded-sm border', skeleton.boxClass.value);
+  }
+  return cn(
     checkboxVariants({ variant: props.variant, tone: props.tone }),
+    /* The opacity gate sits on this peer of the input: `peer-checked:` cannot reach the tick itself. */
     props.isIndeterminate
-      ? IndeterminateCheckedClass[props.variant][props.tone]
-      : /* Opacity gate lives on this span (a peer sibling of the input) — the child selector
-           targets the SVG, since `peer-checked:` cannot reach descendants. */
-        '[&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100',
-  ),
-);
-
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(input, controlled.reset, () => {
-  if (input.value) input.value.checked = Boolean(isChecked.value);
+      ? CheckboxMixedClass[props.variant][props.tone]
+      : '[&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100',
+    control.isReadOnly && CheckboxReadOnlyClass,
+  );
 });
 
+watch([input, () => props.isIndeterminate], settle, { immediate: true, flush: 'post' });
+
+/** The rendered `<input>`. */
 defineExpose({ el: input });
 </script>
 
@@ -256,22 +124,23 @@ defineExpose({ el: input });
     <input
       ref="input"
       type="checkbox"
-      :id="inputId"
-      :disabled="finalDisabled"
-      :required="finalRequired"
+      :id="control.id"
+      :disabled="control.isDisabled"
+      :required="control.isRequired"
       :checked="isChecked"
-      :aria-checked="ariaChecked"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
-      class="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed pointer-coarse:top-1/2 pointer-coarse:left-1/2 pointer-coarse:size-11 pointer-coarse:-translate-1/2"
-      v-bind="passthroughAttrs"
+      :aria-checked="props.isIndeterminate ? 'mixed' : undefined"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-labelledby="control.ownIdLabel"
+      :aria-describedby="control.describedBy"
+      :class="CheckedInputClass"
+      v-bind="control.passthroughAttrs"
+      :aria-readonly="control.isReadOnly || undefined"
       @change="onChange"
-      @click="finalReadOnly && $event.preventDefault()"
-      :aria-readonly="finalReadOnly || undefined"
+      @click="onClick"
     />
     <span aria-hidden="true" :class="visualClass">
-      <Minus v-if="isIndeterminate" :class="iconClass" />
-      <Check v-else :class="iconClass" />
+      <Minus v-if="props.isIndeterminate" :class="CheckboxIconClass[props.size]" />
+      <Check v-else :class="CheckboxIconClass[props.size]" />
     </span>
   </span>
 </template>

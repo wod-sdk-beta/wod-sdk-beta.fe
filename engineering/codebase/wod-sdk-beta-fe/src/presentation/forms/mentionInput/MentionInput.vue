@@ -25,7 +25,7 @@ export interface MentionInputProps {
   /** The character that starts a mention. Default `@`. */
   readonly trigger?: string;
 
-  /** Decides which options match the typed query. Default a case-insensitive label match. */
+  /** Decides which options match the typed query. Default the label, whatever the case or accents. */
   readonly filter?: (option: MentionOption, query: string) => boolean;
 
   /** Builds the inserted text. Default the trigger and the label (`@Ada Lovelace`). */
@@ -43,100 +43,41 @@ export interface MentionInputProps {
   /** The field's id. Auto-filled from `Field` context when omitted. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's state. */
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the text submitted. Falls back to the surrounding field's state. */
+  /** Prevents changes while keeping the text submitted. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid state. Falls back to the surrounding field's state. */
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
   /** The field name; the text submits with the form. */
   readonly name?: string;
 }
-
-/** @internal A mention being typed: where its trigger sits and what follows it. */
-interface ActiveMention {
-  readonly start: number;
-  readonly query: string;
-}
-
-/** @internal Finds the mention the caret is in — a trigger at the start or after whitespace, then no whitespace. */
-function findMention(text: string, caret: number, trigger: string): ActiveMention | null {
-  const before = text.slice(0, caret);
-  const start = before.lastIndexOf(trigger);
-  if (start < 0 || (start > 0 && !/\s/.test(before[start - 1]!))) return null;
-  const query = before.slice(start + trigger.length);
-  return /\s/.test(query) ? null : { start, query };
-}
-
-/** @internal The textarea styles the caret mirror copies. */
-const MirroredStyles = [
-  'boxSizing',
-  'width',
-  'fontFamily',
-  'fontSize',
-  'fontWeight',
-  'fontStyle',
-  'letterSpacing',
-  'lineHeight',
-  'paddingTop',
-  'paddingRight',
-  'paddingBottom',
-  'paddingLeft',
-  'borderTopWidth',
-  'borderRightWidth',
-  'borderBottomWidth',
-  'borderLeftWidth',
-  'textTransform',
-  'textIndent',
-  'tabSize',
-  'wordSpacing',
-] as const;
-
-/** @internal Measures where a text offset renders inside a textarea, relative to its border box. */
-function caretOffset(textarea: HTMLTextAreaElement, offset: number): { top: number; left: number; height: number } {
-  const style = getComputedStyle(textarea);
-  const mirror = document.createElement('div');
-  for (const property of MirroredStyles) mirror.style[property] = style[property];
-  Object.assign(mirror.style, {
-    position: 'absolute',
-    visibility: 'hidden',
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'break-word',
-    top: '0',
-    left: '0',
-  });
-  mirror.textContent = textarea.value.slice(0, offset);
-  const marker = document.createElement('span');
-  marker.textContent = textarea.value.slice(offset) || '.';
-  mirror.append(marker);
-  document.body.append(mirror);
-  const measured = {
-    top: marker.offsetTop - textarea.scrollTop,
-    left: marker.offsetLeft - textarea.scrollLeft,
-    height: Number.parseFloat(style.lineHeight) || marker.offsetHeight,
-  };
-  mirror.remove();
-  return measured;
-}
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { Key, KeyExtensions } from '../../../foundation/dom';
+import { CaretExtensions } from '../../../foundation/dom/CaretExtensions';
 import { useLocale } from '../../../foundation/i18n';
+import { translateCount } from '../../../foundation/i18n/TranslateCount';
 import { useId } from '../../../foundation/identifiers';
-import { AnchoredPositioner, Portal, useFormControl } from '../../../foundation/primitives';
+import { AnchoredPositioner, Placement, Portal } from '../../../foundation/primitives';
 import { useControlled } from '../../../foundation/state';
-import { cn } from '../../../foundation/styles';
-import { inputBaseVariants, InputState } from '../InputStyles';
+import { useRootAttrs } from '../../../foundation/styles';
+import { inputBaseVariants } from '../InputStyles';
+import { OptionSearchExtensions } from '../OptionSearchExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset } from '../UseNativeFormReset';
+import { MentionExtensions, type ActiveMention } from './MentionExtensions';
+import { MentionListClass, mentionOptionVariants } from './MentionInput.variants';
 
-/**
- * Renders a multi-line text field that suggests people or items after a trigger character (`@`) and inserts
- * the pick in place.
- */
+/** Renders a multi-line field that suggests items after a trigger character (`@`) and inserts the pick in place. */
 defineOptions({ name: 'MentionInput', inheritAttrs: false });
 
 defineSlots<{
@@ -156,36 +97,34 @@ const props = withDefaults(defineProps<MentionInputProps>(), {
   id: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
   name: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the text changes — the `v-model` half. */
+  /** Fires when the text changes. */
   'update:modelValue': [text: string];
 
-  /** Fires when the typed mention query changes — fetch matching `options` for server-side lookup. */
+  /** Fires when the typed mention query changes, to fetch matching `options` for server-side lookup. */
   search: [query: string];
 
   /** Fires when the reader inserts a suggestion. */
   mention: [option: MentionOption];
 }>();
 
-const attrs = useAttrs();
 const locale = useLocale();
-const field = useFormControl();
+const control = useFieldControl(props, { owned: ['value'] });
+const { classes: textareaClass } = useRootAttrs(() => [
+  inputBaseVariants({ state: control.state }),
+  'h-auto min-h-20 resize-y py-2',
+]);
 const listId = useId('mention-list');
-
-const disabled = computed(() => props.isDisabled ?? field?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? field?.isReadOnly ?? false);
-const invalid = computed(() => props.isInvalid ?? field?.isInvalid ?? false);
 
 const controlled = useControlled<string>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 const text = controlled.value;
 
@@ -199,9 +138,10 @@ const markerStyle = shallowRef<Record<string, string>>({ top: '0px', left: '0px'
 const suggestions = computed<ReadonlyArray<MentionOption>>(() => {
   const mention = active.value;
   if (!mention) return [];
-  const query = mention.query.toLocaleLowerCase(locale.locale.value);
   const matches =
-    props.filter ?? ((option: MentionOption) => option.label.toLocaleLowerCase(locale.locale.value).includes(query));
+    props.filter ??
+    ((option: MentionOption, query: string) =>
+      OptionSearchExtensions.matches(option.label, query, locale.locale.value));
   return props.options.filter((option) => matches(option, mention.query)).slice(0, Math.max(1, props.maxSuggestions));
 });
 
@@ -210,9 +150,22 @@ const isOpen = computed(
     active.value !== null &&
     active.value.start !== dismissedStart.value &&
     suggestions.value.length > 0 &&
-    !disabled.value &&
-    !readOnly.value,
+    !control.isInactive,
 );
+
+const announcement = computed(() => {
+  if (!isOpen.value) return '';
+  const count = suggestions.value.length;
+  return translateCount(
+    locale,
+    count,
+    { count },
+    {
+      one: ['MentionInput.suggestionsOne', '{count} suggestion'],
+      many: ['MentionInput.suggestions', '{count} suggestions'],
+    },
+  );
+});
 
 watch(
   () => active.value?.query,
@@ -225,11 +178,20 @@ watch(suggestions, (list) => {
   if (highlighted.value >= list.length) highlighted.value = 0;
 });
 
+useNativeFormReset(textarea, controlled.reset, restore);
+
+/** Shows the model in the text box again and closes the suggestions, after a form reset. */
+function restore(): void {
+  if (textarea.value) textarea.value.value = text.value;
+  active.value = null;
+  dismissedStart.value = null;
+}
+
 /** Moves the anchor marker under the mention's trigger, where the suggestions open. */
 function place(start: number): void {
   const element = textarea.value;
   if (!element) return;
-  const caret = caretOffset(element, start);
+  const caret = CaretExtensions.offsetOf(element, start);
   markerStyle.value = {
     top: `${element.offsetTop + caret.top}px`,
     left: `${element.offsetLeft + caret.left}px`,
@@ -242,7 +204,7 @@ function sync(): void {
   const element = textarea.value;
   if (!element) return;
   const caret = element.selectionStart ?? element.value.length;
-  const found = element.selectionEnd === caret ? findMention(element.value, caret, props.trigger) : null;
+  const found = element.selectionEnd === caret ? MentionExtensions.find(element.value, caret, props.trigger) : null;
   if (!found) {
     active.value = null;
     dismissedStart.value = null;
@@ -268,28 +230,25 @@ function insert(option: MentionOption): void {
   const mention = active.value;
   if (!element || !mention) return;
   const caret = element.selectionStart ?? element.value.length;
-  const inserted = props.format ? props.format(option) : `${props.trigger}${option.label}`;
-  const after = element.value.slice(caret);
-  const spacer = after.startsWith(' ') ? '' : ' ';
-  controlled.setValue(`${element.value.slice(0, mention.start)}${inserted}${spacer}${after}`);
+  const picked = props.format ? props.format(option) : `${props.trigger}${option.label}`;
+  const insertion = MentionExtensions.insert(element.value, mention, caret, picked);
+  controlled.setValue(insertion.text);
   emit('mention', option);
   active.value = null;
-  const position = mention.start + inserted.length + spacer.length;
   void nextTick(() => {
     element.focus();
-    element.setSelectionRange(position, position);
+    element.setSelectionRange(insertion.caret, insertion.caret);
   });
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  /* Enter or Tab that confirms an IME conversion belongs to the IME (Safari reports it with keyCode 229). */
-  if (event.isComposing || event.keyCode === 229) return;
-  if (!isOpen.value) return;
+  /* Enter or Tab that confirms an IME conversion belongs to the IME. */
+  if (KeyExtensions.isComposing(event) || !isOpen.value) return;
   const count = suggestions.value.length;
-  if (event.key === 'ArrowDown') highlighted.value = (highlighted.value + 1) % count;
-  else if (event.key === 'ArrowUp') highlighted.value = (highlighted.value - 1 + count) % count;
-  else if (event.key === 'Enter' || event.key === 'Tab') insert(suggestions.value[highlighted.value]!);
-  else if (event.key === 'Escape') dismissedStart.value = active.value?.start ?? null;
+  if (event.key === Key.ArrowDown) highlight((highlighted.value + 1) % count);
+  else if (event.key === Key.ArrowUp) highlight((highlighted.value - 1 + count) % count);
+  else if (event.key === Key.Enter || event.key === Key.Tab) insert(suggestions.value[highlighted.value]!);
+  else if (event.key === Key.Escape) dismissedStart.value = active.value?.start ?? null;
   else return;
   event.preventDefault();
 }
@@ -298,42 +257,25 @@ function optionId(index: number): string {
   return `${listId}-${index}`;
 }
 
-const announcement = computed(() =>
-  isOpen.value ? locale.t('MentionInput.suggestions', { count: suggestions.value.length }, '{count} suggestions') : '',
-);
-
-const rest = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== 'class')));
-
-const textareaClass = computed(() =>
-  cn(
-    inputBaseVariants({ state: invalid.value ? InputState.Invalid : InputState.Default }),
-    'h-auto min-h-20 resize-y py-2',
-    attrs.class as ClassValue,
-  ),
-);
-
-function optionClass(index: number): string {
-  return cn(
-    'flex cursor-default flex-col rounded-sm px-2 py-1.5 text-sm',
-    index === highlighted.value && 'bg-primary-soft text-primary-soft-foreground',
-  );
+/** Highlights a suggestion by key, and scrolls the list to it: the focus stays in the text box. */
+function highlight(index: number): void {
+  highlighted.value = index;
+  textarea.value?.ownerDocument.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' });
 }
+
+/** The rendered `<textarea>`. */
+defineExpose({ el: textarea });
 </script>
 
 <template>
   <div class="relative w-full">
     <textarea
       ref="textarea"
-      v-bind="rest"
-      :id="props.id ?? field?.id"
+      v-bind="control.inputAttrs"
       :value="text"
       :rows="props.rows"
       :name="props.name"
       :placeholder="props.placeholder"
-      :disabled="disabled"
-      :readonly="readOnly"
-      :aria-invalid="invalid || undefined"
-      :aria-describedby="field?.describedBy"
       aria-autocomplete="list"
       :aria-controls="isOpen ? listId : undefined"
       :aria-activedescendant="isOpen ? optionId(highlighted) : undefined"
@@ -347,12 +289,12 @@ function optionClass(index: number): string {
     />
     <span ref="marker" class="pointer-events-none absolute w-px" :style="markerStyle" aria-hidden="true" />
     <Portal v-if="isOpen">
-      <AnchoredPositioner :anchor="marker" placement="bottom-start" :offset="4" class="z-dropdown">
+      <AnchoredPositioner :anchor="marker" :placement="Placement.BottomStart" :offset="4" class="z-popover">
         <ul
           :id="listId"
           role="listbox"
           :aria-label="locale.t('MentionInput.label', undefined, 'Suggestions')"
-          class="max-h-64 min-w-48 max-w-72 overflow-y-auto rounded-md border border-border-strong/60 bg-popover p-1 text-popover-foreground shadow-lg"
+          :class="MentionListClass"
         >
           <li
             v-for="(option, index) in suggestions"
@@ -360,7 +302,7 @@ function optionClass(index: number): string {
             :key="option.value"
             role="option"
             :aria-selected="index === highlighted"
-            :class="optionClass(index)"
+            :class="mentionOptionVariants({ isHighlighted: index === highlighted })"
             @mousedown.prevent
             @pointermove="highlighted = index"
             @click="insert(option)"

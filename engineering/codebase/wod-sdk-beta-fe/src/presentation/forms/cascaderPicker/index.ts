@@ -1,1 +1,1 @@
-export { default as CascaderPicker, type CascaderOption, type CascaderPickerProps } from './CascaderPicker.vue';
+export { default as CascaderPicker, type CascaderPickerProps } from './CascaderPicker.vue';

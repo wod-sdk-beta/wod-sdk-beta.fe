@@ -1,24 +1,8 @@
-import { tv, ColorTone, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
+import { tv, type ColorTone, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
+import type { ChoiceVariant } from '../ChoiceVariant';
 
-/** Defines the ToggleInput's press-state surface style. */
-export const ToggleInputVariant = {
-  /** Refers to a borderless, transparent surface (text-color only). */
-  Ghost: 'ghost',
-  /** Refers to a muted/tinted fill on press. */
-  Soft: 'soft',
-  /** Refers to a bordered surface that swaps to a tone border on press. */
-  Outline: 'outline',
-  /** Refers to a bordered surface that fills with the tone on press. */
-  Solid: 'solid',
-  /** Refers to a translucent glass wash + blur. */
-  Glass: 'glass',
-  /** Refers to a glass surface with a hairline border. */
-  GlassSurface: 'glass-surface',
-} as const;
-
-export type ToggleInputVariant = (typeof ToggleInputVariant)[keyof typeof ToggleInputVariant];
-
-/** Defines the element ToggleInput renders as. Local because shared `ElementTag` omits `button`. */
+/** Defines the element ToggleInput renders as. */
 export const ToggleInputElement = {
   /** Refers to a native `<button>`. */
   Button: 'button',
@@ -38,7 +22,7 @@ export const toggleButtonVariants = tv({
       outline: 'border',
       solid: 'border',
       glass: `border border-transparent ${SurfaceBlur.Md}`,
-      'glass-surface': `border ${SurfaceBlur.Md}`,
+      glassSurface: `border ${SurfaceBlur.Md}`,
     },
     tone: {
       primary: '',
@@ -49,13 +33,7 @@ export const toggleButtonVariants = tv({
     },
   },
   compoundVariants: [
-    /*
-     * Pressed text is `-soft-foreground`, not `{tone}`, for `ghost` and `outline`: both keep a
-     * transparent fill, so the pressed label lands on the host surface where the full-strength
-     * accent is too light — `ghost/warning` measured 1.85:1 pressed. The `soft` rows below
-     * already resolved it this way; these two were missed. Same fix as `Button.variants.ts`
-     * and `foundation/styles/constants/Tones.ts`. Borders keep full-strength `{tone}`.
-     */
+    /* Over a transparent fill the pressed text is `-soft-foreground`: the full tone reads at only 1.85:1 there. */
     // === GHOST × tone — text color only, transparent bg ===
     { variant: 'ghost', tone: 'primary', class: 'text-foreground/50 data-[pressed=true]:text-primary-soft-foreground' },
     { variant: 'ghost', tone: 'neutral', class: 'text-foreground/50 data-[pressed=true]:text-foreground' },
@@ -188,31 +166,31 @@ export const toggleButtonVariants = tv({
 
     // === GLASS-SURFACE × tone — same as glass + visible border emphasis on press ===
     {
-      variant: 'glass-surface',
+      variant: 'glassSurface',
       tone: 'primary',
       class:
         'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white data-[pressed=true]:border-frost-40',
     },
     {
-      variant: 'glass-surface',
+      variant: 'glassSurface',
       tone: 'neutral',
       class:
         'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-white data-[pressed=true]:border-frost-40',
     },
     {
-      variant: 'glass-surface',
+      variant: 'glassSurface',
       tone: 'danger',
       class:
         'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-destructive data-[pressed=true]:border-destructive/60',
     },
     {
-      variant: 'glass-surface',
+      variant: 'glassSurface',
       tone: 'success',
       class:
         'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-success data-[pressed=true]:border-success/60',
     },
     {
-      variant: 'glass-surface',
+      variant: 'glassSurface',
       tone: 'warning',
       class:
         'bg-shade-45 text-frost-60 border-frost-10 data-[pressed=true]:bg-shade-65 data-[pressed=true]:text-warning data-[pressed=true]:border-warning/60',
@@ -227,8 +205,7 @@ export const toggleButtonVariants = tv({
 export type ToggleInputVariants = VariantProps<typeof toggleButtonVariants>;
 
 /* Compile-time lock: enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-const _assertToggleButtonVariant: AssertExact<ToggleInputVariant, NonNullable<ToggleInputVariants['variant']>> = true;
+const _assertToggleButtonVariant: AssertExact<ChoiceVariant, NonNullable<ToggleInputVariants['variant']>> = true;
 const _assertToggleButtonTone: AssertExact<ColorTone, NonNullable<ToggleInputVariants['tone']>> = true;
 void _assertToggleButtonVariant;
 void _assertToggleButtonTone;

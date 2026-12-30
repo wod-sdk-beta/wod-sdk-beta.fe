@@ -1,6 +1,6 @@
 # ComboboxPickerItem
 
-Renders one selectable option row with a tick when selected, registering itself for keyboard nav.
+Renders one row to pick, with a tick while it is the picked one.
 
 Source: [ComboboxPickerItem.vue](ComboboxPickerItem.vue).
 
@@ -8,18 +8,16 @@ Public import: `import { ComboboxPickerItem } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Mount within the owner supplying `useComboboxContext`; a compound part is not an independent root.
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- Under a coarse pointer the row is at least 44px high, as every listbox row is.
+- Mount inside a `ComboboxPickerContent`. The row shows its `label` unless its slot does; the label fills the box on a pick.
+- Attributes and `class` reach the row. Under a coarse pointer it is at least 44px high.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `value` | `string` | yes | — | The value this option selects. |
-| `isDisabled` | `boolean` | no | `false` | The disabled state for this option. Default `false`. |
-| `label` | `string \| number` | no | — | The plain-text label registered for the input's fill-on-select. Defaults to `value`. a slot cannot be captured into the registry, so the scalar lives here and the default slot renders the row. |
+| Prop         | Type               | Required | Default   | Meaning                                          |
+| ------------ | ------------------ | -------- | --------- | ------------------------------------------------ |
+| `value`      | `string \| number` | yes      | —         | The value a pick sets.                           |
+| `label`      | `string \| number` | no       | the value | The text of the row, and of the box once picked. |
+| `isDisabled` | `boolean`          | no       | `false`   | Whether the row is listed but cannot be picked.  |
 
 ## Emits
 
@@ -27,15 +25,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature             | Meaning                                          |
+| --------- | --------------------- | ------------------------------------------------ |
+| `default` | `default?(): unknown` | The content of the row, richer than its `label`. |
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered row.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [ComboboxPicker.dom.test.ts](../../../../tests/unit/presentation/forms/ComboboxPicker.dom.test.ts), [OptionPickerDefects.dom.test.ts](../../../../tests/unit/presentation/forms/OptionPickerDefects.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

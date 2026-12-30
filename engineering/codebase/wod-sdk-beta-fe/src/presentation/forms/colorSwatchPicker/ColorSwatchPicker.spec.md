@@ -12,20 +12,22 @@ Public import: `import { ColorSwatchPicker } from '@wod-sdk-beta/fe/presentation
 - Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
 
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- The swatch of the held colour is pressed, its letter case aside; a press of it reports nothing. A pick reports the text of `colors` as it was given.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop           | Type                     | Required | Default     | Meaning                                                                        |
-| -------------- | ------------------------ | -------- | ----------- | ------------------------------------------------------------------------------ |
-| `colors`       | `ReadonlyArray<string>`  | yes      | —           | The palette rendered as swatches.                                              |
-| `modelValue`   | `string \| null`         | no       | —           | The selected hex, controlled. The `v-model` binding target.                    |
-| `defaultValue` | `string \| null`         | no       | —           | The initial selection when uncontrolled.                                       |
-| `swatchSize`   | `ColorSwatchPreviewSize` | no       | `'md'`      | The size step every swatch renders at.                                         |
-| `swatchShape`  | `SwatchShape`            | no       | `'square'`  | The outline shape every swatch renders with.                                   |
-| `isDisabled`   | `boolean`                | no       | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly`   | `boolean`                | no       | `undefined` | Keeps the selection but blocks changes; the swatches stay focusable. Falls back to the surrounding form control's `isReadOnly`. |
-| `id`           | `string`                 | no       | —           | The group's id. Auto-filled from `FormControl` context when omitted.           |
+| Prop           | Type                           | Required | Default     | Meaning                                                                          |
+| -------------- | ------------------------------ | -------- | ----------- | -------------------------------------------------------------------------------- |
+| `colors`       | `ReadonlyArray<string>`        | yes      | —           | The palette rendered as swatches.                                                |
+| `modelValue`   | `string \| null`               | no       | —           | The selected hex, controlled. The `v-model` binding target.                      |
+| `defaultValue` | `string \| null`               | no       | —           | The initial selection when uncontrolled.                                         |
+| `swatchSize`   | `'xs' \| 'sm' \| 'md' \| 'lg'` | no       | `'md'`      | The size step every swatch renders at.                                           |
+| `swatchShape`  | `'square' \| 'circle'`         | no       | `'square'`  | The outline shape every swatch renders with.                                     |
+| `isDisabled`   | `boolean`                      | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.          |
+| `isReadOnly`   | `boolean`                      | no       | `undefined` | Keeps the selection and refuses changes. Falls back to the surrounding field's.  |
+| `id`           | `string`                       | no       | —           | The group's id. Auto-filled from the surrounding field when omitted.             |
+| `name`         | `string`                       | no       | —           | The hidden input's name, which submits the selected hex, an empty string for none. |
 
 ## Emits
 
@@ -39,11 +41,12 @@ None declared.
 
 ## Exposed handle
 
-`{ el: computed(() => root.value?.el ?? null) }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`, the group element. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Behaviour: [ColorControls.dom.test.ts](../../../../tests/unit/presentation/forms/ColorControls.dom.test.ts), [EditableComposerSwatch.dom.test.ts](../../../../tests/unit/presentation/forms/EditableComposerSwatch.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees

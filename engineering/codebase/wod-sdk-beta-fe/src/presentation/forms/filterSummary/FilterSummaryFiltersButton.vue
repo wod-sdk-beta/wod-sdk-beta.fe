@@ -8,8 +8,8 @@ import { computed, inject, useAttrs } from 'vue';
 import { SlidersHorizontal } from 'lucide-vue-next';
 import { Icon } from '../../../foundation/icons';
 import { useLocale } from '../../../foundation/i18n';
-import { ColorTone, SizePreset } from '../../../foundation/styles';
-import { Button, ButtonShape, ButtonVariant } from '../../actions';
+import { Shape, Size, Tone } from '../../../foundation/styles';
+import { Button, ButtonVariant } from '../../actions';
 import { FilterSummaryContextKey } from './FilterSummaryContext';
 
 const FiltersIcon = SlidersHorizontal;
@@ -17,11 +17,7 @@ const FiltersIcon = SlidersHorizontal;
 /** The largest count the badge spells out; above it the badge reads `99+`. */
 const BadgeCeiling = 99;
 
-/**
- * Renders the filters button of a `FilterSummary`: a ghost circle with a sliders icon and a badge counting the advanced
- * filters in effect. Its root is the button itself, so an app's `ModalTrigger` or `PopoverTrigger` `as-child` lands on
- * it. Fallthrough attrs and listeners go to the button; `class` merges through the button's own `cn`.
- */
+/** Renders the filters button of a `FilterSummary`, a badged icon circle whose root is the button itself. */
 defineOptions({ name: 'FilterSummaryFiltersButton', inheritAttrs: false });
 
 defineProps<FilterSummaryFiltersButtonProps>();
@@ -39,9 +35,9 @@ const accessibleName = computed(() => (count.value > 0 ? `${label.value} (${coun
 <template>
   <Button
     :variant="ButtonVariant.Ghost"
-    :tone="ColorTone.Neutral"
-    :size="SizePreset.Sm"
-    :shape="ButtonShape.Circle"
+    :tone="Tone.Neutral"
+    :size="Size.Sm"
+    :shape="Shape.Circle"
     :aria-label="accessibleName"
     data-filter-summary-filters=""
     v-bind="attrs"
@@ -51,7 +47,7 @@ const accessibleName = computed(() => (count.value > 0 ? `${label.value} (${coun
       v-if="count > 0"
       aria-hidden="true"
       data-filter-summary-badge=""
-      class="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium tabular-nums text-primary-foreground"
+      class="pointer-events-none absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium tabular-nums text-primary-foreground"
       >{{ badge }}</span
     >
   </Button>

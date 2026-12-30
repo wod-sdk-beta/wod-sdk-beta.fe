@@ -1,6 +1,6 @@
 # MultiSelectPickerTags
 
-Renders the selections as removable pills inside the trigger, collapsing the tail past `maxVisible` into `+N`.
+Renders the picked values as removable tags, the ones past `maxVisible` as a `+N`.
 
 Source: [MultiSelectPickerTags.vue](MultiSelectPickerTags.vue).
 
@@ -8,15 +8,16 @@ Public import: `import { MultiSelectPickerTags } from '@wod-sdk-beta/fe/presenta
 
 ## Contract
 
-- Mount within the owner supplying `useMultiSelectContext`; a compound part is not an independent root.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Mount inside a `MultiSelectPickerTrigger`, which renders one by default.
+- Every tag has a remove button named `Remove {label}` (`MultiSelectPicker.removeTag` in the locale), outside the Tab order: a button cannot hold another one, and Backspace on the trigger drops the last value. A removed tag leaves the focus on the trigger. A locked picker hides them.
+- Past `maxVisible` the tags stay on one clipped line and end in a `+N` that is no tag. Without it they wrap and grow the trigger.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `placeholder` | `string \| number` | no | — | The content shown when no values are selected. Fill the `placeholder` slot for richer content. |
-| `maxVisible` | `number` | no | — | The number of pills rendered before the rest collapse into a `+N` block. Omit to render every selection. A declarative budget rather than a measured fit: the trigger wraps by default, so a measured overflow would never trigger, and measuring would put the pill strip behind a `ResizeObserver` frame — invisible until the browser paints. Capping is deterministic, renders identically on the server, and is the axis a caller actually wants to control. |
+| Prop          | Type               | Required | Default                              | Meaning                                                      |
+| ------------- | ------------------ | -------- | ------------------------------------ | ------------------------------------------------------------ |
+| `placeholder` | `string \| number` | no       | the root's `placeholder`             | The text shown with nothing picked.                          |
+| `maxVisible`  | `number`           | no       | the root's, else every one, wrapping | The number of tags shown before the rest collapse into `+N`. |
 
 ## Emits
 
@@ -24,9 +25,9 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `placeholder` | `placeholder?(): unknown` | See the declared signature. |
+| Slot          | Signature                 | Meaning                                                                    |
+| ------------- | ------------------------- | -------------------------------------------------------------------------- |
+| `placeholder` | `placeholder?(): unknown` | The content shown with nothing picked, richer than the `placeholder` prop. |
 
 ## Exposed handle
 
@@ -34,6 +35,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts), [MultiSelectPickerOptions.dom.test.ts](../../../../tests/unit/presentation/forms/MultiSelectPickerOptions.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

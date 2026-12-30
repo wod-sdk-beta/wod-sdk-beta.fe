@@ -1,6 +1,6 @@
 # MultiSelectPicker
 
-Renders a many-choice dropdown — the popover hosting trigger and panel, plus one hidden input per value.
+Renders a control that opens a list to pick any number of values from, and shows the picked ones as tags.
 
 Source: [MultiSelectPicker.vue](MultiSelectPicker.vue).
 
@@ -8,52 +8,60 @@ Public import: `import { MultiSelectPicker } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- A closed trigger's pills show each row's label on first client render, including rows loaded late and values changed from outside; the raw value shows only when no row or `getOptionLabel` labels it.
+- The options, the search, the parts and the closed labels work as in [SelectPicker](../selectPicker/SelectPicker.spec.md): `<MultiSelectPicker v-model="labels" :options="options" aria-label="Labels" />`, or the parts in the default slot.
+- The value is the set of picked values, in pick order and without repeats. A pick toggles one and keeps the panel open; Backspace on the closed control drops the last.
+- With no default slot, attributes, `id` and `class` reach the closed control. `placeholder`, `size`, `maxVisible`, `isSearchable`, `searchPlaceholder`, `noResultsLabel` and `hasTriggerWidth` are defaults for the parts.
+- The panel opens at the first picked row, and takes the name of the closed control with its list.
+- A read-only control stays focusable with `aria-readonly`, never opens and hides the remove buttons.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: once per picked value, so an empty set submits nothing. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for the default back.
 
 ## Props
 
-| Prop             | Type                                          | Required | Default     | Meaning                                                                                                                                                                                                                                                                                        |
-| ---------------- | --------------------------------------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modelValue`     | `ReadonlyArray<string>`                       | no       | `undefined` | The selected values, controlled. The `v-model` binding target.                                                                                                                                                                                                                                 |
-| `defaultValue`   | `ReadonlyArray<string>`                       | no       | —           | The initial selected values when uncontrolled.                                                                                                                                                                                                                                                 |
-| `isDisabled`     | `boolean`                                     | no       | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`.                                                                                                                                                                                                                 |
-| `name`           | `string`                                      | no       | —           | The hidden-input name; one hidden input is rendered per selected value.                                                                                                                                                                                                                        |
-| `isInvalid`      | `boolean`                                     | no       | `undefined` | The invalid surface override. Falls back to the surrounding form control's `isInvalid`.                                                                                                                                                                                                        |
-| `defaultOpen`    | `boolean`                                     | no       | `false`     | The initial open state of the dropdown when uncontrolled.                                                                                                                                                                                                                                      |
-| `open`           | `boolean`                                     | no       | `undefined` | The dropdown open state, controlled. The `v-model:open` binding target.                                                                                                                                                                                                                        |
-| `placement`      | `Placement`                                   | no       | `'bottom'`  | The floating placement of the dropdown.                                                                                                                                                                                                                                                        |
-| `getOptionLabel` | `(value: string) => string \| number \| null` | no       | —           | Resolves a pill label for a value no row carries, and for the server render — `null` when unknown. A closed panel mounts its `MultiSelectPickerItem` rows off-document, so rows already label a preselected value before the first open. The mirror of `SelectPicker`'s prop of the same name. |
+| Prop                | Type                                       | Required | Default                   | Meaning                                                                                           |
+| ------------------- | ------------------------------------------ | -------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
+| `options`           | `ReadonlyArray<TOption & PickerOption<T>>` | no       | —                         | The choices. With no default slot they are the rows; with one they only label the closed control. |
+| `modelValue`        | `ReadonlyArray<T>`                         | no       | —                         | The picked values, controlled. The `v-model` binding target.                                      |
+| `defaultValue`      | `ReadonlyArray<T>`                         | no       | —                         | The initial values when uncontrolled.                                                             |
+| `isEqual`           | `EqualityComparer<T>`                      | no       | `Equality.strictEquals`   | Compares two values.                                                                              |
+| `isDisabled`        | `boolean`                                  | no       | —                         | The disabled state. Falls back to the surrounding field's state.                                  |
+| `isReadOnly`        | `boolean`                                  | no       | —                         | Prevents changes while keeping the values submitted. Falls back to the surrounding field's state. |
+| `isRequired`        | `boolean`                                  | no       | —                         | The required state. Falls back to the surrounding field's state.                                  |
+| `isInvalid`         | `boolean`                                  | no       | —                         | The invalid state. Falls back to the surrounding field's state.                                   |
+| `id`                | `string`                                   | no       | —                         | The closed control's id. Auto-filled from `Field` context when omitted.                           |
+| `name`              | `string`                                   | no       | —                         | The name submitted with the form, once per picked value.                                          |
+| `serializeValue`    | `(value: T) => string`                     | no       | `String(value)`           | Writes a value for the form.                                                                      |
+| `getOptionLabel`    | `(value: T) => string \| number \| null`   | no       | —                         | Labels a value no option carries.                                                                 |
+| `open`              | `boolean`                                  | no       | —                         | The panel's open state, controlled. The `v-model:open` binding target.                            |
+| `defaultOpen`       | `boolean`                                  | no       | `false`                   | The initial open state when uncontrolled.                                                         |
+| `placement`         | `Placement`                                | no       | `bottom`                  | The side of the closed control the panel opens on.                                                |
+| `placeholder`       | `string \| number`                         | no       | —                         | The text of the closed control with nothing picked.                                               |
+| `size`              | `InputSize`                         | no       | `md`                      | The size of the closed control.                                                                   |
+| `maxVisible`        | `number`                                   | no       | every one, wrapping       | The number of tags shown before the rest collapse into `+N`.                                      |
+| `isSearchable`      | `boolean`                                  | no       | `false`                   | Whether the panel has a search box over its rows.                                                 |
+| `searchPlaceholder` | `string`                                   | no       | `"Search…"`, localized    | The search box's placeholder and accessible name.                                                 |
+| `noResultsLabel`    | `string \| number`                         | no       | `"No results"`, localized | The text shown when the search matches nothing.                                                   |
+| `hasTriggerWidth`   | `boolean`                                  | no       | `false`                   | Whether the panel is as wide as the closed control and truncates long rows.                       |
 
 ## Emits
 
-| Event               | Signature                                               | Meaning                                                                                         |
-| ------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [values: ReadonlyArray<string>];` | Fires when the reader adds or removes a selection — the `v-model` half, carrying the whole set. |
-| `update:open`       | `'update:open': [open: boolean];`                       | Fires when the reader opens or dismisses the dropdown — the `v-model:open` half.                |
+| Event               | Payload                      | Meaning                                                                                |
+| ------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| `update:modelValue` | `[values: ReadonlyArray<T>]` | Fires when the reader adds or removes a value, with the whole set: the `v-model` half. |
+| `update:open`       | `[open: boolean]`            | Fires when the reader opens or closes the panel: the `v-model:open` half.              |
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature                                      | Meaning                                                                                                 |
+| --------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `default` | `default?(): unknown`                          | The parts, in place of the default ones: a `MultiSelectPickerTrigger` and a `MultiSelectPickerContent`. |
+| `option`  | `option?(props: { option: TOption }): unknown` | Replaces the content of an option's row while `options` draw the list.                                  |
 
 ## Exposed handle
 
-No explicit exposed handle.
+`{ el }`: the button of the closed control.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts), [PickerClosedLabel.browser.test.ts](../../../../tests/unit/presentation/forms/PickerClosedLabel.browser.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Field disabled/read-only state is checked at mutation boundaries, including synthetic events. Read-only prevents edits without discarding the current value. Where a named hidden mirror is provided, it forwards `form`, omits disabled values and retains read-only values. Localizable default labels follow LocaleProvider while explicit caller text takes precedence.
-
-The trigger is a `combobox` (`aria-haspopup="listbox"`, `aria-controls` the panel's listbox): a read-only picker carries `aria-readonly="true"`, stays focusable and ignores Enter, Space, the arrow keys and Backspace.
+- [MultiSelectPickerOptions.dom.test.ts](../../../../tests/unit/presentation/forms/MultiSelectPickerOptions.dom.test.ts), [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts), [PickerClosedLabel.browser.test.ts](../../../../tests/unit/presentation/forms/PickerClosedLabel.browser.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

@@ -1,6 +1,6 @@
 # CronInput
 
-Renders a cron-string input with a live plain-English preview of when the expression fires.
+Renders an input for a five-field cron expression with a live reading, in words, of when it fires.
 
 Source: [CronInput.vue](CronInput.vue).
 
@@ -8,55 +8,51 @@ Public import: `import { CronInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-
-## Behavior
-
-- Five POSIX fields; each takes `*`, `N`, `*/N`, `N-M` or `N,M,…`. The weekday field accepts 0–7, where 0 and 7 are Sunday.
-- The preview names common shapes (every N minutes or hours, daily at a time, at a time on listed or ranged weekdays)
-  and otherwise describes each constrained field. A malformed expression sets `aria-invalid`; an empty one does not —
-  emptiness is `isRequired`'s call — and shows no preview.
-- Regression: `tests/unit/presentation/forms/CronInput.dom.test.ts`.
+- The value is controlled through `v-model` or seeded once by its default. Only the reader's own edits emit.
+- Five POSIX fields; each takes a list of `*`, `N` and `N-M`, the first and the last with a step: `*/S`, `N-M/S`. The month and weekday fields take `JAN`–`DEC` and `SUN`–`SAT` in any case; the weekday field accepts 0–7, where 0 and 7 are Sunday. `N/S` is invalid.
+- The preview names common shapes (every minute or hour, every N minutes or hours, daily at a time, at a time on listed or ranged weekdays) and otherwise describes each constrained field. A day of the month and a weekday set together fire on either.
+- The preview follows the language of the page, describes the input, and reads left to right with it in every page.
+- A malformed expression marks the input invalid; an empty one does not, since that is `isRequired`'s call, and it shows no preview.
+- Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included. Read-only keeps the value submitted.
+- A form reset asks for the first value again, once, through the outermost owner; a cancelled reset changes nothing.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `size` | `InputSize` | no | — | The control size. |
-| `state` | `InputState` | no | — | The validity surface. |
-| `modelValue` | `string` | no | `undefined` | The cron string, controlled. The `v-model` binding target. |
-| `defaultValue` | `string` | no | — | The initial cron string when uncontrolled. Defaults to the every-5-minutes expression. |
-| `placeholder` | `string` | no | `'* * * * *'` | The empty-state placeholder. |
-| `isInvalid` | `boolean` | no | `undefined` | The invalid surface override. Falls back to the surrounding form control's `isInvalid`. |
-| `hasPreview` | `boolean` | no | `true` | Whether the human-readable readout renders under the input. Default `true`. |
-| `id` | `string` | no | — | The control's id. Auto-filled from `FormControl` context when omitted. |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
-| `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
-| `readOnly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `readonly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `isRequired` | `boolean` | no | `undefined` | The required state. Falls back to the surrounding field's `isRequired`. |
-| `required` | `boolean` | no | `undefined` | Deprecated alias of `isRequired`; removed next release. |
-| `name` | `string` | no | — | The hidden input name; the hidden input emits the cron string. |
+| Prop           | Type        | Required | Default       | Meaning                                                                                              |
+| -------------- | ----------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| `modelValue`   | `string`    | no       | —             | The cron expression, controlled. The `v-model` binding target.                                       |
+| `defaultValue` | `string`    | no       | —             | The initial expression when uncontrolled. Default every 5 minutes.                                   |
+| `placeholder`  | `string`    | no       | `'* * * * *'` | The text of an empty input. Default `* * * * *`.                                                     |
+| `size`         | `InputSize` | no       | —             | The control size. Default `md`.                                                                      |
+| `showPreview`  | `boolean`   | no       | `true`        | Whether the reading of the expression renders under the input. Default `true`.                       |
+| `isInvalid`    | `boolean`   | no       | —             | The invalid state, beside a malformed expression. Falls back to the surrounding field's `isInvalid`. |
+| `isDisabled`   | `boolean`   | no       | —             | The disabled state. Falls back to the surrounding field's `isDisabled`.                              |
+| `isReadOnly`   | `boolean`   | no       | —             | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`.              |
+| `isRequired`   | `boolean`   | no       | —             | The required state. Falls back to the surrounding field's `isRequired`.                              |
+| `name`         | `string`    | no       | —             | The name the form submits the expression under.                                                      |
+| `id`           | `string`    | no       | —             | The input's id. Default the surrounding field's.                                                     |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [value: string];` | Fires when the reader edits the cron expression. The `v-model` half. |
+| Event               | Payload           | Meaning                                                         |
+| ------------------- | ----------------- | --------------------------------------------------------------- |
+| `update:modelValue` | `[value: string]` | Fires when the reader edits the expression. The `v-model` half. |
 
 ## Slots
 
 None declared.
 
+## Parts
+
+`CronExtensions.describe(expression, locale)` returns the preview's `text` and whether the expression `isValid`.
+
+A step counts in the form of its number: `CronInput.{unit}Step`, `…StepOne` or `…StepFew` (`каждые 5 минут`, `каждую 21 минуту`, `каждые 2 минуты`); a step of one reads `CronInput.{unit}Every`.
+
 ## Exposed handle
 
-`{ el: input }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered `<input>`.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [CronInput.dom.test.ts](../../../../tests/unit/presentation/forms/CronInput.dom.test.ts), [ReadOnlyState.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyState.browser.test.ts) (read-only look).

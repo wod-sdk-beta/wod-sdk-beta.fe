@@ -1,97 +1,100 @@
 import { inject, type InjectionKey, type ShallowRef } from 'vue';
 import type { EqualityComparer } from '../../../foundation/collections';
+import type { SizeValue } from '../../../foundation/styles';
+import type { PickerOption } from '../PickerOption';
+import type { FieldControl } from '../UseFieldControl';
+import type { InputSize } from '../InputStyles';
 
-/**
- * Represents a single dropdown option as `{ itemKey, value, label }` — V defaults to K.
- *
- * React typed `label` as `ReactNode`. It is `string | number` here: `options` is
- * plain data, and the label doubles as the substring-search text, which a slot
- * cannot supply. Rich per-row rendering stays available through `<SelectPickerItem>`'s
- * default slot.
- */
-export interface SelectPickerOption<K, V = K> {
-  readonly itemKey: K;
-  readonly value: V;
-  readonly label: string | number;
-  readonly isDisabled?: boolean;
+/** Defines the root's props that its parts take as defaults, so either place sets them. */
+export interface SelectPickerPartDefaults {
+  /** The text of the closed control with nothing picked. */
+  readonly placeholder?: string | number;
+
+  /** The size of the closed control. Default `md`. */
+  readonly size?: InputSize;
+
+  /** The width of the closed control: a number is px, a string any CSS length. Wins over `isFullWidth`. */
+  readonly width?: SizeValue;
+
+  /** Whether the closed control fills its container; `false` sizes it to its value. Default `true`. */
+  readonly isFullWidth?: boolean;
+
+  /** Whether the panel has a search box over its rows. Default `false`. */
+  readonly isSearchable?: boolean;
+
+  /** The search box's placeholder and accessible name. Default `"Search…"`, localized. */
+  readonly searchPlaceholder?: string;
+
+  /** The text shown when the search matches nothing. Default `"No results"`, localized. */
+  readonly noResultsLabel?: string | number;
+
+  /** Whether the panel is as wide as the closed control and truncates long rows. Default `false`. */
+  readonly hasTriggerWidth?: boolean;
 }
 
-/** Represents an internal item-registry entry — option + plain-text for substring search. */
-export interface ItemRegistryEntry {
-  itemKey: unknown;
-  value: unknown;
-  label: string | number;
-  text: string;
-  /** Mirrors the item's disabled state so closed-trigger typeahead can skip it (the list skips via ListboxPicker). */
-  isDisabled: boolean;
-}
-
-/** Provides a plain-text representation of a label for substring search. */
-export function extractText(label: string | number | null | undefined): string {
-  return label == null ? '' : String(label);
-}
-
-/**
- * Represents the shape of the select context shared with descendants.
- *
- * Every reactive field is a live getter, so `ctx.open` re-reads on each access —
- * the Vue counterpart of React's context object being rebuilt each render.
- * Destructuring takes a one-time snapshot; bind to the object instead.
- */
+/** Defines what a `SelectPicker` shares with its parts. A live-getter object: read fields off it, never destructure. */
 export interface SelectPickerContextValue {
+  /** The root's ids, locks and ARIA. */
+  readonly control: FieldControl;
+
+  /** The root's props the parts fall back to. */
+  readonly partDefaults: SelectPickerPartDefaults;
+
   readonly open: boolean;
-  setOpen: (open: boolean) => void;
-  readonly selectedKey: unknown;
+  readonly setOpen: (open: boolean) => void;
+
+  readonly value: unknown;
+
+  /** Whether there is a value to submit and to clear; the option of `null` is none. */
   readonly hasSelection: boolean;
-  /** Holds the label captured at selection time — keeps the trigger labelled while the popover is closed. */
-  readonly selectedLabel: string | number | null;
-  onSelect: (entry: ItemRegistryEntry) => void;
-  onClear: () => void;
-  readonly keyEquals: EqualityComparer<unknown>;
-  /** The registered options, one per key. A closed panel's options register from an off-document collection. */
-  readonly items: ReadonlyArray<ItemRegistryEntry>;
-  /** Registers or replaces the entry of one mounted option; `owner` identifies the option instance. */
-  registerItem: (owner: symbol, entry: ItemRegistryEntry) => void;
-  unregisterItem: (owner: symbol) => void;
-  /** Reports whether a closed panel mounts its options off-document — false when `options` labels the selection. */
+  readonly isEqual: EqualityComparer<unknown>;
+
+  /** Whether the value can change: not locked and not loading. */
+  readonly isEditable: boolean;
+
+  /** Picks a value and closes the panel. */
+  readonly select: (value: unknown) => void;
+
+  /** Sets the value back to none. */
+  readonly clear: () => void;
+
+  /** The root's `options` and the mounted items, one per value. */
+  readonly items: ReadonlyArray<PickerOption>;
+
+  /** Registers or replaces the option of one mounted item; `owner` is the item instance. */
+  readonly registerItem: (owner: symbol, option: PickerOption) => void;
+  readonly unregisterItem: (owner: symbol) => void;
+
+  /** Whether a closed panel mounts its items off-document, since `options` does not label the selection. */
   readonly needsOptionCollection: boolean;
-  /** Resolves a label last seen for a key from the persistent cache (survives unmount). */
-  getCachedLabel: (key: unknown) => string | number | undefined;
+
+  /** The text of the value: its option's label, `getOptionLabel`, else, once loaded, the serialized value. */
+  readonly selectedLabel: string | number | null;
+
   readonly query: string;
-  setQuery: (query: string) => void;
-  /** Reports a disabled, read-only or loading picker alike — the picker neither opens nor changes. */
-  readonly isDisabled: boolean;
-  /** Reports a read-only picker that is not also disabled: it stays focusable and shows its value. */
-  readonly isReadOnly: boolean;
+  readonly setQuery: (query: string) => void;
+
   readonly isLoading: boolean;
   readonly loadingLabel: string;
   readonly isClearable: boolean;
   readonly clearLabel: string;
-  serializeKey: (key: unknown) => string;
-  getOptionLabel: (key: unknown) => string | number | null;
-  readonly name?: string;
-  readonly isInvalid: boolean;
-  /** Stable id of the inner ListboxPicker — wired to the trigger's `aria-controls`. */
+
+  /** The id of the panel's listbox. */
   readonly listboxId: string;
 
-  /** Reflects the listbox's active option id for `aria-activedescendant`. */
+  /** The id of the highlighted row. */
   readonly activeDescendant: string | null;
-  setActiveDescendant: (id: string | null) => void;
-  /** Holds the DOM node of the inner ListboxPicker — the keyboard bridge re-dispatches onto it. */
-  listboxEl: ShallowRef<HTMLElement | null>;
+  readonly setActiveDescendant: (id: string | null) => void;
 
-  /** Form-control wiring inherited from a surrounding `<Field>` (undefined when standalone).
-   *  `labelId`/`describedBy` carry only ids of chrome that is actually rendered. */
-  readonly fieldId?: string;
-  readonly labelId?: string;
-  readonly describedBy?: string;
+  /** The button of the closed control. */
+  readonly triggerEl: ShallowRef<HTMLElement | null>;
 }
 
 export const selectContextKey: InjectionKey<SelectPickerContextValue> = Symbol('wod.select');
 
-/** Reads the surrounding select context; throws when used outside a `<SelectPicker>`. */
+/** Reads the surrounding `SelectPicker`; throws outside one. */
 export function useSelectContext(): SelectPickerContextValue {
-  const ctx = inject(selectContextKey, null);
-  if (!ctx) throw new Error('SelectPicker.* must be used inside <SelectPicker>');
-  return ctx;
+  const context = inject(selectContextKey, null);
+  if (!context) throw new Error('Parts of a select picker must be used inside <SelectPicker>');
+  return context;
 }

@@ -1,86 +1,94 @@
 <script lang="ts">
+/** Defines props for the Back and Next row of a wizard. */
 export interface WizardFormFooterProps {
-  /** The Back button's text. Fill the `prevLabel` slot for richer content. */
+  /** The Back button's text. Default `"Back"`, localized. Fill the `prevLabel` slot instead for richer content. */
   readonly prevLabel?: string | number;
 
-  /** The Next button's text. Fill the `nextLabel` slot for richer content. */
+  /** The Next button's text. Default `"Next"`, localized. Fill the `nextLabel` slot instead for richer content. */
   readonly nextLabel?: string | number;
 
-  /** The final step's confirm text. Fill the `submitLabel` slot for richer content. */
+  /** Next's text on the last step. Default `"Finish"`, localized. Fill the `submitLabel` slot for richer content. */
   readonly submitLabel?: string | number;
 
-  /** The visibility of the Prev button when not on first step. Default true. */
-  readonly hasPrev?: boolean;
+  /** Whether the row offers Back after the first step. Default `true`. */
+  readonly showPrev?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, nextTick, useTemplateRef, watch } from 'vue';
+import { ButtonType } from '../../../foundation/dom';
+import { useLocaleDefaults } from '../../../foundation/i18n';
+import { useRootAttrs } from '../../../foundation/styles';
 import { useWizard } from './WizardFormContext';
 
-/** Renders the Back and Next control row, where Next turns into Finish on the wizard's last step. */
+/** Renders the Back and Next row of a wizard, where Next finishes the last step. */
 defineOptions({ name: 'WizardFormFooter', inheritAttrs: false });
 
-defineSlots<{
-  prevLabel?(): unknown;
-  nextLabel?(): unknown;
-  submitLabel?(): unknown;
-}>();
-
-withDefaults(defineProps<WizardFormFooterProps>(), {
+const componentProps = withDefaults(defineProps<WizardFormFooterProps>(), { showPrev: true });
+const props = useLocaleDefaults(componentProps, 'WizardFormFooter', {
   prevLabel: 'Back',
   nextLabel: 'Next',
   submitLabel: 'Finish',
-  hasPrev: true,
 });
 
-const attrs = useAttrs();
+defineSlots<{
+  /** Replaces the Back button's text. */
+  prevLabel?(): unknown;
+  /** Replaces the Next button's text. */
+  nextLabel?(): unknown;
+  /** Replaces Next's text on the last step. */
+  submitLabel?(): unknown;
+}>();
+
+const wizard = useWizard();
 const el = useTemplateRef<HTMLDivElement>('el');
+const { classes, rest } = useRootAttrs(() => 'mt-2 flex items-center justify-between gap-3');
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useWizard();
+const backButton = useTemplateRef<HTMLButtonElement>('backButton');
+const nextButton = useTemplateRef<HTMLButtonElement>('nextButton');
+const showBack = computed(() => props.showPrev && wizard.canGoBack && wizard.currentIndex !== 0);
 
-const isFirst = computed(() => ctx.currentIndex === 0);
-const isFinal = computed(() => ctx.currentStep?.isFinal ?? false);
-const showPrevButton = computed(() => ctx.canGoBack && !isFirst.value);
+/* Back leaves on the first step, and would take the keyboard with it. */
+watch(showBack, async () => {
+  const button = backButton.value;
+  if (!button || button.ownerDocument.activeElement !== button) return;
+  await nextTick();
+  nextButton.value?.focus();
+});
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rowClass = computed(() => cn('mt-2 flex items-center justify-between gap-3', attrs.class as ClassValue));
-
-function onNext(): void {
-  void ctx.next();
-}
-
+/** The rendered root. */
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" :class="rowClass" v-bind="passthroughAttrs">
+  <div ref="el" v-bind="rest" :class="classes">
+    <!-- `aria-disabled`, not `disabled`, while the wizard is busy: a disabled button drops the keyboard. -->
     <button
-      v-if="hasPrev && showPrevButton"
-      type="button"
-      :disabled="ctx.isPending"
-      class="inline-flex h-9 items-center rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted active:bg-muted disabled:opacity-50"
-      @click="ctx.back()"
+      v-if="showBack"
+      ref="backButton"
+      :type="ButtonType.Button"
+      :aria-disabled="wizard.isPending || undefined"
+      class="inline-flex h-9 items-center rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted active:bg-muted aria-disabled:opacity-50"
+      @click="wizard.back()"
     >
-      <slot name="prevLabel">{{ prevLabel }}</slot>
+      <slot name="prevLabel">{{ props.prevLabel }}</slot>
     </button>
     <span v-else />
     <button
-      type="button"
-      :disabled="ctx.isPending"
-      class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 active:bg-primary/90 disabled:opacity-50"
-      @click="onNext"
+      ref="nextButton"
+      :type="ButtonType.Button"
+      :aria-disabled="wizard.isPending || undefined"
+      :aria-busy="wizard.isPending || undefined"
+      class="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 active:bg-primary/90 aria-disabled:opacity-50"
+      @click="wizard.next()"
     >
-      <template v-if="ctx.isPending">…</template>
-      <slot v-else-if="isFinal" name="submitLabel">{{ submitLabel }}</slot>
-      <slot v-else name="nextLabel">{{ nextLabel }}</slot>
+      <span v-if="wizard.isPending" aria-hidden="true">…</span>
+      <!-- The text stays as the button's name while the dots stand in for it. -->
+      <span :class="{ 'sr-only': wizard.isPending }">
+        <slot v-if="wizard.currentStep?.isFinal" name="submitLabel">{{ props.submitLabel }}</slot>
+        <slot v-else name="nextLabel">{{ props.nextLabel }}</slot>
+      </span>
     </button>
   </div>
 </template>

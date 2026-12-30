@@ -1,6 +1,6 @@
 # WizardFormSteps
 
-Renders the clickable step strip, where already-visited steps stay re-selectable while `canGoBack`.
+Renders the strip of steps, where the reader returns to a visited one while the wizard allows it.
 
 Source: [WizardFormSteps.vue](WizardFormSteps.vue).
 
@@ -8,19 +8,13 @@ Public import: `import { WizardFormSteps } from '@wod-sdk-beta/fe/presentation/f
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-
-## Behavior
-
-- Each tab carries a wizard-scoped id; the active tab's `aria-controls` names the rendered panel, which is labelled by it.
-- One tab stop: the active step's tab. ArrowRight/ArrowDown and ArrowLeft/ArrowUp move focus and wrap (mirrored in RTL);
-  Home and End jump to the ends. Activation is manual: Enter, Space or a click re-opens a visited step while `canGoBack`.
-- Regression: `tests/unit/presentation/forms/WizardForm.dom.test.ts`.
+- Used inside a `WizardForm`; a `tablist` with one tab stop.
+- The arrows move the focus along the strip and wrap, following the reading direction; Home and End reach the ends; Enter or Space opens the step.
+- A step the reader may not open is `aria-disabled`, and stays focusable. No step opens while the wizard is busy.
 
 ## Props
 
-No declared props.
+None declared.
 
 ## Emits
 
@@ -32,9 +26,9 @@ None declared.
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered strip.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [WizardForm.dom.test.ts](../../../../tests/unit/presentation/forms/WizardForm.dom.test.ts).

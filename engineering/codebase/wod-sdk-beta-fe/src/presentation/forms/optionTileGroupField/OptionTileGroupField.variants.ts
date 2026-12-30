@@ -1,4 +1,5 @@
-import { tv, Align, type VariantProps } from '../../../foundation/styles';
+import { tv, type Align, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Provides the tile-row layout for `OptionTileGroupField` — flex row, gap, optional wrap and alignment. */
 export const optionTileGroupVariants = tv({
@@ -23,6 +24,5 @@ export const optionTileGroupVariants = tv({
 export type OptionTileGroupFieldVariants = VariantProps<typeof optionTileGroupVariants>;
 
 /* Compile-time lock: shared `Align` values ≡ tv `align` keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertOptionTileGroupAlign: AssertExact<Align, NonNullable<OptionTileGroupFieldVariants['align']>> = true;
 void _assertOptionTileGroupAlign;

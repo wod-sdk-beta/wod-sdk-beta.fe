@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
-import type { SelectPickerSize } from '../selectPicker';
+import type { InputSize } from '../InputStyles';
 
 /** Defines props for the IANA time-zone picker. */
 export interface TimezonePickerProps {
@@ -22,45 +22,48 @@ export interface TimezonePickerProps {
   /** The search input placeholder. Default `"Search time zones…"`, localized. */
   readonly searchPlaceholder?: string;
 
-  /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  /** The size of the closed control. Default `md`. */
+  readonly size?: InputSize;
 
-  /** The disabled state. */
+  /** The disabled state. Falls back to the surrounding field's state. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the value. */
+  /** Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid state. */
+  /** The required state. Falls back to the surrounding field's state. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's state. */
   readonly isInvalid?: boolean;
 
-  /** Whether the trigger offers a clear button. */
+  /** Whether a × button over the closed control sets the value back to `null`. Default `false`. */
   readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
 
   /** The hidden input name submitted with the form. */
   readonly name?: string;
 }
 
-/** @internal One offered zone, labelled and ordered by its offset. */
-interface TimezoneOption {
-  readonly itemKey: string;
-  readonly value: string;
-  readonly label: string;
-  readonly offsetMinutes: number;
-}
+const MsPerHour = 3_600_000;
 
-/** @internal The UTC offsets already resolved, keyed by zone and hour, so reopening re-reads nothing. */
+/** Matches the offset of a `longOffset` name, such as `GMT+05:30`; plain `GMT` has none. */
+const OffsetRegex = /GMT([+-])(\d{2}):(\d{2})/;
+
+/** Contains the offsets already read, keyed by zone and hour: reading one builds a formatter. */
 const OffsetCache = new Map<string, number>();
 
-/** @internal Every zone the runtime supports, with `UTC` first. */
+/** Returns every zone the runtime supports, with `UTC` first. */
 function supportedTimeZones(): ReadonlyArray<string> {
   const listed = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
   return ['UTC', ...listed.filter((zone) => zone !== 'UTC')];
 }
 
-/** @internal The zone's UTC offset in minutes at an instant, or `null` for a zone the runtime rejects. */
+/** Returns the zone's UTC offset in minutes at an instant, or `null` for a zone the runtime rejects. */
 function offsetMinutesOf(zone: string, at: number): number | null {
-  const cacheKey = `${zone}@${Math.floor(at / 3_600_000)}`;
+  const cacheKey = `${zone}@${Math.floor(at / MsPerHour)}`;
   const cached = OffsetCache.get(cacheKey);
   if (cached !== undefined) return cached;
   try {
@@ -68,7 +71,7 @@ function offsetMinutesOf(zone: string, at: number): number | null {
       new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
         .formatToParts(at)
         .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
-    const match = /GMT([+-])(\d{2}):(\d{2})/.exec(text);
+    const match = OffsetRegex.exec(text);
     const minutes = match ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
     OffsetCache.set(cacheKey, minutes);
     return minutes;
@@ -77,42 +80,33 @@ function offsetMinutesOf(zone: string, at: number): number | null {
   }
 }
 
-/** @internal Formats an offset as `GMT+05:30`. */
+/** Formats an offset as `GMT+05:30`. */
 function formatOffset(minutes: number): string {
   const sign = minutes < 0 ? '-' : '+';
   const absolute = Math.abs(minutes);
   return `GMT${sign}${String(Math.floor(absolute / 60)).padStart(2, '0')}:${String(absolute % 60).padStart(2, '0')}`;
 }
+
+/** Returns a zone's text, such as `Asia/Kolkata (GMT+05:30)`. */
+const labelWith = (zone: string, offset: number): string => `${zone.replaceAll('_', ' ')} (${formatOffset(offset)})`;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
+import { computed, shallowRef } from 'vue';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import {
-  SelectPicker,
-  SelectPickerContent,
-  SelectPickerItem,
-  SelectPickerTrigger,
-  SelectPickerValue,
-} from '../selectPicker';
+import type { PickerOption } from '../PickerOption';
+import SelectPicker from '../selectPicker/SelectPicker.vue';
 
-/**
- * Renders a searchable picker of IANA time zones, each labelled with its UTC offset and ordered from the
- * westernmost offset east.
- */
+/** Renders a searchable picker of IANA time zones, labelled with their UTC offset and ordered west to east. */
 defineOptions({ name: 'TimezonePicker', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<TimezonePickerProps>(), {
-  modelValue: undefined,
-  defaultValue: null,
-  timeZones: undefined,
-  referenceInstant: undefined,
-  size: undefined,
-  isDisabled: false,
-  isReadOnly: false,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
+  isDisabled: undefined,
+  isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
   isClearable: false,
-  name: undefined,
 });
 const props = useLocaleDefaults(componentProps, 'TimezonePicker', {
   placeholder: 'Pick a time zone',
@@ -120,65 +114,57 @@ const props = useLocaleDefaults(componentProps, 'TimezonePicker', {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks or clears a zone — the `v-model` half. */
+  /** Fires when the reader picks a zone, or clears it to `null`: the `v-model` half. */
   'update:modelValue': [zone: string | null];
 }>();
 
-const attrs = useAttrs();
-
-/** @internal The mount moment — the default reading instant, fixed so labels never shift while open. */
+/** The mount moment, fixed so the labels never shift while the list is open. */
 const mountedAt = Date.now();
 
 /** The instant offsets are read at. */
 const readAt = computed(() => props.referenceInstant?.epochMilliseconds ?? mountedAt);
 
-/** The offered zones, labelled with their offsets and ordered west to east, then by name. */
-const options = computed<ReadonlyArray<TimezoneOption>>(() =>
-  [...new Set(props.timeZones ?? supportedTimeZones())]
+/** Whether the zones are wanted. Labelling them all takes tens of milliseconds, so a page load does not pay for it. */
+const isWanted = shallowRef(false);
+
+/** Every offered zone, ordered west to east and then by name; none before the control is first focused or opened. */
+const options = computed<ReadonlyArray<PickerOption<string>>>(() => {
+  if (!isWanted.value) return [];
+  return [...new Set(props.timeZones ?? supportedTimeZones())]
     .flatMap((zone) => {
       const offset = offsetMinutesOf(zone, readAt.value);
-      if (offset === null) return [];
-      return [
-        {
-          itemKey: zone,
-          value: zone,
-          label: `${zone.replaceAll('_', ' ')} (${formatOffset(offset)})`,
-          offsetMinutes: offset,
-        },
-      ];
+      return offset === null ? [] : [{ value: zone, label: labelWith(zone, offset), offset }];
     })
-    .sort((a, b) => a.offsetMinutes - b.offsetMinutes || a.itemKey.localeCompare(b.itemKey)),
-);
+    .sort((left, right) => left.offset - right.offset || left.value.localeCompare(right.value));
+});
 
-/** Re-emits a pick from the inner picker. */
-function handleUpdate(zone: string | null): void {
-  emit('update:modelValue', zone);
+/** Labels the picked zone before the others are wanted, or outside `timeZones`. */
+function labelOf(zone: string): string | null {
+  const offset = offsetMinutesOf(zone, readAt.value);
+  return offset === null ? null : labelWith(zone, offset);
 }
 </script>
 
 <template>
   <SelectPicker
+    v-bind="$attrs"
     :model-value="props.modelValue"
     :default-value="props.defaultValue"
     :options="options"
+    :get-option-label="labelOf"
+    :placeholder="props.placeholder"
+    :size="props.size"
     :name="props.name"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
+    :is-required="props.isRequired"
     :is-invalid="props.isInvalid"
     :is-clearable="props.isClearable"
-    @update:model-value="handleUpdate"
-  >
-    <SelectPickerTrigger :size="props.size" v-bind="attrs">
-      <SelectPickerValue :placeholder="props.placeholder" />
-    </SelectPickerTrigger>
-    <SelectPickerContent is-searchable :search-placeholder="props.searchPlaceholder">
-      <SelectPickerItem
-        v-for="option in options"
-        :key="option.itemKey"
-        :item-key="option.itemKey"
-        :value="option.value"
-        :label="option.label"
-      />
-    </SelectPickerContent>
-  </SelectPicker>
+    :clear-label="props.clearLabel"
+    is-searchable
+    :search-placeholder="props.searchPlaceholder"
+    @focus="isWanted = true"
+    @update:open="isWanted = true"
+    @update:model-value="emit('update:modelValue', $event)"
+  />
 </template>

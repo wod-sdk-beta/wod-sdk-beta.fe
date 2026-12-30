@@ -1,6 +1,6 @@
 # FontPicker
 
-Renders a font-family picker whose every option row previews itself in its own face.
+Renders a searchable picker of font families whose rows and closed control show each one in its own face.
 
 Source: [FontPicker.vue](FontPicker.vue).
 
@@ -8,31 +8,35 @@ Public import: `import { FontPicker } from '@wod-sdk-beta/fe/presentation/forms'
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Built on [SelectPicker](../selectPicker/SelectPicker.spec.md): a pick, the search and the keys work as there.
+- The value is a CSS `font-family`. An uncontrolled picker starts at the first of `fonts`; a value no font has shows the `placeholder`.
+- The closed control shows the picked font in its own face, and each row a sample in its own: the font's `sample`, else `previewText`.
+- The control is as wide as its name and at least `14rem`; `class` and attributes reach it.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: the family. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for `defaultValue`, else the value it started with.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `string` | no | `undefined` | The selected font family, controlled. The `v-model` binding target. |
-| `defaultValue` | `string` | no | — | The initial font family when uncontrolled. Defaults to the first entry in `fonts`. |
-| `fonts` | `ReadonlyArray<FontOption>` | no | `() => BuiltInFonts` | The selectable font set. Defaults to {@link BuiltInFonts}. |
-| `placeholder` | `string` | no | `'Select font…'` | The trigger text shown when the value matches no known font. |
-| `previewText` | `string` | no | `'The quick brown fox'` | The sample string rendered in each row's own face, unless the option carries its own `sample`. |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding form control's `isReadOnly`. |
-| `name` | `string` | no | — | The hidden form input name; the hidden input emits the selected family. |
-| `id` | `string` | no | — | The control's id — it lands on the trigger button. Auto-filled from `FormControl` context. |
+| Prop           | Type                        | Required | Default                     | Meaning                                                                                          |
+| -------------- | --------------------------- | -------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `modelValue`   | `string`                    | no       | —                           | The picked font family, controlled. The `v-model` binding target.                                |
+| `defaultValue` | `string`                    | no       | the first of `fonts`        | The initial font family when uncontrolled.                                                       |
+| `fonts`        | `ReadonlyArray<FontOption>` | no       | {@link BuiltInFonts}        | The fonts to offer.                                                                              |
+| `placeholder`  | `string`                    | no       | `"Select font…"`, localized | The text of the closed control while no font has the value.                                      |
+| `previewText`  | `string`                    | no       | —                           | The sample each row shows in its own face, unless the font carries one. Localized.               |
+| `size`         | `InputSize`          | no       | `md`                        | The size of the closed control.                                                                  |
+| `isDisabled`   | `boolean`                   | no       | —                           | The disabled state. Falls back to the surrounding field's state.                                 |
+| `isReadOnly`   | `boolean`                   | no       | —                           | Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. |
+| `isRequired`   | `boolean`                   | no       | —                           | The required state. Falls back to the surrounding field's state.                                 |
+| `isInvalid`    | `boolean`                   | no       | —                           | The invalid state. Falls back to the surrounding field's state.                                  |
+| `name`         | `string`                    | no       | —                           | The hidden input name submitted with the form; the input carries the family.                     |
+| `id`           | `string`                    | no       | —                           | The closed control's id. Auto-filled from `Field` context when omitted.                          |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [family: string];` | Fires when the reader picks a different font — the `v-model` half. |
+| Event               | Payload            | Meaning                                                                  |
+| ------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `update:modelValue` | `[family: string]` | Fires when the reader picks a font, with its family: the `v-model` half. |
 
 ## Slots
 
@@ -44,9 +48,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Read-only: the trigger stays focusable (not `disabled`), shows the muted read-only look (see Field), never opens its panel and never changes the value; a `button` has no `aria-readonly`, so it is described as "Read only" and carries `data-readonly`. The hidden native mirror retains the value.
+- [Pickers.dom.test.ts](../../../../tests/unit/presentation/forms/Pickers.dom.test.ts), [OptionPickerDefects.dom.test.ts](../../../../tests/unit/presentation/forms/OptionPickerDefects.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

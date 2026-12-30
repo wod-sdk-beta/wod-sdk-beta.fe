@@ -1,6 +1,6 @@
 # SelectPicker
 
-Renders a single-choice dropdown — the popover hosting trigger and panel, plus the hidden key input.
+Renders a control that opens a list to pick one value from: from its `options`, or from the parts in its slot.
 
 Source: [SelectPicker.vue](SelectPicker.vue).
 
@@ -8,69 +8,151 @@ Public import: `import { SelectPicker } from '@wod-sdk-beta/fe/presentation/form
 
 ## Contract
 
-- The primary model and `update:modelValue` payload are the selected key (or null on clear). Resolve any associated option data from the caller’s options by key.
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
+- `options` are `PickerOption`s: `{ value, label, description?, icon?, searchText?, isDisabled? }`. `optionsOf(labels)` makes them from an enum's label record, or from a record of options without their `value`, in the record's order.
+- The value is one option's `value`. A pick closes the panel, the picked option's own included, which changes nothing.
+- `null` is none: the control shows the `placeholder`. An option may carry `null` as its value, such as an "All" row; then the control shows its label and the list marks it. It still submits an empty string and has nothing to clear.
+- The payload type holds `null` only while `isClearable`, or when an option carries it: `v-model` binds a ref with no `null` in it.
+- With no default slot, attributes, `id` and `class` reach the closed control, and `aria-label` names the panel too. With a default slot the root renders no element, so `class` goes on the parts; `aria-label` still names a control that has no name of its own.
+- `placeholder`, `size`, `width`, `isFullWidth`, `isSearchable`, `searchPlaceholder`, `noResultsLabel` and `hasTriggerWidth` are defaults for the parts; a part's own prop wins.
+- The closed control shows the picked option's label before the first open, whichever way the options arrive: `options`, slotted items (in groups, loaded late, or changed from outside), then `getOptionLabel`, then the serialized value. While `isLoading` a value with no label yet shows the `loadingLabel`, never itself. A label outlives its option. Options win over a slotted item only until its row mounts.
+- `isEqual` compares values, for objects that are written anew; without it two equal objects are two values. It is never called with `null`.
+- The search and type-to-select compare through `OptionSearchExtensions`: case, accents and apostrophe variants do not count.
+- The panel opens with the picked row highlighted and in sight. The panel and its list take the name of the closed control, set on the root or on a `SelectPickerTrigger`.
+- Nothing can be picked while disabled, read-only or loading. A read-only control stays focusable with `aria-readonly`, never opens and keeps its value.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: `serializeValue(value)`, else `String(value)`, and an empty string for none. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for the default back.
 
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- A closed trigger shows the selected option's label on first client render, whichever way options arrive: `options`, slotted `SelectPickerItem`s (also inside groups, loaded late, or a key changed from outside), or `getOptionLabel`. The raw serialized key shows only when nothing labels the key.
+## Options
+
+What a product has, and how it becomes `options`:
+
+```vue
+<!-- An enum's label record, in its order. -->
+<SelectPicker v-model="status" :options="optionsOf(StatusLabels)" aria-label="Status" />
+
+<!-- Objects with an id: keep the id in the model. -->
+<SelectPicker v-model="ownerId" :options="users.map(({ id, name }) => ({ value: id, label: name }))" />
+
+<!-- The object itself in the model: say what makes two equal, and what the form submits. -->
+<SelectPicker
+  v-model="owner"
+  :options="users.map((user) => ({ value: user, label: user.name }))"
+  :is-equal="Equality.byKey((user) => user.id)"
+  :serialize-value="(user) => user.id"
+  name="owner"
+/>
+
+<!-- A value that may be missing (`Status | null`): a placeholder, and a way back to none. -->
+<SelectPicker v-model="status" :options="optionsOf(StatusLabels)" placeholder="No status" is-clearable />
+
+<!-- An "All" row, for a filter whose `null` means every one. Use `''` in place of `null` when the model does. -->
+<SelectPicker v-model="status" :options="[{ value: null, label: 'All statuses' }, ...optionsOf(StatusLabels)]" />
+
+<!-- A disabled option: in the record when it always is, on the list when it depends. -->
+<SelectPicker v-model="plan" :options="optionsOf({ free: 'Free', team: { label: 'Team', isDisabled: true } })" />
+<SelectPicker
+  v-model="plan"
+  :options="optionsOf(PlanLabels).map((plan) => ({ ...plan, isDisabled: !canPick(plan.value) }))"
+/>
+
+<!-- Options on their way: a spinner, no picks, and the loading text in place of an id the reader cannot read. -->
+<SelectPicker v-model="ownerId" :options="owners.data ?? []" :is-loading="owners.isPending" />
+
+<!-- A label that is not a string: a number as it is; more than text in the `option` slot, over a text label. -->
+<SelectPicker v-model="pageSize" :options="[10, 25, 50].map((size) => ({ value: size, label: size }))" />
+<SelectPicker v-model="color" :options="colors">
+  <template #option="{ option }"><ColorDot :hex="option.hex" /> {{ option.label }}</template>
+</SelectPicker>
+```
+
+`label` stays text because the closed control, the search, type-to-select and assistive technology read it. To draw more than text in the closed control too, fill the slot of a `SelectPickerValue`.
+
+## Three ways to use it
+
+```vue
+<!-- The options draw the control and its rows. -->
+<SelectPicker v-model="status" :options="optionsOf(StatusLabels)" aria-label="Status" />
+
+<!-- The same options, in a richer row. -->
+<SelectPicker v-model="kind" :options="kinds" aria-label="Kind">
+  <template #option="{ option }">{{ option.label }} <Badge>{{ option.count }}</Badge></template>
+</SelectPicker>
+
+<!-- Its parts, for groups, separators and rows of its own. -->
+<SelectPicker v-model="status">
+  <SelectPickerTrigger aria-label="Status" />
+  <SelectPickerContent>
+    <SelectPickerItem value="" label="All" />
+    <ListboxPickerSeparator />
+    <SelectPickerItem v-for="status in statuses" :key="status.value" v-bind="status" />
+  </SelectPickerContent>
+</SelectPicker>
+```
+
+A `SelectPickerContent` with no rows of its own draws the root's `options`, so a styled trigger or panel does not need the loop either.
 
 ## Touch
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
-| field box, sizes `sm` and `md` | 32px / 40px → at least 44px tall, text centred | visible height |
-| field text, every size | 14px / 12px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into a focused field | text size |
-| trigger value end | stops 44px short of the clear button (`pointer-coarse:w-11` on its slot); the value truncates earlier | width |
-| listbox rows | at least 44px tall, content centred (the `ListboxPicker` rows) | visible height |
+| Element                        | Touch change                                                                                      | Kind           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
+| field box, sizes `sm` and `md` | 32px / 40px → at least 44px tall, text centred                                                    | visible height |
+| field text, every size         | 14px / 12px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into a focused field | text size      |
+| trigger value end              | stops 44px short of the clear button; the value truncates earlier                                 | width          |
+| listbox rows                   | at least 44px tall, content centred (the `ListboxPicker` rows)                                    | visible height |
 
 ## Props
 
-| Prop             | Type                                      | Required | Default              | Meaning                                                                                                                                                                                                                                                                                     |
-| ---------------- | ----------------------------------------- | -------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modelValue`     | `K \| null`                               | no       | —                    | The selected key, controlled — the `v-model` target. `null` = explicit clear, `undefined` = uncontrolled.                                                                                                                                                                                   |
-| `defaultValue`   | `K \| null`                               | no       | —                    | The initial selected key for uncontrolled use.                                                                                                                                                                                                                                              |
-| `keyEquals`      | `EqualityComparer<K>`                     | no       | —                    | The equality comparer for keys; defaults to `Equality.strictEquals`.                                                                                                                                                                                                                        |
-| `isDisabled`     | `boolean`                                 | no       | `undefined`          | The disabled state, blocking interaction when true.                                                                                                                                                                                                                                         |
-| `isLoading`      | `boolean`                                 | no       | `false`              | The loading state, showing a spinner in the trigger and blocking interaction.                                                                                                                                                                                                               |
-| `loadingLabel`   | `string`                                  | no       | `'Loading options…'` | The label for the loading state on the polite live region + in-list row; defaults to `'Loading options…'`.                                                                                                                                                                                  |
-| `isClearable`    | `boolean`                                 | no       | `false`              | The clearable state, rendering a clear (×) button in the trigger when a value is set.                                                                                                                                                                                                       |
-| `clearLabel`     | `string`                                  | no       | `'Clear selection'`  | The label for the clear (×) button for assistive tech; defaults to `'Clear selection'`.                                                                                                                                                                                                     |
-| `name`           | `string`                                  | no       | —                    | The name of the hidden form input that ships the serialized key.                                                                                                                                                                                                                            |
-| `serializeKey`   | `(key: K) => string`                      | no       | —                    | The key serializer for the hidden form input; defaults to `String(key)`.                                                                                                                                                                                                                    |
-| `getOptionLabel` | `(key: K) => string \| number \| null`    | no       | —                    | The label resolver for a key no option carries, and for the server render; options win when present. Slotted `SelectPickerItem`s label a closed trigger on their own.                                                                                                                       |
-| `options`        | `ReadonlyArray<SelectPickerOption<K, V>>` | no       | —                    | The option set seeded into the item registry + label cache on mount, server render included. `<SelectPickerItem>` children still render the list; a mounted child wins on a shared key (via `keyEquals`). When it labels the selection, the closed panel skips its off-document item mount. |
-| `isInvalid`      | `boolean`                                 | no       | `undefined`          | The invalid state, styling the trigger as invalid (red border, error ring).                                                                                                                                                                                                                 |
-| `defaultOpen`    | `boolean`                                 | no       | `false`              | The initial open state of the dropdown when uncontrolled.                                                                                                                                                                                                                                   |
-| `open`           | `boolean`                                 | no       | `undefined`          | The dropdown open state, controlled. The `v-model:open` binding target.                                                                                                                                                                                                                     |
-| `placement`      | `Placement`                               | no       | `'bottom'`           | The floating placement of the dropdown.                                                                                                                                                                                                                                                     |
+| Prop                | Type                                       | Required | Default                         | Meaning                                                                                                      |
+| ------------------- | ------------------------------------------ | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `options`           | `ReadonlyArray<TOption & PickerOption<T>>` | no       | —                               | The choices. With no default slot they are the rows; with one they only label the closed control.            |
+| `modelValue`        | `T \| null`                                | no       | —                               | The picked value, controlled. The `v-model` binding target; `null` is none, or the option whose value it is. |
+| `defaultValue`      | `T \| null`                                | no       | —                               | The initial value when uncontrolled.                                                                         |
+| `isEqual`           | `EqualityComparer<T>`                      | no       | `Equality.strictEquals`         | Compares two values other than `null`.                                                                       |
+| `isClearable`       | `boolean & TClearable`                     | no       | `false`                         | Whether a × button over the closed control sets the value back to `null`.                                    |
+| `clearLabel`        | `string`                                   | no       | `"Clear selection"`, localized  | The × button's accessible name.                                                                              |
+| `isLoading`         | `boolean`                                  | no       | `false`                         | Whether the options are still on their way: a spinner replaces the chevron and nothing can be picked.        |
+| `loadingLabel`      | `string`                                   | no       | `"Loading options…"`, localized | The text announced and shown in the panel while loading.                                                     |
+| `isDisabled`        | `boolean`                                  | no       | —                               | The disabled state. Falls back to the surrounding field's state.                                             |
+| `isReadOnly`        | `boolean`                                  | no       | —                               | Prevents changes while keeping the value submitted. Falls back to the surrounding field's state.             |
+| `isRequired`        | `boolean`                                  | no       | —                               | The required state. Falls back to the surrounding field's state.                                             |
+| `isInvalid`         | `boolean`                                  | no       | —                               | The invalid state. Falls back to the surrounding field's state.                                              |
+| `id`                | `string`                                   | no       | —                               | The closed control's id. Auto-filled from `Field` context when omitted.                                      |
+| `name`              | `string`                                   | no       | —                               | The hidden input name submitted with the form.                                                               |
+| `serializeValue`    | `(value: T) => string`                     | no       | `String(value)`                 | Writes a value for the form.                                                                                 |
+| `getOptionLabel`    | `(value: T) => string \| number \| null`   | no       | —                               | Labels a value no option carries.                                                                            |
+| `open`              | `boolean`                                  | no       | —                               | The panel's open state, controlled. The `v-model:open` binding target.                                       |
+| `defaultOpen`       | `boolean`                                  | no       | `false`                         | The initial open state when uncontrolled.                                                                    |
+| `placement`         | `Placement`                                | no       | `bottom`                        | The side of the closed control the panel opens on.                                                           |
+| `placeholder`       | `string \| number`                         | no       | —                               | The text of the closed control with nothing picked.                                                          |
+| `size`              | `InputSize`                         | no       | `md`                            | The size of the closed control.                                                                              |
+| `width`             | `SizeValue`                                | no       | —                               | The width of the closed control: a number is px, a string any CSS length. Wins over `isFullWidth`.           |
+| `isFullWidth`       | `boolean`                                  | no       | `true`                          | Whether the closed control fills its container; `false` sizes it to its value.                               |
+| `isSearchable`      | `boolean`                                  | no       | `false`                         | Whether the panel has a search box over its rows.                                                            |
+| `searchPlaceholder` | `string`                                   | no       | `"Search…"`, localized          | The search box's placeholder and accessible name.                                                            |
+| `noResultsLabel`    | `string \| number`                         | no       | `"No results"`, localized       | The text shown when the search matches nothing.                                                              |
+| `hasTriggerWidth`   | `boolean`                                  | no       | `false`                         | Whether the panel is as wide as the closed control and truncates long rows.                                  |
 
 ## Emits
 
-| Event               | Signature                                | Meaning                                                                                    |
-| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `update:modelValue` | `'update:modelValue': [key: K \| null];` | Fires when the reader picks an option or clears it — the `v-model` half, carrying the key. |
-| `update:open`       | `'update:open': [open: boolean];`        | Fires when the reader opens or dismisses the dropdown — the `v-model:open` half.           |
+| Event               | Payload                               | Meaning                                                                                    |
+| ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `update:modelValue` | `[value: PickedValue<T, TClearable>]` | Fires when the reader picks an option, or clears the value to `null` — the `v-model` half. |
+| `update:open`       | `[open: boolean]`                     | Fires when the reader opens or closes the panel — the `v-model:open` half.                 |
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature                                      | Meaning                                                                                       |
+| --------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `default` | `default?(): unknown`                          | The parts, in place of the default ones: a `SelectPickerTrigger` and a `SelectPickerContent`. |
+| `option`  | `option?(props: { option: TOption }): unknown` | Replaces the content of an option's row while `options` draw the list.                        |
 
 ## Exposed handle
 
-No explicit exposed handle.
+`{ el }`: the button of the closed control.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts), [PickerClosedLabel.browser.test.ts](../../../../tests/unit/presentation/forms/PickerClosedLabel.browser.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Selection is inert while disabled, loading or read-only, including slotted option events. `isReadOnly` inherits Field state; a read-only trigger is not `disabled`: it stays focusable, shows the read-only look (see Field) and never opens the panel. The trigger is a `combobox`, so it carries `aria-readonly="true"` and opens on Enter, Space and the arrow keys when editable. Option identity and cached labels use the actual key (or `keyEquals`), so distinct object keys do not collide after unmount. Option/content attributes reach their interactive DOM surfaces. Native mirrors forward `form`, omit disabled values, and retain read-only values.
+- [SelectPickerShapes.dom.test.ts](../../../../tests/unit/presentation/forms/SelectPickerShapes.dom.test.ts) (one block per example above), [SelectPickerOptions.dom.test.ts](../../../../tests/unit/presentation/forms/SelectPickerOptions.dom.test.ts), [OptionPick.dom.test.ts](../../../../tests/unit/presentation/forms/OptionPick.dom.test.ts), [SelectRegistry.dom.test.ts](../../../../tests/unit/presentation/forms/SelectRegistry.dom.test.ts), [PickerClosedLabel.browser.test.ts](../../../../tests/unit/presentation/forms/PickerClosedLabel.browser.test.ts), [PickerLongList.browser.test.ts](../../../../tests/unit/presentation/forms/PickerLongList.browser.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

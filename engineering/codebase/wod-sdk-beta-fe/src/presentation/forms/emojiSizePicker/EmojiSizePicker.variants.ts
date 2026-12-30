@@ -1,31 +1,26 @@
-/** Defines a discrete emoji size preset — the ratio it applies to the host width, plus its preview glyph. */
-export const CenterEmojiSize = {
-  /** Refers to the small emoji size. */
-  Small: 'small',
-  /** Refers to the medium emoji size. */
-  Medium: 'medium',
-  /** Refers to the large emoji size. */
-  Large: 'large',
-} as const;
+import { Size, type ControlSize } from '../../../foundation/styles';
 
-export type CenterEmojiSize = (typeof CenterEmojiSize)[keyof typeof CenterEmojiSize];
-
-/** Defines the display for an emoji size option. */
+/** Defines how the picker offers one emoji size. */
 interface CenterEmojiSizeDisplay {
-  label: string;
-  ratio: number;
-  glyph: number;
+  /** The English name, which an `EmojiSizePicker.{size}` message replaces. */
+  readonly label: string;
+
+  /** The share of the host's width the emoji takes. */
+  readonly ratio: number;
+
+  /** The preview's font size, in pixels. */
+  readonly glyph: number;
 }
 
-/** Maps each emoji size to its label, host-width ratio, and preview glyph size (each glyph ≤ the preview cap). */
-export const CenterEmojiSizeDisplays: Record<CenterEmojiSize, CenterEmojiSizeDisplay> = {
-  [CenterEmojiSize.Small]: { label: 'Small', ratio: 0.18, glyph: 16 },
-  [CenterEmojiSize.Medium]: { label: 'Medium', ratio: 0.25, glyph: 22 },
-  [CenterEmojiSize.Large]: { label: 'Large', ratio: 0.32, glyph: 24 },
+/** Contains the emoji sizes. */
+export const CenterEmojiSizeDisplays: Readonly<Record<ControlSize, CenterEmojiSizeDisplay>> = {
+  [Size.Sm]: { label: 'Small', ratio: 0.18, glyph: 16 },
+  [Size.Md]: { label: 'Medium', ratio: 0.25, glyph: 22 },
+  [Size.Lg]: { label: 'Large', ratio: 0.32, glyph: 24 },
 };
 
-/** The emoji size (fraction of the host surface's width) applied as the sensible default when none is set. */
-export const DefaultEmojiSize = 0.25;
+/** The share of the host's width an emoji takes while none is picked. */
+export const DefaultEmojiSize = CenterEmojiSizeDisplays[Size.Md].ratio;
 
-/** The default preview-glyph cap, in px — caps each tile's glyph so it never clips the `OptionTilePicker` frame. */
+/** The greatest font size of a preview, in pixels, so none is clipped by its tile. */
 export const DefaultMaxPreviewGlyph = 24;

@@ -1,48 +1,27 @@
 <script lang="ts">
 import type { IconAdapter } from '../../../foundation/icons';
-import type { ColorTone } from '../../../foundation/styles';
-
-/** Defines the value granularity a rating accepts. */
-export const RatingStep = {
-  /** Refers to whole marks only — 1, 2, 3. */
-  Whole: 1,
-  /** Refers to half marks — 0.5, 1, 1.5. */
-  Half: 0.5,
-} as const;
-
-export type RatingStep = (typeof RatingStep)[keyof typeof RatingStep];
-
-/** Defines the icon size scale of a rating. */
-export const RatingPickerSize = {
-  /** Refers to 16px marks. */
-  Sm: 'sm',
-  /** Refers to 20px marks. */
-  Md: 'md',
-  /** Refers to 28px marks. */
-  Lg: 'lg',
-} as const;
-
-export type RatingPickerSize = (typeof RatingPickerSize)[keyof typeof RatingPickerSize];
+import { Size, Tone, type ColorTone, type ControlSize } from '../../../foundation/styles';
+import { RatingStep } from './RatingStep';
 
 /** Defines props for the star-rating picker. */
 export interface RatingPickerProps {
-  /** The rating, controlled. The `v-model` binding target; `null` means no rating. */
+  /** The rating, controlled: the `v-model` target; `null` is no rating. */
   readonly modelValue?: number | null;
 
   /** The initial rating when uncontrolled. Default `null`. */
   readonly defaultValue?: number | null;
 
-  /** The number of marks, and the highest rating. Default 5; rounded and kept within 1–20. */
+  /** The number of marks, which is the highest rating. Default 5; rounded and kept within 1-20. */
   readonly max?: number;
 
-  /** The value granularity. Default `1`; `0.5` splits every mark into two halves. */
+  /** The value granularity; `0.5` splits every mark in two. Default `1`. */
   readonly step?: RatingStep;
 
-  /** Whether pressing the current rating again, Backspace or Delete clears it. Default `true`. */
+  /** Whether pressing the picked rating again, Backspace or Delete clears it. Default `true`. */
   readonly isClearable?: boolean;
 
   /** The mark size. Default `md`. */
-  readonly size?: RatingPickerSize;
+  readonly size?: ControlSize;
 
   /** The fill tone. Default `warning`. */
   readonly tone?: ColorTone;
@@ -50,67 +29,56 @@ export interface RatingPickerProps {
   /** The mark icon. Default a star. */
   readonly icon?: IconAdapter;
 
-  /** The accessible text for one rating value. Default `"{value} of {max}"`, localized. */
+  /** The accessible text of one value. Default `"{value} of {max}"`, localized. */
   readonly formatValue?: (value: number, max: number) => string;
 
-  /** The shared radio `name`, submitted with the form. Generated when omitted. */
+  /** The radios' shared `name`, which the form submits under. Default generated. */
   readonly name?: string;
 
-  /** The group's id. Auto-filled from `FormControl` context when omitted. */
+  /** The group's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The disabled state. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the value in form submission. Falls back to the form control. */
+  /** Whether the value is kept and submitted while changes are refused. Default the surrounding field's. */
   readonly isReadOnly?: boolean;
 
-  /** The required state. Falls back to the surrounding form control's `isRequired`. */
+  /** The required state. Default the surrounding field's. */
   readonly isRequired?: boolean;
 }
-
-/** @internal The icon pixel size per mark size. */
-const IconSize: Record<RatingPickerSize, number> = { sm: 16, md: 20, lg: 28 };
-
-/** @internal The fill color per tone. */
-const ToneClass: Record<ColorTone, string> = {
-  primary: 'text-primary',
-  neutral: 'text-foreground',
-  danger: 'text-destructive',
-  success: 'text-success',
-  warning: 'text-warning',
-};
 
 /** @internal The bounds `max` is kept within. */
 const MaxBounds = { min: 1, max: 20 } as const;
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import { Star } from 'lucide-vue-next';
-import { AriaAttribute } from '../../../foundation/dom';
+import { AriaAttribute, dataAttr, Key, KeyExtensions, PointerKind } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
-import { useFormControl } from '../../../foundation/primitives';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
 import { useControlled } from '../../../foundation/state';
-import { cn } from '../../../foundation/styles';
-import { useNativeFormReset } from '../UseNativeFormReset';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { joinIds, useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { RatingIconSize, RatingMarkClass, RatingToneClass } from './RatingPicker.variants';
 
 /** Renders a row of marks that picks one rating from 1 to `max`, in whole or half steps. */
 defineOptions({ name: 'RatingPicker', inheritAttrs: false });
 
 const props = withDefaults(defineProps<RatingPickerProps>(), {
-  /* Explicit `undefined` defaults: `useControlled` keys on `=== undefined`, and each flag falls back to
-     the form control context, which Vue's `boolean` cast to `false` would shadow. */
+  /* Explicit `undefined` keeps the model uncontrolled and each flag falling back to the field. */
   modelValue: undefined,
   defaultValue: null,
   max: 5,
   step: RatingStep.Whole,
   isClearable: true,
-  size: RatingPickerSize.Md,
-  tone: 'warning',
+  size: Size.Md,
+  tone: Tone.Warning,
   icon: undefined,
   formatValue: undefined,
   isDisabled: undefined,
@@ -119,21 +87,19 @@ const props = withDefaults(defineProps<RatingPickerProps>(), {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks or clears a rating — the `v-model` half. */
+  /** Fires when the reader picks or clears a rating. */
   'update:modelValue': [value: number | null];
 }>();
 
-const attrs = useAttrs();
-const ctx = useFormControl();
+const control = useFieldControl(props, { owned: [AriaAttribute.Label, AriaAttribute.LabelledBy, 'form'] });
 const locale = useLocale();
 const generatedName = useId();
+const generatedId = useId();
 
 const controlled = useControlled<number | null>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 
 const current = controlled.value;
@@ -141,40 +107,38 @@ const current = controlled.value;
 /** The rating the pointer is previewing, or `null` when it is not over a mark. */
 const preview = shallowRef<number | null>(null);
 
-const markCount = computed(() => {
-  const rounded = Math.round(Number.isFinite(props.max) ? props.max : MaxBounds.min);
-  return Math.min(MaxBounds.max, Math.max(MaxBounds.min, rounded));
-});
-
-const disabled = computed(() => props.isDisabled ?? ctx?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? ctx?.isReadOnly ?? false);
-const required = computed(() => props.isRequired ?? ctx?.isRequired ?? false);
+const markCount = computed(() =>
+  NumberExtensions.clamp(
+    Math.round(Number.isFinite(props.max) ? props.max : MaxBounds.min),
+    MaxBounds.min,
+    MaxBounds.max,
+  ),
+);
 const groupName = computed(() => props.name ?? generatedName);
-const groupId = computed(() => props.id ?? ctx?.id);
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-const labelledBy = computed(() => (ariaLabel.value ? undefined : ctx?.labelledBy));
 
-/** The rating the marks draw — the preview while the pointer is over them, else the committed one. */
+/** The rating the marks draw: the preview while the pointer is over them, else the committed one. */
 const shownValue = computed(() => preview.value ?? current.value ?? 0);
 
-/** The accessible text for the committed rating, used by the read-only image. */
+/** The accessible text of the committed rating. */
 const summary = computed(() =>
   current.value === null ? locale.t('RatingPicker.noRating', undefined, 'No rating') : valueText(current.value),
 );
 
-const iconSize = computed(() => IconSize[props.size] ?? IconSize.md);
-const markIcon = computed<IconAdapter>(() => props.icon ?? Star);
+const rootId = computed(() => control.id ?? generatedId);
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
+/* A read-only rating is one image, whose name has to carry the value after what it rates. */
+const ariaLabel = computed(() =>
+  control.isReadOnly ? [control.ariaLabel, summary.value].filter(Boolean).join(' ') : control.ariaLabel,
+);
+const labelledBy = computed(() =>
+  control.isReadOnly && control.labelledBy ? joinIds(control.labelledBy, rootId.value) : control.labelledBy,
 );
 
-const rootClass = computed(() =>
-  cn('inline-flex items-center gap-0.5', disabled.value && 'cursor-not-allowed opacity-50', attrs.class as ClassValue),
-);
+const { classes: rootClass } = useRootAttrs(() => [
+  'inline-flex items-center gap-0.5',
+  control.isDisabled && 'cursor-not-allowed opacity-50',
+]);
 
-/** Resolves the accessible text for one value. */
 function valueText(value: number): string {
   if (props.formatValue) return props.formatValue(value, markCount.value);
   return locale.t('RatingPicker.valueText', { value, max: markCount.value }, '{value} of {max}');
@@ -182,52 +146,52 @@ function valueText(value: number): string {
 
 /** The filled share of one mark, 0 to 1, for the shown value. */
 function fillOf(mark: number): number {
-  return Math.min(1, Math.max(0, shownValue.value - (mark - 1)));
+  return NumberExtensions.clampFraction(shownValue.value - (mark - 1));
 }
 
-/** The values a mark's hit areas select — one, or two in half steps. */
-function valuesOf(mark: number): number[] {
+/** The values a mark's hit areas pick: one, or two in half steps. */
+function valuesOf(mark: number): Array<number> {
   return props.step === RatingStep.Half ? [mark - 0.5, mark] : [mark];
 }
 
-/** Whether edits are blocked. */
-function isInactive(): boolean {
-  return disabled.value || readOnly.value;
-}
-
-/** Commits a picked value. */
-function pick(value: number): void {
-  if (isInactive()) return;
-  controlled.setValue(value);
-}
-
-function handleChange(event: Event, value: number): void {
-  if (isInactive()) {
-    (event.target as HTMLInputElement).checked = current.value === value;
-    return;
+/** Puts the radios back on the rating, which the browser moves before the owner answers. */
+function settle(): void {
+  for (const radio of root.value?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? []) {
+    radio.checked = Number(radio.value) === current.value;
   }
-  pick(value);
 }
 
-/** Clears the rating when a pointer presses the value that is already picked. */
-function handleClick(event: MouseEvent, value: number): void {
-  if (isInactive() || !props.isClearable || event.detail === 0) return;
-  if (current.value === value) {
-    event.preventDefault();
-    controlled.setValue(null);
-  }
+function handleChange(value: number): void {
+  if (!control.isInactive) controlled.setValue(value);
+  void nextTick(settle);
+}
+
+function clear(): void {
+  preview.value = null;
+  controlled.setValue(null);
+  void nextTick(settle);
+}
+
+/** Clears the rating on a press of the picked mark; a keyboard click lands on the radio and never does. */
+function handlePress(event: MouseEvent, value: number): void {
+  const label = event.currentTarget as HTMLLabelElement;
+  if (event.target === label.control || control.isInactive || !props.isClearable || current.value !== value) return;
+  /* Kept from the radio: a browser re-checks a radio whose own click is cancelled. */
+  event.preventDefault();
+  label.control?.focus({ preventScroll: true });
+  clear();
 }
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (isInactive() || !props.isClearable || event.isComposing) return;
-  if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+  if (control.isInactive || !props.isClearable || KeyExtensions.isComposing(event)) return;
+  if (event.key !== Key.Backspace && event.key !== Key.Delete) return;
   event.preventDefault();
-  controlled.setValue(null);
+  clear();
 }
 
 /** Previews the value under a mouse pointer. */
 function handlePointerMove(event: PointerEvent, value: number): void {
-  if (event.pointerType !== 'mouse' || isInactive()) return;
+  if (event.pointerType !== PointerKind.Mouse || control.isInactive) return;
   preview.value = value;
 }
 
@@ -236,11 +200,10 @@ function handlePointerLeave(): void {
 }
 
 const root = useTemplateRef<HTMLDivElement>('root');
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 
+/** The rendered group. */
 defineExpose({ el: root });
 </script>
 
@@ -248,39 +211,38 @@ defineExpose({ el: root });
   <div
     ref="root"
     :key="formResetRevision"
-    :id="groupId"
-    :role="readOnly ? 'img' : 'radiogroup'"
-    :aria-label="readOnly ? (ariaLabel ?? summary) : ariaLabel"
-    :aria-labelledby="readOnly ? undefined : labelledBy"
-    :aria-describedby="ctx?.describedBy"
-    :aria-invalid="(!readOnly && ctx?.isInvalid) || undefined"
-    :aria-required="(!readOnly && required) || undefined"
-    :aria-disabled="disabled || undefined"
-    :data-disabled="disabled ? '' : undefined"
-    :data-readonly="readOnly ? '' : undefined"
+    :id="rootId"
+    :role="control.isReadOnly ? 'img' : 'radiogroup'"
+    :aria-label="ariaLabel"
+    :aria-labelledby="labelledBy"
+    :aria-describedby="control.describedBy"
+    :aria-invalid="(!control.isReadOnly && control.isInvalid) || undefined"
+    :aria-required="(!control.isReadOnly && control.isRequired) || undefined"
+    :aria-disabled="control.isDisabled || undefined"
+    :data-disabled="dataAttr(control.isDisabled)"
+    :data-readonly="dataAttr(control.isReadOnly)"
     :class="rootClass"
-    v-bind="passthroughAttrs"
+    v-bind="control.passthroughAttrs"
     @pointerleave="handlePointerLeave"
   >
     <span
       v-for="mark in markCount"
       :key="mark"
-      :class="
-        cn(
-          'relative inline-flex rounded-sm',
-          'has-[:focus-visible]:outline-hidden has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-        )
-      "
+      :class="RatingMarkClass"
       :data-fill="fillOf(mark) === 1 ? 'full' : fillOf(mark) > 0 ? 'partial' : 'empty'"
     >
-      <Icon :icon="markIcon" :size="iconSize" class="text-muted-foreground/40" />
+      <Icon :icon="props.icon ?? Star" :size="RatingIconSize[props.size]" class="text-muted-foreground/40" />
       <span
         class="pointer-events-none absolute inset-y-0 start-0 overflow-hidden"
         :style="{ width: `${fillOf(mark) * 100}%` }"
       >
-        <Icon :icon="markIcon" :size="iconSize" :class="cn('fill-current', ToneClass[tone] ?? ToneClass.warning)" />
+        <Icon
+          :icon="props.icon ?? Star"
+          :size="RatingIconSize[props.size]"
+          :class="cn('fill-current', RatingToneClass[props.tone])"
+        />
       </span>
-      <template v-if="!readOnly">
+      <template v-if="!control.isReadOnly">
         <label
           v-for="(value, part) in valuesOf(mark)"
           :key="value"
@@ -288,10 +250,11 @@ defineExpose({ el: root });
             cn(
               'absolute inset-y-0',
               valuesOf(mark).length === 1 ? 'inset-x-0' : part === 0 ? 'start-0 w-1/2' : 'end-0 w-1/2',
-              disabled ? 'cursor-not-allowed' : 'cursor-pointer',
+              control.isDisabled ? 'cursor-not-allowed' : 'cursor-pointer',
             )
           "
           @pointermove="handlePointerMove($event, value)"
+          @click="handlePress($event, value)"
         >
           <input
             type="radio"
@@ -299,29 +262,22 @@ defineExpose({ el: root });
             :name="groupName"
             :value="value"
             :checked="current === value"
-            :disabled="disabled"
-            :required="required"
+            :disabled="control.isDisabled"
+            :required="control.isRequired"
             :aria-label="valueText(value)"
-            :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-            @change="handleChange($event, value)"
-            @click="handleClick($event, value)"
+            :form="control.formId"
+            @change="handleChange(value)"
             @keydown="handleKeydown"
           />
         </label>
       </template>
     </span>
-    <input
-      v-if="readOnly && name && current !== null"
-      type="hidden"
-      :name="name"
-      :value="current"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
+    <!-- A read-only rating has no radios to submit, so its value goes through a hidden input. -->
+    <HiddenFormInput
+      ref="formInput"
+      :control="control"
+      :name="control.isReadOnly && current !== null ? props.name : undefined"
+      :value="String(current)"
     />
   </div>
 </template>

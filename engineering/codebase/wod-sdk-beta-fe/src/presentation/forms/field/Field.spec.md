@@ -10,6 +10,8 @@ Public import: `import { Field } from '@wod-sdk-beta/fe/presentation/forms';`.
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A label, helper or error slot may come and go with a `v-if`: the control's name, description and invalid state follow.
+- A `Field` inside a composite that keeps an outer field to itself (a part of `AddressEditor`) wires its own control.
 - Skeleton mode keeps the label line, the control's height and radius and the helper lines; one flag here switches
   every part inside.
 - The label, error and helper carry their own 6px margins; the block has no flex `gap`. An element a password manager
@@ -39,9 +41,9 @@ None declared.
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default?(props: { field: FieldBinding<TValue> }): unknown;` | The control. `field` is the bound `field` prop, passed by reference (never a copy), so `v-model="field.value"` writes through; it is `undefined` while `field` is unbound. |
-| `label` | `label?(): unknown;` | See the declared signature. |
-| `helper` | `helper?(): unknown;` | See the declared signature. |
-| `error` | `error?(): unknown;` | See the declared signature. |
+| `label` | `label?(): unknown;` | The label's content, in place of the `label` prop. |
+| `helper` | `helper?(): unknown;` | The hint's content, in place of the `helper` prop. |
+| `error` | `error?(): unknown;` | The error's content, which marks the control invalid as the `error` prop does. |
 
 ## Read-only look
 
@@ -54,7 +56,7 @@ The state reaches assistive technology through a role that allows it, never thro
 - A `button`, `group`, `img`, `radio` or drop-zone control has no `aria-readonly`, so it carries `data-readonly` for the styling and is described as "Read only" (`Field.readOnly` in the locale catalogue) through `aria-describedby`, beside any helper text. This covers the picker triggers that open a dialog (`DatePicker`, `DateRangePicker`, `TimePicker`, `MonthPicker`, `YearPicker`, `CascaderPicker`, `TreeSelectPicker`, `ColorPicker`, `FontPicker`, `EmojiPickerPopover`), `FilePicker`, `FileUploadPicker`, `KeyboardShortcutPicker`, `IconPicker`, `ColorSwatchPicker`, `GradientPicker`, `SignatureInput` and `RadioInput`.
 - A `slider`, `listbox`, `checkbox` and `switch` keep `aria-readonly`, which their roles allow.
 
-Internally, `useReadOnlyHint` and `ReadOnlyHint` supply the description; a control that needs one renders `ReadOnlyHint` beside itself. Verified by [ReadOnlyState.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyState.browser.test.ts) (inputs and the popover pickers), [ReadOnlyControls.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyControls.browser.test.ts) (the other controls) and [ReadOnlyAria.dom.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyAria.dom.test.ts), which runs the ARIA validity rules over every public control that takes `isReadOnly`.
+Internally, `useFieldControl({ hasReadOnlyHint })` and `ReadOnlyHint` supply the description; a control that needs one renders `ReadOnlyHint` beside itself. Verified by [ReadOnlyState.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyState.browser.test.ts) (inputs and the popover pickers), [ReadOnlyControls.browser.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyControls.browser.test.ts) (the other controls) and [ReadOnlyAria.dom.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyAria.dom.test.ts), which runs the ARIA validity rules over every public control that takes `isReadOnly`.
 
 ## Exposed handle
 
@@ -63,7 +65,7 @@ Internally, `useReadOnlyHint` and `ReadOnlyHint` supply the description; a contr
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DateTimeControls.dom.test.ts](../../../../tests/unit/presentation/forms/DateTimeControls.dom.test.ts), [Forms.contract.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.contract.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [FieldChrome.dom.test.ts](../../../../tests/unit/presentation/forms/FieldChrome.dom.test.ts), [DateTimeControls.dom.test.ts](../../../../tests/unit/presentation/forms/DateTimeControls.dom.test.ts), [Forms.contract.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.contract.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Behavior

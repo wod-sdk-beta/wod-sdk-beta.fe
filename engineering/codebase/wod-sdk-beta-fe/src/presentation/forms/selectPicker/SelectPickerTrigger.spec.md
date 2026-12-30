@@ -1,6 +1,6 @@
 # SelectPickerTrigger
 
-Renders the button that opens the dropdown, showing the selection, a chevron, and an optional clear control.
+Renders the button that opens the panel: the picked option's text, a chevron and the clear button.
 
 Source: [SelectPickerTrigger.vue](SelectPickerTrigger.vue).
 
@@ -8,24 +8,21 @@ Public import: `import { SelectPickerTrigger } from '@wod-sdk-beta/fe/presentati
 
 ## Contract
 
-- Size the trigger with `width` / `isFullWidth`, not a width class: a fallthrough `class` lands on the inner
-  button, while the wrapper the clear control is positioned against keeps its own width.
-- Mount within the owner supplying `useSelectContext`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- Under a coarse pointer the trigger is at least 44px high (the shared input floor), and the 24px clear button takes the
-  tap across an invisible 44 x 44px area centred on it (`CoarseHitArea`), so the button and its icon keep their place;
-  the empty slot the trigger reserves widens to 44px, so the value stops short of that area. A fine pointer keeps the
-  40px trigger. The `xs` step stays dense.
+- Mount inside a `SelectPicker`, which gives it its id, state and defaults. The invalid look follows the root's `isInvalid`.
+- Set its width with `width` or `isFullWidth`: `class` and attributes land on the button, while the box the clear button is placed against keeps its own width.
+- It opens on a click, Enter, Space and the vertical arrows. Typing on the closed trigger picks the next option that starts with the text, as on a native select, whatever its accents and apostrophes. A caller's `@keydown` runs first, and preventing it stops both.
+- The clear button gives the focus back to the trigger.
+- Under a coarse pointer the trigger is at least 44px high and the 24px clear button takes the tap across an invisible 44px area; the `xs` step stays dense.
+- `isSkeleton` masks the content and keeps the box, as a first load of the nearest `DataRegion` does.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `size` | `SelectPickerSize` | no | — | The trigger size. |
-| `state` | `InputState` | no | — | The validity surface. |
-| `isFullWidth` | `boolean` | no | `true` | Stretches the trigger across its container; `false` sizes it to its value. |
-| `width` | `SizeValue` | no | — | The trigger width — number = px, string = any CSS length. Wins over `isFullWidth`. |
-| `isSkeleton` | `boolean` | no | `undefined` | Keeps height, width, radius and border width as the placeholder, masks the value, chevron and clear control, sets `inert`. Defaults to the nearest `DataRegion` first load. |
+| Prop          | Type               | Required | Default | Meaning                                                                                           |
+| ------------- | ------------------ | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `size`        | `InputSize` | no       | `md`    | The trigger size.                                                                                 |
+| `isFullWidth` | `boolean`          | no       | `true`  | Whether the trigger fills its container; `false` sizes it to its value.                           |
+| `width`       | `SizeValue`        | no       | —       | The trigger width: a number is px, a string any CSS length. Wins over `isFullWidth`.              |
+| `isSkeleton`  | `boolean`          | no       | —       | Draws the trigger as its own placeholder, inert; defaults to the nearest `DataRegion` first load. |
 
 ## Emits
 
@@ -33,16 +30,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default?(): unknown` | See the declared signature. |
+| Slot      | Signature             | Meaning                                                        |
+| --------- | --------------------- | -------------------------------------------------------------- |
+| `default` | `default?(): unknown` | The content before the chevron. Default a `SelectPickerValue`. |
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered button.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Forms.regression.dom.test.ts](../../../../tests/unit/presentation/forms/Forms.regression.dom.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [SelectPickerOptions.dom.test.ts](../../../../tests/unit/presentation/forms/SelectPickerOptions.dom.test.ts), [FormSkeletons.dom.test.ts](../../../../tests/unit/presentation/forms/FormSkeletons.dom.test.ts), [FormTouchTargets.browser.test.ts](../../../../tests/unit/presentation/forms/FormTouchTargets.browser.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

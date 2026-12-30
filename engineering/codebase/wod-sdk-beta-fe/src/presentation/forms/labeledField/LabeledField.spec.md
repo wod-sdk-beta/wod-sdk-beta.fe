@@ -28,9 +28,9 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(props: { id: string }): unknown;` | See the declared signature. |
-| `label` | `label?(): unknown;` | See the declared signature. |
-| `trailing` | `trailing?(): unknown;` | See the declared signature. |
+| `default` | `default(props: { id: string }): unknown;` | The control, which takes the `id` the label points at. |
+| `label` | `label?(): unknown;` | The label's content, in place of the `label` prop. |
+| `trailing` | `trailing?(): unknown;` | The note at the end of the label row, in place of the `trailing` prop. |
 
 ## Exposed handle
 
@@ -38,5 +38,6 @@ None declared.
 
 ## Verification
 
+- Attributes, class and the late `trailing` slot: [FieldChrome.dom.test.ts](../../../../tests/unit/presentation/forms/FieldChrome.dom.test.ts).
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -1,31 +1,33 @@
 # EmojiTile
 
-Renders one emoji tile as a listbox option — glyph sized by the picker scale, framed by the tile shape.
+Renders one emoji as an option of the grid's listbox.
 
 Source: [EmojiTile.vue](EmojiTile.vue).
 
-Internal implementation: compose through the family’s public exports in [index.ts](index.ts).
+Internal: not exported.
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- A native button with the `option` role; the grid gives one tile the tab stop.
+- Read-only, it takes focus and emits nothing.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `entry` | `EmojiCatalogEntry` | yes | — | The catalog emoji this tile renders. |
-| `selected` | `boolean` | yes | — | Whether this tile is the active selection. |
-| `size` | `EmojiPickerSize` | yes | — | The tile scale. |
-| `shape` | `EmojiTileShape` | yes | — | The tile frame — rounded pill or circle. |
-| `isActive` | `boolean` | yes | — | Whether this tile holds the grid's single roving tab stop. |
+| Prop         | Type                | Required | Default | Meaning                                           |
+| ------------ | ------------------- | -------- | ------- | ------------------------------------------------- |
+| `entry`      | `EmojiCatalogEntry` | yes      | —       | The emoji.                                        |
+| `isSelected` | `boolean`           | yes      | —       | Whether this emoji is the current one.            |
+| `size`       | `ControlSize`       | yes      | —       | The tile size.                                    |
+| `shape`      | `EmojiTileShape`    | yes      | —       | The tile's frame.                                 |
+| `isActive`   | `boolean`           | yes      | —       | Whether this tile holds the grid's one tab stop.  |
+| `isDisabled` | `boolean`           | no       | —       | Disables the tile.                                |
+| `isReadOnly` | `boolean`           | no       | —       | Keeps the look of the value but refuses the pick. |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `select` | `select: [entry: EmojiCatalogEntry];` | Fires when the reader clicks or keys this tile, carrying its catalog entry. Replaces the legacy `onSelect`. |
+| Event    | Payload                      | Meaning                                 |
+| -------- | ---------------------------- | --------------------------------------- |
+| `select` | `[entry: EmojiCatalogEntry]` | Fires when the reader picks this emoji. |
 
 ## Slots
 
@@ -33,9 +35,8 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- This internal part is exercised through its owning family; no independent public render fixture is claimed.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Behaviour: [EmojiPicker.dom.test.ts](../../../../tests/unit/presentation/forms/EmojiPicker.dom.test.ts).

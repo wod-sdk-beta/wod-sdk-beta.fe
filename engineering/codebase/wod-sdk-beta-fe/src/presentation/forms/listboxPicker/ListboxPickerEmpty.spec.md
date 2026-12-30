@@ -1,6 +1,6 @@
 # ListboxPickerEmpty
 
-Renders the no-items message as a disabled option row, perceivable to AT but skipped by keyboard nav.
+Renders the text for no rows as a row the highlight skips, which assistive technology still reads.
 
 Source: [ListboxPickerEmpty.vue](ListboxPickerEmpty.vue).
 
@@ -8,8 +8,8 @@ Public import: `import { ListboxPickerEmpty } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Place it beside no rows. It serves the rows of a `SelectPicker`, a `MultiSelectPicker` and a `ComboboxPicker` too. It is a disabled `option`, since a listbox may hold nothing else, and the highlight skips it.
+- Attributes and `class` reach the row.
 
 ## Props
 
@@ -21,9 +21,9 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The no-items copy — the default slot. |
+| Slot      | Signature            | Meaning   |
+| --------- | -------------------- | --------- |
+| `default` | `default(): unknown` | The text. |
 
 ## Exposed handle
 
@@ -31,5 +31,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [ComboboxPicker.dom.test.ts](../../../../tests/unit/presentation/forms/ComboboxPicker.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

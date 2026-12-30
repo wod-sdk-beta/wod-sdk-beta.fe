@@ -1,163 +1,118 @@
 <script lang="ts">
-import type { Size } from '../../../foundation/styles';
+import { Size, type ControlSize } from '../../../foundation/styles';
 
+/** Defines props for the radio. */
 export interface RadioInputProps {
-  /** The control size. */
-  readonly size?: Size;
+  /** The circle size. Default `md`. */
+  readonly size?: ControlSize;
 
-  /** The checked state, controlled. The `v-model` binding target. */
+  /** The checked state, controlled: the `v-model` target. */
   readonly modelValue?: boolean;
 
   /** The initial checked state when uncontrolled. */
   readonly defaultValue?: boolean;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  /** The disabled state. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  /** Whether the value is kept and changes are refused. Default the surrounding field's. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
-
-  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  /** The required state. Default the surrounding field's. */
   readonly isRequired?: boolean;
 
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
-
-  /** Draws the circle as its own placeholder, inert; defaults to the nearest `DataRegion` first load. */
+  /** Whether the circle draws as its own placeholder, inert. Default the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
-
-/* Sizes not listed fall back to the `md` row at the call site. */
-const SizeClass: Partial<Record<Size, string>> = {
-  sm: 'h-4 w-4',
-  md: 'h-5 w-5',
-  lg: 'h-6 w-6',
-};
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
-import ReadOnlyHint from '../ReadOnlyHint.vue';
-import { AriaAttribute } from '../../../foundation/dom';
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Size as SizeValue } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
+import { computed, nextTick, onBeforeUnmount, onMounted } from 'vue';
+import { dataAttr, DomEvent } from '../../../foundation/dom';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
+import ReadOnlyHint from '../ReadOnlyHint.vue';
+import { CheckedInputClass } from '../CheckedInputStyles';
+import { useCheckedInput } from '../UseCheckedInput';
+import { useFieldControl } from '../UseFieldControl';
+import { RadioSizeClass, RadioVisualClass } from './RadioInput.variants';
 
-/** Renders a native radio behind a custom visual; same-`name` siblings form one mutually exclusive group. */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a native radio behind a custom visual; radios sharing a `name` form one exclusive group. */
 defineOptions({ name: 'RadioInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<RadioInputProps>(), {
-  size: SizeValue.Md,
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
+  size: Size.Md,
+  /* Explicit `undefined` keeps each flag falling back to the field and the model uncontrolled. */
   modelValue: undefined,
   defaultValue: undefined,
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
   isRequired: undefined,
-  required: undefined,
   isSkeleton: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the user picks this radio — the `v-model` half. */
+  /** Fires when the reader picks this radio. */
   'update:modelValue': [checked: boolean];
 }>();
 
-const attrs = useAttrs();
+/* A radio has neither `aria-readonly` nor `readonly`, so a hint describes the read-only state. */
+const control = useFieldControl(props, { owned: ['checked'], hasReadOnlyHint: true });
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
+/* Set while a sibling's pick clears this radio, which is no pick of its own to report. */
+let isYielding = false;
 
-const controlled = useControlled<boolean>({
-  controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? false,
+const { input, controlled, isChecked, settle, onChange, onClick } = useCheckedInput(props, {
+  control,
   onChange: (next) => {
-    emit('update:modelValue', next);
+    if (!isYielding) emit('update:modelValue', next);
   },
 });
-
-const isChecked = controlled.value;
-
-function onChange(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) {
-    (event.target as HTMLInputElement).checked = isChecked.value;
-    return;
-  }
-  const box = event.target as HTMLInputElement;
-  controlled.setValue(box.checked);
-  /* A controlled owner that declines the change keeps its prop, and Vue skips an unchanged binding — so the
-     native box would keep the reader's toggle. Re-syncs it once the owner's update has flushed. */
-  void nextTick(() => {
-    box.checked = isChecked.value;
-  });
-}
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly ?? false);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-
-/* A radio's role has no `aria-readonly` (a `radiogroup` does), and a native radio has no `readonly`: the state is the
-   input's accessible description. */
-const readOnlyHint = useReadOnlyHint(finalReadOnly);
-const describedBy = computed(() =>
-  readOnlyHint.describedBy(
-    [attrs[AriaAttribute.DescribedBy] as string | undefined, ctx?.describedBy].filter(Boolean).join(' ') || undefined,
-  ),
-);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'checked', AriaAttribute.DescribedBy]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const wrapperClass = computed(() =>
-  cn('relative inline-flex shrink-0', SizeClass[props.size] ?? SizeClass.md, attrs.class as ClassValue),
-);
-
-const VisualClass = cn(
-  'pointer-events-none grid h-full w-full place-items-center rounded-full border border-input bg-background transition-colors',
-  'peer-checked:border-primary-soft-foreground peer-data-[readonly]:bg-muted',
-  /* `peer-checked:` cannot reach descendants — the dot's opacity is gated by a child selector on this peer span. */
-  '[&>span]:opacity-0 peer-checked:[&>span]:opacity-100',
-  'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1',
-  'peer-disabled:opacity-50',
-);
 
 /* In skeleton mode the circle keeps its size and border width as the placeholder; the dot hides. */
 const skeleton = useSkeletonState(() => props.isSkeleton);
 
+/** The box around the input, which takes the caller's class. */
+const { classes: wrapperClass } = useRootAttrs(() => ['relative inline-flex shrink-0', RadioSizeClass[props.size]]);
+
 const visualClass = computed(() =>
   skeleton.isSkeleton.value
     ? cn('pointer-events-none grid h-full w-full place-items-center rounded-full border', skeleton.boxClass.value)
-    : VisualClass,
+    : RadioVisualClass,
 );
 
-const input = useTemplateRef<HTMLInputElement>('input');
+/** Whether an input is another radio of this one's exclusive group: the same `name` in the same form. */
+function isSibling(other: HTMLInputElement): boolean {
+  const own = input.value;
+  if (!own?.name || other === own) return false;
+  return other.type === own.type && other.name === own.name && other.form === own.form;
+}
 
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(input, controlled.reset, () => {
-  if (input.value) input.value.checked = Boolean(isChecked.value);
+/** Follows the pick of a sibling: the browser clears this radio and reports it to the picked one alone. */
+function onSiblingChange(event: Event): void {
+  const picked = event.target as HTMLInputElement;
+  if (!isSibling(picked)) return;
+  void nextTick(() => {
+    if (picked.checked && !controlled.isControlled) {
+      isYielding = true;
+      controlled.setValue(false);
+      isYielding = false;
+    }
+    settle();
+  });
+}
+
+let scope: Node | undefined;
+onMounted(() => {
+  scope = input.value?.getRootNode();
+  scope?.addEventListener(DomEvent.Change, onSiblingChange);
 });
+onBeforeUnmount(() => scope?.removeEventListener(DomEvent.Change, onSiblingChange));
 
+/** The rendered `<input>`. */
 defineExpose({ el: input });
 </script>
 
@@ -170,21 +125,22 @@ defineExpose({ el: input });
     <input
       ref="input"
       type="radio"
-      :id="inputId"
-      :disabled="finalDisabled"
-      :required="finalRequired"
+      :id="control.id"
+      :disabled="control.isDisabled"
+      :required="control.isRequired"
       :checked="isChecked"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
-      :data-readonly="finalReadOnly || undefined"
-      class="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed readonly:cursor-default pointer-coarse:top-1/2 pointer-coarse:left-1/2 pointer-coarse:size-11 pointer-coarse:-translate-1/2"
-      v-bind="passthroughAttrs"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-labelledby="control.ownIdLabel"
+      :aria-describedby="control.describedBy"
+      :data-readonly="dataAttr(control.isReadOnly)"
+      :class="CheckedInputClass"
+      v-bind="control.passthroughAttrs"
       @change="onChange"
-      @click="finalReadOnly && $event.preventDefault()"
+      @click="onClick"
     />
     <span aria-hidden="true" :class="visualClass">
       <span class="h-2 w-2 rounded-full bg-primary-soft-foreground" />
     </span>
-    <ReadOnlyHint v-if="finalReadOnly" :id="readOnlyHint.hintId" />
+    <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
   </span>
 </template>

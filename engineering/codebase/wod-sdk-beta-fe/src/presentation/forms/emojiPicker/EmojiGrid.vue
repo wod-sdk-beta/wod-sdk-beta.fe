@@ -1,203 +1,247 @@
 <script lang="ts">
 import type { EmojiCatalogEntry } from '../../../domain/emoji';
-import type { EmojiPickerSize, EmojiTileShape } from './EmojiPicker.variants';
+import type { ControlSize } from '../../../foundation/styles';
+import type { EmojiTileShape } from './EmojiPicker.variants';
 
-/** Defines props for the emoji tile grid. */
+/** Defines props for the scrolling grid of emoji. */
 export interface EmojiGridProps {
-  /** The emoji to lay out, in order. */
+  /** The emoji, in display order. Another list moves the tab stop and the scroll back to its start. */
   readonly emojis: ReadonlyArray<EmojiCatalogEntry>;
 
-  /** The selected emoji's glyph, or `null`. */
+  /** The current emoji's glyph, or `null` for none. */
   readonly selectedGlyph: string | null;
 
-  /** The tile scale. */
-  readonly size: EmojiPickerSize;
+  /** The tile size. */
+  readonly size: ControlSize;
 
-  /** The tile frame — rounded pill or circle. */
+  /** The tiles' frame. */
   readonly shape: EmojiTileShape;
 
-  /** The muted hint shown when `emojis` is empty. */
-  readonly emptyLabel?: string;
+  /** The height of the scrolling box, in tile rows. */
+  readonly viewportRows: number;
 
-  /** The fixed viewport height, in tile rows; when set, the grid scrolls inside a constant-height box. */
-  readonly viewportRows?: number;
+  /** The text shown in place of the tiles while there are none. */
+  readonly emptyLabel: string;
 
-  /** The scrollbar thumb color — any CSS color. Default `var(--color-border-strong)`. */
+  /** Whether the emoji are still on their way. */
+  readonly isLoading?: boolean;
+
+  /** The scrollbar thumb's CSS color. Default `var(--color-border-strong)`. */
   readonly scrollThumbColor?: string;
+
+  /** Disables every tile. */
+  readonly isDisabled?: boolean;
+
+  /** Keeps the tiles reachable but refuses the pick. */
+  readonly isReadOnly?: boolean;
 }
 
-/** Reads the grid's column count from the resolved `grid-template-columns` — the step for a vertical arrow move. */
-function columnCount(grid: HTMLElement): number {
-  const template = getComputedStyle(grid).gridTemplateColumns;
-  return template ? template.split(' ').length : 1;
+/** Defines one row of tiles in the DOM. */
+interface EmojiRow {
+  readonly index: number;
+  /** The distance from the top of the grid, in pixels. */
+  readonly start: number;
 }
 
-/* WebKit/Blink: slim scrollbar via the shadow-DOM pseudo-elements (not inline-styleable),
-   expressed as Tailwind arbitrary variants — ~8px, transparent track, rounded thumb on the
-   resolved color. */
+/** Contains the column count until the browser measures the grid. */
+const InitialColumns = 6;
+
+/** Contains the slim scrollbar of WebKit and Blink; Firefox takes the `scrollbar-*` properties. */
 const ScrollbarClass =
   '[&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-transparent ' +
   '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--emoji-scroll-thumb)]';
 </script>
 
 <script setup lang="ts">
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch, watchPostEffect, type CSSProperties } from 'vue';
+import { isRightToLeft, Key, KeyExtensions } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import { computed, ref, useTemplateRef, watch, type CSSProperties } from 'vue';
-import { Key } from '../../../foundation/dom';
-import { EmojiEmptyLabels, EmojiPickerSizes } from './EmojiPicker.variants';
+import { NumberExtensions } from '../../../foundation/numbers';
+import { useResizeObserver } from '../../../foundation/observers';
+import { ScrollAlignment, useVirtualList } from '../../../foundation/virtualization';
+import { EmojiPickerSizes } from './EmojiPicker.variants';
 import EmojiTile from './EmojiTile.vue';
 
-/** Renders emoji as an auto-filling `listbox`, or a muted hint when the visible set is empty. */
-/* A single roving `tabindex` keeps the ~1870-tile grid to one tab stop; arrow keys (plus Home / End) move
-   focus between options. */
+/** Renders emoji as a `listbox` of tiles with one tab stop, keeping only the rows near the view in the DOM. */
 defineOptions({ name: 'EmojiGrid' });
 
 const props = defineProps<EmojiGridProps>();
 
 const emit = defineEmits<{
-  /** Fires when the reader activates a tile in the grid, carrying its entry. Replaces React's `onSelect`. */
+  /** Fires when the reader picks an emoji. */
   select: [entry: EmojiCatalogEntry];
 }>();
 
+const locale = useLocale();
+const viewport = useTemplateRef<HTMLDivElement>('viewport');
 const grid = useTemplateRef<HTMLDivElement>('grid');
-const activeIndex = ref(0);
 
 const tokens = computed(() => EmojiPickerSizes[props.size]);
+const rowSize = computed(() => tokens.value.tile + tokens.value.gap);
+/* The empty state is as tall as the grid, so a panel keeps its size and place when the tiles come or go. */
+const viewportHeight = computed(() => props.viewportRows * rowSize.value);
 
-/* Return the roving stop to the first tile whenever the visible set changes (category switch,
-   search) — the tab stop moves back to tile 0 without stealing focus. */
+const columns = shallowRef(InitialColumns);
+const rowCount = computed(() => Math.ceil(props.emojis.length / columns.value));
+
+const list = useVirtualList({
+  count: rowCount,
+  estimateSize: () => rowSize.value,
+  target: viewport,
+  initialViewportSize: viewportHeight.value,
+});
+
+const activeIndex = ref(0);
+/* Clamped for the render between a shorter list and the reset below. */
+const activeStop = computed(() => Math.min(activeIndex.value, props.emojis.length - 1));
+
+/** The rows in the DOM: those near the view, and the one with the tab stop, which must not vanish under the focus. */
+const rows = computed<ReadonlyArray<EmojiRow>>(() => {
+  const near = list.virtualItems.value;
+  const index = rowOf(activeStop.value);
+  if (near.length === 0 || near.some((row) => row.index === index)) return near;
+  const active = { index, start: index * rowSize.value };
+  return index < near[0]!.index ? [active, ...near] : [...near, active];
+});
+
+const gridStyle = computed<CSSProperties>(() => ({
+  height: `${rowCount.value * rowSize.value - tokens.value.gap}px`,
+}));
+
+const viewportStyle = computed<CSSProperties>(() => {
+  const thumb = props.scrollThumbColor ?? 'var(--color-border-strong, var(--color-border))';
+  return {
+    height: `${viewportHeight.value}px`,
+    scrollbarGutter: 'stable',
+    scrollbarWidth: 'thin',
+    scrollbarColor: `${thumb} transparent`,
+    '--emoji-scroll-thumb': thumb,
+  };
+});
+
 watch(
   () => props.emojis,
-  () => {
+  async () => {
+    // Picking a recent emoji moves it to the front, and its focused tile with it.
+    const hadFocus = grid.value?.contains(grid.value.ownerDocument.activeElement) ?? false;
     activeIndex.value = 0;
+    await nextTick();
+    list.scrollToIndex(0, ScrollAlignment.Start);
+    if (hadFocus) focusActive();
   },
 );
 
-/* Clamp the roving stop for the transient render before the reset watcher runs, so no
-   out-of-range tile is active. */
-const activeStop = computed(() => Math.min(activeIndex.value, props.emojis.length - 1));
+/* Before the first paint, then at every change of the width. */
+watchPostEffect(measureColumns);
+useResizeObserver(grid, measureColumns);
 
-function moveFocus(event: KeyboardEvent): void {
-  const node = grid.value;
-  if (node === null || props.emojis.length === 0) return;
+function rowOf(index: number): number {
+  return Math.floor(index / columns.value);
+}
 
-  const columns = columnCount(node);
-  let next: number;
-  switch (event.key) {
-    case Key.ArrowRight:
-      next = activeIndex.value + 1;
-      break;
-    case Key.ArrowLeft:
-      next = activeIndex.value - 1;
-      break;
+function rowStyle(row: EmojiRow): CSSProperties {
+  return {
+    top: `${row.start}px`,
+    gap: `${tokens.value.gap}px`,
+    gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))`,
+  };
+}
+
+/** Returns the emoji of a row, each with its place in the whole list. */
+function tilesOf(row: EmojiRow): ReadonlyArray<{ entry: EmojiCatalogEntry; index: number }> {
+  const first = row.index * columns.value;
+  return props.emojis.slice(first, first + columns.value).map((entry, offset) => ({ entry, index: first + offset }));
+}
+
+/** Fits as many columns as the width holds. */
+function measureColumns(): void {
+  const width = grid.value?.clientWidth ?? 0;
+  const { tile, gap } = tokens.value;
+  if (width > 0) columns.value = Math.max(1, Math.floor((width + gap) / (tile + gap)));
+}
+
+/** Focuses the tile with the tab stop, already scrolled into view. */
+function focusActive(): void {
+  grid.value?.querySelector<HTMLElement>('[role=option][tabindex="0"]')?.focus({ preventScroll: true });
+}
+
+/** Returns the tile a key leads to, or `undefined` for a key the grid leaves alone. */
+function targetOf(key: string): number | undefined {
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(grid.value));
+  switch (key) {
+    case next:
+      return activeStop.value + 1;
+    case previous:
+      return activeStop.value - 1;
     case Key.ArrowDown:
-      next = activeIndex.value + columns;
-      break;
+      return activeStop.value + columns.value;
     case Key.ArrowUp:
-      next = activeIndex.value - columns;
-      break;
+      return activeStop.value - columns.value;
     case Key.Home:
-      next = 0;
-      break;
+      return 0;
     case Key.End:
-      next = props.emojis.length - 1;
-      break;
+      return props.emojis.length - 1;
     default:
-      return;
+      return undefined;
   }
+}
 
-  next = Math.max(0, Math.min(next, props.emojis.length - 1));
+async function onKeyDown(event: KeyboardEvent): Promise<void> {
+  const target = targetOf(event.key);
+  if (target === undefined) return;
   event.preventDefault();
-  if (next === activeIndex.value) return;
-
-  activeIndex.value = next;
-  node.querySelectorAll<HTMLElement>('[role="option"]')[next]?.focus();
+  activeIndex.value = NumberExtensions.clamp(target, 0, props.emojis.length - 1);
+  list.scrollToIndex(rowOf(activeIndex.value));
+  await nextTick();
+  focusActive();
 }
-
-/* Pointer focus (a click, a tap) and programmatic focus move the roving stop too, so the next arrow key starts
-   from the tile the reader is on — not from the last tile the keyboard reached. */
-function syncStop(event: FocusEvent): void {
-  const options = grid.value?.querySelectorAll<HTMLElement>('[role="option"]');
-  const index = options ? [...options].indexOf(event.target as HTMLElement) : -1;
-  if (index >= 0) activeIndex.value = index;
-}
-
-const gridStyle = computed<CSSProperties>(() => ({
-  display: 'grid',
-  gridTemplateColumns: `repeat(auto-fill, minmax(${tokens.value.tile}px, 1fr))`,
-  gap: `${tokens.value.gap}px`,
-}));
-
-/* Default to a slightly darker neutral than the hairline border so the bar reads clearly; any
-   CSS color plugs in. Falls back to `--color-border` for themes that don't define the stronger
-   token — never worse than the old bar. */
-const thumbColor = computed(() => props.scrollThumbColor ?? 'var(--color-border-strong, var(--color-border))');
-
-const viewportStyle = computed<CSSProperties>(() => ({
-  height: `${(props.viewportRows ?? 0) * (tokens.value.tile + tokens.value.gap)}px`,
-  overflowY: 'auto',
-  scrollbarGutter: 'stable',
-  /* Firefox: a slim bar with the resolved thumb color over a transparent track. */
-  scrollbarWidth: 'thin',
-  scrollbarColor: `${thumbColor.value} transparent`,
-  /* Drives the WebKit thumb below — arbitrary-variant classes can't read a prop, so route it
-     through a CSS var. */
-  '--emoji-scroll-thumb': thumbColor.value,
-}));
-
-const locale = useLocale();
 </script>
 
 <template>
-  <p v-if="emojis.length === 0" class="py-6 text-center text-xs text-muted-foreground">
-    {{ emptyLabel ?? EmojiEmptyLabels.category }}
+  <p
+    v-if="props.emojis.length === 0"
+    role="status"
+    class="py-6 text-center text-xs text-muted-foreground"
+    :style="{ height: `${viewportHeight}px` }"
+    :aria-busy="props.isLoading || undefined"
+  >
+    {{ props.emptyLabel }}
   </p>
-
-  <!--
-    Two branches rather than one always-present wrapper: React returned the bare grid when
-    `viewportRows` is undefined, and an unconditional extra block would become a stray flex
-    item in the picker's `StackLayout`.
-  -->
-  <div v-else-if="viewportRows !== undefined" :class="ScrollbarClass" :style="viewportStyle">
+  <div v-else ref="viewport" :class="['overflow-y-auto', ScrollbarClass]" :style="viewportStyle">
     <div
       ref="grid"
       role="listbox"
       :aria-label="locale.t('EmojiGrid.emoji', undefined, 'Emoji')"
+      :aria-disabled="props.isDisabled || undefined"
+      :aria-readonly="props.isReadOnly || undefined"
+      class="relative"
       :style="gridStyle"
-      @keydown="moveFocus"
-      @focusin="syncStop"
+      @keydown="onKeyDown"
     >
-      <EmojiTile
-        v-for="(entry, index) in emojis"
-        :key="entry.glyph"
-        :entry="entry"
-        :is-selected="entry.glyph === selectedGlyph"
-        :size="size"
-        :shape="shape"
-        :is-active="index === activeStop"
-        @select="emit('select', $event)"
-      />
+      <div
+        v-for="row in rows"
+        :key="row.index"
+        role="presentation"
+        class="absolute inset-x-0 grid"
+        :style="rowStyle(row)"
+      >
+        <!-- A pointer moves the tab stop too, so the next arrow starts from the tile the reader is on. -->
+        <EmojiTile
+          v-for="{ entry, index } in tilesOf(row)"
+          :key="entry.glyph"
+          :entry="entry"
+          :is-selected="entry.glyph === props.selectedGlyph"
+          :is-active="index === activeStop"
+          :size="props.size"
+          :shape="props.shape"
+          :is-disabled="props.isDisabled"
+          :is-read-only="props.isReadOnly"
+          :aria-posinset="index + 1"
+          :aria-setsize="props.emojis.length"
+          @focus="activeIndex = index"
+          @select="emit('select', $event)"
+        />
+      </div>
     </div>
-  </div>
-
-  <div
-    v-else
-    ref="grid"
-    role="listbox"
-    :aria-label="locale.t('EmojiGrid.emoji', undefined, 'Emoji')"
-    :style="gridStyle"
-    @keydown="moveFocus"
-    @focusin="syncStop"
-  >
-    <EmojiTile
-      v-for="(entry, index) in emojis"
-      :key="entry.glyph"
-      :entry="entry"
-      :is-selected="entry.glyph === selectedGlyph"
-      :size="size"
-      :shape="shape"
-      :is-active="index === activeStop"
-      @select="emit('select', $event)"
-    />
   </div>
 </template>

@@ -1,52 +1,54 @@
 <script lang="ts">
+/** Defines props for one item of a sortable list. */
 export interface SortableGroupItemProps {
-  /** The zero-based position of this item in the list. */
+  /** The item's place in the list, from zero. */
   readonly index: number;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, ref, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, provide, ref, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import { SortableGroupItemKey, useSortableRoot, type SortableGroupItemContextValue } from './SortableGroupContext';
 
-/** Renders one reorderable row, `draggable` only while its `SortableGroupHandle` is pressed. */
+/** Renders one item of a sortable list, draggable only while its handle is pressed. */
 defineOptions({ name: 'SortableGroupItem', inheritAttrs: false });
-
-/** The row content — React's `children`. */
-defineSlots<{ default(): unknown }>();
 
 const props = defineProps<SortableGroupItemProps>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
+defineSlots<{
+  /** The item's content, with its `SortableGroupHandle`. */
+  default(): unknown;
+}>();
+
 const root = useSortableRoot();
+const el = useTemplateRef<HTMLDivElement>('el');
 
-const armed = ref(false);
-
+const isArmed = ref(false);
 const isDragging = computed(() => root.dragIndex === props.index);
-const isOver = computed(
-  () => root.overIndex === props.index && root.dragIndex !== null && root.dragIndex !== props.index,
-);
+const isOver = computed(() => root.dragIndex !== null && !isDragging.value && root.overIndex === props.index);
 
-provide<SortableGroupItemContextValue>(SortableGroupItemKey, {
-  get index() {
-    return props.index;
-  },
-  arm: () => {
-    armed.value = true;
-  },
-  disarm: () => {
-    armed.value = false;
-  },
-});
+const { classes, rest } = useRootAttrs(() => ['transition-opacity', isDragging.value && 'opacity-50']);
+
+function arm(): void {
+  isArmed.value = !root.isLocked;
+}
+
+function disarm(): void {
+  isArmed.value = false;
+}
 
 function onDragStart(event: DragEvent): void {
-  if (!armed.value || event.defaultPrevented || (event.target as Element).closest('[data-sortable-item]') !== el.value)
-    return;
+  if (!isArmed.value || event.defaultPrevented) return;
+  // A drag of an item in a list inside this one bubbles here too.
+  if ((event.target as Element).closest('[data-sortable-item]') !== el.value) return;
   event.stopPropagation();
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   root.begin(props.index);
+}
+
+function onDragEnter(): void {
+  if (root.dragIndex !== null) root.hover(props.index);
 }
 
 function onDragOver(event: DragEvent): void {
@@ -59,25 +61,24 @@ function onDrop(event: DragEvent): void {
   event.stopPropagation();
   root.hover(props.index);
   root.end(true);
-  armed.value = false;
+  disarm();
 }
 
 function onDragEnd(event: DragEvent): void {
   event.stopPropagation();
   root.end();
-  armed.value = false;
+  disarm();
 }
 
-const classes = computed(() =>
-  cn('transition-opacity', isDragging.value && 'opacity-50', attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+provide<SortableGroupItemContextValue>(SortableGroupItemKey, {
+  get index() {
+    return props.index;
+  },
+  arm,
+  disarm,
 });
 
+/** The rendered item. */
 defineExpose({ el });
 </script>
 
@@ -85,13 +86,13 @@ defineExpose({ el });
   <div
     ref="el"
     data-sortable-item
-    :draggable="armed"
+    :draggable="isArmed"
     :data-dragging="isDragging || undefined"
     :data-over="isOver || undefined"
     v-bind="rest"
     :class="classes"
     @dragstart="onDragStart"
-    @dragenter.stop="root.dragIndex !== null && root.hover(props.index)"
+    @dragenter.stop="onDragEnter"
     @dragover="onDragOver"
     @drop="onDrop"
     @dragend="onDragEnd"

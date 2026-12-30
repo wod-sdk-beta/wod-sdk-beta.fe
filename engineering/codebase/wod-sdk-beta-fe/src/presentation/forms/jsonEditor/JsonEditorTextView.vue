@@ -1,97 +1,121 @@
 <script lang="ts">
-/** Internal — the raw-text pane of `JsonEditor`. Not exported from the folder barrel. */
+/** Defines props for the text view of a `JsonEditor`. */
 export interface JsonEditorTextViewProps {
-  /** The document rendered as pretty-printed JSON. */
+  /** The document. */
   readonly value: unknown;
 
-  /** The `JSON.stringify` indent. */
+  /** The spaces of one indent level. */
   readonly indent: number;
 }
 </script>
 
 <script setup lang="ts">
+import { computed, nextTick, onActivated, onDeactivated, ref, watch } from 'vue';
+import { Key, KeyExtensions } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import { computed, ref, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { useFormControl } from '../../../foundation/primitives';
+import { useId } from '../../../foundation/identifiers';
+import { joinIds } from '../UseFieldControl';
 import { useJsonEditorContext } from './JsonEditorContext';
 import { JsonEditorExtensions } from './JsonEditorExtensions';
+import { JsonNumberExtensions } from './JsonNumberExtensions';
 
-/** Renders the document as a pretty-printed JSON textarea that parses on blur and shows parse errors. */
+/** Renders the document as text that is read back when the reader leaves it; Escape drops the edit. */
 defineOptions({ name: 'JsonEditorTextView' });
 
 const props = defineProps<JsonEditorTextViewProps>();
 
 const emit = defineEmits<{
-  /** Fires when the reader leaves the textarea and the edited source parses as valid JSON. */
+  /** Fires when the reader leaves an edited text that is valid JSON. */
   commit: [value: unknown];
 }>();
 
-/* In text mode the raw textarea is the editing surface — it takes the context id
-   (LabelText `for` target) and the Field label overrides the generic fallback name. */
-const ctx = useFormControl();
-const editor = useJsonEditorContext();
+const locale = useLocale();
+const { control } = useJsonEditorContext();
+const errorId = useId('json-error');
 
-const initial = computed(() => JsonEditorExtensions.safeStringify(props.value, props.indent));
+/** The document as text. */
+const source = computed(() => JsonEditorExtensions.safeStringify(props.value, props.indent));
+const draft = ref(source.value);
+const isEdited = ref(false);
+const error = ref<string>();
 
-const draft = ref(initial.value);
-const error = ref<string | null>(null);
-const dirty = ref(false);
-
-// Re-sync when external value changes (when not actively editing).
-watch(initial, (next) => {
-  if (!dirty.value) draft.value = next;
+/* Follows the document unless the reader is typing over it. */
+watch(source, (next) => {
+  if (!isEdited.value) draft.value = next;
 });
 
-function commit(): void {
+/* An unfinished text waits while the tree is on show, unless the document changed there meanwhile. */
+let leftSource: string | undefined;
+onDeactivated(() => {
+  leftSource = source.value;
+});
+onActivated(() => {
+  if (leftSource !== undefined && leftSource !== source.value) restore();
+});
+
+/** Drops the edit and shows the document again. */
+function restore(): void {
+  isEdited.value = false;
+  error.value = undefined;
+  draft.value = source.value;
+}
+
+/** Reads the draft, or explains why it cannot be the document. */
+function read(): { readonly value: unknown } | { readonly problem: string } {
   try {
-    const parsed: unknown = JSON.parse(draft.value);
-    error.value = null;
-    emit('commit', parsed);
-    dirty.value = false;
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Invalid JSON';
+    const value: unknown = JSON.parse(draft.value);
+    const number = JsonNumberExtensions.findInexact(draft.value);
+    if (number === undefined) return { value };
+    const text = 'The number {number} would lose digits. Put it in quotes to keep it whole.';
+    return { problem: locale.t('JsonEditorTextView.inexactNumber', { number }, text) };
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : '';
+    return { problem: locale.t('JsonEditorTextView.invalid', { reason }, 'Not valid JSON. {reason}') };
   }
+}
+
+/** Publishes an edited text, or says what is wrong with it. */
+async function commit(): Promise<void> {
+  if (!isEdited.value || control.isInactive) return;
+  const result = read();
+  if ('problem' in result) {
+    error.value = result.problem;
+    return;
+  }
+  emit('commit', result.value);
+  // The document is on show again, whether its owner took the edit or not.
+  await nextTick();
+  restore();
 }
 
 function onInput(event: Event): void {
-  if ((event as InputEvent).isComposing) return;
-  dirty.value = true;
+  if (control.isInactive || (event as InputEvent).isComposing) return;
+  isEdited.value = true;
   draft.value = (event.target as HTMLTextAreaElement).value;
 }
 
+/* Escape is prevented while there is an edit to drop, so it leaves the dialog around the editor open. */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.key === 'Escape') {
-    draft.value = initial.value;
-    error.value = null;
-    dirty.value = false;
-  }
+  if (KeyExtensions.isComposing(event) || event.key !== Key.Escape || !isEdited.value) return;
+  event.preventDefault();
+  restore();
 }
-
-const textareaClass = computed(() =>
-  cn(
-    'flex-1 resize-none whitespace-pre bg-transparent p-3 font-mono text-sm outline-hidden placeholder:text-subtle-foreground disabled:cursor-not-allowed',
-    error.value && 'text-foreground',
-  ),
-);
-
-const locale = useLocale();
 </script>
 
 <template>
   <div class="flex h-full flex-col">
     <textarea
-      :id="ctx?.id"
-      :aria-label="locale.t('JsonEditorTextView.jsonSource', undefined, 'JSON source')"
-      :aria-labelledby="ctx?.labelledBy"
-      :aria-invalid="editor.isInvalid || undefined"
-      :aria-describedby="ctx?.describedBy"
+      dir="ltr"
+      :id="control.id"
+      :aria-label="control.ariaLabel ?? locale.t('JsonEditorTextView.jsonSource', undefined, 'JSON source')"
+      :aria-labelledby="control.labelledBy"
+      :aria-invalid="control.isInvalid || Boolean(error) || undefined"
+      :aria-describedby="joinIds(control.describedBy, error ? errorId : undefined)"
       :value="draft"
-      :disabled="editor.isDisabled"
-      :readonly="editor.isReadOnly"
+      :disabled="control.isDisabled"
+      :readonly="control.isReadOnly"
       :spellcheck="false"
-      :class="textareaClass"
+      class="flex-1 resize-none whitespace-pre bg-transparent p-3 font-mono text-sm outline-hidden placeholder:text-subtle-foreground disabled:cursor-not-allowed"
       @input="onInput"
       @compositionend="onInput"
       @blur="commit"
@@ -99,6 +123,7 @@ const locale = useLocale();
     />
     <div
       v-if="error"
+      :id="errorId"
       role="alert"
       class="border-t border-destructive bg-destructive-soft px-3 py-2 text-xs text-destructive-soft-foreground"
     >

@@ -1,68 +1,93 @@
 import { inject, type InjectionKey, type ShallowRef } from 'vue';
+import type { Placement } from '../../../foundation/primitives';
+import type { InputSize } from '../InputStyles';
+import type { PickerOption } from '../PickerOption';
+import type { FieldControl } from '../UseFieldControl';
 
-/** Represents one registered option in the combobox list. */
+/** Defines one mounted row of the panel. */
 export interface ComboboxPickerItemEntry {
-  id: string;
-  value: string;
-  isDisabled: boolean;
-  /**
-   * The plain-text label.
-   *
-   * React registered the item's `children` (a `ReactNode`) and narrowed it with a
-   * `typeof === 'string'` check before filling the input. A slot cannot be captured into a
-   * registry, so this is `string | number` — the same call `SelectPickerOption.label` makes. Rich
-   * rows stay available through `<ComboboxPickerItem>`'s default slot.
-   */
-  label: string | number;
+  /** The id of the row's element. */
+  readonly id: string;
+  readonly value: string | number;
+  readonly label: string | number;
+  readonly isDisabled: boolean;
 }
 
-/**
- * The seam between `ComboboxPicker` and its `Input` / `Content` / `Item` children.
- *
- * React attached those as `ComboboxPicker.Input` / `.Content` / … statics over a `createContext`.
- * An SFC's generated default export cannot carry statics cleanly, so they ship as sibling
- * components and share state through provide/inject instead.
- *
- * Every field but the functions and the element refs is a live getter — read them off the
- * object, don't destructure.
- */
+/** Defines the root's props that its parts take as defaults, so either place sets them. */
+export interface ComboboxPickerPartDefaults {
+  /** The text of the empty box. */
+  readonly placeholder?: string;
+
+  /** The size of the box. Default `md`. */
+  readonly size?: InputSize;
+
+  /** The text shown when no option holds the typed text. Default `"No results"`, localized. */
+  readonly noResultsLabel?: string | number;
+
+  /** The side of the box the panel opens on. Default `bottom`. */
+  readonly placement?: Placement;
+}
+
+/** Defines what a `ComboboxPicker` shares with its parts. A live-getter object: read fields off it. */
 export interface ComboboxPickerContextValue {
+  /** The root's ids, locks and ARIA. */
+  readonly control: FieldControl;
+
+  /** The root's props the parts fall back to. */
+  readonly partDefaults: ComboboxPickerPartDefaults;
+
   readonly open: boolean;
-  setOpen: (open: boolean) => void;
-  /** The selected value; `null` while nothing is selected. */
-  readonly value: string | null;
-  setValue: (value: string | null) => void;
+  readonly setOpen: (open: boolean) => void;
+
+  /** The picked value; `null` with none. */
+  readonly value: string | number | null;
+
+  /** The text of the box. */
   readonly inputValue: string;
-  setInputValue: (input: string) => void;
-  readonly activeId: string | null;
-  setActiveId: (id: string | null) => void;
-  registerItem: (entry: ComboboxPickerItemEntry) => void;
-  unregisterItem: (id: string) => void;
-  /** The registered options in mount order. Reactive, unlike React's `useRef` array. */
+  readonly setInputValue: (text: string) => void;
+
+  /** Whether the text is the picked option's own, so typing starts a new search. */
+  readonly isAtRest: boolean;
+
+  /** The root's `options` that hold the typed text. */
+  readonly matches: ReadonlyArray<PickerOption<string | number>>;
+
+  /** Picks a row, fills the box with its label and closes the panel. */
+  readonly select: (entry: ComboboxPickerItemEntry) => void;
+
+  /** Empties the box and the value. */
+  readonly clear: () => void;
+
+  /** The mounted rows, in mount order. */
   readonly items: ReadonlyArray<ComboboxPickerItemEntry>;
-  /** Holds the DOM node of the text input — the panel anchors and sizes off it. */
-  inputEl: ShallowRef<HTMLInputElement | null>;
-  /** Holds the DOM node of the panel — the input's blur check tests containment against it. */
-  contentEl: ShallowRef<HTMLElement | null>;
+  readonly registerItem: (entry: ComboboxPickerItemEntry) => void;
+  readonly unregisterItem: (id: string) => void;
+
+  /** Returns the element of a mounted row. */
+  readonly rowOf: (entry: ComboboxPickerItemEntry) => HTMLElement | null;
+
+  /** Returns the rows the highlight walks: the enabled ones, in the order they are drawn. */
+  readonly enabledItems: () => ReadonlyArray<ComboboxPickerItemEntry>;
+
+  /** The id of the highlighted row. */
+  readonly activeId: string | null;
+  readonly setActiveId: (id: string | null) => void;
+
+  /** The box, which the panel anchors to. */
+  readonly inputEl: ShallowRef<HTMLInputElement | null>;
+
+  /** The panel; focus moving into it does not close it. */
+  readonly contentEl: ShallowRef<HTMLElement | null>;
+
+  /** The id of the panel. */
   readonly listboxId: string;
-  /** Reports a disabled or read-only combobox alike — it neither opens nor changes. */
-  readonly isDisabled: boolean;
-  /** Reports a read-only combobox that is not also disabled: its input stays focusable and shows the value. */
-  readonly isReadOnly: boolean;
-  readonly isInvalid?: boolean;
-  /** The surrounding field's control id, for the input; `undefined` outside a `Field`. */
-  readonly id?: string;
-  /** The surrounding field's `aria-describedby` target (helper and error chrome that is mounted). */
-  readonly describedBy?: string;
-  readonly isRequired?: boolean;
-  selectItem: (entry: ComboboxPickerItemEntry, options?: { close?: boolean }) => void;
 }
 
 export const comboboxContextKey: InjectionKey<ComboboxPickerContextValue> = Symbol('wod.combobox');
 
-/** Reads the surrounding combobox context; throws when used outside a `<ComboboxPicker>`. */
+/** Reads the surrounding `ComboboxPicker`; throws outside one. */
 export function useComboboxContext(): ComboboxPickerContextValue {
-  const ctx = inject(comboboxContextKey, null);
-  if (!ctx) throw new Error('ComboboxPicker.* must be used inside <ComboboxPicker>');
-  return ctx;
+  const context = inject(comboboxContextKey, null);
+  if (!context) throw new Error('ComboboxPicker parts must be used inside <ComboboxPicker>');
+  return context;
 }

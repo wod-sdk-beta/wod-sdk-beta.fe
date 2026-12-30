@@ -1,124 +1,119 @@
 <script lang="ts">
-/* Deep import of the variants file, as `OptionTilePicker.vue` does: a type from a sibling slice's `.variants.ts`. */
-import type { ButtonSize } from '../../actions/button/Button.variants';
+import { Size, type ControlSize } from '../../../foundation/styles';
 
 /** Defines props for the emoji size control. */
 export interface EmojiSizePickerProps {
-  /** The emoji rendered inside each tile, so the choice previews the real glyph at that size. */
+  /** The emoji each tile previews at its size. */
   readonly glyph: string;
 
-  /** The current size ratio, controlled. The `v-model` binding target. */
+  /** The current size as a share of the host's width, always controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 
-  /**
-   * The preset-tile scale, forwarded to each `OptionTilePicker`. Default `sm`.
-   *
-   * An indexed access into an imported interface (`OptionTilePickerProps['size']`) is
-   * opaque to the SFC compiler's type resolver — it fails the build while
-   * `vue-tsc` stays green — so the named alias the tile itself uses is spelled
-   * out instead.
-   */
-  readonly size?: ButtonSize;
+  /** The tiles' size. Default `sm`. */
+  readonly size?: Size;
 
-  /**
-   * Largest preview glyph, in px — caps each tile's glyph so it never clips the `OptionTilePicker` frame. Default
-   * `24`.
-   */
+  /** The greatest font size of a preview, in pixels, so none is clipped by its tile. Default `24`. */
   readonly maxPreviewGlyph?: number;
+
+  /** Disables every tile. Falls back to the surrounding field's `isDisabled`. */
+  readonly isDisabled?: boolean;
+
+  /** Keeps the size but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  readonly isReadOnly?: boolean;
+
+  /** The root's id. Default the surrounding field's. */
+  readonly id?: string;
 }
+
+/** Contains the sizes in display order. */
+const Presets: ReadonlyArray<ControlSize> = [Size.Sm, Size.Md, Size.Lg];
+
+/** The difference under which two ratios are the same one: a host may round what it stores. */
+const RatioTolerance = 0.001;
 </script>
 
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
-import { useFieldWiring } from '../UseFieldWiring';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed } from 'vue';
-import { OptionTilePicker, OptionTileGroupField } from '..';
-import { ControlGroupField } from '..';
-import {
-  CenterEmojiSize,
-  CenterEmojiSizeDisplays,
-  DefaultEmojiSize,
-  DefaultMaxPreviewGlyph,
-} from './EmojiSizePicker.variants';
+import { computed, useTemplateRef } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
+import { Orientation } from '../../../foundation/styles';
+import ControlGroupField from '../controlGroupField/ControlGroupField.vue';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import OptionTileGroupField from '../optionTileGroupField/OptionTileGroupField.vue';
+import OptionTilePicker from '../optionTilePicker/OptionTilePicker.vue';
+import ReadOnlyHint from '../ReadOnlyHint.vue';
+import { useFieldControl } from '../UseFieldControl';
+import { isolateFieldWiring } from '../UseFieldWiring';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { CenterEmojiSizeDisplays, DefaultEmojiSize, DefaultMaxPreviewGlyph } from './EmojiSizePicker.variants';
 
-/** Renders the emoji size as a tile set — each tile previews the given glyph at that preset size, no numbers. */
-defineOptions({ name: 'EmojiSizePicker' });
+/** Renders the sizes of an emoji as a row of tiles, each previewing the emoji at its size. */
+defineOptions({ name: 'EmojiSizePicker', inheritAttrs: false });
 
 const props = withDefaults(defineProps<EmojiSizePickerProps>(), {
   maxPreviewGlyph: DefaultMaxPreviewGlyph,
+  isDisabled: undefined,
+  isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a size tile — the `v-model` half. */
+  /** Fires when the reader picks another size, with its ratio. The `v-model` half. */
   'update:modelValue': [ratio: number];
 }>();
 
-/* Inside a `Field` the size group is the field's control: the Field's label names it, and its tiles take none. */
-const wiring = useFieldWiring();
+const locale = useLocale();
+const formInput = useTemplateRef<FormElementHandle>('formInput');
 
-/* Controlled-only — the component owns no state, the host does. */
-const currentRatio = computed(() => props.modelValue ?? DefaultEmojiSize);
+/* The group is the field's control; its tiles take only the locks. */
+const control = useFieldControl(props, { owned: ['form'], isHost: true, hasReadOnlyHint: true });
+isolateFieldWiring(control);
 
-const presets = computed(() =>
-  Object.values(CenterEmojiSize).map((preset) => {
+const ratio = computed(() => props.modelValue ?? DefaultEmojiSize);
+
+const tiles = computed(() =>
+  Presets.map((preset) => {
     const display = CenterEmojiSizeDisplays[preset];
+    const name = locale.t(`EmojiSizePicker.${preset}`, undefined, display.label);
     return {
       preset,
-      label: `Size: ${display.label}`,
       ratio: display.ratio,
-      glyphStyle: {
-        fontSize: `${Math.min(display.glyph, props.maxPreviewGlyph)}px`,
-        lineHeight: 1,
-      },
-      /* Float compare: the ratios are literals like 0.18/0.25/0.32, so an exact `===` against a
-         value that round-tripped through a host would miss. */
-      selected: Math.abs(currentRatio.value - display.ratio) < 0.001,
+      label: locale.t('EmojiSizePicker.sizeOption', { size: name }, 'Size: {size}'),
+      isSelected: Math.abs(ratio.value - display.ratio) < RatioTolerance,
+      style: { fontSize: `${Math.min(display.glyph, props.maxPreviewGlyph)}px`, lineHeight: 1 },
     };
   }),
 );
 
-function onSelect(ratio: number): void {
-  emit('update:modelValue', ratio);
-}
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  if (currentRatio.value !== DefaultEmojiSize) onSelect(DefaultEmojiSize);
+const formResetRevision = useNativeFormReset(formInput, () => {
+  if (ratio.value !== DefaultEmojiSize) emit('update:modelValue', DefaultEmojiSize);
 });
+
+function select(next: number): void {
+  if (!control.isInactive) emit('update:modelValue', next);
+}
 </script>
 
 <template>
   <ControlGroupField
     :key="formResetRevision"
-    :id="wiring?.id"
-    :role="wiring ? 'group' : undefined"
-    :aria-labelledby="wiring?.labelledBy"
-    :aria-describedby="wiring?.describedBy"
-    :data-invalid="wiring?.isInvalid || undefined"
-    label="Size"
-    orientation="vertical"
+    :label="locale.t('EmojiSizePicker.size', undefined, 'Size')"
+    :orientation="Orientation.Vertical"
     :has-divider="false"
+    v-bind="control.groupAttrs"
+    :class="$attrs.class"
   >
-    <OptionTileGroupField label="Emoji size">
+    <OptionTileGroupField :label="locale.t('EmojiSizePicker.emojiSize', undefined, 'Emoji size')">
       <OptionTilePicker
-        v-for="entry in presets"
-        :key="entry.preset"
-        :size="size"
-        :selected="entry.selected"
-        :label="entry.label"
-        @select="() => onSelect(entry.ratio)"
+        v-for="tile in tiles"
+        :key="tile.preset"
+        :size="props.size"
+        :is-selected="tile.isSelected"
+        :label="tile.label"
+        @select="() => select(tile.ratio)"
       >
-        <span class="flex h-full w-full items-center justify-center" :style="entry.glyphStyle">
-          {{ glyph }}
-        </span>
+        <span class="flex h-full w-full items-center justify-center" :style="tile.style">{{ props.glyph }}</span>
       </OptionTilePicker>
     </OptionTileGroupField>
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
+    <HiddenFormInput ref="formInput" :control="control" :value="null" />
   </ControlGroupField>
 </template>

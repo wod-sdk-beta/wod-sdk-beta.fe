@@ -1,33 +1,39 @@
 # EmojiGrid
 
-Renders emoji as an auto-filling `listbox`, or a muted hint when the visible set is empty.
+Renders emoji as a `listbox` of tiles with one tab stop, keeping only the rows near the view in the DOM.
 
 Source: [EmojiGrid.vue](EmojiGrid.vue).
 
-Internal implementation: compose through the family’s public exports in [index.ts](index.ts).
+Internal: not exported.
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- A `listbox` with one tab stop. The arrows follow the columns and the reading direction, Home and End reach the ends, and a pointer moves the stop too.
+- Only the rows near the view are in the DOM, and the row with the tab stop. Each tile tells its place through `aria-posinset` and `aria-setsize`.
+- Another list returns the stop and the scroll to the start; a focused tile hands the keyboard to the first one.
+- Without tiles its text stands in a box as tall as the grid and is a `status`, so a panel keeps its size and place while the emoji load, fail to or match nothing.
+- The column count follows the width; a server renders six.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `emojis` | `ReadonlyArray<EmojiCatalogEntry>` | yes | — | The emoji to lay out, in order. |
-| `selectedGlyph` | `string \| null` | yes | — | The selected emoji's glyph, or `null`. |
-| `size` | `EmojiPickerSize` | yes | — | The tile scale. |
-| `shape` | `EmojiTileShape` | yes | — | The tile frame — rounded pill or circle. |
-| `emptyLabel` | `string` | no | — | The muted hint shown when `emojis` is empty. |
-| `viewportRows` | `number` | no | — | The fixed viewport height, in tile rows; when set, the grid scrolls inside a constant-height box. |
-| `scrollThumbColor` | `string` | no | — | The scrollbar thumb color — any CSS color. Default `var(--color-border-strong)`. |
+| Prop               | Type                               | Required | Default | Meaning                                                                                        |
+| ------------------ | ---------------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `emojis`           | `ReadonlyArray<EmojiCatalogEntry>` | yes      | —       | The emoji, in display order. Another list moves the tab stop and the scroll back to its start. |
+| `selectedGlyph`    | `string \| null`                   | yes      | —       | The current emoji's glyph, or `null` for none.                                                 |
+| `size`             | `ControlSize`                      | yes      | —       | The tile size.                                                                                 |
+| `shape`            | `EmojiTileShape`                   | yes      | —       | The tiles' frame.                                                                              |
+| `viewportRows`     | `number`                           | yes      | —       | The height of the scrolling box, in tile rows.                                                 |
+| `emptyLabel`       | `string`                           | yes      | —       | The text shown in place of the tiles while there are none.                                     |
+| `isLoading`        | `boolean`                          | no       | —       | Whether the emoji are still on their way.                                                      |
+| `scrollThumbColor` | `string`                           | no       | —       | The scrollbar thumb's CSS color. Default `var(--color-border-strong)`.                         |
+| `isDisabled`       | `boolean`                          | no       | —       | Disables every tile.                                                                           |
+| `isReadOnly`       | `boolean`                          | no       | —       | Keeps the tiles reachable but refuses the pick.                                                |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `select` | `select: [entry: EmojiCatalogEntry];` | Fires when the reader activates a tile in the grid, carrying its entry. Replaces the legacy `onSelect`. |
+| Event    | Payload                      | Meaning                               |
+| -------- | ---------------------------- | ------------------------------------- |
+| `select` | `[entry: EmojiCatalogEntry]` | Fires when the reader picks an emoji. |
 
 ## Slots
 
@@ -35,9 +41,8 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- This internal part is exercised through its owning family; no independent public render fixture is claimed.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Behaviour: [EmojiPicker.dom.test.ts](../../../../tests/unit/presentation/forms/EmojiPicker.dom.test.ts).

@@ -1,6 +1,6 @@
 # SelectPickerItem
 
-Renders one selectable option row, hidden while it misses the panel's search query.
+Renders one row to pick, hidden while it misses the panel's search.
 
 Source: [SelectPickerItem.vue](SelectPickerItem.vue).
 
@@ -8,21 +8,18 @@ Public import: `import { SelectPickerItem } from '@wod-sdk-beta/fe/presentation/
 
 ## Contract
 
-- Mount within the owner supplying `useSelectContext`; a compound part is not an independent root.
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Inside a closed panel's off-document collection the item registers its entry and renders no row.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- Under a coarse pointer the row is at least 44px high, as every listbox row is.
+- Mount inside a `SelectPickerContent`. For a plain list, pass `options` to the root instead of looping over items.
+- The row hides while its text misses the search. Inside a closed panel's detached mount it registers its option and renders nothing.
+- Attributes and `class` reach the row. Under a coarse pointer it is at least 44px high.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `itemKey` | `unknown` | yes | — | The item key; drives equality, ARIA, and search. |
-| `value` | `unknown` | no | — | Optional associated option data; selection updates emit only `itemKey`. |
-| `label` | `string \| number` | yes | — | The label shown in the trigger when this item is selected, and the default search text. |
-| `text` | `string` | no | — | The searchable-text override; defaults to `label`. |
-| `isDisabled` | `boolean` | no | `false` | The disabled state for this item. |
+| Prop         | Type               | Required | Default   | Meaning                                                     |
+| ------------ | ------------------ | -------- | --------- | ----------------------------------------------------------- |
+| `value`      | `unknown`          | yes      | —         | The value a pick sets.                                      |
+| `label`      | `string \| number` | yes      | —         | The text of the row, and of the closed control once picked. |
+| `searchText` | `string`           | no       | the label | The text a search and type-to-select match.                 |
+| `isDisabled` | `boolean`          | no       | `false`   | Whether the row is listed but cannot be picked.             |
 
 ## Emits
 
@@ -30,9 +27,9 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default?(): unknown;` | The option's content, richer than the `label` prop it falls back to. |
+| Slot      | Signature             | Meaning                                          |
+| --------- | --------------------- | ------------------------------------------------ |
+| `default` | `default?(): unknown` | The content of the row, richer than its `label`. |
 
 ## Exposed handle
 
@@ -40,5 +37,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [SelectRegistry.dom.test.ts](../../../../tests/unit/presentation/forms/SelectRegistry.dom.test.ts), [PickerSafety.dom.test.ts](../../../../tests/unit/presentation/forms/PickerSafety.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

@@ -10,19 +10,13 @@ export interface TypedConfirmFieldProps {
   /** The initial typed text when uncontrolled. Default `''`. */
   readonly defaultValue?: string;
 
-  /**
-   * The label template; `{expected}` marks where the expected text shows as code. Default
-   * `"Type {expected} to confirm"`, localized. The `label` slot is the rich override.
-   */
+  /** The label template; `{expected}` marks the expected text. Default `"Type {expected} to confirm"`, localized. */
   readonly label?: string;
 
   /** The helper beneath the input, hidden while an error shows. The `helper` slot is the rich override. */
   readonly helper?: string;
 
-  /**
-   * The error once the reader leaves the input holding other text; `{expected}` marks the expected text. Default
-   * `"Type {expected} exactly as shown."`, localized.
-   */
+  /** The error once the reader leaves with other text. Default `"Type {expected} exactly as shown."`, localized. */
   readonly mismatchError?: string;
 
   /** The error that replaces the mismatch error — a refusal the API sent back, say. */
@@ -46,21 +40,18 @@ const ExpectedToken = '{expected}';
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, shallowRef, useTemplateRef, watch } from 'vue';
+import { dataAttr, useHasSlot } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useControlled } from '../../../foundation/state';
 import { Announce } from '../../../foundation/primitives';
+import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
 import CodeText from '../../display/codeText/CodeText.vue';
 import Field from '../field/Field.vue';
 import TextInput from '../textInput/TextInput.vue';
 
-/**
- * Renders a label naming the expected text, a text input, a helper and an error as one field; the reader types the
- * expected text exactly before a dangerous action runs.
- */
-/* `inheritAttrs: false`: `class` lands on the field root through `cn()`; every other attribute reaches the input. */
+/** Renders one field whose input must hold the expected text exactly before a dangerous action runs. */
+/* `inheritAttrs: false`: `class` lands on the field root, every other attribute on the input. */
 defineOptions({ name: 'TypedConfirmField', inheritAttrs: false });
 
 defineSlots<{
@@ -73,7 +64,6 @@ defineSlots<{
 
 const componentProps = withDefaults(defineProps<TypedConfirmFieldProps>(), {
   modelValue: undefined,
-  defaultValue: '',
   label: undefined,
   helper: undefined,
   mismatchError: undefined,
@@ -94,12 +84,11 @@ const emit = defineEmits<{
   'update:modelValue': [value: string];
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
+const { classes: rootClass, rest: inputAttrs } = useRootAttrs();
 
 const controlled = useControlled<string>({
   controlled: () => props.modelValue,
-  default: () => props.defaultValue,
+  default: () => props.defaultValue ?? '',
   onChange: (value) => {
     emit('update:modelValue', value);
   },
@@ -130,15 +119,7 @@ const errorText = computed(() => {
   return props.mismatchError.split(ExpectedToken).join(props.expected);
 });
 
-const hasHelper = computed(() => Boolean(props.helper) || Boolean(slots.helper));
-
-const rootClass = computed(() => cn(attrs.class as ClassValue));
-
-/** Everything but `class`, which stays on the root. */
-const inputAttrs = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const hasHelperSlot = useHasSlot('helper');
 
 function handleBlur(): void {
   hasLeft.value = true;
@@ -158,7 +139,7 @@ defineExpose({ el: computed(() => inner.value?.el ?? null), isConfirmed });
     :is-required="props.isRequired"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
-    :data-confirmed="isConfirmed || undefined"
+    :data-confirmed="dataAttr(isConfirmed)"
   >
     <template #label>
       <slot name="label">
@@ -168,12 +149,13 @@ defineExpose({ el: computed(() => inner.value?.el ?? null), isConfirmed });
         </template>
       </slot>
     </template>
-    <template v-if="hasHelper && $slots.helper" #helper>
+    <template v-if="hasHelperSlot" #helper>
       <slot name="helper" />
     </template>
     <TextInput
       ref="inner"
       :model-value="typed"
+      :default-value="props.defaultValue"
       autocomplete="off"
       autocapitalize="none"
       autocorrect="off"

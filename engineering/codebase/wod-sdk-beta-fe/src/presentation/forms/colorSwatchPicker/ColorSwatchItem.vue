@@ -1,30 +1,30 @@
 <script lang="ts">
-import type { ColorSwatchPreviewSize, SwatchShape } from '../../display/colorSwatchPreview';
+import type { Shape, Size } from '../../../foundation/styles';
 
-/**
- * Defines props for the internal `ColorSwatchItem`.
- *
- * `size` / `shape` are the NAMED axis types, not `ColorSwatchPreviewVariants['size']` — the SFC
- * prop resolver cannot follow an indexed access into an imported interface, and the build
- * fails on it while `vue-tsc` stays green.
- */
+/** Defines props for the internal `ColorSwatchItem`. */
 export interface ColorSwatchItemProps {
-  /** The swatch color. */
+  /** The swatch colour. */
   readonly color: string;
+
   /** The selected state. */
   readonly isSelected: boolean;
+
   /** The disabled state. */
   readonly isDisabled: boolean;
-  /** The read-only state — the swatch stays focusable, shows a default cursor and takes no hover emphasis. */
+
+  /** The read-only state: the swatch stays focusable, with a default cursor and no hover emphasis. */
   readonly isReadOnly?: boolean;
+
   /** The swatch size step. */
-  readonly size?: ColorSwatchPreviewSize;
+  readonly size?: Exclude<Size, typeof Size.Xl>;
+
   /** The swatch outline shape. */
-  readonly shape?: SwatchShape;
+  readonly shape?: Extract<Shape, typeof Shape.Square | typeof Shape.Circle>;
 }
 </script>
 
 <script setup lang="ts">
+import { KeyExtensions } from '../../../foundation/dom';
 import { useRovingFocusItem } from '../../../foundation/primitives';
 import ColorSwatchPreview from '../../display/colorSwatchPreview/ColorSwatchPreview.vue';
 
@@ -38,20 +38,16 @@ const emit = defineEmits<{
   select: [color: string];
 }>();
 
-/* Reactive object — `tabindex` tracks the group's tab stop, so read through it rather than
-   destructuring. The function `ref` registers this item's node with the group. */
+/* A live object: `tabindex` follows the group's tab stop, so never destructure it. */
 const roving = useRovingFocusItem();
 
-/* Roving navigation runs first and may `preventDefault()` an arrow key; Enter / Space only
-   select when it did not. */
+/* Roving navigation runs first and may `preventDefault()` an arrow key. */
 function handleKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
+  if (KeyExtensions.isComposing(event)) return;
   roving.onKeydown(event);
-  if (event.defaultPrevented) return;
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    emit('select', props.color);
-  }
+  if (event.defaultPrevented || !KeyExtensions.isActivation(event)) return;
+  event.preventDefault();
+  emit('select', props.color);
 }
 </script>
 

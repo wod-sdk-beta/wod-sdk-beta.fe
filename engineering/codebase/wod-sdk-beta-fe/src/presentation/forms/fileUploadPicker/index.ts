@@ -1,6 +1,2 @@
-export {
-  default as FileUploadPicker,
-  FileRejectionReason,
-  type FileUploadPickerProps,
-  type FileRejection,
-} from './FileUploadPicker.vue';
+export { default as FileUploadPicker, type FileUploadPickerProps } from './FileUploadPicker.vue';
+export { FileRejectionReason, type FileRejection } from './FileRejection';

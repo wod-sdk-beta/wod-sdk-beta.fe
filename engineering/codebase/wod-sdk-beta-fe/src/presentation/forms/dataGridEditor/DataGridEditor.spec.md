@@ -1,6 +1,6 @@
 # DataGridEditor
 
-Renders an editable data grid with keyboard navigation between cells and per-cell edit.
+Renders a grid whose cells the arrow keys walk; a click, Enter or F2 edits one in place, Escape drops the edit.
 
 Source: [DataGridEditor.vue](DataGridEditor.vue).
 
@@ -8,41 +8,51 @@ Public import: `import { DataGridEditor } from '@wod-sdk-beta/fe/presentation/fo
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The caller owns `rows`: an edit emits the changed cell and never changes a row.
+- The grid is one tab stop. Arrows (following the reading direction), Home and End move between cells; Enter and F2 open an editor; Enter and Tab commit and move on; Escape drops the draft. Tab on the last column, and Shift+Tab, leave the grid.
+- The cell of the cursor stays in view, and a closed editor hands the keyboard back to the grid. A control inside a cell keeps its own keys.
+- A move of the cursor renders the two rows it touches, not the rest.
+- A draft belongs to its row and column by key: it survives a reorder, and is dropped when the cell goes, changes from outside or becomes locked. No column's `accessor` is read for a cell that is not shown.
+- An editor closed on the text it opened with emits nothing. A cleared number is empty, not zero.
+- A `select` edit emits the picked option's own `value`, a number as a number.
+- A `select` cell shows the label of its value, and a `boolean` one says true or false to a screen reader.
+- Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included.
+- The grid takes the focus, so it alone carries the field's id, name, description and invalid state, and the caller's `aria-label` or `aria-labelledby`. The other attributes go to the root, which is no group.
 
 ## Props
 
-| Prop      | Type                                     | Required | Default                         | Meaning                                                                                                                                               |
-| --------- | ---------------------------------------- | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `columns` | `ReadonlyArray<DataGridEditorColumn<T>>` | yes      | `() => []`                      | Declared by the source contract.                                                                                                                      |
-| `rows`    | `ReadonlyArray<T>`                       | yes      | `() => []`                      | Declared by the source contract.                                                                                                                      |
-| `rowKey`  | `(row: T) => string`                     | yes      | `(row: unknown) => String(row)` | Returns the stable key of a row. Kept a prop rather than an emit: it is called as a plain function on every render, which is not what an emit models. |
-| `isDense` | `boolean`                                | no       | `undefined`                     | The dense row height. Default `false`.                                                                                                                |
+| Prop         | Type                                          | Required | Default                         | Meaning                                                                                         |
+| ------------ | --------------------------------------------- | -------- | ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `columns`    | `ReadonlyArray<DataGridEditorColumn<T>>`      | yes      | `() => []`                      | The columns, in display order.                                                                  |
+| `rows`       | `ReadonlyArray<T>`                            | yes      | `() => []`                      | The rows, owned by the caller.                                                                  |
+| `getKey`     | `(row: T, index: number) => string \| number` | yes      | `(row: unknown) => String(row)` | Returns the stable key of a row, which keeps an open edit on its row while the rows move.       |
+| `isCompact`  | `boolean`                                     | no       | —                               | Whether the cells take the tight padding. Default `false`.                                      |
+| `isDisabled` | `boolean`                                     | no       | —                               | Blocks every interaction. Falls back to the surrounding field's `isDisabled`.                   |
+| `isReadOnly` | `boolean`                                     | no       | —                               | Keeps the keyboard cursor but blocks edits. Falls back to the surrounding field's `isReadOnly`. |
+| `id`         | `string`                                      | no       | —                               | The grid's id. Default the surrounding field's.                                                 |
 
 ## Emits
 
-| Event        | Signature                                                 | Meaning                                                                           |
-| ------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `row-change` | `'row-change': [row: T, colKey: string, value: unknown];` | Fires when a cell edit commits, with the row, the column key, and the cast value. |
+| Event        | Payload                                    | Meaning                                                                       |
+| ------------ | ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `row-change` | `[row: T, colKey: string, value: unknown]` | Fires when an edit commits, with the row, the column's key and the new value. |
 
 ## Slots
 
-| Slot     | Signature                                                                                                | Meaning                                                                                                 |
-| -------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `header` | `header(props: { column: DataGridEditorColumn<T> }): unknown;`                                           | Overrides a column header. Falls back to the column's own `header`.                                     |
-| `cell`   | `cell(props: { row: T; column: DataGridEditorColumn<T>; rowIndex: number; colIndex: number }): unknown;` | Overrides a body cell in read mode. Falls back to the column's `cell` renderer, then to its `accessor`. |
+| Slot     | Props                                                                             | Meaning                                                                                       |
+| -------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `header` | `{ column: DataGridEditorColumn<T> }`                                             | Replaces a heading. Falls back to the column's `header`.                                      |
+| `cell`   | `{ row: T; column: DataGridEditorColumn<T>; index: number; columnIndex: number }` | Replaces a cell that is not under edit. Falls back, also where it renders nothing, to the column's `cell`, then to its value. |
+
+## Parts
+
+A [DataGridEditorRow](DataGridEditorRow.spec.md) per row, with a [CellEditor](CellEditor.spec.md) in the cell under edit.
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered root, which scrolls the table.
 
 ## Verification
 
-- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Editing belongs to the logical row key and column key across reorder. Removing the cell, changing its external value or making it read-only cancels its draft. Commit emits once; blur does not steal focus back from another control. Empty numeric drafts remain empty rather than becoming zero. Empty-grid navigation exposes no nonexistent active descendant. `isDisabled` and `isReadOnly` inherit Field state; the grid uses one tab stop. Header and cell slots are optional.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [DataGridEditor.dom.test.ts](../../../../tests/unit/presentation/forms/DataGridEditor.dom.test.ts), [NativeFormState.dom.test.ts](../../../../tests/unit/presentation/forms/NativeFormState.dom.test.ts) (drafts), [Editors.browser.test.ts](../../../../tests/unit/presentation/forms/Editors.browser.test.ts) (focus and scrolling).

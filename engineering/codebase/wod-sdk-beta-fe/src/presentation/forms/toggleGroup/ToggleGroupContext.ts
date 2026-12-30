@@ -1,28 +1,31 @@
+/* The group-to-item channel of `ToggleGroup`: the selection and the item defaults. */
 import type { InjectionKey } from 'vue';
-import type { ToggleItemRole } from './ToggleGroup.variants';
+import type { ColorTone, Size } from '../../../foundation/styles';
+import type { ChoiceVariant } from '../ChoiceVariant';
 
-/**
- * The seam between `ToggleGroup` and its `ToggleInput` children.
- *
- * The React original reached into its children with `Children.map` +
- * `cloneElement`, injecting `isPressed` / `onPressedChange` (and the tablist
- * roles) onto each one. Vue has no equivalent — a parent cannot rewrite a
- * child's props — so the same coordination runs through provide/inject: the
- * group publishes the selection, each item reads its own slice off its `value`.
- *
- * Semantics are preserved exactly: an item with no `value` is inert, an item
- * with an explicit `isPressed` prop still wins over the group, and the item's
- * own `pressed-change` fires before the group's toggle.
- */
+/** Defines what a `ToggleGroup` hands its items. Its members past `toggle` are live getters. */
 export interface ToggleGroupContextValue {
-  /** True while the item carrying `value` is active. Always false for a valueless item. */
-  isPressed: (value: string | undefined) => boolean;
+  /** Whether the item carrying `value` is pressed. Always false for an item with no value. */
+  readonly isPressed: (value: string | undefined) => boolean;
 
-  /** Flips the item carrying `value` — clears in single mode, adds / removes in multi. */
-  toggle: (value: string | undefined) => void;
+  /** Presses or releases the item carrying `value`: single mode clears, multiple mode adds or removes. */
+  readonly toggle: (value: string | undefined) => void;
 
-  /** The ARIA role wiring the group applies to each item. Live getter — read it, don't destructure it. */
-  readonly itemRole: ToggleItemRole;
+  /** The size of an item with none of its own. */
+  readonly size?: Size;
+
+  /** The surface of an item with none of its own. */
+  readonly variant?: ChoiceVariant;
+
+  /** The tone of an item with none of its own. */
+  readonly tone?: ColorTone;
+
+  /** Whether the whole group is disabled; an item cannot undo it. */
+  readonly isDisabled: boolean;
+
+  /** Whether the whole group is read-only; an item cannot undo it. */
+  readonly isReadOnly: boolean;
 }
 
+/** Keys the context a `ToggleGroup` provides to its items. */
 export const ToggleGroupKey: InjectionKey<ToggleGroupContextValue> = Symbol('wod.toggleButtonGroup');

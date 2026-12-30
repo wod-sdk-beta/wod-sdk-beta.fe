@@ -1,6 +1,6 @@
 # MultiSelectPickerContent
 
-Renders the floating panel below the trigger, hosting the rows as a multi-selection listbox.
+Renders the panel below the trigger: the root's `options` as rows to toggle, or the rows in its slot.
 
 Source: [MultiSelectPickerContent.vue](MultiSelectPickerContent.vue).
 
@@ -8,21 +8,22 @@ Public import: `import { MultiSelectPickerContent } from '@wod-sdk-beta/fe/prese
 
 ## Contract
 
-- Mount within the owner supplying `useMultiSelectContext`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- While the panel is closed, the default slot also mounts on the client into a detached element: each `MultiSelectPickerItem` registers its label and renders no row, so the tags label a preselected value before the first open. The collection stops if its subtree throws.
+- Mount inside a `MultiSelectPicker`. With no default slot it draws the root's `options`, through the `option` slot when there is one.
+- The rows, the search, the detached mount while closed and `hasTriggerWidth` work as in [SelectPickerContent](../selectPicker/SelectPickerContent.spec.md); a pick keeps the panel open.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `variant` | `SurfaceVariant` | no | — | The visual recipe. |
-| `tone` | `SurfaceTone` | no | — | The color tone the recipe is tinted with. |
-| `radius` | `SurfaceRadius` | no | — | The corner rounding. |
-| `padding` | `SurfacePadding` | no | — | The inner spacing step. Defaults to `none`. |
-| `elevation` | `SurfaceElevation` | no | — | The shadow depth. |
-| `isSearchable` | `boolean` | no | `false` | Shows a search field that filters option labels and preserves the selection. |
-| `searchPlaceholder` | `string` | no | `Search…` | The search field's placeholder and accessible name. |
+| Prop                | Type               | Required | Default                   | Meaning                                                              |
+| ------------------- | ------------------ | -------- | ------------------------- | -------------------------------------------------------------------- |
+| `variant`           | `SurfaceVariant`   | no       | —                         | The visual recipe.                                                   |
+| `tone`              | `Tone`             | no       | —                         | The color tone the recipe is tinted with.                            |
+| `radius`            | `SurfaceRadius`    | no       | —                         | The corner rounding.                                                 |
+| `padding`           | `SurfacePadding`   | no       | `none`                    | The inner spacing step.                                              |
+| `elevation`         | `SurfaceElevation` | no       | —                         | The shadow depth.                                                    |
+| `isSearchable`      | `boolean`          | no       | `false`                   | Whether the panel has a search box over its rows.                    |
+| `searchPlaceholder` | `string`           | no       | `"Search…"`, localized    | The search box's placeholder and accessible name.                    |
+| `noResultsLabel`    | `string \| number` | no       | `"No results"`, localized | The text shown when the search matches nothing.                      |
+| `hasTriggerWidth`   | `boolean`          | no       | `false`                   | Whether the panel is as wide as the trigger and truncates long rows. |
 
 ## Emits
 
@@ -30,9 +31,10 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature                                           | Meaning                                                                                                 |
+| --------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `default` | `default?(): unknown`                               | The rows, in place of the root's `options`: `MultiSelectPickerItem`, `ListboxPickerGroup`, a separator. |
+| `option`  | `option?(props: { option: PickerOption }): unknown` | Replaces the content of a row drawn from the root's `options`.                                          |
 
 ## Exposed handle
 
@@ -40,5 +42,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [MultiSelectPickerOptions.dom.test.ts](../../../../tests/unit/presentation/forms/MultiSelectPickerOptions.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

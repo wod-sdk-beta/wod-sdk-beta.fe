@@ -1,30 +1,30 @@
 # CategoryNav
 
-Renders the category picker as a single-select `ToggleGroup` — segmented icon strip or labelled pill row.
+Renders the emoji categories as a group of toggle buttons, one of them always pressed.
 
 Source: [CategoryNav.vue](CategoryNav.vue).
 
-Internal implementation: compose through the family’s public exports in [index.ts](index.ts).
+Internal: not exported.
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- One category is always pressed; a second press on it does nothing.
+- An icon of the strip is named by its category, in the page's language (`CategoryNav.{key}`).
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `variant` | `CategoryNavVariant` | yes | — | The category-nav layout — segmented icon strip or labelled pills. |
-| `active` | `CategoryKey` | yes | — | The active category. |
-| `size` | `EmojiPickerSize` | yes | — | The nav scale. |
-| `iconSize` | `number` | no | — | The strip icon size in px. Default `round(nav * 0.8)` derived from the scale. |
+| Prop         | Type                 | Required | Default | Meaning                                                                                      |
+| ------------ | -------------------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
+| `variant`    | `CategoryNavVariant` | yes      | —       | The layout: a segmented strip of icons, or pills with words.                                 |
+| `modelValue` | `CategoryKey`        | yes      | —       | The shown category, always controlled. The `v-model` binding target.                         |
+| `size`       | `ControlSize`        | yes      | —       | The size of the strip or the pills.                                                          |
+| `iconSize`   | `number`             | no       | —       | The strip's icon size, in pixels. Default 55% of the strip's height, as a glyph in its tile. |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `select` | `select: [category: CategoryKey];` | Fires when the reader picks a category from the nav, carrying its key. Replaces the legacy `onSelect`. |
+| Event               | Payload                   | Meaning                                       |
+| ------------------- | ------------------------- | --------------------------------------------- |
+| `update:modelValue` | `[category: CategoryKey]` | Fires when the reader picks another category. |
 
 ## Slots
 
@@ -32,9 +32,8 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- This internal part is exercised through its owning family; no independent public render fixture is claimed.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Behaviour: [EmojiPicker.dom.test.ts](../../../../tests/unit/presentation/forms/EmojiPicker.dom.test.ts).

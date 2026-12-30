@@ -1,13 +1,11 @@
 <script lang="ts">
-import type { TagVariant } from '../../display/tag';
-import type { InputSize, InputState } from '../InputStyles';
+import { Tone } from '../../../foundation/styles';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the field that collects tags. */
 export interface TagsInputProps {
   /** The control size. */
   readonly size?: InputSize;
-
-  /** The validity surface. */
-  readonly state?: InputState;
 
   /** The committed tags, controlled. The `v-model` binding target. */
   readonly modelValue?: ReadonlyArray<string>;
@@ -24,153 +22,156 @@ export interface TagsInputProps {
   /** The characters that commit the current input. Enter and Tab always do. */
   readonly delimiters?: ReadonlyArray<string>;
 
-  /**
-   * The predicate gating committed tags. Default: non-empty after trim.
-   *
-   * Kept a PROP, not an emit: it RETURNS a verdict, which an emit cannot do.
-   */
+  /** Decides which tags commit; a prop, since it returns a verdict. Default: non-empty after trim. */
   readonly validate?: (tag: string) => boolean;
 
   /** Whether the same tag may be committed twice. Default `false`. */
   readonly canAddDuplicates?: boolean;
-  /** @deprecated Use `canAddDuplicates`; this alias is removed next release. */
-  readonly allowsDuplicates?: boolean;
 
   /** The cap on committed tags. */
-  readonly max?: number;
+  readonly maxTags?: number;
 
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
-  /** The hidden input name; the hidden input emits the comma-joined value. */
+  /** The field name; each tag submits under it, one entry per tag. */
   readonly name?: string;
 
-  /**
-   * The pill variant.
-   *
-   * The NAMED type, not `TagVariants['variant']` — the SFC prop resolver cannot follow
-   * an indexed access into an imported interface, and the build fails on it while
-   * `vue-tsc` stays green.
-   */
-  readonly tagVariant?: TagVariant;
+  /** The color treatment of the tags. Default `neutral`. */
+  readonly tagVariant?: Tone;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Auto-filled from `Field` context when omitted. */
   readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** Marks the draft field required. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { computed, nextTick, ref, useAttrs, useTemplateRef } from 'vue';
+import { AriaAttribute, dataAttr, Key, KeyExtensions } from '../../../foundation/dom';
+import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import Tag from '../../display/tag/Tag.vue';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
+import { frameRingVariants } from '../FrameRingStyles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { inputBaseVariants } from '../InputStyles';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { TagsInputFieldClass } from './TagsInput.variants';
 
 /** Renders committed tags as pills beside a free-form input — Enter, comma or Tab commits the next one. */
-/* `inheritAttrs: false` so `class` folds into the container's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/* `inheritAttrs: false`: `class` lands on the frame, every other attribute on the inner `<input>`. */
 defineOptions({ name: 'TagsInput', inheritAttrs: false });
 
 const inputProps = withDefaults(defineProps<TagsInputProps>(), {
   delimiters: () => [','],
-  validate: (t: string) => t.trim().length > 0,
-  canAddDuplicates: undefined,
-  allowsDuplicates: undefined,
-  tagVariant: 'neutral',
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
+  validate: (tag: string) => tag.trim().length > 0,
+  tagVariant: Tone.Neutral,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isInvalid: undefined,
   isDisabled: undefined,
-  disabled: undefined,
-  readOnly: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
+  isRequired: undefined,
 });
 const props = useLocaleDefaults(inputProps, 'TagsInput', { placeholder: 'Add tag…' });
 
 const emit = defineEmits<{
-  /** Fires when the reader commits or removes a tag — the `v-model` half. */
+  /** Fires when the reader commits or removes a tag. */
   'update:modelValue': [tags: ReadonlyArray<string>];
-  /** Fires when the reader edits the uncommitted draft text — the `v-model:input-value` half. */
+  /** Fires when the reader edits the uncommitted draft text. */
   'update:inputValue': [input: string];
 }>();
 
 const attrs = useAttrs();
+const locale = useLocale();
+/* The tags are the value: the empty draft field takes `aria-required`, never a native `required`. */
+const control = useFieldControl(props, { owned: ['value', AriaAttribute.Required] });
 
 const tagsControlled = useControlled<ReadonlyArray<string>>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? [],
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
-
 const textControlled = useControlled<string>({
   controlled: () => props.inputValue,
   default: () => '',
-  onChange: (next) => {
-    emit('update:inputValue', next);
-  },
+  onChange: (next) => emit('update:inputValue', next),
 });
-
 const tags = tagsControlled.value;
 const text = textControlled.value;
 
+const root = useTemplateRef<HTMLDivElement>('root');
 const input = useTemplateRef<HTMLInputElement>('input');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, () => {
+  tagsControlled.reset();
+  textControlled.reset();
+});
+/* A first Backspace on an empty draft marks the last tag, a second removes it. */
 const pendingDelete = ref(false);
 
-/* FormControlContext adoption — explicit props stay as overrides. */
-const ctx = useFormControl();
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? props.readOnly ?? ctx?.isReadOnly);
-const invalid = computed(() => props.isInvalid ?? ctx?.isInvalid);
-const finalState = computed(() => props.state ?? (invalid.value ? InputStateValue.Invalid : InputStateValue.Default));
+const requiredAttr = computed(
+  () => (attrs[AriaAttribute.Required] as 'true' | 'false' | boolean | undefined) ?? (control.isRequired || undefined),
+);
+const inputPlaceholder = computed(() => (tags.value.length === 0 ? props.placeholder : undefined));
 
-function commit(raw: string): void {
+const { classes: rootClass } = useRootAttrs(() => [
+  inputBaseVariants({ size: props.size, state: control.state }),
+  frameRingVariants({ isInvalid: control.isInvalid, isReadOnly: control.isReadOnly }),
+  'h-auto min-h-10 flex-wrap items-center gap-1.5 py-1.5',
+  control.isDisabled && 'cursor-not-allowed opacity-60',
+]);
+
+/** Adds the text as a tag and empties the draft; returns whether the text made a tag. */
+function commit(raw: string): boolean {
   const trimmed = raw.trim();
-  if (!trimmed || !props.validate(trimmed)) return;
-  if (!(props.canAddDuplicates ?? props.allowsDuplicates ?? false) && tags.value.includes(trimmed)) return;
-  if (props.max != null && tags.value.length >= props.max) return;
+  if (!trimmed || !props.validate(trimmed)) return false;
+  if (!props.canAddDuplicates && tags.value.includes(trimmed)) return false;
+  if (props.maxTags != null && tags.value.length >= props.maxTags) return false;
   tagsControlled.setValue([...tags.value, trimmed]);
   textControlled.setValue('');
+  return true;
 }
 
 function removeAt(index: number): void {
   tagsControlled.setValue(tags.value.filter((_, i) => i !== index));
 }
 
-function onInput(event: Event): void {
-  if ((event as InputEvent).isComposing) return;
-  textControlled.setValue((event.target as HTMLInputElement).value);
+/** Removes a tag by its close button, whose focus goes to the next close button, else to the draft field. */
+async function close(index: number): Promise<void> {
+  const hadFocus = root.value?.contains(root.value.ownerDocument.activeElement) ?? false;
+  removeAt(index);
+  if (!hadFocus) return;
+  await nextTick();
+  const buttons = root.value?.querySelectorAll('button');
+  (buttons?.[Math.min(index, buttons.length - 1)] ?? input.value)?.focus();
 }
 
-/* Runs after any caller-supplied `@keydown` — declared after `v-bind`. */
+function onInput(event: Event): void {
+  if ((event as InputEvent).isComposing) return;
+  const field = event.target as HTMLInputElement;
+  /* A phone keyboard reports no key for a delimiter, so there it arrives in the text. */
+  const delimiter = props.delimiters.find((mark) => mark !== '' && field.value.endsWith(mark));
+  if (delimiter) field.value = field.value.slice(0, -delimiter.length);
+  textControlled.setValue(field.value);
+  if (delimiter && commit(field.value)) field.value = '';
+}
+
+/* Runs after any `@keydown` of the caller, which is bound first. */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) return;
-  if (event.key === 'Enter' || (event.key === 'Tab' && text.value)) {
+  if (KeyExtensions.isComposing(event) || event.defaultPrevented || control.isInactive) return;
+  if (event.key === Key.Enter || (event.key === Key.Tab && text.value)) {
     if (text.value) {
-      if (event.key === 'Enter') event.preventDefault();
+      if (event.key === Key.Enter) event.preventDefault();
       commit(text.value);
       pendingDelete.value = false;
     }
@@ -182,7 +183,7 @@ function onKeydown(event: KeyboardEvent): void {
     pendingDelete.value = false;
     return;
   }
-  if (event.key === 'Backspace' && !text.value && tags.value.length > 0) {
+  if (event.key === Key.Backspace && !text.value && tags.value.length > 0) {
     if (pendingDelete.value) {
       event.preventDefault();
       removeAt(tags.value.length - 1);
@@ -195,9 +196,9 @@ function onKeydown(event: KeyboardEvent): void {
   pendingDelete.value = false;
 }
 
-/* Blur is not gated on `defaultPrevented`. */
+/* Blur commits whatever the caller's handler did. */
 function onBlur(): void {
-  if (text.value) commit(text.value);
+  if (text.value && !control.isInactive) commit(text.value);
   pendingDelete.value = false;
 }
 
@@ -209,109 +210,61 @@ function isPendingDelete(index: number): boolean {
   return pendingDelete.value && index === tags.value.length - 1;
 }
 
-/**
- * `Tag` renders its close button only when the consumer bound `@close`. A listener cannot be
- * conditionally omitted with `@close`, so it is bound through `v-on` with an object that is
- * empty when closing is off.
- */
+/** `Tag` draws its close button only while `close` has a listener, so a locked field binds none. */
 function tagListeners(index: number): Record<string, () => void> {
-  if (finalDisabled.value || finalReadOnly.value) return {};
-  return { close: () => removeAt(index) };
+  if (control.isInactive) return {};
+  return { close: () => void close(index) };
 }
 
 function tagClass(index: number): string {
   return cn(isPendingDelete(index) && 'ring-1 ring-ring');
 }
 
-/* Never declared props — a declared `'aria-describedby'` would arrive as
-   `props.ariaDescribedby` and stop reaching the DOM. Both are read off the attrs so the
-   consumer's value can override the context's. */
-const ariaDescribedBy = computed(() => attrs[AriaAttribute.DescribedBy] as string | undefined);
-const ariaRequired = computed(() => attrs[AriaAttribute.Required] as 'true' | 'false' | boolean | undefined);
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const describedBy = computed(() => ariaDescribedBy.value ?? ctx?.describedBy);
-/* aria- (not native) required — the tag list is the value; a native `required` on the empty
-   inner input would block submits even with tags committed. */
-const requiredAttr = computed(() => ariaRequired.value ?? (ctx?.isRequired || undefined));
-const inputPlaceholder = computed(() => (tags.value.length === 0 ? props.placeholder : undefined));
-const hiddenValue = computed(() => tags.value.join(','));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.DescribedBy, AriaAttribute.Required]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
-    inputBaseVariants({ size: props.size, state: finalState.value }),
-    'h-auto min-h-10 flex-wrap items-center gap-1.5 py-1.5',
-    finalDisabled.value && 'cursor-not-allowed opacity-60',
-    attrs.class as ClassValue,
-  ),
-);
-
 /** The rendered `<input>`. */
 defineExpose({ el: input });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  tagsControlled.reset();
-  textControlled.reset();
-});
 </script>
 
 <template>
   <div
     :key="formResetRevision"
+    ref="root"
     role="group"
-    :data-disabled="finalDisabled || undefined"
-    :data-readonly="finalReadOnly || undefined"
-    :data-invalid="invalid || undefined"
+    :data-disabled="dataAttr(control.isDisabled)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :data-invalid="dataAttr(control.isInvalid)"
     :class="rootClass"
     @click="onContainerClick"
   >
     <Tag
-      v-for="(t, i) in tags"
-      :key="`${t}-${i}`"
-      :variant="tagVariant"
-      :data-pending-delete="isPendingDelete(i) ? '' : undefined"
-      :class="tagClass(i)"
-      v-on="tagListeners(i)"
+      v-for="(tag, index) in tags"
+      :key="`${tag}-${index}`"
+      :variant="props.tagVariant"
+      :close-label="locale.t('TagsInput.removeTag', { label: tag }, 'Remove {label}')"
+      :data-pending-delete="dataAttr(isPendingDelete(index))"
+      :class="tagClass(index)"
+      v-on="tagListeners(index)"
     >
-      {{ t }}
+      {{ tag }}
     </Tag>
     <input
       ref="input"
       type="text"
-      :id="inputId"
+      :id="control.id"
       :value="text"
       :placeholder="inputPlaceholder"
-      :disabled="finalDisabled"
-      :readonly="finalReadOnly"
-      :aria-invalid="invalid || undefined"
-      :aria-describedby="describedBy"
+      :disabled="control.isDisabled"
+      :readonly="control.isReadOnly"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-labelledby="control.ownIdLabel"
+      :aria-describedby="control.describedBy"
       :aria-required="requiredAttr"
-      class="min-w-[6rem] flex-1 border-0 bg-transparent p-0 text-sm outline-hidden placeholder:text-subtle-foreground disabled:cursor-not-allowed readonly:cursor-default"
-      v-bind="passthroughAttrs"
+      :class="TagsInputFieldClass"
+      v-bind="control.passthroughAttrs"
       @input="onInput"
       @compositionend="onInput"
       @keydown="onKeydown"
       @blur="onBlur"
     />
-    <input
-      v-if="name"
-      type="hidden"
-      :disabled="finalDisabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="hiddenValue"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="tags" />
   </div>
 </template>

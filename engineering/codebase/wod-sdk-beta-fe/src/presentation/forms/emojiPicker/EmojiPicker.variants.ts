@@ -1,16 +1,14 @@
 import { Bike, Car, Clock, Flag, Hash, Lightbulb, PawPrint, Smile, Utensils } from 'lucide-vue-next';
 
-import { SizePreset } from '../../../foundation/styles';
-import { type IconAdapter } from '../../../foundation/icons';
-import { EmojiCategory } from '../../../domain/emoji';
+/* The category's own file: the folder's index would bring the catalog in with it. */
+import { EmojiCategory } from '../../../domain/emoji/EmojiCategory';
+import type { IconAdapter } from '../../../foundation/icons';
+import { FocusRing, Size, tv, type ControlSize } from '../../../foundation/styles';
 
-/** A uniform t-shirt scale, applied per picker element (search, category nav, tiles). */
-export type EmojiPickerSize = Extract<SizePreset, 'sm' | 'md' | 'lg'>;
+/** The size of every picker element with none of its own. */
+export const DefaultPickerSize: ControlSize = Size.Md;
 
-/** The picker's element scale applied wherever no per-element size is given. */
-export const DefaultPickerSize: EmojiPickerSize = SizePreset.Md;
-
-/** Defines a picker element that can carry its own scale — the search box, the category nav, or the tiles. */
+/** Defines the picker elements that can carry a size of their own. */
 export const PickerElement = {
   /** Refers to the search input. */
   Search: 'search',
@@ -22,38 +20,32 @@ export const PickerElement = {
 
 export type PickerElement = (typeof PickerElement)[keyof typeof PickerElement];
 
-/**
- * A single scale for the whole picker, or a per-element override map — `search`/`nav`/`tile` as
- * t-shirt scales plus `icon` as the strip icon size in px (one dimension, so px not a scale).
- */
+/** Defines one size for the whole picker, or a size per element with the strip's `icon` in pixels. */
 export type EmojiPickerSizeInput =
-  EmojiPickerSize | (Partial<Record<PickerElement, EmojiPickerSize>> & { icon?: number });
+  ControlSize | (Readonly<Partial<Record<PickerElement, ControlSize>>> & { readonly icon?: number });
 
-/**
- * Resolves the scale for one picker element — a uniform size applies to every element, a map
- * falls back to `fallback` per element.
- */
+/** Returns the size of one picker element: the picker's, the element's own, or the fallback. */
 export function resolveElementSize(
   size: EmojiPickerSizeInput | undefined,
   element: PickerElement,
-  fallback: EmojiPickerSize,
-): EmojiPickerSize {
+  fallback: ControlSize,
+): ControlSize {
   return typeof size === 'string' ? size : (size?.[element] ?? fallback);
 }
 
-/** Defines which category-navigation affordance the picker renders. */
+/** Defines the layouts of the category switch. */
 export const CategoryNavVariant = {
-  /** Refers to the segmented icon-strip layout. */
+  /** Refers to a segmented strip of icons. */
   Strip: 'strip',
-  /** Refers to the labelled pill-row layout. */
+  /** Refers to pills with words, wrapping onto more rows. */
   Pills: 'pills',
 } as const;
 
 export type CategoryNavVariant = (typeof CategoryNavVariant)[keyof typeof CategoryNavVariant];
 
-/** Defines how each emoji tile is framed — a rounded-rect pill or a circle. */
+/** Defines the frames of an emoji tile. */
 export const EmojiTileShape = {
-  /** Refers to a rounded-rect pill frame. */
+  /** Refers to a rounded rectangle as wide as its column. */
   Rounded: 'rounded',
   /** Refers to a circular frame. */
   Circle: 'circle',
@@ -61,44 +53,45 @@ export const EmojiTileShape = {
 
 export type EmojiTileShape = (typeof EmojiTileShape)[keyof typeof EmojiTileShape];
 
-/** The default `StorageBroker` key the picker persists its most-recently-used emoji under. */
+/** The storage key of the recently used emoji. */
 export const EmojiRecentsKey = 'wod-beta.emoji.recents';
 
-/** Defines the pixel geometry an `EmojiPickerSize` maps to for the rolled tile + nav elements. */
+/** Defines the pixel geometry of one picker size. */
 export interface EmojiPickerSizeTokens {
-  /** The emoji tile's min edge, in px; the grid auto-fills columns at this width. */
+  /** The tile's height and least width, in pixels; the grid fits as many columns as hold it. */
   readonly tile: number;
 
-  /** The emoji glyph's font size, in px. */
+  /** The emoji's font size, in pixels. */
   readonly glyph: number;
 
-  /** The category-nav control's edge, in px. */
+  /** The category strip's height, in pixels. */
   readonly nav: number;
 
-  /** The inter-tile gap, in px. */
+  /** The gap between tiles, in pixels. */
   readonly gap: number;
 }
 
-/** Maps each `EmojiPickerSize` to its tile / glyph / nav / gap pixel geometry. */
-export const EmojiPickerSizes: Record<EmojiPickerSize, EmojiPickerSizeTokens> = {
-  sm: { tile: 32, glyph: 18, nav: 26, gap: 4 },
-  md: { tile: 40, glyph: 22, nav: 30, gap: 6 },
-  lg: { tile: 48, glyph: 26, nav: 34, gap: 8 },
+/** Contains the pixel geometry of each picker size. */
+export const EmojiPickerSizes: Readonly<Record<ControlSize, EmojiPickerSizeTokens>> = {
+  [Size.Sm]: { tile: 32, glyph: 18, nav: 26, gap: 4 },
+  [Size.Md]: { tile: 40, glyph: 22, nav: 30, gap: 6 },
+  [Size.Lg]: { tile: 48, glyph: 26, nav: 34, gap: 8 },
 };
 
-/** The synthetic "recently used" bucket — nav index 0, backed by the MRU list rather than the catalog. */
+/** The key of the recently used emoji, the first of the categories though the catalog has none such. */
 export const RecentCategory = 'recent';
 
-/** A navigable picker section: the synthetic recents bucket or one real catalog category. */
+/** Defines what the category switch can show: the recents or a category of the catalog. */
 export type CategoryKey = typeof RecentCategory | EmojiCategory;
 
-/** Defines a category's nav presentation — its accessible label and glyph. */
+/** Defines how the category switch shows one category. */
 interface CategoryDisplay {
-  label: string;
-  Icon: IconAdapter;
+  /** The English name, which a `CategoryNav.{key}` message replaces. */
+  readonly label: string;
+  readonly Icon: IconAdapter;
 }
 
-/** The nav categories in display order — recents first, then the catalog's Telegram-order groups. */
+/** Contains the categories in display order. */
 export const CategoryOrder: ReadonlyArray<CategoryKey> = [
   RecentCategory,
   EmojiCategory.SmileysPeople,
@@ -111,8 +104,8 @@ export const CategoryOrder: ReadonlyArray<CategoryKey> = [
   EmojiCategory.Flags,
 ];
 
-/** Maps each nav category to its label + icon. */
-export const CategoryDisplays: Record<CategoryKey, CategoryDisplay> = {
+/** Contains the name and the icon of each category. */
+export const CategoryDisplays: Readonly<Record<CategoryKey, CategoryDisplay>> = {
   [RecentCategory]: { label: 'Recent', Icon: Clock },
   [EmojiCategory.SmileysPeople]: { label: 'Smileys & people', Icon: Smile },
   [EmojiCategory.AnimalsNature]: { label: 'Animals & nature', Icon: PawPrint },
@@ -124,12 +117,22 @@ export const CategoryDisplays: Record<CategoryKey, CategoryDisplay> = {
   [EmojiCategory.Flags]: { label: 'Flags', Icon: Flag },
 };
 
-/** The muted hints shown when a picker surface has no emoji to render. */
-export const EmojiEmptyLabels = {
-  /** Refers to the empty search-results hint. */
-  search: 'No matches.',
-  /** Refers to the empty recents hint. */
-  recents: 'Your picks show up here.',
-  /** Refers to the empty category hint. */
-  category: 'No emoji here yet.',
-} as const;
+/** Contains the classes of an emoji tile. The ring sits inside: the grid's box clips one outside its edge tiles. */
+export const emojiTileVariants = tv({
+  base: `flex items-center justify-center border leading-none transition-colors ${FocusRing.Flush} focus-visible:-outline-offset-2`,
+  variants: {
+    shape: {
+      [EmojiTileShape.Rounded]: 'rounded-md',
+      [EmojiTileShape.Circle]: 'place-self-center rounded-full',
+    },
+    isSelected: {
+      true: 'border-primary bg-primary/10',
+      false: 'border-transparent',
+    },
+    isLocked: {
+      true: 'cursor-default',
+      false: '',
+    },
+  },
+  compoundVariants: [{ isSelected: false, isLocked: false, class: 'hover:bg-muted active:bg-muted' }],
+});

@@ -1,38 +1,26 @@
 <script lang="ts">
-import type { Placement } from '@floating-ui/vue';
-import type {
-  SurfaceElevation,
-  SurfacePadding,
-  SurfaceRadius,
-  SurfaceTone,
-  SurfaceVariant,
-} from '../../../foundation/styles';
+import { Placement } from '../../../foundation/primitives';
+import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
+import type { PickerOption } from '../PickerOption';
 
-/**
- * Represents the prop surface of `ComboboxPickerContent`.
- *
- * React declared the surface axes by `extends SurfaceLayoutVariants`; they are spelled out here
- * because the SFC compiler's type resolver cannot follow a `VariantProps<typeof …>` base and
- * fails the build on it. The aliases below are the canonical ones from `foundation/styles`,
- * already locked against the `surfaceVariants` config there, so the two cannot drift.
- */
+/** Defines props for the combobox picker's panel. */
 export interface ComboboxPickerContentProps {
-  /** The floating placement of the panel. */
+  /** The side of the box the panel opens on. Default the root's, else `bottom`. */
   readonly placement?: Placement;
 
-  /** The gap between the input and the panel, in px. */
+  /** The gap between the box and the panel, in px. Default `6`. */
   readonly offset?: number;
 
   /** The visual recipe. Default `raised`. */
   readonly variant?: SurfaceVariant;
 
   /** The color tone the recipe is tinted with. */
-  readonly tone?: SurfaceTone;
+  readonly tone?: Tone;
 
   /** The corner rounding. */
   readonly radius?: SurfaceRadius;
 
-  /** The inner spacing step. Defaults to `xs` (p-1), so items breathe — same as ListboxPicker. */
+  /** The inner spacing step. Default `xs`. */
   readonly padding?: SurfacePadding;
 
   /** The shadow depth. */
@@ -41,135 +29,125 @@ export interface ComboboxPickerContentProps {
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useAttrs, watch } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, surfaceVariants } from '../../../foundation/styles';
+import { computed, useTemplateRef, watch, watchSyncEffect } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
 import { AnchoredPositioner, DismissableLayer, Portal, Presence } from '../../../foundation/primitives';
+import {
+  Padding,
+  PopMotion,
+  SurfaceVariant as SurfaceVariantValue,
+  surfaceVariants,
+  useRootAttrs,
+} from '../../../foundation/styles';
 import { listboxVariants } from '../listboxPicker/ListboxPicker.variants';
-import { useComboboxContext } from './ComboboxPickerContext';
+import ListboxPickerEmpty from '../listboxPicker/ListboxPickerEmpty.vue';
+import { ListboxScrollExtensions } from '../ListboxScrollExtensions';
+import PickerOptionContent from '../PickerOptionContent.vue';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
+import { usePanelName } from '../UsePanelName';
+import { useComboboxContext, type ComboboxPickerItemEntry } from './ComboboxPickerContext';
+import ComboboxPickerItem from './ComboboxPickerItem.vue';
 
-/** Renders the option rows in a portalled panel anchored under the input, dismissed on Escape or outside click. */
+/** Renders the panel below the box: the root's `options` as rows, or the rows in its slot. */
 defineOptions({ name: 'ComboboxPickerContent', inheritAttrs: false });
 
-/** The `ComboboxPickerItem` rows — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+const props = withDefaults(defineProps<ComboboxPickerContentProps>(), { offset: 6 });
 
-const props = withDefaults(defineProps<ComboboxPickerContentProps>(), {
-  placement: 'bottom',
-  offset: 6,
-});
+const slots = defineSlots<{
+  /** The rows, already narrowed by the caller: `ComboboxPickerItem` and the `ListboxPicker` group, rule and empty. */
+  default?(): unknown;
+  /** Replaces the content of a row drawn from the root's `options`. */
+  option?(props: { option: PickerOption }): unknown;
+}>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useComboboxContext();
+const locale = useLocale();
 
-/**
- * Keeps `activeId` pointing at a visible, enabled option.
- *
- * React split this across two effects — this one clamped a stale id after filtering, and every
- * `ComboboxPickerItem` seeded the first option when the id was null. Both collapse here: the item
- * registry is reactive, so one watcher on it covers register, unregister and the null case,
- * instead of N duplicate per-item watchers.
- */
+const noResultsLabel = computed(
+  () => ctx.partDefaults.noResultsLabel ?? locale.t('SelectPickerContent.noResultsLabel', undefined, 'No results'),
+);
+
+/** Whether a row is the picked one and no search is going on, so Enter on it keeps the value. */
+const isResting = (item: ComboboxPickerItemEntry): boolean =>
+  item.value === ctx.value && (ctx.isAtRest || String(item.label) === ctx.inputValue);
+
+/* The panel opens at the picked row; a search, and a highlighted row that leaves, move the highlight to the first. */
 watch(
   [() => ctx.open, () => ctx.items, () => ctx.activeId],
-  ([open, items, activeId]) => {
-    if (!open) return;
-    const list = items.filter((i) => !i.isDisabled);
-    if (!activeId) {
-      if (list[0]) ctx.setActiveId(list[0].id);
-      return;
-    }
-    if (!list.some((i) => i.id === activeId)) ctx.setActiveId(list[0]?.id ?? null);
+  () => {
+    if (!ctx.open || ctx.items.some((item) => item.id === ctx.activeId && !item.isDisabled)) return;
+    const next = ctx.items.find((item) => !item.isDisabled && isResting(item)) ?? ctx.enabledItems().at(0);
+    ctx.setActiveId(next?.id ?? null);
+    const row = next && ctx.rowOf(next);
+    if (ctx.contentEl.value && row) ListboxScrollExtensions.reveal(ctx.contentEl.value, row);
   },
   { flush: 'post' },
 );
 
-function setRef(node: unknown): void {
-  ctx.contentEl.value = ((node as { $el?: HTMLElement } | null)?.$el ?? node ?? null) as HTMLElement | null;
-}
+const name = usePanelName(ctx.control, () => (ctx.open ? ctx.inputEl.value : null));
 
-/**
- * The panel's min-width, matched to the input.
- *
- * React read `offsetWidth` inline during render. It is captured in a NON-immediate post-flush
- * watcher here: an immediate one would run during SSR, where there is no element to measure.
- */
-const minWidth = ref<number | undefined>(undefined);
-watch(
-  () => ctx.open,
-  (open) => {
-    minWidth.value = open ? ctx.inputEl.value?.offsetWidth : undefined;
-  },
-  { flush: 'post' },
-);
+const layer = useTemplateRef<InstanceType<typeof DismissableLayer>>('layer');
+watchSyncEffect(() => {
+  ctx.contentEl.value = layer.value?.el ?? null;
+});
 
-const isOpen = computed(() => ctx.open);
-const anchor = computed(() => ctx.inputEl.value);
-const panelStyle = computed(() => (minWidth.value != null ? { minWidth: `${minWidth.value}px` } : undefined));
+const { classes, rest } = useRootAttrs(() => [
+  PopMotion.Own,
+  // A closing panel takes no press, so a double click picks once.
+  'min-w-(--anchor-width) data-[state=closed]:pointer-events-none',
+  surfaceVariants({
+    variant: props.variant ?? SurfaceVariantValue.Raised,
+    tone: props.tone,
+    radius: props.radius,
+    padding: props.padding ?? Padding.Xs,
+    elevation: props.elevation,
+  }),
+  listboxVariants(),
+]);
 
-/* Default to `xs` (p-1) so items breathe — same as ListboxPicker. */
-const resolvedPadding = computed(() => props.padding ?? 'xs');
-
-function onEscape(): void {
-  ctx.setOpen(false);
-}
-
+/** Closes on a press outside; one in the box belongs to the picker. */
 function onOutsidePointerDown(event: PointerEvent): void {
-  if (ctx.inputEl.value?.contains(event.target as Node)) return;
-  ctx.setOpen(false);
+  if (!ctx.inputEl.value?.contains(event.target as Node)) ctx.setOpen(false);
 }
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const panelClass = computed(() =>
-  cn(
-    /* pop (fade+scale) gated on the portal-root data-state + motion-safe
-       so reduced-motion users get no movement. */
-    'motion-safe:group-data-[state=open]:animate-(--animate-pop-in)',
-    'motion-safe:group-data-[state=closed]:animate-(--animate-pop-out) motion-reduce:animate-none',
-    surfaceVariants({
-      variant: props.variant ?? 'raised',
-      tone: props.tone,
-      radius: props.radius,
-      padding: resolvedPadding.value,
-      elevation: props.elevation,
-    }),
-    listboxVariants(),
-    attrs.class as ClassValue,
-  ),
-);
 </script>
 
 <template>
-  <!--
-    React portalled from *inside* the Presence-cloned root; Vue resolves a cloned `ref` through
-    `$el` and a Teleport has no element, so `Portal` is hoisted and the `contents` root stays
-    the Presence node — which is what carries `data-state` for the panel's `group-data-[state=*]`
-    pop. Same shape as `PopoverContent`.
-  -->
-  <Portal>
-    <Presence :is-present="isOpen">
-      <div class="group contents">
-        <AnchoredPositioner :anchor="anchor" :placement="placement" :offset="offset" class="z-dropdown">
-          <DismissableLayer
-            :ref="setRef"
-            :on-escape="onEscape"
-            :on-outside-pointer-down="onOutsidePointerDown"
-            :id="ctx.listboxId"
-            role="listbox"
-            :style="panelStyle"
-            v-bind="passthroughAttrs"
-            :class="panelClass"
-          >
-            <slot />
-          </DismissableLayer>
-        </AnchoredPositioner>
-      </div>
-    </Presence>
+  <!-- `Presence` holds the panel itself, so it waits for the panel's exit; the layers around it stay until then.
+       A press on the panel keeps the focus in the box. -->
+  <Portal v-if="ctx.open || layer">
+    <AnchoredPositioner
+      :anchor="ctx.inputEl.value"
+      :placement="props.placement ?? ctx.partDefaults.placement ?? Placement.Bottom"
+      :offset="props.offset"
+      class="z-popover"
+    >
+      <Presence :is-present="ctx.open">
+        <DismissableLayer
+          ref="layer"
+          :on-escape="() => ctx.setOpen(false)"
+          :on-outside-pointer-down="onOutsidePointerDown"
+          :id="ctx.listboxId"
+          role="listbox"
+          v-bind="{ ...name, ...rest }"
+          :class="classes"
+          @mousedown.prevent
+        >
+          <slot v-if="slots.default" />
+          <template v-else>
+            <ComboboxPickerItem
+              v-for="(option, index) in ctx.matches"
+              :key="PickerOptionExtensions.keyOf(option, index)"
+              :value="option.value"
+              :label="option.label"
+              :is-disabled="option.isDisabled"
+            >
+              <slot name="option" :option="option"><PickerOptionContent :option="option" /></slot>
+            </ComboboxPickerItem>
+            <ListboxPickerEmpty v-if="ctx.matches.length === 0">{{ noResultsLabel }}</ListboxPickerEmpty>
+          </template>
+        </DismissableLayer>
+      </Presence>
+    </AnchoredPositioner>
   </Portal>
 </template>

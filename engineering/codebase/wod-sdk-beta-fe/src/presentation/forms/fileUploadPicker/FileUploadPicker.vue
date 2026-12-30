@@ -1,324 +1,256 @@
 <script lang="ts">
-/** Defines why a picked file was rejected by the uploader. */
-export const FileRejectionReason = {
-  /** Refers to a file whose MIME type / extension is not accepted. */
-  Type: 'type',
-  /** Refers to a file exceeding the max size. */
-  Size: 'size',
-  /** Refers to a file beyond the max file count. */
-  Count: 'count',
-} as const;
+import type { FileRejection } from './FileRejection';
 
-export type FileRejectionReason = (typeof FileRejectionReason)[keyof typeof FileRejectionReason];
-
-export interface FileRejection {
-  file: File;
-  reason: FileRejectionReason;
-}
-
-/** Reflects the drop zone's live drag state; surfaced as `data-drag-state`. */
-type DragState = 'idle' | 'over' | 'reject';
-
+/** Defines props for the zone that takes dropped or picked files. */
 export interface FileUploadPickerProps {
-  /** The `accept` token list handed to the native input and used for validation. */
+  /** The accepted types as an `accept` token list, such as `"image/*,.pdf"`. Default any. */
   readonly accept?: string;
 
-  /** Whether more than one file may be picked. Default `false`. */
+  /** Whether the reader may pick more than one file. Default `false`. */
   readonly multiple?: boolean;
 
-  /** The per-file byte cap. Files exceeding this drop into `rejected`. */
+  /** The greatest size of one file, in bytes. Default none. */
   readonly maxSize?: number;
 
-  /** The cap on total accepted files (multiple mode). Excess go to `rejected`. */
+  /** The greatest number of files of one pick while `multiple`. Default none. */
   readonly maxFiles?: number;
 
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
-  /** The zone's headline. Fill the `label` slot for richer content. */
+  /** The zone's headline. Default an invitation to drop one file, or files while `multiple`, localized. */
   readonly label?: string | number;
 
-  /** The zone's sub-line. Fill the `hint` slot for richer content. */
-  readonly hint?: string | number;
+  /** The line under the headline, such as the accepted types. Fill the `helper` slot instead for richer content. */
+  readonly helper?: string | number;
 
-  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  /** Disables the picker. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  /** Keeps the zone focusable but takes no files. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
 
-  /** The native input name. */
-  readonly name?: string;
-
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The native input's id. Default the surrounding field's. */
   readonly id?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
-import ReadOnlyHint from '../ReadOnlyHint.vue';
-import { ReadOnlyLook } from '../InputStyles';
-import { computed, ref, watch, useAttrs, useSlots, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { UploadCloud } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { matchesAccept, matchesAcceptType } from '../../../foundation/files';
+import { AriaAttribute, dataAttr, KeyExtensions, useHasSlot } from '../../../foundation/dom';
+import { matchesAcceptType } from '../../../foundation/files';
+import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
-import { useFormControl } from '../../../foundation/primitives';
+import { useId } from '../../../foundation/identifiers';
+import { VisuallyHidden } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import ReadOnlyHint from '../ReadOnlyHint.vue';
+import { joinIds, nameWithContent, useFieldControl } from '../UseFieldControl';
+import { partitionFiles } from './FileRejection';
+import { DragState, fileUploadPickerVariants } from './FileUploadPicker.variants';
 
-/**
- * Renders a drag-drop zone that also opens the native picker on click, Enter or Space.
- *
- * Every drop is validated against `accept`, `maxSize` and `maxFiles`, then partitioned into the
- * accepted and rejected lists carried by `files-change`.
- */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call, and so the rest
-   of the attrs land on the hidden native `<input>` rather than the wrapper. */
+/** Renders a zone that takes dropped files, or opens the file dialog, and splits them into accepted and rejected. */
 defineOptions({ name: 'FileUploadPicker', inheritAttrs: false });
 
-const inputProps = withDefaults(defineProps<FileUploadPickerProps>(), {
+const props = withDefaults(defineProps<FileUploadPickerProps>(), {
   multiple: false,
-
-  /* Explicit `undefined` defaults: each flag falls back to the form control context, and Vue
-     casts an absent `boolean` prop to `false` — which would shadow it. */
   isInvalid: undefined,
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
+  isRequired: undefined,
 });
-const props = useLocaleDefaults(inputProps, 'FileUploadPicker', { label: 'Drop files here, or click to browse' });
 
 const emit = defineEmits<{
-  /** Fires when the reader drops or picks files, carrying them split into accepted and rejected. */
+  /** Fires when the reader drops or picks files, split into accepted and rejected. */
   'files-change': [accepted: ReadonlyArray<File>, rejected: ReadonlyArray<FileRejection>];
 }>();
 
 defineSlots<{
-  /** The content rendered under the drop zone — React's `children`. */
+  /** The content under the zone, such as the list of picked files. */
   default?(): unknown;
+  /** Replaces the headline. */
   label?(): unknown;
-  hint?(): unknown;
+  /** Replaces the line under the headline. */
+  helper?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
-
+const locale = useLocale();
 const input = useTemplateRef<HTMLInputElement>('input');
-const dragCounter = ref(0);
-const dragState = ref<DragState>('idle');
+const zone = useTemplateRef<HTMLElement>('zone');
+const hasHelperSlot = useHasSlot('helper');
+const hasHelper = computed(() => Boolean(props.helper) || hasHelperSlot.value);
 
-/* FormControlContext adoption — explicit props stay as overrides. The HIDDEN native
-   input carries the context id, so `Field`-rendered labels/describedby reference it
-   (label click opens the picker). The dropzone mirrors describedby for keyboard users. */
-const ctx = useFormControl();
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly);
-const inactive = computed(() => finalDisabled.value || finalReadOnly.value);
-
-/* A read-only zone keeps its tab stop and drops every drop, click and key: a `button`-role zone has no
-   `aria-readonly`, so the state is its accessible description. The native file input stays disabled. */
-const readOnlyZone = computed(() => Boolean(finalReadOnly.value) && !finalDisabled.value);
-const readOnlyHint = useReadOnlyHint(readOnlyZone);
-const zoneDescribedBy = computed(() => readOnlyHint.describedBy(ctx?.describedBy));
-watch(inactive, (value) => {
-  if (value) {
-    dragCounter.value = 0;
-    dragState.value = 'idle';
-  }
+/* The hidden input keeps the field's id; `name` is dropped, since the input is emptied after each pick. */
+const control = useFieldControl(props, {
+  owned: ['name', AriaAttribute.Label, AriaAttribute.LabelledBy],
+  hasReadOnlyHint: true,
 });
-const invalid = computed(() => props.isInvalid ?? ctx?.isInvalid);
+const { classes } = useRootAttrs(() => 'flex flex-col gap-3');
 
-function partition(files: FileList | ReadonlyArray<File>): [ReadonlyArray<File>, ReadonlyArray<FileRejection>] {
-  const accepted: Array<File> = [];
-  const rejected: Array<FileRejection> = [];
-  const arr = Array.from(files);
-  for (const f of arr) {
-    if (!matchesAccept(f, props.accept)) {
-      rejected.push({ file: f, reason: FileRejectionReason.Type });
-      continue;
-    }
-    if (props.maxSize != null && f.size > props.maxSize) {
-      rejected.push({ file: f, reason: FileRejectionReason.Size });
-      continue;
-    }
-    accepted.push(f);
-  }
-  if (props.maxFiles != null && accepted.length > props.maxFiles) {
-    const overflow = accepted.splice(props.maxFiles);
-    for (const f of overflow) rejected.push({ file: f, reason: FileRejectionReason.Count });
-  }
-  return [accepted, rejected];
+const headline = computed(() => {
+  if (props.label !== undefined) return props.label;
+  return props.multiple
+    ? locale.t('FileUploadPicker.label', undefined, 'Drop files here, or click to browse')
+    : locale.t('FileUploadPicker.singleLabel', undefined, 'Drop a file here, or click to browse');
+});
+
+const zoneId = useId('file-zone');
+/** The label's id with the zone's own: its headline alone does not tell two pickers apart. */
+const zoneLabelledBy = computed(() => nameWithContent(control, zoneId));
+/** The id of the description a required zone carries, since a button has no `aria-required`. */
+const requiredId = useId('required');
+const describedBy = computed(() => joinIds(control.describedBy, control.isRequired ? requiredId : undefined));
+
+const dragState = ref<DragState>(DragState.Idle);
+/** The elements of the zone a drag is over: entering a child fires before leaving its parent. */
+let dragDepth = 0;
+
+const isRefusing = computed(() => control.isInvalid || dragState.value === DragState.Reject);
+const styles = computed(() =>
+  fileUploadPickerVariants({
+    isOver: dragState.value === DragState.Over,
+    isRefusing: isRefusing.value,
+    isDisabled: control.isDisabled,
+    isReadOnly: Boolean(control.readOnlyHintId),
+  }),
+);
+
+watch(
+  () => control.isInactive,
+  (isInactive) => {
+    if (isInactive) endDrag();
+  },
+);
+
+function endDrag(): void {
+  dragDepth = 0;
+  dragState.value = DragState.Idle;
 }
 
-function openPicker(): void {
-  if (!inactive.value) input.value?.click();
+function openDialog(): void {
+  if (!control.isInactive) input.value?.click();
+}
+
+/** Reports the files, split by the limits; a picker of one takes the first that fits. */
+function take(files: FileList | null | undefined): void {
+  if (!files?.length) return;
+  const { accept, maxSize } = props;
+  emit('files-change', ...partitionFiles(files, { accept, maxSize, maxFiles: props.multiple ? props.maxFiles : 1 }));
+}
+
+/** Checks whether a dragged item is a file of a refused type. The browser tells no name or size before the drop. */
+function isRefused(item: DataTransferItem): boolean {
+  return item.kind === 'file' && Boolean(props.accept) && !matchesAcceptType(item.type, props.accept);
+}
+
+/** Checks whether a drag may carry files: dragged text or a link is none, and some browsers list nothing. */
+function mayHoldFiles({ dataTransfer }: DragEvent): boolean {
+  const items = [...(dataTransfer?.items ?? [])];
+  return items.length === 0 || items.some((item) => item.kind === 'file');
 }
 
 function onDragEnter(event: DragEvent): void {
-  if (inactive.value) return;
+  if (control.isInactive || !mayHoldFiles(event)) return;
   event.preventDefault();
-  dragCounter.value += 1;
-  const items = event.dataTransfer?.items;
-  let reject = false;
-  /* Only the MIME type is exposed pre-drop — size is unavailable and extension tokens are
-     unverifiable, so this check is advisory and stays optimistic (`extensionTokens: 'allow'`).
-     `onDrop` re-checks authoritatively with `matchesAccept`. */
-  if (items && props.accept) {
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (!it || it.kind !== 'file') continue;
-      if (!matchesAcceptType(it.type, props.accept)) {
-        reject = true;
-        break;
-      }
-    }
-  }
-  dragState.value = reject ? 'reject' : 'over';
+  dragDepth += 1;
+  dragState.value = [...(event.dataTransfer?.items ?? [])].some(isRefused) ? DragState.Reject : DragState.Over;
 }
 
+/* A locked zone refuses the files instead of ignoring them: the browser would open one in place of the page. */
 function onDragOver(event: DragEvent): void {
-  if (inactive.value) return;
+  if (!mayHoldFiles(event)) return;
   event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  if (event.dataTransfer) event.dataTransfer.dropEffect = control.isInactive ? 'none' : 'copy';
 }
 
 function onDragLeave(event: DragEvent): void {
-  if (inactive.value) return;
+  if (dragDepth === 0) return;
   event.preventDefault();
-  dragCounter.value -= 1;
-  if (dragCounter.value <= 0) {
-    dragCounter.value = 0;
-    dragState.value = 'idle';
-  }
+  dragDepth -= 1;
+  if (dragDepth <= 0) endDrag();
 }
 
 function onDrop(event: DragEvent): void {
-  if (inactive.value) return;
+  if (!mayHoldFiles(event)) return;
   event.preventDefault();
-  dragCounter.value = 0;
-  dragState.value = 'idle';
-  const files = event.dataTransfer?.files;
-  if (!files || files.length === 0) return;
-  const [accepted, rejected] = partition(files);
-  emit('files-change', accepted, rejected);
+  endDrag();
+  if (!control.isInactive) take(event.dataTransfer?.files);
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (inactive.value) return;
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    openPicker();
-  }
+function onKeyDown(event: KeyboardEvent): void {
+  if (KeyExtensions.isComposing(event) || control.isInactive || !KeyExtensions.isActivation(event)) return;
+  event.preventDefault();
+  openDialog();
 }
 
 function onChange(event: Event): void {
   const target = event.target as HTMLInputElement;
-  if (inactive.value) {
-    target.value = '';
-    return;
-  }
-  const files = target.files;
-  if (!files || files.length === 0) return;
-  const [accepted, rejected] = partition(files);
-  emit('files-change', accepted, rejected);
-  // reset so picking the same file again still fires
+  if (!control.isInactive) take(target.files);
+  // Emptied, so the same file picked again is a change again.
   target.value = '';
 }
 
-const showError = computed(() => invalid.value || dragState.value === 'reject');
-
-const hasHint = computed(() => Boolean(props.hint) || Boolean(slots.hint));
-
-const inputId = computed(() => props.id ?? ctx?.id);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const wrapperClass = computed(() => cn('flex flex-col gap-3', attrs.class as ClassValue));
-
-const zoneClass = computed(() =>
-  cn(
-    'flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-input bg-background px-6 py-10 text-center text-sm text-muted-foreground transition-colors',
-    'hover:border-border-strong active:border-border-strong hover:bg-muted/40 active:bg-muted/40',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    dragState.value === 'over' && 'border-primary bg-primary-soft/30 text-foreground',
-    showError.value && 'border-destructive bg-destructive-soft/30 text-destructive-soft-foreground',
-    finalDisabled.value &&
-      'cursor-not-allowed opacity-60 hover:border-input active:border-input hover:bg-background active:bg-background',
-    ReadOnlyLook,
-    !showError.value && 'readonly:hover:border-input readonly:active:border-input',
-  ),
-);
-
-const labelClass = computed(() => cn('font-medium', readOnlyZone.value ? 'text-muted-foreground' : 'text-foreground'));
-
-const iconClass = computed(() =>
-  cn(
-    'text-muted-foreground',
-    dragState.value === 'over' && 'text-primary-soft-foreground',
-    showError.value && 'text-destructive-soft-foreground',
-  ),
-);
-
-const UploadIcon = UploadCloud;
-
-/** The rendered `<input type="file">` — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered `<input type="file">`. */
 defineExpose({ el: input });
 </script>
 
 <template>
-  <div :class="wrapperClass">
+  <div :class="classes">
     <div
+      ref="zone"
       role="button"
-      :tabindex="finalDisabled ? -1 : 0"
-      :aria-disabled="finalDisabled || undefined"
-      :aria-describedby="zoneDescribedBy"
-      :data-readonly="readOnlyZone || undefined"
+      :id="zoneId"
+      :tabindex="control.isDisabled ? -1 : 0"
+      :aria-label="control.ariaLabel"
+      :aria-labelledby="zoneLabelledBy"
+      :aria-disabled="control.isDisabled || undefined"
+      :aria-describedby="describedBy"
+      :aria-invalid="control.isInvalid || undefined"
+      :data-readonly="dataAttr(Boolean(control.readOnlyHintId))"
       :data-drag-state="dragState"
-      :data-invalid="showError || undefined"
-      :class="zoneClass"
-      @click="openPicker"
-      @keydown="onKeydown"
+      :data-invalid="dataAttr(isRefusing)"
+      :class="styles.zone()"
+      @click="openDialog"
+      @keydown="onKeyDown"
       @dragenter="onDragEnter"
       @dragover="onDragOver"
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
-      <Icon :icon="UploadIcon" :size="28" :class="iconClass" />
-      <div :class="labelClass">
-        <slot name="label">{{ props.label }}</slot>
+      <Icon :icon="UploadCloud" :size="28" :class="styles.icon()" />
+      <div :class="styles.label()">
+        <slot name="label">{{ headline }}</slot>
       </div>
-      <div v-if="hasHint" class="text-xs">
-        <slot name="hint">{{ hint }}</slot>
+      <VisuallyHidden v-if="!props.multiple">
+        {{ locale.t('FileUploadPicker.oneFile', undefined, 'One file only') }}
+      </VisuallyHidden>
+      <div v-if="hasHelper" class="text-xs">
+        <slot name="helper">{{ props.helper }}</slot>
       </div>
-      <input
-        ref="input"
-        type="file"
-        :id="inputId"
-        :accept="accept"
-        :multiple="multiple"
-        :disabled="inactive"
-        :aria-invalid="invalid || undefined"
-        :aria-describedby="ctx?.describedBy"
-        :aria-required="ctx?.isRequired || undefined"
-        :name="name"
-        class="sr-only"
-        v-bind="passthroughAttrs"
-        @change="onChange"
-      />
     </div>
-    <ReadOnlyHint v-if="readOnlyZone" :id="readOnlyHint.hintId" />
+    <!-- Out of the accessibility tree and the tab order: the zone speaks for it, and takes a focus it is given. -->
+    <input
+      ref="input"
+      type="file"
+      tabindex="-1"
+      :id="control.id"
+      :accept="props.accept"
+      :multiple="props.multiple"
+      :disabled="control.isInactive"
+      aria-hidden="true"
+      class="sr-only"
+      v-bind="control.passthroughAttrs"
+      @change="onChange"
+      @focus="zone?.focus()"
+    />
+    <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
+    <VisuallyHidden v-if="control.isRequired" :id="requiredId">
+      {{ locale.t('Field.required', undefined, 'Required') }}
+    </VisuallyHidden>
     <slot />
   </div>
 </template>

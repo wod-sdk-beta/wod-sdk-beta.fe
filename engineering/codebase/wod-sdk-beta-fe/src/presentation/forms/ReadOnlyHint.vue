@@ -14,9 +14,12 @@ defineOptions({ name: 'ReadOnlyHint' });
 
 const props = defineProps<ReadOnlyHintProps>();
 
+/* `aria-hidden`, or a `<label>` or a group around it would read it as content; a description still reads it. */
 const locale = useLocale();
 </script>
 
 <template>
-  <VisuallyHidden :id="props.id">{{ locale.t('Field.readOnly', undefined, 'Read only') }}</VisuallyHidden>
+  <VisuallyHidden :id="props.id" aria-hidden="true">{{
+    locale.t('Field.readOnly', undefined, 'Read only')
+  }}</VisuallyHidden>
 </template>

@@ -1,126 +1,110 @@
 <script lang="ts">
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- kept as an
-   exported name: React declared `WizardFormStepsProps` (an alias of `HTMLAttributes<HTMLDivElement>`)
-   and consumers import it. Every attribute falls through. */
+import { ButtonType, isRightToLeft, Key } from '../../../foundation/dom';
+
+/** Defines no props of its own; every attribute goes to the strip. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an exported name, for the day it takes a prop
 export interface WizardFormStepsProps {}
+
+/** Contains how far each arrow key moves along the strip, before the reading direction. */
+const KeySteps: Readonly<Record<string, 1 | -1>> = {
+  [Key.ArrowRight]: 1,
+  [Key.ArrowDown]: 1,
+  [Key.ArrowLeft]: -1,
+  [Key.ArrowUp]: -1,
+};
 </script>
 
 <script setup lang="ts">
+import { onBeforeUnmount, useTemplateRef } from 'vue';
 import { useLocale } from '../../../foundation/i18n';
-import { computed, onBeforeUnmount, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { useWizard, wizardPartId, type StepInfo } from './WizardFormContext';
+import { useRootAttrs } from '../../../foundation/styles';
+import { wizardFormTabVariants } from './WizardForm.variants';
+import { useWizard, WizardFormPart, wizardPartId, type StepInfo } from './WizardFormContext';
 
-/** Renders the clickable step strip, where already-visited steps stay re-selectable while `canGoBack`. */
+/** Renders the strip of steps, where the reader returns to a visited one while the wizard allows it. */
 defineOptions({ name: 'WizardFormSteps', inheritAttrs: false });
 
-const attrs = useAttrs();
+const locale = useLocale();
+const wizard = useWizard();
 const el = useTemplateRef<HTMLDivElement>('el');
+const { classes, rest } = useRootAttrs(() => 'flex items-center gap-2 overflow-x-auto');
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useWizard();
+/* Registered in setup, so the panels are named by their tabs from the first render. */
+onBeforeUnmount(wizard.registerStrip());
 
-/* Registered in setup, so the panels name themselves after this strip's tabs from the first render. */
-onBeforeUnmount(ctx.registerStrip());
-
-function tabId(step: StepInfo): string {
-  return wizardPartId(ctx.idBase, 'tab', step.id);
+function partId(step: StepInfo, part: WizardFormPart): string {
+  return wizardPartId(wizard.idBase, part, step.id);
 }
 
-/** Only the active step's panel is rendered, so only its tab can point at one. */
-function controls(index: number): string | undefined {
-  const step = ctx.steps[index];
-  return step && ctx.currentIndex === index ? wizardPartId(ctx.idBase, 'panel', step.id) : undefined;
+/** Checks whether the strip has its one tab stop here: the active step, or the first one while none is. */
+function isTabStop(index: number): boolean {
+  return index === Math.max(0, wizard.currentIndex);
 }
 
-/** One tab stop: the active step, or the first tab before any step registers as active. */
-function tabIndex(index: number): number {
-  const stop = ctx.currentIndex >= 0 ? ctx.currentIndex : 0;
-  return index === stop ? 0 : -1;
+function canJump(step: StepInfo): boolean {
+  return wizard.canGoBack && wizard.visited.has(step.id);
 }
 
-const NextKeys: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+function jumpTo(step: StepInfo): void {
+  if (canJump(step) && !wizard.isPending) wizard.goTo(step.id);
+}
 
-/** Moves focus along the strip (APG tabs, manual activation): arrows wrap, Home/End jump; Enter/Space activate. */
-function onKeydown(event: KeyboardEvent): void {
-  const tabs = [...(el.value?.querySelectorAll<HTMLButtonElement>('[role=tab]') ?? [])];
-  const index = tabs.indexOf(event.target as HTMLButtonElement);
-  if (index < 0) return;
-  const isRtl = el.value ? getComputedStyle(el.value).direction === 'rtl' : false;
-  const step = NextKeys[event.key];
-  const horizontal = event.key === 'ArrowRight' || event.key === 'ArrowLeft';
-  let target: number;
-  if (step !== undefined) target = index + (isRtl && horizontal ? -step : step);
-  else if (event.key === 'Home') target = 0;
-  else if (event.key === 'End') target = tabs.length - 1;
-  else return;
+/** Returns the tab a key leads to from another, before wrapping, or `undefined` for a key the strip leaves alone. */
+function targetOf(key: string, index: number, count: number): number | undefined {
+  if (key === Key.Home) return 0;
+  if (key === Key.End) return count - 1;
+  const step = KeySteps[key];
+  if (step === undefined) return undefined;
+  const isMirrored = (key === Key.ArrowRight || key === Key.ArrowLeft) && isRightToLeft(el.value);
+  return index + (isMirrored ? -step : step);
+}
+
+/** Moves the focus along the strip, wrapping at its ends; Enter or Space then opens the step. */
+function onKeyDown(event: KeyboardEvent): void {
+  const tabs = [...(el.value?.querySelectorAll<HTMLElement>('[role=tab]') ?? [])];
+  const index = tabs.indexOf(event.target as HTMLElement);
+  const target = index < 0 ? undefined : targetOf(event.key, index, tabs.length);
+  if (target === undefined) return;
   event.preventDefault();
   tabs[(target + tabs.length) % tabs.length]?.focus();
 }
 
-function canJump(step: StepInfo): boolean {
-  return ctx.canGoBack && ctx.visited.has(step.id);
-}
-
-function onStepClick(step: StepInfo): void {
-  if (canJump(step)) ctx.goTo(step.id);
-}
-
-function tabClass(step: StepInfo, index: number): string {
-  const isCurrent = ctx.currentIndex === index;
-  const wasVisited = ctx.visited.has(step.id);
-  return cn(
-    'flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
-    isCurrent
-      ? 'bg-primary text-primary-foreground'
-      : wasVisited
-        ? 'bg-muted text-foreground hover:bg-muted/70 active:bg-muted/70'
-        : 'text-muted-foreground',
-    !canJump(step) && 'cursor-default',
-  );
-}
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const stripClass = computed(() => cn('flex items-center gap-2 overflow-x-auto', attrs.class as ClassValue));
-
+/** The rendered strip. */
 defineExpose({ el });
-
-const locale = useLocale();
 </script>
 
 <template>
   <div
     ref="el"
     role="tablist"
-    :aria-label="locale.t('WizardFormSteps.wizardformSteps', undefined, 'WizardForm steps')"
-    :class="stripClass"
-    v-bind="passthroughAttrs"
-    @keydown="onKeydown"
+    :aria-label="locale.t('WizardFormSteps.steps', undefined, 'Steps')"
+    v-bind="rest"
+    :class="classes"
+    @keydown="onKeyDown"
   >
     <button
-      v-for="(step, i) in ctx.steps"
-      :id="tabId(step)"
+      v-for="(step, index) in wizard.steps"
+      :id="partId(step, WizardFormPart.Tab)"
       :key="step.id"
-      type="button"
+      :type="ButtonType.Button"
       role="tab"
-      :tabindex="tabIndex(i)"
-      :aria-controls="controls(i)"
-      :aria-selected="ctx.currentIndex === i"
+      :tabindex="isTabStop(index) ? 0 : -1"
+      :aria-controls="wizard.currentIndex === index ? partId(step, WizardFormPart.Panel) : undefined"
+      :aria-selected="wizard.currentIndex === index"
       :aria-disabled="!canJump(step) || undefined"
-      :class="tabClass(step, i)"
-      @click="onStepClick(step)"
+      :class="
+        wizardFormTabVariants({
+          isCurrent: wizard.currentIndex === index,
+          isVisited: wizard.visited.has(step.id),
+          canJump: canJump(step),
+        })
+      "
+      @click="jumpTo(step)"
     >
-      <span class="grid h-5 w-5 place-items-center rounded-full bg-background/20 text-[10px]">
-        {{ i + 1 }}
-      </span>
+      <span class="grid h-5 w-5 place-items-center rounded-full bg-background/20 text-[10px]">{{ index + 1 }}</span>
       {{ step.label ?? step.id }}
-      <span v-if="step.isOptional" class="ml-1 text-[10px] opacity-70"
-        >{{ locale.t('WizardFormSteps.optional', undefined, '(optional)') }}
+      <span v-if="step.isOptional" class="ms-1 text-[10px] opacity-70">
+        {{ locale.t('WizardFormSteps.optional', undefined, '(optional)') }}
       </span>
     </button>
   </div>

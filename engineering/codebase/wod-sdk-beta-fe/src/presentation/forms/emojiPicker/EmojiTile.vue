@@ -1,86 +1,84 @@
 <script lang="ts">
 import type { EmojiCatalogEntry } from '../../../domain/emoji';
-import { EmojiTileShape, type EmojiPickerSize } from './EmojiPicker.variants';
+import type { ControlSize } from '../../../foundation/styles';
+import type { EmojiTileShape } from './EmojiPicker.variants';
 
-/** Maps each tile shape to its frame classes (border + corner); the selection + hover wash layers on top. */
-const TileFrames: Record<EmojiTileShape, string> = {
-  [EmojiTileShape.Rounded]: 'rounded-md border',
-  [EmojiTileShape.Circle]: 'rounded-full border',
-};
-
-/** Defines props for a single selectable emoji tile. */
+/** Defines props for one emoji of the grid. */
 export interface EmojiTileProps {
-  /** The catalog emoji this tile renders. */
+  /** The emoji. */
   readonly entry: EmojiCatalogEntry;
 
-  /** Whether this tile is the active selection. */
+  /** Whether this emoji is the current one. */
   readonly isSelected: boolean;
 
-  /** The tile scale. */
-  readonly size: EmojiPickerSize;
+  /** The tile size. */
+  readonly size: ControlSize;
 
-  /** The tile frame — rounded pill or circle. */
+  /** The tile's frame. */
   readonly shape: EmojiTileShape;
 
-  /** Whether this tile holds the grid's single roving tab stop. */
+  /** Whether this tile holds the grid's one tab stop. */
   readonly isActive: boolean;
+
+  /** Disables the tile. */
+  readonly isDisabled?: boolean;
+
+  /** Keeps the look of the value but refuses the pick. */
+  readonly isReadOnly?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, type CSSProperties } from 'vue';
-import { EmojiPickerSizes, EmojiTileShape as EmojiTileShapeValue } from './EmojiPicker.variants';
+import { ButtonType } from '../../../foundation/dom';
+import { EmojiPickerSizes, EmojiTileShape as TileShape, emojiTileVariants } from './EmojiPicker.variants';
 
-/** Renders one emoji tile as a listbox option — glyph sized by the picker scale, framed by the tile shape. */
+/** Renders one emoji as an option of the grid's listbox. */
 defineOptions({ name: 'EmojiTile' });
 
 const props = defineProps<EmojiTileProps>();
 
 const emit = defineEmits<{
-  /** Fires when the reader clicks or keys this tile, carrying its catalog entry. Replaces React's `onSelect`. */
+  /** Fires when the reader picks this emoji. */
   select: [entry: EmojiCatalogEntry];
 }>();
 
-const tokens = computed(() => EmojiPickerSizes[props.size]);
-const isCircle = computed(() => props.shape === EmojiTileShapeValue.Circle);
-
-const stateClass = computed(() =>
-  props.isSelected ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-muted active:bg-muted',
+const tileClass = computed(() =>
+  emojiTileVariants({
+    shape: props.shape,
+    isSelected: props.isSelected,
+    isLocked: Boolean(props.isDisabled || props.isReadOnly),
+  }),
 );
 
-const tileClass = computed(
-  () =>
-    `flex items-center justify-center leading-none transition-colors ${TileFrames[props.shape]} ${stateClass.value} ${
-      isCircle.value ? 'place-self-center' : ''
-    }`,
-);
+/* A circle keeps equal sides in the middle of its cell; a rounded tile fills the column. */
+const tileStyle = computed<CSSProperties>(() => {
+  const { tile, glyph } = EmojiPickerSizes[props.size];
+  return {
+    height: `${tile}px`,
+    width: props.shape === TileShape.Circle ? `${tile}px` : undefined,
+    fontSize: `${glyph}px`,
+  };
+});
 
-/* A circle must read as round: pin it to a `tile`×`tile` square (so `rounded-full` is a circle,
-   not a pill) and center it in its grid cell. A rounded pill stretches to fill the column, so
-   only its height is fixed. */
-const tileStyle = computed<CSSProperties>(() =>
-  isCircle.value
-    ? {
-        height: `${tokens.value.tile}px`,
-        width: `${tokens.value.tile}px`,
-        fontSize: `${tokens.value.glyph}px`,
-      }
-    : { height: `${tokens.value.tile}px`, fontSize: `${tokens.value.glyph}px` },
-);
+function onClick(): void {
+  if (!props.isReadOnly) emit('select', props.entry);
+}
 </script>
 
 <template>
   <button
-    type="button"
+    :type="ButtonType.Button"
     role="option"
-    :title="entry.label"
-    :aria-label="entry.label"
-    :aria-selected="isSelected"
-    :tabindex="isActive ? 0 : -1"
+    :title="props.entry.label"
+    :aria-label="props.entry.label"
+    :aria-selected="props.isSelected"
+    :disabled="props.isDisabled"
+    :tabindex="props.isActive ? 0 : -1"
     :class="tileClass"
     :style="tileStyle"
-    @click="emit('select', entry)"
+    @click="onClick"
   >
-    {{ entry.glyph }}
+    {{ props.entry.glyph }}
   </button>
 </template>

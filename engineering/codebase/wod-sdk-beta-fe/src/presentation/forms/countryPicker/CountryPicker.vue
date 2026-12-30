@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { SelectPickerSize } from '../selectPicker';
+import type { InputSize } from '../InputStyles';
 
 /** Defines props for the country picker. */
 export interface CountryPickerProps {
@@ -27,20 +27,26 @@ export interface CountryPickerProps {
   /** The text shown when the search matches nothing. Default `"No countries found"`, localized. */
   readonly noResultsLabel?: string;
 
-  /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  /** The size of the closed control. Default `md`. */
+  readonly size?: InputSize;
 
-  /** The disabled state. */
+  /** The disabled state. Falls back to the surrounding field's state. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the value. */
+  /** Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid state. */
+  /** The required state. Falls back to the surrounding field's state. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's state. */
   readonly isInvalid?: boolean;
 
-  /** Whether the trigger offers a clear button while a country is picked. */
+  /** Whether a × button over the closed control sets the value back to `null`. Default `false`. */
   readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
 
   /** The hidden input name submitted with the form. */
   readonly name?: string;
@@ -48,36 +54,25 @@ export interface CountryPickerProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { RegionCodes, regionFlag, regionName, useLocale, useLocaleDefaults } from '../../../foundation/i18n';
-import {
-  SelectPicker,
-  SelectPickerContent,
-  SelectPickerTrigger,
-  SelectPickerValue,
-  type SelectPickerOption,
-} from '../selectPicker';
-import { compareNames, countryOption, normalizeCodes, type CountryOption } from './CountryPickerExtensions';
+import { computed } from 'vue';
+import { RegionCodes, useLocale, useLocaleDefaults } from '../../../foundation/i18n';
+import { useRootAttrs } from '../../../foundation/styles';
+import SelectPicker from '../selectPicker/SelectPicker.vue';
+import SelectPickerContent from '../selectPicker/SelectPickerContent.vue';
+import SelectPickerTrigger from '../selectPicker/SelectPickerTrigger.vue';
+import { CountryPickerExtensions, type CountryOption } from './CountryPickerExtensions';
 import CountryPickerOptions from './CountryPickerOptions.vue';
 
-/**
- * Renders a searchable picker of countries that stores the ISO 3166-1 alpha-2 code, each country labelled with its
- * flag and its name in the reader's language.
- */
+/** Renders a searchable picker of countries that stores the code and shows each flag and local name. */
 defineOptions({ name: 'CountryPicker', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<CountryPickerProps>(), {
-  modelValue: undefined,
-  defaultValue: null,
-  preferred: undefined,
-  countries: undefined,
-  locale: undefined,
-  size: undefined,
-  isDisabled: false,
-  isReadOnly: false,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
+  isDisabled: undefined,
+  isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
   isClearable: false,
-  name: undefined,
 });
 const props = useLocaleDefaults(componentProps, 'CountryPicker', {
   placeholder: 'Select a country',
@@ -86,60 +81,38 @@ const props = useLocaleDefaults(componentProps, 'CountryPicker', {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks or clears a country — the `v-model` half, carrying the uppercase code or `null`. */
+  /** Fires when the reader picks a country, with its uppercase code, or clears it to `null`: the `v-model` half. */
   'update:modelValue': [code: string | null];
 }>();
 
-const attrs = useAttrs();
+const { rest } = useRootAttrs(undefined, ['form']);
 const context = useLocale();
 
 const activeLocale = computed(() => props.locale ?? context.locale.value);
 
+const optionOf = (code: string): CountryOption => CountryPickerExtensions.toOption(code, activeLocale.value);
+
 /** The offered codes: the restriction when given, else every region. */
-const offered = computed<ReadonlyArray<string>>(() => normalizeCodes(props.countries) ?? RegionCodes);
+const offered = computed(() => CountryPickerExtensions.normalizeCodes(props.countries) ?? RegionCodes);
 
-/** The preferred codes the list still offers, in the order given. */
-const preferredCodes = computed<ReadonlyArray<string>>(() => {
-  const allowed = new Set(offered.value);
-  return (normalizeCodes(props.preferred) ?? []).filter((code) => allowed.has(code));
-});
-
-/** Every offered country, written in the active locale. */
-const allOptions = computed<ReadonlyArray<CountryOption>>(() =>
-  offered.value.map((code) => countryOption(code, activeLocale.value)),
+/** The offered countries listed first, in the order given. */
+const preferredOptions = computed(() =>
+  (CountryPickerExtensions.normalizeCodes(props.preferred) ?? [])
+    .filter((code) => offered.value.includes(code))
+    .map(optionOf),
 );
 
-const preferredOptions = computed<ReadonlyArray<CountryOption>>(() => {
-  const byCode = new Map(allOptions.value.map((option) => [option.code, option]));
-  return preferredCodes.value.flatMap((code) => byCode.get(code) ?? []);
+/** The preferred countries, then the rest ordered by name. */
+const options = computed<ReadonlyArray<CountryOption>>(() => {
+  const preferredCodes = new Set(preferredOptions.value.map((option) => option.value));
+  const others = offered.value.filter((code) => !preferredCodes.has(code));
+  return [...preferredOptions.value, ...CountryPickerExtensions.toSortedOptions(others, activeLocale.value)];
 });
-
-/** The rest, ordered by name in the active locale. */
-const restOptions = computed<ReadonlyArray<CountryOption>>(() => {
-  const preferred = new Set(preferredCodes.value);
-  return allOptions.value
-    .filter((option) => !preferred.has(option.code))
-    .sort((left, right) => compareNames(left.name, right.name, activeLocale.value));
-});
-
-/** The options seeded into the picker, so a preset value shows its label before the list ever opens. */
-const seeded = computed<ReadonlyArray<SelectPickerOption<string>>>(() =>
-  [...preferredOptions.value, ...restOptions.value].map((option) => ({
-    itemKey: option.code,
-    value: option.code,
-    label: option.label,
-  })),
-);
 
 /** Labels a code the list does not offer, so a value outside `countries` still reads as a country. */
 function labelOf(code: string): string | null {
-  const flag = regionFlag(code);
-  return flag ? `${flag} ${regionName(code, activeLocale.value)}` : null;
-}
-
-/** Re-emits a pick from the inner picker. */
-function handleUpdate(code: string | null): void {
-  emit('update:modelValue', code);
+  const option = optionOf(code);
+  return option.flag ? String(option.label) : null;
 }
 </script>
 
@@ -147,24 +120,27 @@ function handleUpdate(code: string | null): void {
   <SelectPicker
     :model-value="props.modelValue"
     :default-value="props.defaultValue"
-    :options="seeded"
+    :options="options"
     :get-option-label="labelOf"
+    :placeholder="props.placeholder"
+    :size="props.size"
     :name="props.name"
+    :form="$attrs.form"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
+    :is-required="props.isRequired"
     :is-invalid="props.isInvalid"
     :is-clearable="props.isClearable"
-    @update:model-value="handleUpdate"
+    :clear-label="props.clearLabel"
+    @update:model-value="emit('update:modelValue', $event)"
   >
-    <SelectPickerTrigger :size="props.size" v-bind="attrs">
-      <SelectPickerValue :placeholder="props.placeholder" />
-    </SelectPickerTrigger>
+    <SelectPickerTrigger v-bind="rest" :class="$attrs.class" />
     <SelectPickerContent
       is-searchable
       :search-placeholder="props.searchPlaceholder"
       :no-results-label="props.noResultsLabel"
     >
-      <CountryPickerOptions :preferred="preferredOptions" :rest="restOptions" />
+      <CountryPickerOptions :options="options" :preferred-count="preferredOptions.length" />
     </SelectPickerContent>
   </SelectPicker>
 </template>

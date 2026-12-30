@@ -1,36 +1,44 @@
 # ColorSliderInput
 
-Renders a single-channel hue/saturation/value/alpha track, pointer-draggable and keyboard-operable as a slider.
+Renders a track for one hue, saturation, value or alpha channel, dragged or stepped as a slider.
 
 Source: [ColorSliderInput.vue](ColorSliderInput.vue).
 
-Public import: `import { ColorSliderInput } from '@wod-sdk-beta/fe/presentation/forms';`.
+Public import: `import { ColorSliderInput, ColorChannel } from '@wod-sdk-beta/fe/presentation/forms';`.
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The value uses the shared controlled-state helper: `modelValue` / `update:modelValue`, seeded by `defaultValue`. A hue runs `0..360`, the other channels `0..1`; a supplied value is shown inside that range and is never emitted for.
+- A primary press picks the value under it, focuses the track and drags until release, wherever the pointer goes. A pointer pressed elsewhere changes nothing.
+- The track runs left to right in every direction, as its gradient does: ArrowRight and ArrowUp raise the value, ArrowLeft and ArrowDown lower it.
+- Arrow keys step by `step`, Shift+arrows and Page Up / Page Down by ten steps; a hue wraps around, a fraction stops at its end. Home and End go to the two ends of the track.
+- Disabled, read-only and invalid states and the id fall back to the surrounding `Field`. A disabled slider leaves the tab order; a read-only one stays focusable and draws a muted, flat handle.
+- The accessible name is the caller's `aria-label`, else the field's label, else the localized channel name (`ColorSliderInput.hue`, `.saturation`, `.value`, `.alpha`).
+- `aria-valuetext` reads a hue in degrees and the other channels in percent.
+- Attributes and `class` reach the wrapper; `id` and the name go to the track, which is the `slider`.
+- Native form reset requests the seed through the value owner. With a `name` the channel value submits.
 
 ## Props
 
-| Prop           | Type           | Required | Default            | Meaning                                                                        |
-| -------------- | -------------- | -------- | ------------------ | ------------------------------------------------------------------------------ |
-| `channel`      | `ColorChannel` | no       | `ColorChannel.Hue` | The channel the track drives.                                                  |
-| `modelValue`   | `number`       | no       | —                  | The channel value, controlled. The `v-model` binding target.                   |
-| `defaultValue` | `number`       | no       | —                  | The initial value when uncontrolled.                                           |
-| `color`        | `HSV`          | no       | —                  | The surrounding color the non-hue gradients are built from.                    |
-| `step`         | `number`       | no       | —                  | The arrow-key increment. Defaults to `1` for hue, `0.01` otherwise.            |
-| `isDisabled`   | `boolean`      | no       | `undefined`        | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `id`           | `string`       | no       | —                  | The control's id. Auto-filled from `FormControl` context when omitted.         |
+| Prop           | Type           | Required | Default              | Meaning                                                      |
+| -------------- | -------------- | -------- | -------------------- | ------------------------------------------------------------ |
+| `channel`      | `ColorChannel` | no       | `'hue'`              | The channel the track drives.                                |
+| `modelValue`   | `number`       | no       | —                    | The channel value, controlled. The `v-model` binding target. |
+| `defaultValue` | `number`       | no       | `0`                  | The initial value when uncontrolled.                         |
+| `color`        | `Hsv`          | no       | pure red             | The colour the non-hue gradients are built from.             |
+| `step`         | `number`       | no       | `1` hue, else `0.01` | The arrow-key step.                                          |
+| `id`           | `string`       | no       | —                    | The track's id; auto-filled from the surrounding field.      |
+| `isDisabled`   | `boolean`      | no       | `undefined`          | The disabled state; falls back to the field.                 |
+| `isReadOnly`   | `boolean`      | no       | `undefined`          | Keeps the value and refuses changes.                         |
+| `name`         | `string`       | no       | —                    | The hidden input's name, which submits the channel value.    |
+
+`Hsv` comes from `@wod-sdk-beta/fe/domain/color`.
 
 ## Emits
 
-| Event               | Signature                               | Meaning                                                                                     |
-| ------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [value: number];` | Fires when a drag or arrow key lands the thumb on a new channel value — the `v-model` half. |
+| Event               | Signature                               | Meaning                                           |
+| ------------------- | --------------------------------------- | ------------------------------------------------- |
+| `update:modelValue` | `'update:modelValue': [value: number];` | Fires when the handle lands on a new channel value. |
 
 ## Slots
 
@@ -38,13 +46,8 @@ None declared.
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }` — the wrapper element.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Field disabled/read-only state is checked at mutation boundaries, including synthetic events. Read-only prevents edits without discarding the current value. Where a named hidden mirror is provided, it forwards `form`, omits disabled values and retains read-only values. Localizable default labels follow LocaleProvider while explicit caller text takes precedence.
+- [ColorControls.dom.test.ts](../../../../tests/unit/presentation/forms/ColorControls.dom.test.ts).

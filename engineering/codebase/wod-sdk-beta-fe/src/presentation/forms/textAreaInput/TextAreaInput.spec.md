@@ -12,36 +12,33 @@ Public import: `import { TextAreaInput } from '@wod-sdk-beta/fe/presentation/for
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Inside a `Field` the control takes its id, disabled, read-only, required and invalid states; a set prop wins, and the caller's `aria-describedby` joins the field's description.
 - Takes the shared input floor under a coarse pointer (at least 44px high, `pointer-coarse:min-h-11`); its row height already exceeds it.
 
 ## Touch
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
-| text | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into the focused textarea | text size |
+| Element | Touch change                                                                                    | Kind      |
+| ------- | ----------------------------------------------------------------------------------------------- | --------- |
+| text    | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into the focused textarea | text size |
 
 ## Props
 
-| Prop           | Type               | Required | Default     | Meaning                                                                                       |
-| -------------- | ------------------ | -------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `size`         | `InputSize`        | no       | —           | The control size.                                                                             |
-| `state`        | `InputState`       | no       | —           | The validity surface.                                                                         |
-| `border`       | `InputBorder`      | no       | —           | The border weight.                                                                            |
-| `ring`         | `InputRing`        | no       | —           | The focus-ring weight.                                                                        |
-| `rows`         | `number`           | no       | `3`         | The visible row count. Default 3.                                                             |
-| `modelValue`   | `string \| number` | no       | —           | The value, controlled. The `v-model` binding target.                                          |
-| `defaultValue` | `string \| number` | no       | —           | The initial value when uncontrolled.                                                          |
-| `id`           | `string`           | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.                        |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
-| `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |
-| `isRequired` | `boolean` | no | `undefined` | The required state. Falls back to the surrounding field's `isRequired`. |
-| `required` | `boolean` | no | `undefined` | Deprecated alias of `isRequired`; removed next release. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
-| `readOnly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `readonly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `isSkeleton` | `boolean` | no | `undefined` | Keeps rows, radius and border width as the placeholder, masks value and placeholder text, sets `inert`. Defaults to the nearest `DataRegion` first load. |
+| Prop           | Type          | Required | Default     | Meaning                                                                                                                                                  |
+| -------------- | ------------- | -------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `size`         | `InputSize`   | no       | —           | The control size.                                                                                                                                        |
+| `border`       | `InputBorder` | no       | —           | The border weight.                                                                                                                                       |
+| `ring`         | `InputRing`   | no       | —           | The focus-ring weight.                                                                                                                                   |
+| `rows`         | `number`      | no       | `3`         | The visible row count. Default 3.                                                                                                                        |
+| `modelValue`   | `string`      | no       | —           | The value, controlled. The `v-model` binding target.                                                                                                     |
+| `defaultValue` | `string`      | no       | —           | The initial value when uncontrolled.                                                                                                                     |
+| `id`           | `string`      | no       | —           | The control's id. Auto-filled from `Field` context when omitted.                                                                                         |
+| `isDisabled`   | `boolean`     | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.                                                                                  |
+| `isRequired`   | `boolean`     | no       | `undefined` | The required state. Falls back to the surrounding field's `isRequired`.                                                                                  |
+| `isReadOnly`   | `boolean`     | no       | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`.                                                                  |
+| `isInvalid`    | `boolean`     | no       | `undefined` | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`.                                                    |
+| `isSkeleton`   | `boolean`     | no       | `undefined` | Keeps rows, radius and border width as the placeholder, masks value and placeholder text, sets `inert`. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
 

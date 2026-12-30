@@ -1,6 +1,6 @@
 # TimezonePicker
 
-Renders a searchable picker of IANA time zones, each labelled with its UTC offset and ordered west to east.
+Renders a searchable picker of IANA time zones, labelled with their UTC offset and ordered west to east.
 
 Source: [TimezonePicker.vue](TimezonePicker.vue).
 
@@ -8,39 +8,43 @@ Public import: `import { TimezonePicker } from '@wod-sdk-beta/fe/presentation/fo
 
 ## Contract
 
-- The model is the IANA zone id (`'Asia/Tashkent'`), or `null` when cleared. `modelValue` / `update:modelValue` and `defaultValue` follow the shared controlled-state helper through the inner `SelectPicker`.
-- Each option reads `"America/New York (GMT-05:00)"`: underscores become spaces, and the offset is the zone's offset at `referenceInstant`. Options sort by offset, then by id.
-- The default list is every zone the runtime reports through `Intl.supportedValuesOf('timeZone')`, with `UTC` first. A zone id the runtime rejects is left out, so a stale id in `timeZones` never throws.
-- Offsets are read at the mount moment unless `referenceInstant` is supplied, so labels never shift while the list is open. DST zones show the offset in force at that instant.
-- Options are seeded eagerly, so a preset value shows its full label before the list ever opens.
-- Fallthrough attributes and `class` reach the trigger; give it an `aria-label` or wrap it in a `Field`.
+- The value is the IANA zone id (`'Asia/Tashkent'`), or `null`.
+- A zone reads `America/New York (GMT-05:00)`, with its offset at `referenceInstant`. Zones sort by offset, then by id.
+- The list is every zone of `Intl.supportedValuesOf('timeZone')` with `UTC` first, or `timeZones`. An id the runtime rejects is left out.
+- Offsets are read at the mount moment unless `referenceInstant` is given, so labels never shift while the list is open.
+- Until the control is first focused or opened, only the picked zone is labelled: labelling all of them takes a formatter each, which a page load would pay for.
+- Attributes and `class` reach the closed control: give it an `aria-label` or wrap it in a `Field`.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: the zone id, and an empty string for none. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for the default back.
 
 ## Props
 
-| Prop                | Type                    | Required | Default                | Meaning                                                                          |
-| ------------------- | ----------------------- | -------- | ---------------------- | -------------------------------------------------------------------------------- |
-| `modelValue`        | `string \| null`        | no       | —                      | The zone id, controlled — the `v-model` target.                                  |
-| `defaultValue`      | `string \| null`        | no       | `null`                 | The initial zone id when uncontrolled.                                           |
-| `timeZones`         | `ReadonlyArray<string>` | no       | every runtime zone     | The zone ids to offer; duplicates collapse.                                      |
-| `referenceInstant`  | `Temporal.Instant`      | no       | mount moment           | The instant whose offsets label and order the zones.                             |
-| `placeholder`       | `string`                | no       | `'Pick a time zone'`   | The trigger text with no zone picked; localized as `TimezonePicker.placeholder`. |
-| `searchPlaceholder` | `string`                | no       | `'Search time zones…'` | The search input placeholder; localized as `TimezonePicker.searchPlaceholder`.   |
-| `size`              | `SelectPickerSize`      | no       | —                      | The trigger size.                                                                |
-| `isDisabled`        | `boolean`               | no       | `false`                | Blocks interaction.                                                              |
-| `isReadOnly`        | `boolean`               | no       | `false`                | Keeps the value but blocks changes.                                              |
-| `isInvalid`         | `boolean`               | no       | `undefined`                | Styles the trigger as invalid; follows the surrounding `Field` error when unset.                                                   |
-| `isClearable`       | `boolean`               | no       | `false`                | Offers a clear button while a zone is picked.                                    |
-| `name`              | `string`                | no       | —                      | The hidden input name that submits the zone id.                                  |
+| Prop                | Type                    | Required | Default                                     | Meaning                                                                                          |
+| ------------------- | ----------------------- | -------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `modelValue`        | `string \| null`        | no       | —                                           | The IANA zone id, controlled. The `v-model` binding target; `null` selects nothing.              |
+| `defaultValue`      | `string \| null`        | no       | —                                           | The initial zone id when uncontrolled.                                                           |
+| `timeZones`         | `ReadonlyArray<string>` | no       | every zone the runtime supports, plus `UTC` | The zone ids to offer.                                                                           |
+| `referenceInstant`  | `Temporal.Instant`      | no       | the moment the picker mounted               | The instant whose UTC offsets label and order the zones.                                         |
+| `placeholder`       | `string`                | no       | `"Pick a time zone"`, localized             | The trigger text with no zone picked.                                                            |
+| `searchPlaceholder` | `string`                | no       | `"Search time zones…"`, localized           | The search input placeholder.                                                                    |
+| `size`              | `InputSize`      | no       | `md`                                        | The size of the closed control.                                                                  |
+| `isDisabled`        | `boolean`               | no       | —                                           | The disabled state. Falls back to the surrounding field's state.                                 |
+| `isReadOnly`        | `boolean`               | no       | —                                           | Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. |
+| `isRequired`        | `boolean`               | no       | —                                           | The required state. Falls back to the surrounding field's state.                                 |
+| `isInvalid`         | `boolean`               | no       | —                                           | The invalid state. Falls back to the surrounding field's state.                                  |
+| `isClearable`       | `boolean`               | no       | `false`                                     | Whether a × button over the closed control sets the value back to `null`.                        |
+| `clearLabel`        | `string`                | no       | `"Clear selection"`, localized              | The × button's accessible name.                                                                  |
+| `name`              | `string`                | no       | —                                           | The hidden input name submitted with the form.                                                   |
 
 ## Emits
 
-| Event               | Signature                                      | Meaning                                       |
-| ------------------- | ---------------------------------------------- | --------------------------------------------- |
-| `update:modelValue` | `'update:modelValue': [zone: string \| null];` | Fires when the reader picks or clears a zone. |
+| Event               | Payload                  | Meaning                                                                         |
+| ------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `update:modelValue` | `[zone: string \| null]` | Fires when the reader picks a zone, or clears it to `null`: the `v-model` half. |
 
 ## Slots
 
-None.
+None declared.
 
 ## Exposed handle
 
@@ -48,5 +52,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).
-- Focused tests: [TimezonePicker.dom.test.ts](../../../../tests/unit/presentation/forms/TimezonePicker.dom.test.ts) — offset labels, ordering, rejected zones, the default list and the emitted pick.
+- [TimezonePicker.dom.test.ts](../../../../tests/unit/presentation/forms/TimezonePicker.dom.test.ts), [OptionPickerDefects.dom.test.ts](../../../../tests/unit/presentation/forms/OptionPickerDefects.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

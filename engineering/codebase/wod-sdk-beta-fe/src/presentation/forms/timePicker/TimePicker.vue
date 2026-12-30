@@ -1,231 +1,153 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
-import type { SelectPickerSize } from '../selectPicker';
-import type { InputState } from '../InputStyles';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the time picker. */
 export interface TimePickerProps {
-  /** The selected time, controlled. The `v-model` binding target. */
+  /** The picked time, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainTime | null;
 
-  /** The uncontrolled initial selection. */
+  /** The initial time when uncontrolled. */
   readonly defaultValue?: Temporal.PlainTime | null;
 
-  /** The minute interval. Default 5. */
+  /** The minute interval offered. Default 5. */
   readonly minuteStep?: number;
-  /** Inclusive same-day time bounds. */
+
+  /** The earliest time of day allowed, inclusive. */
   readonly min?: Temporal.PlainTime | null;
+
+  /** The latest time of day allowed, inclusive. */
   readonly max?: Temporal.PlainTime | null;
 
-  /** The empty-state text on the trigger. */
+  /** The trigger text with no time picked. Default `"Pick a time"`, localized. */
   readonly placeholder?: string;
 
-  /**
-   * The trigger's time formatter.
-   *
-   * Kept a PROP, not an emit: it RETURNS the rendered string, which an emit cannot do.
-   */
+  /** The trigger's time formatter. Default the locale's hours and minutes. */
   readonly format?: (time: Temporal.PlainTime) => string;
-
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
-  readonly isInvalid?: boolean;
-
-  /** The hidden input name; when set, a hidden input ships the value with form submission. */
-  readonly name?: string;
-
-  /** The trigger size. */
-  readonly size?: SelectPickerSize;
-
-  /** The validity surface. */
-  readonly state?: InputState;
-
-  /** The trigger's id. Auto-filled from `FormControl` context when omitted. */
-  readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
+
+  /** Whether a × button on the trigger empties the picker. */
+  readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
+
+  /** The name of a hidden input that submits `HH:MM`, empty with none picked. */
+  readonly name?: string;
+
+  /** The trigger size. */
+  readonly size?: InputSize;
+
+  /** The trigger's id. Default the surrounding field's. */
+  readonly id?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
-import ReadOnlyHint from '../ReadOnlyHint.vue';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, ref, useTemplateRef } from 'vue';
 import { Clock } from 'lucide-vue-next';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
-import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
-import { InputState as InputStateValue } from '../InputStyles';
 import { isTimeInBounds } from '../../../foundation/datetime/TemporalExtensions';
+import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
+import { Placement } from '../../../foundation/primitives';
+import { useControlled } from '../../../foundation/state';
+import { Popover, PopoverContent } from '../../overlays';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import PickerTrigger from '../PickerTrigger.vue';
 import TimeColumns from '../TimeColumns.vue';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
 
 /** Renders a trigger button that opens popover hour and minute columns and shows the picked time. */
-/* `inheritAttrs: false` so `class` folds into the trigger's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 defineOptions({ name: 'TimePicker', inheritAttrs: false });
 
-const inputProps = withDefaults(defineProps<TimePickerProps>(), {
+const componentProps = withDefaults(defineProps<TimePickerProps>(), {
   minuteStep: 5,
-
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
-  isInvalid: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
+  isRequired: undefined,
+  isInvalid: undefined,
 });
-const locale = useLocale();
-const props = useLocaleDefaults(inputProps, 'TimePicker', { placeholder: 'Pick a time' });
+const props = useLocaleDefaults(componentProps, 'TimePicker', { placeholder: 'Pick a time' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks an hour or a minute in the popover. The `v-model` half. */
+  /** Fires when the reader picks an hour or a minute, or clears the pick — the `v-model` half. */
   'update:modelValue': [time: Temporal.PlainTime | null];
 }>();
 
-const attrs = useAttrs();
-
-/* Inherits id/disabled/invalid/labelledby/describedby from a surrounding <Field>;
-   standalone props win when provided, context fills the gaps (SelectPicker parity). */
-const field = useFormControl();
-
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? field?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? field?.isReadOnly ?? false);
-const finalInvalid = computed(() => props.isInvalid ?? field?.isInvalid);
+const locale = useLocale();
+const control = useFieldControl(props, { owned: ['form'], hasReadOnlyHint: true });
 
 const controlled = useControlled<Temporal.PlainTime | null>({
-  /* `??` is wrong here — `null` is a MEANINGFUL selection, and `??` would fall through it
-     to `modelValue`. Only `undefined` means "not controlled". */
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
-
-const time = controlled.value;
+const value = controlled.value;
 
 const open = ref(false);
-
-const triggerState = computed(
-  () => props.state ?? (finalInvalid.value ? InputStateValue.Invalid : InputStateValue.Default),
-);
-
-/* The columns live in the shared `TimeColumns` — the same panel `TimeInput` and
-   `DateTimeInput` open, so the three cannot drift. */
-function onColumnsChange(next: Temporal.PlainTime): void {
-  if (finalDisabled.value || finalReadOnly.value) return;
-  if (isTimeInBounds(next, props.min, props.max)) controlled.setValue(next);
-}
-
-const displayText = computed(() =>
-  time.value
-    ? (props.format?.(time.value) ??
-      time.value.toLocaleString(locale.locale.value, { hour: '2-digit', minute: '2-digit' }))
-    : props.placeholder,
-);
-
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel`. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-
-const triggerId = computed(() => props.id ?? field?.id);
-/* Names the trigger from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (ariaLabel.value ? undefined : field?.labelledBy));
-/* A read-only trigger is a `button`, whose role has no `aria-readonly`: the state is its accessible description. */
-const readOnlyTrigger = computed(() => finalReadOnly.value && !finalDisabled.value);
-const readOnlyHint = useReadOnlyHint(readOnlyTrigger);
-const describedBy = computed(() =>
-  readOnlyHint.describedBy((attrs[AriaAttribute.DescribedBy] as string | undefined) ?? field?.describedBy),
-);
-const ariaInvalid = computed(() => triggerState.value === InputStateValue.Invalid || undefined);
-
-const hiddenValue = computed(() => time.value?.toString({ smallestUnit: 'minute' }) ?? '');
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label, AriaAttribute.DescribedBy]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* A read-only trigger stays focusable but neither opens its panel nor changes the value: `PopoverTrigger` skips a
-   click its caller prevented, and a keyboard activation arrives as a click. */
-function onTriggerClick(event: MouseEvent): void {
-  if (finalReadOnly.value) event.preventDefault();
-}
-
-const triggerClass = computed(() =>
-  cn(selectTriggerVariants({ size: props.size, state: triggerState.value }), attrs.class as ClassValue),
-);
-
-const labelClass = computed(() => cn('truncate', !time.value && 'text-muted-foreground'));
-
 const trigger = useTemplateRef<{ el: HTMLElement | null }>('trigger');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 
-/** The rendered trigger — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: computed(() => trigger.value?.el ?? null) });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
+const displayText = computed(() => {
+  const time = value.value;
+  if (!time) return props.placeholder;
+  return props.format?.(time) ?? time.toLocaleString(locale.locale.value, { hour: '2-digit', minute: '2-digit' });
 });
+
+const hiddenValue = computed(() => value.value?.toString({ smallestUnit: 'minute' }) ?? null);
+
+/** Takes a pick from the columns; the panel stays open, since the hour and the minute are two picks. */
+function onColumnsChange(next: Temporal.PlainTime): void {
+  if (control.isInactive || !isTimeInBounds(next, props.min, props.max)) return;
+  controlled.setValue(next);
+}
+
+function onClear(): void {
+  if (!control.isInactive) controlled.setValue(null);
+}
+
+/** The rendered trigger. */
+defineExpose({ el: computed(() => trigger.value?.el ?? null) });
 </script>
 
 <template>
-  <Popover :key="formResetRevision" v-model:open="open" placement="bottom-start" :offset="6">
-    <PopoverTrigger
+  <Popover :key="formResetRevision" v-model:open="open" :placement="Placement.BottomStart" :offset="6">
+    <PickerTrigger
       ref="trigger"
-      :id="triggerId"
-      :disabled="finalDisabled"
-      :data-readonly="readOnlyTrigger || undefined"
-      :aria-invalid="ariaInvalid"
-      :aria-label="ariaLabel"
-      :aria-labelledby="labelledBy"
-      :aria-describedby="describedBy"
-      :class="triggerClass"
-      v-bind="passthroughAttrs"
-      @click="onTriggerClick"
+      :control="control"
+      :size="props.size"
+      :icon="Clock"
+      :is-empty="!value"
+      :is-clearable="props.isClearable"
+      :clear-label="props.clearLabel"
+      :class="$attrs.class"
+      @clear="onClear"
     >
-      <!-- `muted-foreground` (not `subtle-foreground`): the trigger surface is muted, where
-           subtle is only 4.2:1 (see index.css). -->
-      <span :class="labelClass">{{ displayText }}</span>
-      <Clock class="h-4 w-4 shrink-0 text-muted-foreground" />
-    </PopoverTrigger>
-    <ReadOnlyHint v-if="readOnlyTrigger" :id="readOnlyHint.hintId" />
-    <PopoverContent is-bare>
+      {{ displayText }}
+    </PickerTrigger>
+    <PopoverContent is-bare :aria-label="control.ariaLabel ?? props.placeholder" :aria-labelledby="control.labelledBy">
       <TimeColumns
-        :is-disabled="finalDisabled || finalReadOnly"
-        :min="min"
-        :max="max"
-        :model-value="time"
-        :minute-step="minuteStep"
-        @update:modelValue="onColumnsChange"
+        :is-disabled="control.isInactive"
+        :min="props.min"
+        :max="props.max"
+        :model-value="value"
+        :minute-step="props.minuteStep"
+        @update:model-value="onColumnsChange"
       />
     </PopoverContent>
-    <input
-      v-if="name && time"
-      type="hidden"
-      :disabled="finalDisabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="hiddenValue"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="hiddenValue" />
   </Popover>
 </template>

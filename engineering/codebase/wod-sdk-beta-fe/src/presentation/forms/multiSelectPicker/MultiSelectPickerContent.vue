@@ -1,143 +1,75 @@
 <script lang="ts">
-import type {
-  SurfaceElevation,
-  SurfacePadding,
-  SurfaceRadius,
-  SurfaceTone,
-  SurfaceVariant,
-} from '../../../foundation/styles';
+import type { PickerOption } from '../PickerOption';
+import type { SelectPickerContentProps } from '../selectPicker/SelectPickerContent.vue';
 
-/**
- * Represents the prop surface of `MultiSelectPickerContent`.
- *
- * React declared the surface axes by `extends SurfaceLayoutVariants`; they are spelled out here
- * because the SFC compiler's type resolver cannot follow a `VariantProps<typeof …>` base and
- * fails the build on it. The aliases below are the canonical ones from `foundation/styles`,
- * already locked against the `surfaceVariants` config there, so the two cannot drift.
- */
-export interface MultiSelectPickerContentProps {
-  /** The visual recipe. */
-  readonly variant?: SurfaceVariant;
-
-  /** The color tone the recipe is tinted with. */
-  readonly tone?: SurfaceTone;
-
-  /** The corner rounding. */
-  readonly radius?: SurfaceRadius;
-
-  /** The inner spacing step. Defaults to `none`. */
-  readonly padding?: SurfacePadding;
-
-  /** The shadow depth. */
-  readonly elevation?: SurfaceElevation;
-
-  /** Enables search across the option labels. */
-  readonly isSearchable?: boolean;
-
-  /** The placeholder and accessible name of the search field. */
-  readonly searchPlaceholder?: string;
-}
-
-const navigationKeys = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Enter']);
+/** Defines props for the multi-select picker's panel; an omitted search or width prop takes the root's. */
+export type MultiSelectPickerContentProps = SelectPickerContentProps;
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef, useAttrs, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { PopoverContent } from '../../overlays';
-import { ListboxPicker } from '../listboxPicker';
+import { computed } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
+import { Padding } from '../../../foundation/styles';
 import { OptionCollection } from '../OptionCollection';
-import SearchInput from '../searchInput/SearchInput.vue';
-import { multiSelectSearchKey, useMultiSelectContext } from './MultiSelectPickerContext';
+import { OptionSearchExtensions } from '../OptionSearchExtensions';
+import PickerListPanel from '../PickerListPanel.vue';
+import { usePanelName } from '../UsePanelName';
+import { useMultiSelectContext } from './MultiSelectPickerContext';
 
-/** Renders the floating panel below the trigger, hosting the rows as a multi-selection listbox. */
+/** Renders the panel below the trigger: the root's `options` as rows to toggle, or the rows in its slot. */
 defineOptions({ name: 'MultiSelectPickerContent', inheritAttrs: false });
 
-/** The `MultiSelectPickerItem` rows — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+const props = withDefaults(defineProps<SelectPickerContentProps>(), {
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the root's. */
+  isSearchable: undefined,
+  hasTriggerWidth: undefined,
+});
 
-const props = defineProps<MultiSelectPickerContentProps>();
+const slots = defineSlots<{
+  /** The rows, in place of the root's `options`: `MultiSelectPickerItem`, `ListboxPickerGroup`, a separator. */
+  default?(): unknown;
+  /** Replaces the content of a row drawn from the root's `options`. */
+  option?(props: { option: PickerOption }): unknown;
+}>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useMultiSelectContext();
-const query = shallowRef('');
-const activeOption = shallowRef<string | undefined>();
-const listbox = useTemplateRef<ComponentPublicInstance & { el?: HTMLElement | null }>('listbox');
-provide(
-  multiSelectSearchKey,
-  computed(() => (props.isSearchable ? query.value.trim().toLowerCase() : '')),
-);
+const locale = useLocale();
+const name = usePanelName(ctx.control, () => (ctx.open ? ctx.triggerEl.value : null));
 
-watch(
-  () => ctx.open,
-  (open) => {
-    if (open) return;
-    query.value = '';
-    activeOption.value = undefined;
-  },
-);
-
-const resolvedPadding = computed(() => props.padding ?? 'none');
-
-const panelClass = computed(() => cn('w-auto min-w-[var(--anchor-width)] overflow-hidden', attrs.class as ClassValue));
-
-const selected = computed(() => ctx.values);
-
-function onValueChange(next: unknown): void {
-  ctx.setValues(next as ReadonlyArray<string>);
-}
-
-function navigateFromSearch(event: KeyboardEvent): void {
-  const element = listbox.value?.el;
-  if (event.isComposing || !navigationKeys.has(event.key) || !element) return;
-  event.preventDefault();
-  element.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, bubbles: true, cancelable: true }));
-}
+/** The root's options and the mounted rows that hold the searched text. */
+const matches = computed(() => OptionSearchExtensions.filter(ctx.items, ctx.query, locale.locale.value));
+const isEmpty = computed(() => matches.value.length === 0);
 </script>
 
 <template>
-  <PopoverContent
-    :variant="variant"
-    :tone="tone"
-    :radius="radius"
-    :padding="resolvedPadding"
-    :elevation="elevation"
-    :class="panelClass"
+  <!-- Slotted rows are not read here: a row that registers would render the slot again, and with it the row. -->
+  <PickerListPanel
+    :variant="props.variant"
+    :tone="props.tone"
+    :radius="props.radius"
+    :padding="props.padding ?? Padding.None"
+    :elevation="props.elevation"
+    v-bind="{ ...name, ...$attrs }"
+    :listbox-id="ctx.listboxId"
+    :value="ctx.values"
+    :options="slots.default ? undefined : matches"
+    :is-empty="isEmpty"
+    :is-equal="ctx.isEqual"
+    is-multiple
+    :is-locked="ctx.control.isInactive"
+    :is-searchable="props.isSearchable ?? ctx.partDefaults.isSearchable"
+    :search-placeholder="props.searchPlaceholder ?? ctx.partDefaults.searchPlaceholder"
+    :no-results-label="props.noResultsLabel ?? ctx.partDefaults.noResultsLabel"
+    :query="ctx.query"
+    :has-trigger-width="props.hasTriggerWidth ?? ctx.partDefaults.hasTriggerWidth"
+    @update:query="ctx.setQuery"
+    @update:value="ctx.setValues($event as ReadonlyArray<unknown>)"
+    @active-change="ctx.setActiveDescendant"
   >
-    <div v-if="isSearchable" class="border-b border-border p-1">
-      <SearchInput
-        v-model="query"
-        size="sm"
-        autofocus
-        role="combobox"
-        aria-expanded="true"
-        aria-autocomplete="list"
-        :aria-controls="ctx.listboxId"
-        :aria-activedescendant="activeOption"
-        :aria-label="searchPlaceholder ?? 'Search…'"
-        :placeholder="searchPlaceholder ?? 'Search…'"
-        is-clearable
-        @keydown="navigateFromSearch"
-      />
-    </div>
-    <ListboxPicker
-      ref="listbox"
-      :id="ctx.listboxId"
-      :is-disabled="ctx.isDisabled"
-      is-multiple
-      :model-value="selected"
-      variant="flat"
-      radius="none"
-      :tabindex="isSearchable ? -1 : 0"
-      @update:modelValue="onValueChange"
-      @active-change="activeOption = $event ?? undefined"
-    >
-      <slot />
-    </ListboxPicker>
-  </PopoverContent>
+    <template v-if="slots.default" #default><slot /></template>
+    <template v-if="slots.option" #option="row"><slot name="option" :option="row.option" /></template>
+  </PickerListPanel>
   <!-- The closed panel's rows, mounted off-document so the tags label the selection before the first open. -->
-  <OptionCollection :is-active="!ctx.open"><slot /></OptionCollection>
+  <OptionCollection v-if="slots.default" :is-active="!ctx.open && ctx.needsOptionCollection"><slot /></OptionCollection>
 </template>

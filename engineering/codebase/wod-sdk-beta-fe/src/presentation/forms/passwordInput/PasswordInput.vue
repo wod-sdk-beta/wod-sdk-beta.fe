@@ -1,14 +1,15 @@
 <script lang="ts">
+import { Size } from '../../../foundation/styles';
 import type { NativeInputAttributes } from '../NativeControlAttributes';
-import type { InputSize, InputState } from '../InputStyles';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the password field. */
 export interface PasswordInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The control size. */
   readonly size?: InputSize;
-  /** The validity surface. */
-  readonly state?: InputState;
-  /** The visibility-toggle button's presence. Default true. */
-  readonly hasToggle?: boolean;
+
+  /** Shows the reveal button. Default `true`. */
+  readonly showToggle?: boolean;
 
   /** The toggle's name while the password is hidden. Default `"Show password"`, localized. */
   readonly revealLabel?: string;
@@ -17,73 +18,55 @@ export interface PasswordInputProps extends /* @vue-ignore */ NativeInputAttribu
   readonly concealLabel?: string;
 
   /** The value, controlled. The `v-model` binding target. */
-  readonly modelValue?: string | number;
+  readonly modelValue?: string;
 
   /** The initial value when uncontrolled. */
-  readonly defaultValue?: string | number;
+  readonly defaultValue?: string;
 
-  /** The autofill hint. Defaults to `current-password`. */
+  /** The autofill hint. Default `current-password`. */
   readonly autocomplete?: string;
 
-  /** camelCase alias of {@link PasswordInputProps.autocomplete}; the DOM spelling wins. */
-  readonly autoComplete?: string;
-
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Auto-filled from `Field` context when omitted. */
   readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-
   /** The required state. Falls back to the surrounding field's `isRequired`. */
   readonly isRequired?: boolean;
-
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
 
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { useInputControl } from '../UseInputControl';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, ref, useTemplateRef } from 'vue';
 import { Eye, EyeOff } from 'lucide-vue-next';
-import { CoarseHitArea, cn } from '../../../foundation/styles';
 import { useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { useControlled } from '../../../foundation/state';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { inputBaseVariants } from '../InputStyles';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset } from '../UseNativeFormReset';
+import { passwordInputToggleVariants } from './PasswordInput.variants';
 
 /** Renders a password field with an optional eye button that reveals the typed characters. */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/* `inheritAttrs: false`: `class` lands on the wrapper, every other attribute on the inner `<input>`. */
 defineOptions({ name: 'PasswordInput', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<PasswordInputProps>(), {
-  hasToggle: true,
-  autocomplete: undefined,
-  autoComplete: undefined,
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
+  showToggle: true,
+  autocomplete: 'current-password',
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
-  disabled: undefined,
   isRequired: undefined,
-  required: undefined,
-  readOnly: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
+  isInvalid: undefined,
 });
 
 const props = useLocaleDefaults(componentProps, 'PasswordInput', {
@@ -92,67 +75,51 @@ const props = useLocaleDefaults(componentProps, 'PasswordInput', {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader edits the password — the `v-model` half. */
+  /** Fires when the reader edits the password. */
   'update:modelValue': [value: string];
 }>();
 
-const attrs = useAttrs();
+const control = useFieldControl(props, { owned: ['value'] });
+const { classes: wrapperClass } = useRootAttrs(() => 'relative');
 
-const controlled = useControlled<string | number>({
+const controlled = useControlled<string>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? '',
-  onChange: (next) => {
-    emit('update:modelValue', String(next));
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
+const value = controlled.value;
 
-const currentValue = controlled.value;
+const input = useTemplateRef<HTMLInputElement>('input');
+const isVisible = ref(false);
+
+const inputType = computed(() => (isVisible.value ? 'text' : 'password'));
+const toggleLabel = computed(() => (isVisible.value ? props.concealLabel : props.revealLabel));
+const toggleIcon = computed(() => (isVisible.value ? EyeOff : Eye));
+const toggleClass = computed(() => passwordInputToggleVariants({ hasHitArea: props.size !== Size.Xs }));
+
+/* Under a coarse pointer the text stops short of the toggle's hit area (`pe-11`), except in the `xs` field. */
+const inputClass = computed(() =>
+  cn(
+    inputBaseVariants({ size: props.size, state: control.state }),
+    props.showToggle && 'pe-10',
+    props.showToggle && props.size !== Size.Xs && 'pointer-coarse:pe-11',
+  ),
+);
+
+useNativeFormReset(input, controlled.reset, () => {
+  if (input.value) input.value.value = value.value;
+});
 
 function onInput(event: Event): void {
   if ((event as InputEvent).isComposing) return;
   controlled.setValue((event.target as HTMLInputElement).value);
 }
 
-const visible = ref(false);
-
 function toggle(): void {
-  visible.value = !visible.value;
+  isVisible.value = !isVisible.value;
 }
 
-const inputType = computed(() => (visible.value ? 'text' : 'password'));
-const toggleLabel = computed(() => (visible.value ? props.concealLabel : props.revealLabel));
-const toggleIcon = computed(() => (visible.value ? EyeOff : Eye));
-
-const autocompleteValue = computed(() => props.autocomplete ?? props.autoComplete ?? 'current-password');
-
-const { finalState, inputId, finalDisabled, finalRequired, finalReadOnly, isInvalid, describedBy, passthroughAttrs } =
-  useInputControl(props, attrs);
-
-const wrapperClass = computed(() => cn('relative', attrs.class as ClassValue));
-
-/* Under a coarse pointer an invisible 44px hit area centred on the reveal button takes the tap while the button and
-   its icon keep their place, and the text stops short of that area (`pointer-coarse:pr-11`: the text keeps its start,
-   only a long value cuts off sooner); the dense `xs` field keeps its own height, so its button stays as it is. */
-const touchToggleClass = computed(() => (props.size === 'xs' ? '' : CoarseHitArea.After));
-
-const inputClass = computed(() =>
-  cn(
-    inputBaseVariants({
-      size: props.size,
-      state: finalState.value,
-    }),
-    props.hasToggle && 'pr-10',
-    props.hasToggle && props.size !== 'xs' && 'pointer-coarse:pr-11',
-  ),
-);
-
-const input = useTemplateRef<HTMLInputElement>('input');
-
 /** The rendered `<input>`. */
-useNativeFormReset(input, controlled.reset, () => {
-  if (input.value) input.value.value = String(currentValue.value ?? '');
-});
-
 defineExpose({ el: input });
 </script>
 
@@ -161,28 +128,21 @@ defineExpose({ el: input });
     <input
       ref="input"
       :type="inputType"
-      :autocomplete="autocompleteValue"
+      :autocomplete="props.autocomplete"
       :spellcheck="false"
-      :id="inputId"
-      :disabled="finalDisabled"
-      :required="finalRequired"
-      :readonly="finalReadOnly"
-      :value="currentValue"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
+      :value="value"
+      v-bind="control.inputAttrs"
       :class="inputClass"
-      v-bind="passthroughAttrs"
       @input="onInput"
       @compositionend="onInput"
     />
     <button
-      v-if="hasToggle"
+      v-if="props.showToggle"
       type="button"
-      :disabled="finalDisabled"
+      :disabled="control.isDisabled"
       :aria-label="toggleLabel"
-      :aria-pressed="visible"
-      :class="touchToggleClass"
-      class="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted active:bg-muted disabled:opacity-50"
+      :aria-pressed="isVisible"
+      :class="toggleClass"
       @click="toggle"
     >
       <Icon :icon="toggleIcon" :size="16" />

@@ -1,113 +1,96 @@
 <script lang="ts">
-/** Defines the accent palette of a knob's value arc. */
-export const KnobInputTone = {
-  /** Refers to the primary brand accent. */
-  Brand: 'brand',
-  /** Refers to the positive/confirmation accent. */
-  Success: 'success',
-  /** Refers to the caution accent. */
-  Warning: 'warning',
-  /** Refers to the destructive/error accent. */
-  Danger: 'danger',
-  /** Refers to the muted/neutral accent. */
-  Muted: 'muted',
-} as const;
+import { Tone, type ColorTone } from '../../../foundation/styles';
 
-export type KnobInputTone = (typeof KnobInputTone)[keyof typeof KnobInputTone];
-
-const ToneClass: Record<KnobInputTone, string> = {
-  brand: 'text-primary',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-  muted: 'text-muted-foreground',
-};
-
+/** Defines props for the rotary knob. */
 export interface KnobInputProps {
   /** The value, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 
-  /** The initial value when uncontrolled. Defaults to `min`. */
+  /** The initial value when uncontrolled. Default `min`. */
   readonly defaultValue?: number;
 
-  /** The lower bound. Default `0`. */
+  /** The lower bound. Default 0. */
   readonly min?: number;
 
-  /** The upper bound. Default `1`. */
+  /** The upper bound. Default 1. */
   readonly max?: number;
 
-  /** The arrow-key / wheel step. Default `0.01`. */
+  /** The arrow, wheel and snapping step. Default 0.01. */
   readonly step?: number;
 
-  /** The Shift+arrow step. Default `0.1`. */
+  /** The Page Up / Page Down and Shift+arrow step. Default a tenth of the span, snapped to `step`. */
   readonly largeStep?: number;
 
-  /** The knob's pixel diameter. Default `64`. */
+  /** The knob's diameter in pixels. Default 64. */
   readonly size?: number;
 
-  /** The sweep of the value arc in degrees. Default `270`. */
+  /** The sweep of the value arc in degrees. Default 270. */
   readonly arcDegrees?: number;
 
-  /** The accent palette. Default `brand`. */
-  readonly tone?: KnobInputTone;
+  /** The tone of the arc and the pointer. Default `primary`. */
+  readonly tone?: ColorTone;
 
-  /**
-   * The readout formatter. Default `(v) => v.toFixed(2)`.
-   *
-   * Kept a PROP, not an emit: it RETURNS the rendered text, which an emit cannot do.
-   */
+  /** The text of a value, in the readout and for screen readers. Default two decimals. */
   readonly format?: (value: number) => string | number;
 
-  /** Whether the formatted readout renders in the centre. Default `true`. */
-  readonly isValueShown?: boolean;
+  /** Whether the readout renders in the centre. Default `true`. */
+  readonly showValue?: boolean;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
-  /** Prevents edits without excluding the value from form submission. */
+
+  /** Keeps the value and refuses changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The hidden input name; the hidden input emits the numeric value. */
+  /** The hidden input's name, which submits the number. */
   readonly name?: string;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Auto-filled from the surrounding field when omitted. */
   readonly id?: string;
 }
 
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
+/** @internal The step that stands in for one that is no positive number. */
+const DefaultStep = 0.01;
+
+/** @internal How many pixels of vertical drag cover the whole span. */
+const DragSpanPx = 200;
+
+/** @internal The inset of the arc from the knob's edge, in pixels. */
+const ArcInsetPx = 4;
+
+/** @internal The longest arc in degrees: SVG draws nothing between two equal ends, so a full turn stops short. */
+const MaxSweep = 359.99;
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useEventListener } from '../../../foundation/dom';
-import { useFormControl } from '../../../foundation/primitives';
+import { computed, useTemplateRef } from 'vue';
+import { dataAttr, KeyExtensions, useEventListener } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { SliderKeyExtensions } from '../SliderKeyExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { useTrackDrag } from '../UseTrackDrag';
+import { knobInputVariants } from './KnobInput.variants';
 
-/** Renders a rotational dial whose arc, pointer and readout track one value, turned by drag, wheel or arrow keys. */
-/* `inheritAttrs: false` so `class` folds into the root's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a rotary dial whose arc, pointer and readout track one value, turned by drag, wheel or keys. */
 defineOptions({ name: 'KnobInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<KnobInputProps>(), {
   min: 0,
   max: 1,
-  step: 0.01,
-  largeStep: 0.1,
+  step: DefaultStep,
   size: 64,
   arcDegrees: 270,
-  tone: 'brand',
-  format: (v: number) => v.toFixed(2),
-  isValueShown: true,
-  /* Explicit `undefined` defaults: `useControlled` keys on `=== undefined`, and Vue casts an
-     absent `boolean` prop to `false` — which would shadow the form control context. */
+  tone: Tone.Primary,
+  format: (value: number) => value.toFixed(2),
+  showValue: true,
   modelValue: undefined,
   defaultValue: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
 });
@@ -117,143 +100,122 @@ const emit = defineEmits<{
   'update:modelValue': [value: number];
 }>();
 
-const attrs = useAttrs();
 const locale = useLocale();
+const control = useFieldControl(props, { owned: ['form', 'aria-label', 'aria-labelledby'] });
+
+/** The grid every value sits on: finite bounds and a positive step. */
+const grid = computed(() => {
+  const min = Number.isFinite(props.min) ? props.min : 0;
+  const max = Number.isFinite(props.max) && props.max > min ? props.max : min;
+  const step = Number.isFinite(props.step) && props.step > 0 ? props.step : DefaultStep;
+  return { min, max, step };
+});
 
 const controlled = useControlled<number>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? props.min,
-  onChange: (next) => {
-    emit('update:modelValue', next);
+  onChange: (next) => emit('update:modelValue', next),
+});
+
+/** The value the dial draws — the model, kept inside the bounds. */
+const value = computed(() => {
+  const { min, max } = grid.value;
+  const model = controlled.value.value;
+  return Number.isFinite(model) ? NumberExtensions.clamp(model, min, max) : min;
+});
+
+const container = useTemplateRef<HTMLDivElement>('container');
+
+/** @internal Where the running drag started, and the value it started from. */
+let origin = { y: 0, value: 0 };
+
+const drag = useTrackDrag({
+  el: container,
+  isInactive: () => control.isInactive,
+  onStart: (_point, event) => {
+    origin = { y: event.clientY, value: value.value };
+    /* The accepted press is prevented, so the focus it would have given is set here. */
+    container.value?.focus({ preventScroll: true });
+  },
+  onMove: (_point, event) => {
+    /* The press itself turns nothing: a dial picks no value by where it is touched. */
+    if (event.type === 'pointerdown') return;
+    const { min, max } = grid.value;
+    commit(origin.value + ((origin.y - event.clientY) * (max - min)) / DragSpanPx);
   },
 });
 
-const current = controlled.value;
-
-/* Inherits id/disabled/invalid/labelling from a surrounding <Field>; explicit props win. */
-const ctx = useFormControl();
-const disabled = computed(() => props.isDisabled ?? ctx?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? ctx?.isReadOnly ?? false);
-const inactive = computed(() => disabled.value || readOnly.value);
-
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel`, so
-   `props['aria-label']` is always undefined and no accessible name renders. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-/* Names the knob from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (!ariaLabel.value ? ctx?.labelledBy : undefined));
-
-const container = useTemplateRef<HTMLDivElement>('container');
-const dragState = ref<{ startY: number; startValue: number } | null>(null);
-
-const fraction = computed(() => (clamp(current.value, props.min, props.max) - props.min) / (props.max - props.min));
-const halfArc = computed(() => props.arcDegrees / 2);
-const startAngle = computed(() => -halfArc.value - 90); // -90 puts 0° at top
-const endAngle = computed(() => halfArc.value - 90);
-const angle = computed(() => startAngle.value + fraction.value * props.arcDegrees);
-
-function setClamped(v: number): void {
-  controlled.setValue(clamp(v, props.min, props.max));
+/** Requests a value on the grid. */
+function commit(next: number): void {
+  if (!control.isInactive) controlled.setValue(NumberExtensions.snap(next, grid.value));
 }
 
-function onPointerDown(event: PointerEvent): void {
-  if (inactive.value || event.button !== 0) return;
-  dragState.value = { startY: event.clientY, startValue: current.value };
-  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-}
-
-function onPointerMove(event: PointerEvent): void {
-  const drag = dragState.value;
-  if (inactive.value || !drag) return;
-  const dy = drag.startY - event.clientY; // up = increase
-  const range = props.max - props.min;
-  const sensitivity = range / 200; // 200px drag = full range
-  setClamped(drag.startValue + dy * sensitivity);
-}
-
-function onPointerUp(event: PointerEvent): void {
-  if (!dragState.value) return;
-  dragState.value = null;
-  (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-}
-
-/* Wheel through a non-passive listener attached to the element — Vue's `@wheel` lands as a
-   passive listener on some engines, and `preventDefault` inside it cannot stop the page scroll.
-   `useEventListener` is post-flush and re-attaches when the ref resolves, so nothing here runs
-   during SSR; the handler reads state live rather than capturing it. */
+/* A listener of its own: an `@wheel` binding is passive on some engines, where the page would scroll as well. */
 useEventListener(
   'wheel',
   (event) => {
-    if (inactive.value) return;
+    const { deltaY } = event as WheelEvent;
+    if (control.isInactive || deltaY === 0) return;
     event.preventDefault();
-    const delta = (event as WheelEvent).deltaY < 0 ? props.step : -props.step;
-    setClamped(current.value + delta);
+    commit(value.value - Math.sign(deltaY) * grid.value.step);
   },
   container,
   { passive: false },
 );
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (inactive.value) return;
-  const s = event.shiftKey ? props.largeStep : props.step;
-  switch (event.key) {
-    case 'ArrowUp':
-    case 'ArrowRight':
-      event.preventDefault();
-      setClamped(current.value + s);
-      break;
-    case 'ArrowDown':
-    case 'ArrowLeft':
-      event.preventDefault();
-      setClamped(current.value - s);
-      break;
-    case 'Home':
-      event.preventDefault();
-      setClamped(props.min);
-      break;
-    case 'End':
-      event.preventDefault();
-      setClamped(props.max);
-      break;
-  }
+  if (control.isInactive || KeyExtensions.isComposing(event) || event.defaultPrevented) return;
+  const next = SliderKeyExtensions.next(event.key, {
+    value: value.value,
+    ...grid.value,
+    largeStep: SliderKeyExtensions.largeStepOf(grid.value, props.largeStep),
+    isShift: event.shiftKey,
+  });
+  if (next === null) return;
+  event.preventDefault();
+  commit(next);
 }
 
-// SVG arc path math.
-const radius = computed(() => props.size / 2 - 4);
+const radius = computed(() => props.size / 2 - ArcInsetPx);
 const center = computed(() => props.size / 2);
 
-function polar(deg: number, r: number): readonly [number, number] {
-  const rad = (deg * Math.PI) / 180;
-  return [center.value + r * Math.cos(rad), center.value + r * Math.sin(rad)] as const;
+/** The angle of the arc's start; -90 turns zero degrees to the top. */
+const startAngle = computed(() => -props.arcDegrees / 2 - 90);
+
+/** How far along the arc the value sits, 0 to 1. */
+const fraction = computed(() => {
+  const { min, max } = grid.value;
+  return max === min ? 0 : (value.value - min) / (max - min);
+});
+
+/** The point at an angle and a distance from the centre. */
+function polar(degrees: number, distance: number): readonly [x: number, y: number] {
+  const radians = (degrees * Math.PI) / 180;
+  return [center.value + distance * Math.cos(radians), center.value + distance * Math.sin(radians)];
 }
 
-const trackStart = computed(() => polar(startAngle.value, radius.value));
-const trackEnd = computed(() => polar(endAngle.value, radius.value));
-const largeArc = computed(() => (props.arcDegrees > 180 ? 1 : 0));
+/** The arc from the start angle over a sweep of degrees. */
+function arcPath(sweep: number): string {
+  const [fromX, fromY] = polar(startAngle.value, radius.value);
+  const [toX, toY] = polar(startAngle.value + Math.min(sweep, MaxSweep), radius.value);
+  return `M ${fromX} ${fromY} A ${radius.value} ${radius.value} 0 ${sweep > 180 ? 1 : 0} 1 ${toX} ${toY}`;
+}
 
-const trackPath = computed(
-  () =>
-    `M ${trackStart.value[0]} ${trackStart.value[1]} A ${radius.value} ${radius.value} 0 ${largeArc.value} 1 ${trackEnd.value[0]} ${trackEnd.value[1]}`,
+const trackPath = computed(() => arcPath(props.arcDegrees));
+const valuePath = computed(() => arcPath(fraction.value * props.arcDegrees));
+const pointerAngle = computed(() => startAngle.value + fraction.value * props.arcDegrees);
+const pointerInner = computed(() => polar(pointerAngle.value, radius.value * 0.45));
+const pointerOuter = computed(() => polar(pointerAngle.value, radius.value * 0.85));
+
+const styles = computed(() =>
+  knobInputVariants({
+    tone: props.tone,
+    isDisabled: control.isDisabled,
+    isReadOnly: control.isReadOnly && !control.isDisabled,
+  }),
 );
 
-const valueEnd = computed(() => polar(angle.value, radius.value));
-const valueLargeArc = computed(() => (fraction.value * props.arcDegrees > 180 ? 1 : 0));
-
-const valuePath = computed(
-  () =>
-    `M ${trackStart.value[0]} ${trackStart.value[1]} A ${radius.value} ${radius.value} 0 ${valueLargeArc.value} 1 ${valueEnd.value[0]} ${valueEnd.value[1]}`,
-);
-
-const pointerInner = computed(() => polar(angle.value, radius.value * 0.45));
-const pointerOuter = computed(() => polar(angle.value, radius.value * 0.85));
-
-const knobId = computed(() => props.id ?? ctx?.id);
-const readout = computed(() => props.format(current.value));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { classes: rootClass } = useRootAttrs(() => styles.value.root());
 
 const rootStyle = computed(() => ({
   width: `${props.size}px`,
@@ -261,22 +223,18 @@ const rootStyle = computed(() => ({
   touchAction: 'none',
 }));
 
-const rootClass = computed(() =>
-  cn(
-    'relative inline-flex select-none items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    ToneClass[props.tone],
-    disabled.value ? 'cursor-not-allowed opacity-50' : 'cursor-grab active:cursor-grabbing',
-    attrs.class as ClassValue,
-  ),
+/** The value as text: the readout in the centre, and what a screen reader hears. */
+const readout = computed(() => String(props.format(value.value)));
+
+/** The caller's name, else none while the field's label names the knob. */
+const ariaLabel = computed(
+  () => control.ariaLabel ?? (control.labelledBy ? undefined : locale.t('KnobInput.label', undefined, 'Knob')),
 );
 
-/** The rendered root `<div>` — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: container });
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
+defineExpose({ el: container });
 </script>
 
 <template>
@@ -284,28 +242,29 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
     :key="formResetRevision"
     ref="container"
     role="slider"
-    :id="knobId"
-    :aria-label="ariaLabel ?? (labelledBy ? undefined : locale.t('KnobInput.label', undefined, 'Knob'))"
-    :aria-labelledby="labelledBy"
-    :aria-valuenow="current"
-    :aria-valuemin="min"
-    :aria-valuemax="max"
+    :id="control.id"
+    :aria-label="ariaLabel"
+    :aria-labelledby="control.labelledBy"
+    :aria-describedby="control.describedBy"
+    :aria-valuenow="value"
+    :aria-valuemin="grid.min"
+    :aria-valuemax="grid.max"
+    :aria-valuetext="readout"
     aria-orientation="vertical"
-    :aria-invalid="ctx?.isInvalid || undefined"
-    :aria-describedby="ctx?.describedBy"
-    :aria-disabled="disabled || undefined"
-    :aria-readonly="readOnly || undefined"
-    :tabindex="disabled ? -1 : 0"
+    :aria-invalid="control.isInvalid || undefined"
+    :aria-disabled="control.isDisabled || undefined"
+    :aria-readonly="control.isReadOnly || undefined"
+    :data-disabled="dataAttr(control.isDisabled)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :data-dragging="dataAttr(drag.isDragging.value)"
+    :tabindex="control.isDisabled ? -1 : 0"
     :style="rootStyle"
     :class="rootClass"
-    v-bind="passthroughAttrs"
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
-    @pointerup="onPointerUp"
-    @pointercancel="onPointerUp"
+    v-bind="control.passthroughAttrs"
+    v-on="drag.listeners"
     @keydown="onKeydown"
   >
-    <svg :width="size" :height="size" class="overflow-visible">
+    <svg :width="props.size" :height="props.size" class="overflow-visible">
       <path
         :d="trackPath"
         fill="none"
@@ -325,26 +284,9 @@ const formResetRevision = useNativeFormReset(formResetAnchor, () => {
         stroke-linecap="round"
       />
     </svg>
-    <span
-      v-if="isValueShown"
-      aria-hidden="true"
-      class="absolute inset-0 grid place-items-center text-[10px] font-medium tabular-nums text-foreground"
-    >
+    <span v-if="props.showValue" aria-hidden="true" :class="styles.readout()">
       {{ readout }}
     </span>
-    <input
-      v-if="name"
-      type="hidden"
-      :disabled="disabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="current"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="String(value)" />
   </div>
 </template>

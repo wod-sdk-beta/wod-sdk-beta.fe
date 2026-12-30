@@ -1,6 +1,6 @@
 # EmojiPicker
 
-Renders a searchable emoji catalog with a recents bucket and a swappable category nav over the bundled set.
+Renders a searchable catalog of emoji by category, with the reader's recent ones first.
 
 Source: [EmojiPicker.vue](EmojiPicker.vue).
 
@@ -8,41 +8,49 @@ Public import: `import { EmojiPicker } from '@wod-sdk-beta/fe/presentation/forms
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests null (clear) through the caller-owned value; a controlled value remains rendered until the caller accepts. Nested picker reset is handled once by its outer owner.
-
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- The value is always controlled: a pick emits the catalog entry, None emits `null`, and the owner decides.
+- The catalog (about 190 kB) loads as the picker mounts, apart from the picker's own code. The grid says so meanwhile, at its full height; the recents need no catalog. After a failed load the next category or keyword tries again.
+- A pick is stored in the recents through `storage`; a picker opens on them, or on the first category while they are empty and `showFirstCategoryWhenRecentsEmpty`.
+- The root is a group, named by the field, the caller or its own heading. Its search, categories and tiles take only the locks.
+- Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included.
+- A form reset asks for the emoji it started with, `null` when it started with none.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `EmojiCatalogEntry \| null` | no | — | The current emoji catalog entry, or `null` for none. The `v-model` binding target. |
-| `storage` | `StorageBroker` | yes | — | The persistence contract backing the "recently used" list — required, so the picker stays pure and storage-agnostic. Plug `localStorageStorageBroker` for browser persistence, `memoryStorageBroker()` for a throwaway in-memory store, or a custom `StorageBroker` (Redux, IndexedDB, …). |
-| `categoryNavVariant` | `CategoryNavVariant` | no | `CategoryNavVariantValue.Strip` | The category-navigation affordance. Default `strip`. |
-| `size` | `EmojiPickerSizeInput` | no | — | The element scale — one value for every element, or a per-element `{ search, nav, tile }`. Default `md`. |
-| `tileShape` | `EmojiTileShape` | no | `EmojiTileShapeValue.Rounded` | The emoji-tile frame — rounded pill or circle. Default `rounded`. |
-| `rowsCount` | `number` | no | `6` | The scrollable tile viewport's height, in tile rows. Default `6`. |
-| `label` | `string` | no | `'Emoji'` | The heading rendered above the picker. Default `Emoji`. |
-| `showFirstCategoryWhenRecentsEmpty` | `boolean` | no | `false` | With recents still empty, opens on the first real category instead of the recents bucket. Default `false`. |
-| `scrollThumbColor` | `string` | no | — | The scrollbar thumb color for the tile viewport — any CSS color. Default `var(--color-border-strong)`. |
+| Prop                                | Type                        | Required | Default                    | Meaning                                                                                            |
+| ----------------------------------- | --------------------------- | -------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `modelValue`                        | `EmojiCatalogEntry \| null` | no       | —                          | The current emoji, or `null` for none, always controlled. The `v-model` binding target.            |
+| `storage`                           | `StorageBroker`             | yes      | —                          | The storage of the recently used emoji: `localStorageBroker`, `memoryBroker()` or one of your own. |
+| `categoryNavVariant`                | `CategoryNavVariant`        | no       | `CategoryNavVariant.Strip` | The layout of the category switch. Default `strip`.                                                |
+| `size`                              | `EmojiPickerSizeInput`      | no       | —                          | One size for every element, or a size per element: `{ search, nav, tile, icon }`. Default `md`.    |
+| `tileShape`                         | `EmojiTileShape`            | no       | `EmojiTileShape.Rounded`   | The tiles' frame. Default `rounded`.                                                               |
+| `rowCount`                          | `number`                    | no       | `6`                        | The height of the scrolling grid, in tile rows. Default `6`.                                       |
+| `label`                             | `string`                    | no       | `'Emoji'`, localized       | The heading above the picker. Default `"Emoji"`, localized.                                        |
+| `showFirstCategoryWhenRecentsEmpty` | `boolean`                   | no       | `false`                    | Whether a picker with no recent emoji opens on the first category instead. Default `false`.        |
+| `scrollThumbColor`                  | `string`                    | no       | —                          | The scrollbar thumb's CSS color. Default `var(--color-border-strong)`.                             |
+| `isDisabled`                        | `boolean`                   | no       | —                          | Disables the whole picker. Falls back to the surrounding field's `isDisabled`.                     |
+| `isReadOnly`                        | `boolean`                   | no       | —                          | Keeps the emoji but blocks changes. Falls back to the surrounding field's `isReadOnly`.            |
+| `id`                                | `string`                    | no       | —                          | The root's id. Default the surrounding field's.                                                    |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [entry: EmojiCatalogEntry \| null];` | Fires when the reader picks an emoji or clears the selection — the `v-model` half. |
+| Event               | Payload                              | Meaning                                                                |
+| ------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `update:modelValue` | `[entry: EmojiCatalogEntry \| null]` | Fires when the reader picks an emoji or clears it. The `v-model` half. |
 
 ## Slots
 
 None declared.
 
+## Parts
+
+[CategoryNav](CategoryNav.spec.md), [EmojiGrid](EmojiGrid.spec.md) and its [EmojiTile](EmojiTile.spec.md)s. `useEmojiPicker` runs the same state for a layout of your own: `isLoading` and `hasLoadError` report the catalog.
+
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [EmojiPicker.dom.test.ts](../../../../tests/unit/presentation/forms/EmojiPicker.dom.test.ts), [FieldWiring.dom.test.ts](../../../../tests/unit/presentation/forms/FieldWiring.dom.test.ts).

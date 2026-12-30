@@ -1,10 +1,9 @@
 <script lang="ts">
 import { AriaAttribute } from '../../../foundation/dom';
-import { type ColorTone } from '../../../foundation/styles';
-import type { ButtonSize } from '../../actions/button/Button.variants';
+import { Shape, Size, Tone, type ColorTone } from '../../../foundation/styles';
 import type { ToggleInputProps } from '../toggleInput';
 
-/** @internal The attributes this component supplies itself — `label` is the accessible name. */
+/** @internal The attributes this component supplies itself: `label` is the accessible name. */
 const OwnedAttributes = [AriaAttribute.Label] as const;
 
 /** @internal An attribute name from {@link OwnedAttributes}. */
@@ -15,86 +14,76 @@ export interface OptionTilePickerProps extends /* @vue-ignore */ Omit<
   ToggleInputProps,
   'modelValue' | 'defaultValue' | 'onUpdate:modelValue' | 'children' | OwnedAttribute | 'title' | 'variant' | 'shape'
 > {
-  /** The active-selection state of this tile. */
-  readonly selected: boolean;
+  /** Whether this tile is the chosen one. */
+  readonly isSelected: boolean;
 
-  /** The accessible label + native tooltip — the tile is icon-only, so this is its name. */
+  /** The tile's accessible name and native tooltip, since the tile is icon-only. */
   readonly label: string;
 
-  /* Re-declared from `ToggleInputProps` (identical types) purely so the SFC compiler sees them:
-     defaults can only be attached to props it actually generates, and the heritage is ignored. */
+  /* Declared again so the SFC compiler, which skips the heritage, can give them defaults. */
 
   /** The semantic tone palette. Default `primary`. */
   readonly tone?: ColorTone;
 
   /** The tile size. Default `sm`. */
-  readonly size?: ButtonSize;
+  readonly size?: Size;
+
+  /** Disables the tile. Default the surrounding field's. */
+  readonly isDisabled?: boolean;
+
+  /** Keeps the choice and refuses changes. Default the surrounding field's. */
+  readonly isReadOnly?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { claimFieldWiring } from '../UseFieldWiring';
-import { computed, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, ColorTone as ColorToneValue } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ButtonVariant } from '../../actions/button';
 import ToggleInput from '../toggleInput/ToggleInput.vue';
-import { ToggleInputVariant } from '../toggleInput';
-import { ButtonShape } from '../../actions/button';
+import { claimFieldWiring } from '../UseFieldWiring';
 import { optionTileVariants } from './OptionTilePicker.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call; everything else is
-   forwarded onto `ToggleInput` by hand. */
-/** Renders one square, icon-only tile of a single-select preset grid, washed with tone while active. */
+/* `inheritAttrs: false` so `class` merges here and everything else reaches the `ToggleInput` by hand. */
+/** Renders one square, icon-only tile of a single-select preset grid, washed with tone while chosen. */
 defineOptions({ name: 'OptionTilePicker', inheritAttrs: false });
 
-/* The field's id belongs to the picker as a whole, not to each toggle it renders. */
+/* The field's id belongs to the grid as a whole, not to each tile. */
 claimFieldWiring();
 
-/* `onSelect` became the `select` emit; the React prop was required, which an emit cannot express.
-   `children` has no prop counterpart — the tile's icon, glyph, or swatch is the default slot. */
-withDefaults(defineProps<OptionTilePickerProps>(), {
-  size: 'sm',
-  tone: ColorToneValue.Primary,
+const props = withDefaults(defineProps<OptionTilePickerProps>(), {
+  size: Size.Sm,
+  tone: Tone.Primary,
+  isDisabled: undefined,
+  isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when this tile is selected. Re-selecting the active tile is a no-op. */
+  /** Fires when the reader chooses this tile; pressing the chosen one does nothing. */
   select: [];
 }>();
 
 defineSlots<{
-  /** The tile's glyph — an icon, letter, or swatch. The tile is icon-only, so `label` names it. */
+  /** The tile's glyph: an icon, a letter or a swatch. `label` names it. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn(optionTileVariants(), attrs.class as ClassValue));
+const { classes: rootClass, rest: passthroughAttrs } = useRootAttrs(() => optionTileVariants(), OwnedAttributes);
 </script>
 
 <template>
-  <!--
-    Renders a square, single-select tile for preset grids (fill types, module /
-    finder shapes, gradient presets) — an icon-only `ToggleInput` (`shape="square"`)
-    with a soft pressed wash. Compose several in a grid; the parent owns the active
-    value. Disable a whole grid by wrapping it in a native `<fieldset disabled>`.
-  -->
   <ToggleInput
-    :shape="ButtonShape.Square"
-    :variant="ToggleInputVariant.Outline"
-    :tone="tone"
-    :size="size"
-    :model-value="selected"
-    :aria-label="label"
-    :title="label"
+    :shape="Shape.Square"
+    :variant="ButtonVariant.Outline"
+    :tone="props.tone"
+    :size="props.size"
+    :is-disabled="props.isDisabled"
+    :is-read-only="props.isReadOnly"
+    :model-value="props.isSelected"
+    :aria-label="props.label"
+    :title="props.label"
     :class="rootClass"
     v-bind="passthroughAttrs"
-    @update:modelValue="(next) => next && emit('select')"
+    @update:model-value="(next: boolean) => next && emit('select')"
   >
     <slot />
   </ToggleInput>

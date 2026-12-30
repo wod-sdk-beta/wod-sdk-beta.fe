@@ -1,13 +1,16 @@
 import type { InputHTMLAttributes, TextareaHTMLAttributes } from 'vue';
 
-/** Type-only native fallthrough; model value, fixed type and visual size remain component-owned. */
+/** The native flags a control takes as `isDisabled`, `isReadOnly` and `isRequired`. */
+type FlagAttribute = 'disabled' | 'readonly' | 'required';
+
+/** Type-only native fallthrough; model value, fixed type, visual size and state flags remain component-owned. */
 export type NativeInputAttributes<TOwned extends keyof InputHTMLAttributes = never> = Omit<
   InputHTMLAttributes,
-  'size' | 'value' | 'defaultValue' | 'checked' | 'type' | 'autocomplete' | TOwned
+  'size' | 'value' | 'defaultValue' | 'checked' | 'type' | 'autocomplete' | FlagAttribute | TOwned
 > & {
   /** Native autocomplete token string. Kept extensible rather than expanding the platform token cross-product. */
   autocomplete?: string;
 };
 
-/** Type-only textarea fallthrough; canonical model values remain component-owned. */
-export type NativeTextareaAttributes = Omit<TextareaHTMLAttributes, 'value' | 'defaultValue'>;
+/** Type-only textarea fallthrough; canonical model values and state flags remain component-owned. */
+export type NativeTextareaAttributes = Omit<TextareaHTMLAttributes, 'value' | 'defaultValue' | FlagAttribute>;

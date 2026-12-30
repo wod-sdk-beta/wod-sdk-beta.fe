@@ -1,8 +1,8 @@
 export {
   default as GradientPicker,
   gradientToCss,
-  GradientKind,
-  type Gradient,
+  type GradientPickerValue,
   type GradientPickerProps,
-  type GradientStop,
+  type GradientPickerStop,
 } from './GradientPicker.vue';
+export { GradientKind } from './GradientKind';

@@ -18,8 +18,9 @@ Internal implementation: compose through the family’s public exports in [index
 | `color` | `string` | yes | — | The swatch color. |
 | `isSelected` | `boolean` | yes | — | The selected state. |
 | `isDisabled` | `boolean` | yes | — | The disabled state. |
-| `size` | `ColorSwatchPreviewSize` | no | — | The swatch size step. |
-| `shape` | `SwatchShape` | no | — | The swatch outline shape. |
+| `isReadOnly` | `boolean` | no | `false` | The read-only state: focusable, a default cursor, no hover emphasis. |
+| `size` | `'xs' \| 'sm' \| 'md' \| 'lg'` | no | — | The swatch size step. |
+| `shape` | `'square' \| 'circle'` | no | — | The swatch outline shape. |
 
 ## Emits
 

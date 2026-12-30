@@ -1,10 +1,10 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
 import type { IconAdapter } from '../../../foundation/icons';
-import type { ColorTone, Orientation } from '../../../foundation/styles';
-import type { ToggleInputVariant } from '../toggleInput';
+import { Orientation, type ColorTone, type Size } from '../../../foundation/styles';
 import type { ChoiceValue } from '../ChoiceValue';
-import type { ToggleGroupVariant, ToggleItemRole } from './ToggleGroup.variants';
+import type { ChoiceVariant } from '../ChoiceVariant';
+import { ToggleGroupVariant } from './ToggleGroup.variants';
 
 /** Defines one item the `options` prop renders as a `ToggleGroupItem`. */
 export interface ToggleGroupOption {
@@ -24,102 +24,96 @@ export interface ToggleGroupOption {
   readonly isDisabled?: boolean;
 }
 
-/**
- * Props for the group, generic over the value type `T` and the mode `TMultiple`: the payload is a
- * `ChoiceValue<T, TMultiple>`, `T | null` until `isMultiple` turns it into `ReadonlyArray<T>`.
- */
+/** Defines props for the group; the payload is a `ChoiceValue<T, TMultiple>`, an array while `isMultiple`. */
 export interface ToggleGroupProps<
   T extends string = string,
   TMultiple extends boolean = false,
 > extends /* @vue-ignore */ Omit<HTMLAttributes, 'defaultValue' | 'onChange'> {
-  /** The multi-select state — the value becomes an array and each press toggles its item. Default at-most-one. */
+  /** Whether several items can be pressed, which makes the value an array. */
   readonly isMultiple?: boolean & TMultiple;
 
-  /** The controlled value — `T | null` in single mode, `ReadonlyArray<T>` in multiple mode. */
+  /** The pressed value, controlled: `T | null`, or `ReadonlyArray<T>` while `isMultiple`. */
   readonly modelValue?: ChoiceValue<T, TMultiple>;
 
-  /** The uncontrolled initial value. Ignored once `modelValue` is set. */
+  /** The initial value when uncontrolled. */
   readonly defaultValue?: ChoiceValue<T, TMultiple>;
 
-  /** The layout axis of the button row/column. @default Orientation.Horizontal */
+  /** The axis of the row or column. Default `horizontal`. */
   readonly orientation?: Orientation;
 
-  /** The attached state — collapses inner radii into a connected row/column. @default true */
+  /** Whether the items join into one row or column. Default `true`. */
   readonly isAttached?: boolean;
 
-  /**
-   * The visual style.
-   * - `default` — standard button row/column (borders + attached radii).
-   * - `segmented` — iOS-style connected pill row on a muted track; the active
-   *   segment lifts to a `background` surface. Forces `isAttached`.
-   * - `pill` — individually-separated rounded pills (each item its own detached
-   *   pill). Forces detached (never attaches). Mark a label with `data-toggle-label`
-   *   to show it beside the pressed icon or on hover and keyboard focus.
-   */
+  /** The look: `default` buttons, a `segmented` track or detached `pill`s. Default `default`. */
   readonly variant?: ToggleGroupVariant;
 
-  /**
-   * The ARIA role wiring.
-   * - `group` (default) — `role="group"` of independent toggle buttons.
-   * - `tab` — opt into tablist semantics: root renders `role="tablist"` and each
-   *   item `role="tab"` + `aria-selected`. Pairs naturally with single-select.
-   * @default ToggleItemRole.Group
-   */
-  readonly itemRole?: ToggleItemRole;
+  /** Whether the items share the row's width equally. Default `false`. */
+  readonly hasEqualWidth?: boolean;
 
-  /**
-   * The equal-width state — lays items out as equal-width tiles (each `flex-1 basis-0`)
-   * for an icon category strip where every cell should share the row width. Additive;
-   * the default keeps intrinsic item widths.
-   * @default false
-   */
-  readonly equalWidth?: boolean;
-  /** Keeps every segment's box and draws their labels as bars, inert; defaults to the nearest `DataRegion`. */
+  /** Whether every segment draws its label as a bar, inert. Default the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 
-  /** The items to render, one `ToggleGroupItem` each, before any items in the default slot. */
+  /** The items to render, one `ToggleGroupItem` each, before the default slot's. */
   readonly options?: ReadonlyArray<ToggleGroupOption>;
 
-  /** The press-state surface style of the `options` items. Items in the slot choose their own. */
-  readonly itemVariant?: ToggleInputVariant;
+  /** The size of every item with none of its own. */
+  readonly size?: Size;
 
-  /** The semantic tone of the `options` items. Items in the slot choose their own. */
+  /** The surface of every item with none of its own. */
+  readonly itemVariant?: ChoiceVariant;
+
+  /** The tone of every item with none of its own. */
   readonly itemTone?: ColorTone;
+
+  /** Disables every item. Default the surrounding field's. */
+  readonly isDisabled?: boolean;
+
+  /** Keeps the selection and refuses changes on every item. Default the surrounding field's. */
+  readonly isReadOnly?: boolean;
+
+  /** The name the form submits the pressed value under, once per value while `isMultiple`. */
+  readonly name?: string;
 }
 </script>
 
 <script setup lang="ts" generic="T extends string = string, TMultiple extends boolean = false">
-import { useFieldWiring } from '../UseFieldWiring';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Orientation as OrientationValue } from '../../../foundation/styles';
+import { computed, provide, useTemplateRef } from 'vue';
+import { AriaAttribute, dataAttr } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { useFieldControl } from '../UseFieldControl';
+import { isolateFieldWiring } from '../UseFieldWiring';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
 import { ToggleGroupKey } from './ToggleGroupContext';
 import ToggleGroupItem from './ToggleGroupItem.vue';
 import {
-  ToggleGroupVariant as ToggleGroupVariantValue,
-  ToggleItemRole as ToggleItemRoleValue,
+  ToggleGroupEqualWidthClass,
+  ToggleGroupJoinClass,
+  ToggleGroupPillClass,
+  ToggleGroupSegmentedClass,
+  ToggleGroupSkeletonClass,
 } from './ToggleGroup.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
-/** Renders a row of toggle buttons sharing one selection — at most one active, or any number. */
+/* `inheritAttrs: false` so `class` and the other attributes reach the row by hand. */
+/** Renders a row of toggle buttons sharing one selection: at most one pressed, or any number. */
 defineOptions({ name: 'ToggleGroup', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToggleGroupProps<T, TMultiple>>(), {
-  orientation: OrientationValue.Horizontal,
+  orientation: Orientation.Horizontal,
   isAttached: true,
-  variant: ToggleGroupVariantValue.Default,
-  itemRole: ToggleItemRoleValue.Group,
-  equalWidth: false,
+  variant: ToggleGroupVariant.Default,
+  hasEqualWidth: false,
   modelValue: undefined,
   defaultValue: undefined,
   isSkeleton: undefined,
   options: undefined,
+  size: undefined,
   itemVariant: undefined,
   itemTone: undefined,
+  isDisabled: undefined,
+  isReadOnly: undefined,
 });
 
 /* One flag switches every segment: each keeps its box and draws its label as a bar. */
@@ -127,30 +121,32 @@ const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
 
 const emit = defineEmits<{
-  /** Fires when the reader changes the selection — `T | null` in single mode, the array in multiple mode. */
+  /** Fires when the reader changes the selection: `T | null`, or the array while `isMultiple`. */
   'update:modelValue': [value: ChoiceValue<T, TMultiple>];
 }>();
 
 defineSlots<{
-  /** The `ToggleInput` or `ToggleGroupItem` children whose selection this group coordinates. */
+  /** The `ToggleInput` or `ToggleGroupItem` items whose selection the group holds. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-/* The root names the group by the field's label; its items take no field wiring of their own. */
-const wiring = useFieldWiring();
+/* The row takes the field's id and name; the items take none of the field's wiring. */
+const control = useFieldControl(props, {
+  owned: [AriaAttribute.Label, AriaAttribute.LabelledBy, 'form'],
+  isHost: true,
+});
+/* The items take the group's locks, not the field's: a group may open itself in a locked field. */
+isolateFieldWiring(control);
 
-const isSegmented = computed(() => props.variant === ToggleGroupVariantValue.Segmented);
-const isPill = computed(() => props.variant === ToggleGroupVariantValue.Pill);
-const isTablist = computed(() => props.itemRole === ToggleItemRoleValue.Tab);
-const isHorizontal = computed(() => props.orientation === OrientationValue.Horizontal);
-// Segmented is inherently an attached pill row — the muted track only reads as one control when its
-// segments touch. Pill is the inverse — always detached pills, never attached.
-const attached = computed(() => (isPill.value ? false : isSegmented.value || props.isAttached));
+const isSegmented = computed(() => props.variant === ToggleGroupVariant.Segmented);
+const isPill = computed(() => props.variant === ToggleGroupVariant.Pill);
+const isHorizontal = computed(() => props.orientation === Orientation.Horizontal);
+/* A segmented track reads as one control only while its segments touch; pills never attach. */
+const isJoined = computed(() => !isPill.value && (isSegmented.value || props.isAttached));
 
 const singleCtl = useControlled<string | null>({
   controlled: () => (props.isMultiple ? undefined : (props.modelValue as string | null | undefined)),
-  default: props.isMultiple ? null : ((props.defaultValue as string | null | undefined) ?? null),
+  default: () => (props.isMultiple ? null : ((props.defaultValue as string | null | undefined) ?? null)),
   onChange: (next) => {
     if (!props.isMultiple) emit('update:modelValue', next as ChoiceValue<T, TMultiple>);
   },
@@ -159,147 +155,113 @@ const { value: singleValue, setValue: setSingleValue } = singleCtl;
 
 const multiCtl = useControlled<ReadonlyArray<string>>({
   controlled: () => (props.isMultiple ? (props.modelValue as ReadonlyArray<string> | undefined) : undefined),
-  default: props.isMultiple ? ((props.defaultValue as ReadonlyArray<string> | undefined) ?? []) : [],
+  default: () => (props.isMultiple ? ((props.defaultValue as ReadonlyArray<string> | undefined) ?? []) : []),
   onChange: (next) => {
     if (props.isMultiple) emit('update:modelValue', next as ChoiceValue<T, TMultiple>);
   },
 });
 const { value: multiValue, setValue: setMultiValue } = multiCtl;
 
-function isPressed(childValue: string | undefined): boolean {
-  if (childValue === undefined) return false;
-  return props.isMultiple ? multiValue.value.includes(childValue) : singleValue.value === childValue;
+function isPressed(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  return props.isMultiple ? multiValue.value.includes(value) : singleValue.value === value;
 }
 
-function togglePressed(childValue: string | undefined): void {
-  if (childValue === undefined) return;
+function toggle(value: string | undefined): void {
+  if (value === undefined || control.isInactive) return;
   if (props.isMultiple) {
     setMultiValue(
-      multiValue.value.includes(childValue)
-        ? multiValue.value.filter((entry) => entry !== childValue)
-        : [...multiValue.value, childValue],
+      multiValue.value.includes(value)
+        ? multiValue.value.filter((entry) => entry !== value)
+        : [...multiValue.value, value],
     );
   } else {
-    setSingleValue(singleValue.value === childValue ? null : childValue);
+    setSingleValue(singleValue.value === value ? null : value);
   }
 }
 
-/* Each `ToggleInput` child reads its own slice off this — the provide/inject replacement for the
-   original's `Children.map` + `cloneElement`. `itemRole` is a live getter, not a snapshot. */
+/* Each `ToggleInput` reads its own slice off this; the getters stay live. */
 provide(ToggleGroupKey, {
   isPressed,
-  toggle: togglePressed,
-  get itemRole() {
-    return props.itemRole;
+  toggle,
+  get size() {
+    return props.size;
+  },
+  get variant() {
+    return props.itemVariant;
+  },
+  get tone() {
+    return props.itemTone;
+  },
+  get isDisabled() {
+    return control.isDisabled;
+  },
+  get isReadOnly() {
+    return control.isReadOnly;
   },
 });
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex',
-    // Horizontal wraps to a new line when the row is too narrow for every item — a vertical
-    // group already stacks, so wrapping is horizontal-only. `isAttached`'s corner-merge and
-    // `-ml-px` join below still address only the literal first/last child, not each wrapped
-    // line's edges: a middle row's start/end items stay square-cornered and the wrapped line's
-    // leading item carries a stray `-ml-px`. Left as-is — scoping either to "first/last of its
-    // own flex line" has no CSS selector (no `:has()` sees sibling geometry), and the review's
-    // complaint is the overflow, not the attached seam.
-    isHorizontal.value ? 'flex-row flex-wrap' : 'flex-col',
-    // The gap cap keeps each item's touch hit area (`CoarseHitArea`) off its neighbours': attached items touch, so
-    // theirs stops at the box along the row; detached ones sit 8px apart plus their two 1px borders. Only the axis
-    // the items line up on is capped, so a row's items keep their 44px height.
-    attached.value
-      ? isHorizontal.value
-        ? '[&>*]:rounded-none [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*:not(:first-child)]:-ml-px [--coarse-hit-gap-x:0px]'
-        : '[&>*]:rounded-none [&>*:first-child]:rounded-t-md [&>*:last-child]:rounded-b-md [&>*:not(:first-child)]:-mt-px [--coarse-hit-gap-y:0px]'
-      : isHorizontal.value
-        ? 'gap-2 [--coarse-hit-gap-x:10px]'
-        : 'gap-2 [--coarse-hit-gap-y:10px]',
-    // Segmented: muted track + reset segment chrome; active segment lifts to a `background` surface.
-    isSegmented.value && [
-      'rounded-md bg-muted p-1',
-      '[&>*]:rounded-md! [&>*]:!ml-0 [&>*]:border-transparent! [&>*]:bg-transparent!',
-      '[&>*[data-pressed=true]]:bg-background! [&>*[data-pressed=true]]:text-foreground! [&>*[data-pressed=true]]:shadow-sm',
-    ],
-    // Segmented skeleton: every segment lifts like the active one, so its label bar reads against the muted track.
-    isSegmented.value && skeleton.isSkeleton.value && '[&>*]:bg-background!',
-    // Pill: fully-rounded detached pills (gap already applied via the non-attached branch above).
-    isPill.value && [
-      '[&>*]:rounded-full!',
-      // Only pills that opt in with a label marker change. On touch, their labels stay inline.
-      '[@media(hover:hover)]:[&>[data-pressed=false]:has([data-toggle-label])]:relative',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:pointer-events-none',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:invisible',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:absolute',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:start-0',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:top-full',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:z-10',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:mt-1',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:whitespace-nowrap',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:rounded-md',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:bg-popover',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:px-2',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:py-1',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:text-popover-foreground',
-      '[@media(hover:hover)]:[&>[data-pressed=false]_[data-toggle-label]]:shadow-md',
-      '[@media(hover:hover)]:[&>[data-pressed=false]:is(:hover,:focus-visible)_[data-toggle-label]]:visible',
-    ],
-    // Equal-width tiles: every item shares the row/column extent (icon category strip).
-    props.equalWidth && '[&>*]:flex-1 [&>*]:basis-0',
-    attrs.class as ClassValue,
-  ),
-);
+const { classes: rootClass } = useRootAttrs(() => [
+  'inline-flex',
+  /* A row wraps when it is too narrow. Its joins still address the first and last item only, not each line's. */
+  isHorizontal.value ? 'flex-row flex-wrap' : 'flex-col',
+  isJoined.value
+    ? isHorizontal.value
+      ? ToggleGroupJoinClass.attachedRow
+      : ToggleGroupJoinClass.attachedColumn
+    : isHorizontal.value
+      ? ToggleGroupJoinClass.apartRow
+      : ToggleGroupJoinClass.apartColumn,
+  isSegmented.value && ToggleGroupSegmentedClass,
+  isSegmented.value && skeleton.isSkeleton.value && ToggleGroupSkeletonClass,
+  isPill.value && ToggleGroupPillClass,
+  props.hasEqualWidth && ToggleGroupEqualWidthClass,
+]);
 
 const root = useTemplateRef<HTMLDivElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered row. */
 defineExpose({ el: root });
 
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, () => {
   if (props.isMultiple) multiCtl.reset();
   else singleCtl.reset();
 });
 </script>
 
 <template>
-  <!-- Coordinates a row/column of ToggleInput children — at most one pressed, or any number with `is-multiple`. -->
   <div
     :key="formResetRevision"
     ref="root"
-    :role="isTablist ? 'tablist' : 'group'"
-    :id="wiring?.id"
-    :aria-labelledby="wiring?.labelledBy"
-    :aria-describedby="wiring?.describedBy"
-    :data-invalid="wiring?.isInvalid || undefined"
-    :aria-orientation="isTablist ? orientation : undefined"
-    :data-orientation="orientation"
+    role="group"
+    :id="control.id"
+    :aria-label="control.ariaLabel"
+    :aria-labelledby="control.labelledBy"
+    :aria-describedby="control.describedBy"
+    :data-invalid="dataAttr(control.isInvalid)"
+    :data-disabled="dataAttr(control.isDisabled)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :data-orientation="props.orientation"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :class="rootClass"
-    v-bind="passthroughAttrs"
+    v-bind="control.passthroughAttrs"
   >
     <ToggleGroupItem
-      v-for="option in options"
+      v-for="option in props.options"
       :key="option.value"
       :value="option.value"
       :label="option.label"
       :count="option.count"
       :icon="option.icon"
       :is-disabled="option.isDisabled"
-      :variant="itemVariant"
-      :tone="itemTone"
     />
     <slot />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
+    <HiddenFormInput
+      ref="formInput"
+      :control="control"
+      :name="props.name"
+      :value="props.isMultiple ? multiValue : singleValue"
     />
   </div>
 </template>

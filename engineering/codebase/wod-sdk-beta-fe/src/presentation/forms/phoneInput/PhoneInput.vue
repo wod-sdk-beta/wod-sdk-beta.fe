@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { NativeInputAttributes } from '../NativeControlAttributes';
 
+/** Defines props for the phone field with a country select. */
 export interface PhoneInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The E.164 value, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
@@ -14,13 +15,19 @@ export interface PhoneInputProps extends /* @vue-ignore */ NativeInputAttributes
   /** The ISO codes the reader may pick, in display order; unknown codes are ignored. Default every known country. */
   readonly countries?: ReadonlyArray<string>;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The number field's id. Auto-filled from `Field` context when omitted. */
+  readonly id?: string;
+
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** The read-only state. Falls back to the surrounding form control's `isReadOnly`. */
+  /** The read-only state. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
+  /** Marks the number field required. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
   /** The national-number placeholder. Default the country's mask with zeros (`00 000 00 00`), none without a mask. */
@@ -29,42 +36,51 @@ export interface PhoneInputProps extends /* @vue-ignore */ NativeInputAttributes
   /** The hidden input name; the hidden input emits the full E.164 value. */
   readonly name?: string;
 }
+
+/** @internal The input types that may replace the text with a full `+…` number (autofill, drop, paste). */
+const ReplacementInputTypes: ReadonlySet<string | undefined> = new Set([
+  undefined,
+  'insertReplacementText',
+  'insertFromDrop',
+  'insertFromPaste',
+]);
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, ref, useTemplateRef } from 'vue';
+import { AriaAttribute } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
 import { PhoneFormats, PhoneNumberExtensions } from '../../../foundation/phone';
-import { useFormControl } from '../../../foundation/primitives';
 import { useControlled } from '../../../foundation/state';
-import { cn } from '../../../foundation/styles';
-import { inputBaseVariants, InputSize } from '../InputStyles';
-import { useNativeFormReset } from '../UseNativeFormReset';
+import { useRootAttrs } from '../../../foundation/styles';
+import { frameRingVariants } from '../FrameRingStyles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import {
+  PhoneInputFieldClass,
+  phoneInputCountryVariants,
+  phoneInputFrameVariants,
+  phoneInputPrefixVariants,
+} from './PhoneInput.variants';
 
-/**
- * Renders a country dial-code select beside a national-number field, emitting one E.164 string.
- *
- * The field takes digits only and shows them through the country's mask (`foundation/phone` `PhoneFormats`); the
- * value never carries a mask character. Pair it with the `phone()` validator for the per-country digit count.
- */
-/* `inheritAttrs: false` so `class` folds into the root's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a country dial-code select beside a national-number field, emitting one E.164 string. */
+/* `inheritAttrs: false`: `class` and attributes land on the frame, a caller's name and description on the field. */
 defineOptions({ name: 'PhoneInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<PhoneInputProps>(), {
   defaultCountry: 'US',
   placeholder: undefined,
-  /* Explicit `undefined` defaults: `useControlled` keys on `=== undefined`, and Vue casts an
-     absent `boolean` prop to `false` — which would shadow the form control context. */
+  /* Explicit `undefined`: `useControlled` keys on it, and Vue casts an absent boolean prop to `false`. */
   modelValue: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader edits the number or switches country — the `v-model` half. */
+  /** Fires when the reader edits the number or switches country. */
   'update:modelValue': [e164: string];
   /** Fires when focus enters the control from outside it — the country select or the number field. */
   focus: [event: FocusEvent];
@@ -72,25 +88,15 @@ const emit = defineEmits<{
   blur: [event: FocusEvent];
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
+const control = useFieldControl(props, { owned: ['form', AriaAttribute.Label, AriaAttribute.LabelledBy] });
 
 const controlled = useControlled<string>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? '',
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
-
 const e164 = controlled.value;
-
-/* FormControlContext adoption — explicit props stay as overrides. The national-number
-   input is the composite's primary control (carries the context id + describedby);
-   a user `id` attr stays on the root div. */
-const ctx = useFormControl();
-const disabled = computed(() => props.isDisabled ?? ctx?.isDisabled);
-const readOnly = computed(() => props.isReadOnly ?? ctx?.isReadOnly);
-const invalid = computed(() => props.isInvalid ?? ctx?.isInvalid);
 
 const allowed = computed(() => PhoneNumberExtensions.resolveCountries(props.countries));
 /* The fallback must be selectable: a `defaultCountry` outside the list gives way to the first allowed country. */
@@ -98,8 +104,7 @@ const fallbackIso = computed(
   () => allowed.value.find((c) => c.iso === props.defaultCountry)?.iso ?? allowed.value[0]!.iso,
 );
 
-/* Selected ISO is state — shared dial codes (+1 US/CA) make it unrecoverable from the value
-   alone. Re-derive only when the value's dial prefix becomes incompatible with the selection. */
+/* The ISO code is state: a shared dial code (+1 US / CA) cannot be read back from the value alone. */
 const selectedIso = ref(fallbackIso.value);
 
 /* A value whose dial prefix is outside the list matches no allowed country: its digits stay, under the fallback. */
@@ -118,8 +123,7 @@ const iso = computed(() => split.value.iso);
 const national = computed(() => split.value.national);
 const country = computed(() => allowed.value.find((c) => c.iso === iso.value) ?? allowed.value[0]!);
 const format = computed(() => PhoneNumberExtensions.formatOf(country.value));
-/* A value under a dial code the field does not show (outside `countries`) displays its bare digits: the country's
-   mask would read them as a national number they are not. */
+/* A value under a dial code outside `countries` shows bare digits: the country's mask would misread them. */
 const isForeign = computed(() => e164.value !== '' && !e164.value.startsWith(country.value.dial));
 const displayed = computed(() =>
   isForeign.value ? national.value : PhoneNumberExtensions.formatNational(national.value, format.value),
@@ -130,8 +134,7 @@ const placeholderText = computed(() => {
   return mask ? mask.replace(/X/g, '0') : undefined;
 });
 
-/* A dial code alone is not a phone number: with no national digits the value is empty, so a blank field submits
-   nothing and fails `required` — the selected country survives in `selectedIso`. */
+/* A dial code alone is no number: with no national digits the value is empty; `selectedIso` keeps the country. */
 function e164For(dial: string, digits: string): string {
   return digits ? `${dial}${digits}` : '';
 }
@@ -151,9 +154,7 @@ function setDigits(digits: string): void {
   if (nextValue !== e164.value) controlled.setValue(nextValue);
 }
 
-/* An international number replaces the whole field: an allowed dial prefix picks its country, any other keeps every
-   digit as a foreign value, where the `phone()` rule reports it. Returns the text the field shows for it — computed
-   here, since a controlled value reaches `displayed` only after the parent re-renders. */
+/* A `+…` number replaces the whole field; its text is computed here, ahead of a controlled parent's render. */
 function setInternational(text: string): string {
   const parsed = PhoneNumberExtensions.parseInternational(text, allowed.value, country.value.iso);
   if (parsed.country) {
@@ -170,16 +171,7 @@ function setInternational(text: string): string {
   return nextValue.slice(1);
 }
 
-/* Replacement text (autofill, drop, an untyped `input`) may carry a full `+…` number; typed text never does. */
-const ReplacementInputTypes: ReadonlySet<string | undefined> = new Set([
-  undefined,
-  'insertReplacementText',
-  'insertFromDrop',
-  'insertFromPaste',
-]);
-
-/* The text is rewritten in place on every input: a rejected character changes no state, so Vue would leave it on
-   screen. The caret goes back after the digit it followed. */
+/* Rewritten in place, since a rejected character changes no state; the caret goes back after its digit. */
 function setNational(event: Event): void {
   const field = event.target as HTMLInputElement;
   const inputEvent = event as InputEvent;
@@ -203,8 +195,7 @@ function setNational(event: Event): void {
   setDigits(edit.digits);
 }
 
-/* A pasted `+…` number is international; digits that spell the selected country's dial code and a full national
-   number (`998996632582`) lose the dial code; any other paste inserts at the caret as digits. */
+/* A `+…` paste is international; a pasted dial code and full number loses the code; any other inserts digits. */
 function pasteNational(event: ClipboardEvent): void {
   const text = event.clipboardData?.getData('text') ?? '';
   const field = event.target as HTMLInputElement;
@@ -228,9 +219,7 @@ function placeCaret(field: HTMLInputElement, caret: number): void {
   if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
 }
 
-/* The composite's focus is one focus: the root div never takes focus itself, so `focus` and `blur` follow the
-   bubbling `focusin` / `focusout` of its parts and skip a move between them. A `null` related target (focus left
-   for the body, or the window lost focus) counts as outside. */
+/* The composite has one focus: a move between its parts is skipped, and a `null` target counts as outside. */
 function isInside(event: FocusEvent): boolean {
   const root = event.currentTarget as HTMLElement;
   return event.relatedTarget instanceof Node && root.contains(event.relatedTarget);
@@ -244,59 +233,35 @@ function onFocusout(event: FocusEvent): void {
   if (!isInside(event)) emit('blur', event);
 }
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex h-10 items-stretch overflow-hidden rounded-md border bg-background pointer-coarse:h-11',
-    invalid.value ? 'border-destructive' : 'border-input',
-    disabled.value && 'opacity-60',
-    readOnly.value && 'bg-muted text-muted-foreground',
-    attrs.class as ClassValue,
-  ),
-);
-
-/* The frame is the medium input step (`h-10`, border included, `h-11` under a coarse pointer); its parts fill it
-   rather than add their own height to the border. The country select is a native `<select>`, which has no
-   `readonly`: a read-only phone input disables it, so it takes the frame's muted surface and the default cursor
-   rather than the pointer. */
-const selectClass = computed(() =>
-  cn(
-    'h-full cursor-pointer border-r border-input bg-card pl-2 pr-1 text-sm pointer-coarse:text-base outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    readOnly.value && 'cursor-default bg-muted text-muted-foreground',
-  ),
-);
-
+const { classes: frameClass } = useRootAttrs(() => [
+  phoneInputFrameVariants({
+    isInvalid: control.isInvalid,
+    isDisabled: control.isDisabled,
+    isReadOnly: control.isReadOnly,
+  }),
+  frameRingVariants({ isInvalid: control.isInvalid, isReadOnly: control.isReadOnly }),
+]);
+const countryClass = computed(() => phoneInputCountryVariants({ isReadOnly: control.isReadOnly }));
 /* One allowed country leaves nothing to pick: its flag and dial code sit in the select's place as plain text. */
-const prefixClass = computed(() =>
-  cn(
-    'flex h-full items-center border-r border-input bg-card px-2 text-sm',
-    readOnly.value && 'bg-muted text-muted-foreground',
-  ),
-);
+const prefixClass = computed(() => phoneInputPrefixVariants({ isReadOnly: control.isReadOnly }));
 
-const inputClass = cn(
-  inputBaseVariants({ size: InputSize.Md }),
-  'h-full rounded-none border-0 focus-visible:ring-0 readonly:focus-visible:ring-0 pointer-coarse:min-h-0',
-);
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
+const input = useTemplateRef<HTMLInputElement>('input');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, () => {
+  selectedIso.value = fallbackIso.value;
   controlled.reset();
 });
 
-const locale = useLocale();
+/** The rendered number field. */
+defineExpose({ el: input });
 </script>
 
 <template>
   <div
     :key="formResetRevision"
-    :data-readonly="readOnly || undefined"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
+    :data-readonly="control.isReadOnly || undefined"
+    :class="frameClass"
+    v-bind="control.passthroughAttrs"
     @focusin="onFocusin"
     @focusout="onFocusout"
   >
@@ -305,42 +270,33 @@ const locale = useLocale();
       v-else
       :aria-label="locale.t('PhoneInput.country', undefined, 'Country')"
       :value="iso"
-      :disabled="disabled || readOnly"
-      :class="selectClass"
+      :disabled="control.isInactive"
+      :class="countryClass"
       :style="{ minWidth: '90px' }"
       @change="setCountry"
     >
       <option v-for="c in allowed" :key="c.iso" :value="c.iso">{{ c.flag }} {{ c.dial }}</option>
     </select>
     <input
+      ref="input"
       type="tel"
       inputmode="tel"
       autocomplete="tel-national"
-      :id="ctx?.id"
+      dir="ltr"
+      :id="control.id"
       :value="displayed"
       :placeholder="placeholderText"
-      :disabled="disabled"
-      :readonly="readOnly"
-      :aria-invalid="invalid || undefined"
-      :aria-describedby="ctx?.describedBy"
-      :aria-required="ctx?.isRequired || undefined"
-      :class="inputClass"
+      :disabled="control.isDisabled"
+      :readonly="control.isReadOnly"
+      :aria-label="control.ariaLabel"
+      :aria-labelledby="control.labelledBy"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-describedby="control.describedBy"
+      :aria-required="control.isRequired || undefined"
+      :class="PhoneInputFieldClass"
       @input="setNational"
       @paste="pasteNational"
     />
-    <input
-      v-if="name"
-      type="hidden"
-      :disabled="disabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="e164"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="e164" />
   </div>
 </template>

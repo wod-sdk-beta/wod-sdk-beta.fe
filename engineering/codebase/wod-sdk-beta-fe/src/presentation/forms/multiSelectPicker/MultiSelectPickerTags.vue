@@ -1,17 +1,10 @@
 <script lang="ts">
+/** Defines props for the tags of the multi-select picker's closed control. */
 export interface MultiSelectPickerTagsProps {
-  /** The content shown when no values are selected. Fill the `placeholder` slot for richer content. */
+  /** The text shown with nothing picked. Default the root's `placeholder`. */
   readonly placeholder?: string | number;
 
-  /**
-   * The number of pills rendered before the rest collapse into a `+N` block. Omit to render
-   * every selection (the React original's only behaviour).
-   *
-   * A declarative budget rather than a measured fit: the trigger wraps by default, so a
-   * measured overflow would never trigger, and measuring would put the pill strip behind a
-   * `ResizeObserver` frame — invisible until the browser paints. Capping is deterministic,
-   * renders identically on the server, and is the axis a caller actually wants to control.
-   */
+  /** The number of tags shown before the rest collapse into `+N`. Default the root's, else every one, wrapping. */
   readonly maxVisible?: number;
 }
 </script>
@@ -19,88 +12,81 @@ export interface MultiSelectPickerTagsProps {
 <script setup lang="ts">
 import { computed } from 'vue';
 import { X } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
+import { useLocale } from '../../../foundation/i18n';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
 import { useMultiSelectContext } from './MultiSelectPickerContext';
 
-/** Renders the selections as removable pills inside the trigger, collapsing the tail past `maxVisible` into `+N`. */
+/** Renders the picked values as removable tags, the ones past `maxVisible` as a `+N`. */
 defineOptions({ name: 'MultiSelectPickerTags' });
 
 const props = defineProps<MultiSelectPickerTagsProps>();
 
-defineSlots<{ placeholder?(): unknown }>();
+defineSlots<{
+  /** The content shown with nothing picked, richer than the `placeholder` prop. */
+  placeholder?(): unknown;
+}>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useMultiSelectContext();
+const locale = useLocale();
 
-const isCapped = computed(() => props.maxVisible !== undefined && ctx.values.length > props.maxVisible);
-
-const visibleValues = computed(() => (isCapped.value ? ctx.values.slice(0, props.maxVisible) : ctx.values));
-
-const overflowCount = computed(() => ctx.values.length - visibleValues.value.length);
-
-/* Capped: one line that clips, so the `+N` stays pinned at the end. Uncapped: the historical
-   wrap, which grows the trigger (`h-auto min-h-10` there) instead of hiding anything. */
-const stripClass = computed(() =>
-  cn('flex min-w-0 flex-1 items-center gap-1', isCapped.value ? 'flex-nowrap overflow-hidden' : 'flex-wrap'),
+const budget = computed(() => props.maxVisible ?? ctx.partDefaults.maxVisible ?? Infinity);
+const tags = computed(() =>
+  ctx.values.slice(0, budget.value).map((value, index) => {
+    const label = ctx.labelOf(value);
+    return {
+      value,
+      label,
+      key: PickerOptionExtensions.keyOf({ value, label }, index),
+      removeLabel: locale.t('MultiSelectPicker.removeTag', { label }, 'Remove {label}'),
+    };
+  }),
 );
+const hiddenCount = computed(() => ctx.values.length - tags.value.length);
 
-/* Registry (rows of the open panel or the closed panel's off-document collection) → `getOptionLabel`
-   (a value no row carries, or the server render) → the raw value. */
-function tagLabel(value: string): string | number {
-  return ctx.labels[value] ?? ctx.getOptionLabel(value) ?? value;
+/** Drops a picked value, and keeps the focus on the control once the tag is gone. */
+function remove(value: unknown): void {
+  ctx.setValues(ctx.values.filter((picked) => !ctx.isEqual(picked, value)));
+  ctx.triggerEl.value?.focus();
 }
-
-/* Matches React exactly: a non-string label (a numeric one) falls back to the raw value
-   rather than being interpolated into the accessible name. */
-function removeLabel(value: string): string {
-  const label = tagLabel(value);
-  return `Remove ${typeof label === 'string' ? label : value}`;
-}
-
-function remove(value: string, event: MouseEvent): void {
-  event.stopPropagation();
-  ctx.setValues(ctx.values.filter((x) => x !== value));
-}
-
-const CloseIcon = X;
 </script>
 
 <template>
   <span v-if="ctx.values.length === 0" class="text-muted-foreground">
-    <!-- `muted-foreground` (not `subtle-foreground`): the trigger surface is muted, where
-         subtle is only 4.2:1 (see index.css). Kept inside the element: a comment ahead of the root makes the
-         root a fragment in development builds, which drops fallthrough attributes there and nowhere else. -->
-    <slot name="placeholder">{{ placeholder }}</slot>
+    <!-- Not `subtle-foreground`, which reads at only 4.2:1 on a muted trigger. Inside the element, since a comment
+         ahead of the root makes it a fragment in development and drops the caller's attributes. -->
+    <slot name="placeholder">{{ props.placeholder ?? ctx.partDefaults.placeholder }}</slot>
   </span>
-  <span v-else :class="stripClass">
-    <!-- `border-border` is load-bearing, not decoration: `bg-muted` resolves to the same
-         color as the trigger's `bg-field` in several shipped themes (smart-qr among
-         them), and a pill with no edge reads as a bare trigger. -->
+  <!-- One clipped line keeps the `+N` in sight; with nothing hidden the tags wrap and grow the trigger. -->
+  <span
+    v-else
+    :class="['flex min-w-0 flex-1 items-center gap-1', hiddenCount > 0 ? 'flex-nowrap overflow-hidden' : 'flex-wrap']"
+  >
+    <!-- The border keeps a tag apart from the trigger in the themes where `muted` and `field` are one color. -->
     <span
-      v-for="v in visibleValues"
-      :key="v"
+      v-for="tag in tags"
+      :key="tag.key"
       class="inline-flex max-w-full shrink-0 items-center gap-1 truncate rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs"
     >
-      {{ tagLabel(v) }}
+      {{ tag.label }}
+      <!-- A span: a button cannot hold another one. The keyboard drops tags with Backspace on the trigger. -->
       <span
-        v-if="!ctx.isDisabled"
+        v-if="!ctx.control.isInactive"
         role="button"
         :tabindex="-1"
-        :aria-label="removeLabel(v)"
+        :aria-label="tag.removeLabel"
         class="cursor-pointer rounded-sm p-0.5 hover:bg-border active:bg-border"
-        @click="remove(v, $event)"
+        @click.stop="remove(tag.value)"
         @pointerdown.stop
       >
-        <CloseIcon class="h-3 w-3" />
+        <X class="size-3" />
       </span>
     </span>
 
-    <!-- Deliberately NOT pill-shaped: no radius, no fill, no remove control. A `+N` that
-         borrows the pill's surface reads as one more removable selection; the rule and the
-         bare count read as the summary it is. -->
-    <span v-if="overflowCount > 0" class="ml-0.5 flex shrink-0 items-center gap-1.5">
+    <!-- A rule and a bare count: with a tag's surface it would read as one more value to remove. -->
+    <span v-if="hiddenCount > 0" class="ms-0.5 flex shrink-0 items-center gap-1.5">
       <span aria-hidden="true" class="h-4 w-px shrink-0 bg-border" />
-      <span class="text-xs font-medium tabular-nums text-muted-foreground"> +{{ overflowCount }} </span>
+      <span class="text-xs font-medium tabular-nums text-muted-foreground">+{{ hiddenCount }}</span>
     </span>
   </span>
 </template>

@@ -22,8 +22,7 @@ export interface FilterSummaryProps {
   readonly isCounting?: boolean;
   /** The advanced filters in effect; above 0 the filters button carries a badge with the number. Default 0. */
   readonly activeFilterCount?: number;
-  /** The filters state: an app with no advanced filters sets it false, which drops the filters button and the
-   *  `filters-trigger` slot. Default true. */
+  /** Whether there are advanced filters; `false` drops the filters button and its slot. Default `true`. */
   readonly hasFilters?: boolean;
   /** The words of the summary; see `FilterSummaryLabels`. */
   readonly labels?: FilterSummaryLabels;
@@ -31,25 +30,22 @@ export interface FilterSummaryProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs } from 'vue';
+import { computed, provide, useAttrs, useTemplateRef, watch } from 'vue';
 import type { ClassValue } from 'clsx';
 import { X } from 'lucide-vue-next';
+import { AriaAttribute } from '../../../foundation/dom';
 import { Icon } from '../../../foundation/icons';
-import { interpolate, useLocale, useLocaleFormatters } from '../../../foundation/i18n';
-import { ColorTone, SizePreset, cn } from '../../../foundation/styles';
-import { Button, ButtonShape, ButtonVariant } from '../../actions';
+import { interpolate, useLocale } from '../../../foundation/i18n';
+import { writeNumber } from '../../../foundation/i18n/IntlFormatters';
+import { Shape, Size, Tone, cn, useRootAttrs } from '../../../foundation/styles';
+import { Button, ButtonVariant } from '../../actions';
 import { Tooltip } from '../../overlays';
 import { FilterSummaryContextKey } from './FilterSummaryContext';
 import FilterSummaryFiltersButton from './FilterSummaryFiltersButton.vue';
 
 const ClearIcon = X;
 
-/**
- * Renders the result pill of a filtered collection: the filters button, the "{matched} out of {total}" count, any
- * `actions` and the clear button, left to right, in one rounded field-height strip. The count reads
- * "{matched} / {total}" in a container narrower than 300px (a container query on the nearest `@container` ancestor,
- * never the device).
- */
+/** Renders the result pill of a filtered collection: filters button, count, any `actions` and clear button. */
 defineOptions({ name: 'FilterSummary', inheritAttrs: false });
 
 const props = withDefaults(defineProps<FilterSummaryProps>(), {
@@ -60,24 +56,21 @@ const props = withDefaults(defineProps<FilterSummaryProps>(), {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader presses the default filters button; a `filters-trigger` slot owns its own press. */
+  /** Fires when the reader presses the default filters button; a `filtersTrigger` slot owns its own press. */
   'open-filters': [];
   /** Fires when the reader presses the enabled clear button. */
   clear: [];
 }>();
 
 defineSlots<{
-  /** Replaces the filters button, so an app can wrap `FilterSummaryFiltersButton` in a trigger with `as-child`; not
-   *  rendered while `hasFilters` is false. */
-  'filters-trigger'?(): unknown;
-  /** Holds controls that act on the shown results, such as refresh, between the count and the clear button: 32px
-   *  ghost circles with a tooltip, like the pill's own buttons. Nothing renders while it is empty. */
+  /** Replaces the filters button, e.g. a trigger wrapping `FilterSummaryFiltersButton` with `as-child`. */
+  filtersTrigger?(): unknown;
+  /** Controls that act on the shown results, between the count and the clear button. */
   actions?(): unknown;
 }>();
 
 const attrs = useAttrs();
 const locale = useLocale();
-const formatters = useLocaleFormatters();
 
 const clearLabel = computed(() => props.labels?.clear ?? locale.t('FilterSummary.clear', undefined, 'Clear filters'));
 const filtersLabel = computed(() => props.labels?.filters ?? locale.t('FilterSummary.filters', undefined, 'Filters'));
@@ -86,8 +79,8 @@ const groupLabel = computed(
 );
 
 const numbers = computed(() => ({
-  matched: formatters.value.number(props.matched),
-  total: formatters.value.number(props.total),
+  matched: writeNumber(props.matched, locale.locale.value),
+  total: writeNumber(props.total, locale.locale.value),
 }));
 const matchText = computed(() =>
   interpolate(
@@ -107,17 +100,9 @@ provide(FilterSummaryContextKey, {
   filtersLabel: () => filtersLabel.value,
 });
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'aria-label']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { rest: passthroughAttrs } = useRootAttrs(undefined, [AriaAttribute.Label]);
 
-/* One visible height per pointer: 40px under a mouse, 44px under a finger like the fields beside it (spec § Touch).
-   The 32px buttons sit 6px from the outer edge on every side under a finger, and `--coarse-hit-gap` (twice the 6px
-   padding plus the 1px border) caps each 44px hit area at that edge, so no hit area reaches a neighbour of the pill.
-   With `actions`, an action sits 4px from the clear button, so `--coarse-hit-gap-x` (the 4px gap plus two 1px
-   borders) caps every hit area's width at 36px and the two never share a tap. Read per render, not cached: a slot's
-   presence is not reactive. */
+/* The `--coarse-hit-gap` caps keep hit areas apart; read per render, as a slot's presence is not reactive. */
 function rootClass(hasActions: boolean): string {
   return cn(
     'relative inline-flex h-10 shrink-0 items-center gap-1 rounded-full border border-input bg-field px-1.5',
@@ -127,6 +112,18 @@ function rootClass(hasActions: boolean): string {
   );
 }
 
+const root = useTemplateRef<HTMLDivElement>('root');
+
+/* The clear button disables itself once nothing is filtered, which would drop the focus to the page. */
+watch(
+  () => props.isFiltered,
+  (isFiltered) => {
+    const clearButton = root.value?.querySelector('[data-filter-summary-clear]');
+    if (isFiltered || !clearButton || clearButton !== clearButton.ownerDocument.activeElement) return;
+    root.value?.querySelector<HTMLElement>('button:not(:disabled, [data-filter-summary-clear])')?.focus();
+  },
+);
+
 function onClear(event: MouseEvent): void {
   if (event.defaultPrevented || !props.isFiltered) return;
   emit('clear');
@@ -135,6 +132,7 @@ function onClear(event: MouseEvent): void {
 
 <template>
   <div
+    ref="root"
     role="group"
     :aria-label="groupLabel"
     data-filter-summary=""
@@ -142,7 +140,7 @@ function onClear(event: MouseEvent): void {
     :class="rootClass(Boolean($slots.actions))"
   >
     <Tooltip v-if="props.hasFilters" :content="filtersLabel">
-      <slot name="filters-trigger">
+      <slot name="filtersTrigger">
         <FilterSummaryFiltersButton @click="emit('open-filters')" />
       </slot>
     </Tooltip>
@@ -169,9 +167,9 @@ function onClear(event: MouseEvent): void {
     <Tooltip :content="clearLabel">
       <Button
         :variant="ButtonVariant.Ghost"
-        :tone="ColorTone.Neutral"
-        :size="SizePreset.Sm"
-        :shape="ButtonShape.Circle"
+        :tone="Tone.Neutral"
+        :size="Size.Sm"
+        :shape="Shape.Circle"
         :aria-label="clearLabel"
         :is-disabled="!props.isFiltered"
         data-filter-summary-clear=""

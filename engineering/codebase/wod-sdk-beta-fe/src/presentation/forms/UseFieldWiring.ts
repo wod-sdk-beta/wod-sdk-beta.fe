@@ -1,16 +1,9 @@
 import { inject, provide, type InjectionKey } from 'vue';
-import { FormControlKey, useFormControl, type FormControlContextValue } from '../../foundation/primitives';
+import { FormControlKey, useFormControl, useFormLock, type FormControlContextValue } from '../../foundation/primitives';
 
 const FieldWiringClaimedKey: InjectionKey<boolean> = Symbol('wod.fieldWiringClaimed');
 
-/**
- * Claims the surrounding `Field`'s id, `aria-labelledby`, `aria-describedby`, invalid and required wiring for the
- * calling control and everything inside it, so the field's id lands on exactly one element.
- *
- * Returns the field context when the caller is the field's control, `undefined` outside a `Field` or when an
- * enclosing control (a `SelectPicker` hosting a `ListboxPicker`, a `DatePicker` hosting a `CalendarPicker`) has
- * already claimed it. The context is a live-getter object: read fields off it, never destructure.
- */
+/** Claims the `Field`'s wiring for the caller and all inside it; the first caller gets the context, live getters. */
 export function useFieldWiring(): FormControlContextValue | undefined {
   const field = useFormControl();
   if (inject(FieldWiringClaimedKey, false)) return undefined;
@@ -23,28 +16,39 @@ export function claimFieldWiring(): void {
   provide(FieldWiringClaimedKey, true);
 }
 
-/**
- * Hides the surrounding `Field`'s wiring from everything below the caller, for a composite that wires its own element
- * and whose inner controls (a search input, number inputs, checkboxes) are sub-controls with their own names.
- *
- * The inner controls keep the field's `isDisabled` and `isReadOnly`, so a disabled or read-only field still locks
- * them, and lose its id, label, description, errors, invalid and required state, so none of them repeats what the
- * caller's element carries. Call it from the same place as {@link useFieldWiring}; outside a `Field` it does nothing
- * beyond the claim.
- */
-export function isolateFieldWiring(): void {
-  provide(FieldWiringClaimedKey, true);
-  const field = useFormControl();
-  if (field === null) return;
-  provide(FormControlKey, withoutWiring(field));
+/** Ends a claim from outside: a `Field` inside a host has a control of its own to wire. */
+export function openFieldWiring(): void {
+  provide(FieldWiringClaimedKey, false);
 }
 
-/**
- * A stand-in context that reads the field's two flags live and nothing else. The ids are `undefined` at run time,
- * which every control already reads as "no field id" (`props.id ?? ctx?.id`); the interface types them as `string`
- * because a real `FormControlProvider` always has one.
- */
-function withoutWiring(field: FormControlContextValue): FormControlContextValue {
+/** Defines the locks a composite hands the controls it embeds. */
+export interface FieldLocks {
+  readonly isDisabled: boolean;
+  readonly isReadOnly: boolean;
+}
+
+/** Reads the caller's locks: its `own` flags, else the `Field`'s, with a fieldset's on top; live getters. */
+export function useFieldLocks(own: Partial<FieldLocks>): FieldLocks {
+  const field = useFormControl();
+  const fieldset = useFormLock();
+  return {
+    get isDisabled() {
+      return Boolean(fieldset?.isDisabled) || (own.isDisabled ?? field?.isDisabled ?? false);
+    },
+    get isReadOnly() {
+      return own.isReadOnly ?? field?.isReadOnly ?? false;
+    },
+  };
+}
+
+/** Hides the `Field`'s wiring from everything below the caller, which keeps only the `locks`. */
+export function isolateFieldWiring(locks: FieldLocks | null = useFormControl()): void {
+  provide(FieldWiringClaimedKey, true);
+  if (locks !== null) provide(FormControlKey, withoutWiring(locks));
+}
+
+/** Builds a stand-in context of the two locks alone; its ids are `undefined`, which reads as no field id. */
+function withoutWiring(locks: FieldLocks): FormControlContextValue {
   const noId = undefined as unknown as string;
   return {
     id: noId,
@@ -57,10 +61,10 @@ function withoutWiring(field: FormControlContextValue): FormControlContextValue 
     isInvalid: false,
     isRequired: false,
     get isDisabled() {
-      return field.isDisabled;
+      return locks.isDisabled;
     },
     get isReadOnly() {
-      return field.isReadOnly;
+      return locks.isReadOnly;
     },
     registerChrome: () => () => undefined,
   };

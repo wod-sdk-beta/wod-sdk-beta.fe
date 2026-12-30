@@ -1,1 +1,2 @@
-export { default as ColorSliderInput, ColorChannel, type ColorSliderInputProps } from './ColorSliderInput.vue';
+export { default as ColorSliderInput, type ColorSliderInputProps } from './ColorSliderInput.vue';
+export { ColorChannel } from './ColorChannel';

@@ -1,32 +1,34 @@
 <script lang="ts">
-// One node of a TreeSelectPicker's tree, rendering itself for nested children. Internal — not exported from the
-// family barrel.
-import type { TreeSelectNode } from './TreeSelectPicker.vue';
+import type { PickerOptionNode } from '../PickerOption';
 
-/** Defines props for one rendered tree node. */
+/** Defines props for one option of the tree. */
 export interface TreeSelectPickerNodeProps {
-  /** The node to render — a branch when it has children, else a pickable leaf. */
-  readonly node: TreeSelectNode;
+  /** The option to render: a branch with its children, or a leaf to pick. */
+  readonly option: PickerOptionNode;
 }
 </script>
 
 <script setup lang="ts">
 import { TreeViewerGroup, TreeViewerItem } from '../../display';
+import PickerOptionContent from '../PickerOptionContent.vue';
+import { PickerOptionExtensions } from '../PickerOptionExtensions';
 
-/** Renders a branch (with its children) or a leaf of the picker's tree. */
+/** Renders a branch with its children, or a leaf, of a `TreeSelectPicker`'s tree. */
 defineOptions({ name: 'TreeSelectPickerNode' });
 
-defineProps<TreeSelectPickerNodeProps>();
+const props = defineProps<TreeSelectPickerNodeProps>();
 </script>
 
 <template>
   <TreeViewerGroup
-    v-if="node.children && node.children.length > 0"
-    :value="node.value"
-    :label="node.label"
-    :is-disabled="node.isDisabled"
+    v-if="PickerOptionExtensions.isBranch(props.option)"
+    :value="props.option.value"
+    :label="props.option.label"
+    :is-disabled="props.option.isDisabled"
   >
-    <TreeSelectPickerNode v-for="child in node.children" :key="child.value" :node="child" />
+    <TreeSelectPickerNode v-for="child in props.option.children" :key="child.value" :option="child" />
   </TreeViewerGroup>
-  <TreeViewerItem v-else :value="node.value" :is-disabled="node.isDisabled">{{ node.label }}</TreeViewerItem>
+  <TreeViewerItem v-else :value="props.option.value" :is-disabled="props.option.isDisabled">
+    <PickerOptionContent :option="props.option" />
+  </TreeViewerItem>
 </template>

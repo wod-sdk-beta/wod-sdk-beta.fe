@@ -1,1 +1,1 @@
-export { default as TransferPicker, type TransferOption, type TransferPickerProps } from './TransferPicker.vue';
+export { default as TransferPicker, TransferSide, type TransferPickerProps } from './TransferPicker.vue';

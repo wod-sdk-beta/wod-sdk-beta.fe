@@ -1,1 +1,1 @@
-export { default as KnobInput, KnobInputTone, type KnobInputProps } from './KnobInput.vue';
+export { default as KnobInput, type KnobInputProps } from './KnobInput.vue';

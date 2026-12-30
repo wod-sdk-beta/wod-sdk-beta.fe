@@ -1,38 +1,75 @@
-import { tv, type VariantProps, ColorTone, SurfaceBlur } from '../../../foundation/styles';
+import { tv, type VariantProps, type ColorTone, type Size, SurfaceBlur } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
+import type { ChoiceVariant } from '../ChoiceVariant';
 
-/** Defines the checkbox visual surface style. */
-export const CheckboxInputVariant = {
-  /** Refers to an opaque, filled surface. */
-  Solid: 'solid',
-  /** Refers to a soft tinted surface. */
-  Soft: 'soft',
-  /** Refers to a bordered, transparent surface. */
-  Outline: 'outline',
-  /** Refers to a borderless, transparent surface. */
-  Ghost: 'ghost',
-  /** Refers to a glass surface. */
-  Glass: 'glass',
-  /** Refers to a glass surface with a hairline border. */
-  GlassSurface: 'glass-surface',
-} as const;
+/** Contains the box dimensions per size step; `xs` needs a wrapping label for a 24px target. */
+export const CheckboxBoxClass: Readonly<Record<Size, string>> = {
+  xs: 'h-3.5 w-3.5',
+  sm: 'h-4 w-4',
+  md: 'h-5 w-5',
+  lg: 'h-6 w-6',
+  xl: 'h-7 w-7',
+};
 
-export type CheckboxInputVariant = (typeof CheckboxInputVariant)[keyof typeof CheckboxInputVariant];
+/** Contains the tick dimensions per size step. */
+export const CheckboxIconClass: Readonly<Record<Size, string>> = {
+  xs: 'h-2.5 w-2.5',
+  sm: 'h-3 w-3',
+  md: 'h-3.5 w-3.5',
+  lg: 'h-4 w-4',
+  xl: 'h-5 w-5',
+};
 
-/** Defines the checkbox size steps; each sets the box and its icon together. */
-export const CheckboxInputSize = {
-  /** Refers to the extra-small step (14px); the label must carry the 24px hit target. */
-  Xs: 'xs',
-  /** Refers to the small step (16px). */
-  Sm: 'sm',
-  /** Refers to the medium step (20px, the default). */
-  Md: 'md',
-  /** Refers to the large step (24px). */
-  Lg: 'lg',
-  /** Refers to the extra-large step (28px). */
-  Xl: 'xl',
-} as const;
+/** Contains the checked look a mixed box takes whatever the input holds, per variant and tone. */
+export const CheckboxMixedClass: Readonly<Record<ChoiceVariant, Record<ColorTone, string>>> = {
+  solid: {
+    primary: 'bg-primary border-primary text-primary-foreground',
+    neutral: 'bg-foreground border-foreground text-background',
+    danger: 'bg-destructive border-destructive text-destructive-foreground',
+    success: 'bg-success border-success text-success-foreground',
+    warning: 'bg-warning border-warning text-warning-foreground',
+  },
+  soft: {
+    primary: 'bg-primary text-primary-foreground',
+    neutral: 'bg-foreground text-background',
+    danger: 'bg-destructive text-destructive-foreground',
+    success: 'bg-success text-success-foreground',
+    warning: 'bg-warning text-warning-foreground',
+  },
+  outline: {
+    primary: 'bg-primary text-primary-foreground',
+    neutral: 'bg-foreground text-background',
+    danger: 'bg-destructive text-destructive-foreground',
+    success: 'bg-success text-success-foreground',
+    warning: 'bg-warning text-warning-foreground',
+  },
+  ghost: {
+    primary: 'bg-primary/10 text-primary',
+    neutral: 'bg-muted text-foreground',
+    danger: 'bg-destructive/10 text-destructive',
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+  },
+  /* The glass family keeps its dark glass, as when checked; the dash reads through the white text. */
+  glass: {
+    primary: 'text-white',
+    neutral: 'text-white',
+    danger: 'text-white',
+    success: 'text-white',
+    warning: 'text-white',
+  },
+  glassSurface: {
+    primary: 'text-white border-frost-80',
+    neutral: 'text-white border-frost-80',
+    danger: 'text-white border-frost-80',
+    success: 'text-white border-frost-80',
+    warning: 'text-white border-frost-80',
+  },
+};
 
-export type CheckboxInputSize = (typeof CheckboxInputSize)[keyof typeof CheckboxInputSize];
+/** Contains the read-only look: the muted box and tick and the neutral ring, over every variant and tone. */
+export const CheckboxReadOnlyClass =
+  'border-input bg-muted text-muted-foreground peer-checked:border-input peer-checked:bg-muted peer-checked:text-muted-foreground peer-focus-visible:ring-1 peer-focus-visible:ring-muted-foreground';
 
 export const checkboxVariants = tv({
   base: 'pointer-events-none grid h-full w-full place-items-center rounded-sm border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1 peer-disabled:opacity-50',
@@ -43,7 +80,7 @@ export const checkboxVariants = tv({
       outline: 'bg-transparent',
       ghost: 'border-transparent bg-transparent',
       glass: `border-frost-40 bg-shade-40 ${SurfaceBlur.Sm}`,
-      'glass-surface': `border-frost-60 bg-shade-40 ${SurfaceBlur.Sm}`,
+      glassSurface: `border-frost-60 bg-shade-40 ${SurfaceBlur.Sm}`,
     },
     tone: {
       primary: '',
@@ -146,8 +183,7 @@ export const checkboxVariants = tv({
     { variant: 'ghost', tone: 'success', class: 'text-success peer-checked:bg-success/10' },
     { variant: 'ghost', tone: 'warning', class: 'text-warning peer-checked:bg-warning/10' },
 
-    // === GLASS × tone — dark glass stays on check; only the white check icon appears
-    // (peer-checked:opacity-100 on Check). Tone stays text-white, bg never swaps — photo-overlay look. ===
+    // === GLASS × tone: the dark glass stays on check and only the white tick shows, a photo-overlay look. ===
     { variant: 'glass', tone: 'primary', class: 'text-white' },
     { variant: 'glass', tone: 'neutral', class: 'text-white' },
     { variant: 'glass', tone: 'danger', class: 'text-white' },
@@ -155,11 +191,11 @@ export const checkboxVariants = tv({
     { variant: 'glass', tone: 'warning', class: 'text-white' },
 
     // === GLASS-SURFACE × tone — same as glass, plus white/80 border emphasis on check. ===
-    { variant: 'glass-surface', tone: 'primary', class: 'text-white peer-checked:border-frost-80' },
-    { variant: 'glass-surface', tone: 'neutral', class: 'text-white peer-checked:border-frost-80' },
-    { variant: 'glass-surface', tone: 'danger', class: 'text-white peer-checked:border-frost-80' },
-    { variant: 'glass-surface', tone: 'success', class: 'text-white peer-checked:border-frost-80' },
-    { variant: 'glass-surface', tone: 'warning', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glassSurface', tone: 'primary', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glassSurface', tone: 'neutral', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glassSurface', tone: 'danger', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glassSurface', tone: 'success', class: 'text-white peer-checked:border-frost-80' },
+    { variant: 'glassSurface', tone: 'warning', class: 'text-white peer-checked:border-frost-80' },
   ],
   defaultVariants: {
     variant: 'solid',
@@ -167,12 +203,9 @@ export const checkboxVariants = tv({
   },
 });
 
-export type CheckboxInputVariants = VariantProps<typeof checkboxVariants>;
-
 /* Compile-time lock: enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertCheckboxVariant: AssertExact<
-  CheckboxInputVariant,
+  ChoiceVariant,
   NonNullable<VariantProps<typeof checkboxVariants>['variant']>
 > = true;
 const _assertCheckboxTone: AssertExact<ColorTone, NonNullable<VariantProps<typeof checkboxVariants>['tone']>> = true;

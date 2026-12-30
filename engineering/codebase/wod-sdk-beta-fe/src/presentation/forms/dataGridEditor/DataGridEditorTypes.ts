@@ -1,70 +1,61 @@
-/**
- * Shared vocabulary for the DataGridEditor folder.
- *
- * React kept these next to the component in `DataGridEditor.tsx`, where the private
- * `CellEditor` could close over them. Here `CellEditor` is its own SFC, so the
- * enums live in a sibling module both files import — the same split `table/`
- * uses for `TableContext.ts`. `DataGridEditorMove` stays out of the folder barrel,
- * exactly as it was module-private in React.
- */
+import type { Align, SizeValue } from '../../../foundation/styles';
 
-/** Defines the editable data type of a DataGridEditor cell. */
+/** Defines the kind of value a column holds, which picks its cell editor. */
 export const DataGridEditorCellType = {
-  /** Refers to a free-text cell. */
+  /** Refers to free text. */
   Text: 'text',
-  /** Refers to a numeric cell. */
+  /** Refers to a number. */
   Number: 'number',
-  /** Refers to a single-select cell. */
+  /** Refers to one of the column's `options`. */
   Select: 'select',
-  /** Refers to a boolean (checkbox) cell. */
+  /** Refers to true or false. */
   Boolean: 'boolean',
 } as const;
 
 export type DataGridEditorCellType = (typeof DataGridEditorCellType)[keyof typeof DataGridEditorCellType];
 
-/** Defines the horizontal text alignment of a DataGridEditor column. */
-export const DataGridEditorColumnAlign = {
-  /** Refers to left alignment. */
-  Left: 'left',
-  /** Refers to right alignment. */
-  Right: 'right',
-  /** Refers to centered alignment. */
-  Center: 'center',
-} as const;
-
-export type DataGridEditorColumnAlign = (typeof DataGridEditorColumnAlign)[keyof typeof DataGridEditorColumnAlign];
-
-/** Defines the cursor advance after a DataGridEditor cell edit commits. */
+/** @internal Defines where the cursor goes once an edit commits. */
 export const DataGridEditorMove = {
-  /** Refers to advancing to the cell on the right. */
-  Right: 'right',
-  /** Refers to advancing to the cell below. */
+  /** Refers to the next cell of the row. */
+  Next: 'next',
+  /** Refers to the cell below. */
   Down: 'down',
 } as const;
 
 export type DataGridEditorMove = (typeof DataGridEditorMove)[keyof typeof DataGridEditorMove];
 
+/** Defines one choice of a `select` column. */
+export interface DataGridEditorOption {
+  readonly value: string | number;
+  readonly label: string | number;
+}
+
+/** Defines one column of the grid. */
 export interface DataGridEditorColumn<T> {
+  /** The column's identity, which `row-change` reports. */
   readonly key: string;
-  /**
-   * The header label. React took a `ReactNode`; a column is an array entry and
-   * cannot become its own slot, so the scalar stays here and the `header`
-   * scoped slot is the rich override.
-   */
+
+  /** The heading, and the accessible name of the column's cell editor; the `header` slot takes richer content. */
   readonly header: string | number;
-  /** Returns the cell's underlying value. */
+
+  /** Returns the cell's value. */
   readonly accessor: (row: T) => unknown;
 
-  /**
-   * Optional custom cell renderer for read mode. Returns a value rendered as
-   * text; for rich markup use the `cell` scoped slot, which receives
-   * `{ row, column, rowIndex, colIndex }`.
-   */
+  /** Returns the text shown in place of the value; the `cell` slot takes richer content. */
   readonly cell?: (row: T) => unknown;
+
+  /** The kind of value. Default `text`. */
   readonly type?: DataGridEditorCellType;
-  /** The choices for a `select` cell. `label` is rendered as `<option>` text. */
-  readonly options?: Array<{ value: string | number; label: string | number }>;
+
+  /** The choices of a `select` column. */
+  readonly options?: ReadonlyArray<DataGridEditorOption>;
+
+  /** Whether the column's cells open for editing. Default `true`. */
   readonly isEditable?: boolean;
-  readonly width?: string;
-  readonly align?: DataGridEditorColumnAlign;
+
+  /** The column's width. */
+  readonly width?: SizeValue;
+
+  /** The side the column's text sits on. Default `start`. */
+  readonly align?: Align;
 }

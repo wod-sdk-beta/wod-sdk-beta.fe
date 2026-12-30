@@ -1,80 +1,68 @@
 <script lang="ts">
-/**
- * Represents the prop surface of the `SelectPickerItem`.
- *
- * React's `<K, V = K>` generics are dropped: the exported interface has to live
- * in this plain `<script>` block (a `<script setup>`-only SFC trips
- * `no-unused-vars` on the house attrs idiom), and a block-level interface cannot
- * see a `generic="…"` parameter. The root `SelectPicker` stays generic, so the
- * consumer-facing `modelValue` / `@update:modelValue` types are unaffected.
- */
+/** Defines props for one row of a select picker's panel. */
 export interface SelectPickerItemProps {
-  /** The item key; drives equality, ARIA, and search. */
-  readonly itemKey: unknown;
+  /** The value a pick sets. */
+  readonly value: unknown;
 
-  /** Optional associated option data; selection updates emit only `itemKey`. */
-  readonly value?: unknown;
-
-  /** The label shown in the trigger when this item is selected, and the default search text. */
+  /** The text of the row, and of the closed control once picked. */
   readonly label: string | number;
 
-  /** The searchable-text override; defaults to `label`. */
-  readonly text?: string;
+  /** The text a search and type-to-select match. Default the label. */
+  readonly searchText?: string;
 
-  /** The disabled state for this item. */
+  /** Whether the row is listed but cannot be picked. Default `false`. */
   readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
 import ListboxPickerItem from '../listboxPicker/ListboxPickerItem.vue';
 import { useOptionCollection } from '../OptionCollection';
-import { extractText, useSelectContext } from './SelectPickerContext';
+import { OptionSearchExtensions } from '../OptionSearchExtensions';
+import { useSelectContext } from './SelectPickerContext';
 
-/** Renders one selectable option row, hidden while it misses the panel's search query. */
+/** Renders one row to pick, hidden while it misses the panel's search. */
 defineOptions({ name: 'SelectPickerItem', inheritAttrs: false });
 
-const props = withDefaults(defineProps<SelectPickerItemProps>(), {
-  isDisabled: false,
-});
+const props = withDefaults(defineProps<SelectPickerItemProps>(), { isDisabled: false });
 
 defineSlots<{
-  /** The option's content, richer than the `label` prop it falls back to. */
+  /** The content of the row, richer than its `label`. */
   default?(): unknown;
 }>();
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useSelectContext();
+const locale = useLocale();
 
-/* Inside a closed panel's collection the item only registers, so the trigger can label it before the first open. */
+/* Inside a closed panel's collection the row only registers, so the closed control can label it. */
 const isCollected = useOptionCollection();
 const owner = Symbol('SelectPickerItem');
 
-const resolvedValue = computed(() => (props.value === undefined ? props.itemKey : props.value));
-
-/* Explicit `text` wins; otherwise the label's plain text. */
-const itemText = computed(() => (props.text !== undefined ? props.text : extractText(props.label)));
-
 watch(
-  () => ({
-    itemKey: props.itemKey,
-    value: resolvedValue.value,
-    label: props.label,
-    text: itemText.value,
-    isDisabled: props.isDisabled,
-  }),
-  (entry) => ctx.registerItem(owner, entry),
+  () => ({ ...props }),
+  (option) => ctx.registerItem(owner, option),
   { immediate: true },
 );
 onBeforeUnmount(() => ctx.unregisterItem(owner));
 
-const matchesQuery = computed(() => !ctx.query || itemText.value.toLowerCase().includes(ctx.query.toLowerCase()));
+const isShown = computed(
+  () =>
+    !isCollected &&
+    OptionSearchExtensions.matches(OptionSearchExtensions.textOf(props), ctx.query, locale.locale.value),
+);
 </script>
 
 <template>
-  <!-- ListboxPickerItem compares via the wired keyEquals — same equality math as SelectPicker. -->
-  <ListboxPickerItem v-if="!isCollected && matchesQuery" v-bind="$attrs" :value="itemKey" :is-disabled="isDisabled">
-    <slot>{{ label }}</slot>
+  <ListboxPickerItem
+    v-if="isShown"
+    v-bind="$attrs"
+    :value="props.value"
+    :search-text="props.searchText"
+    :is-disabled="props.isDisabled"
+  >
+    <slot>{{ props.label }}</slot>
   </ListboxPickerItem>
 </template>

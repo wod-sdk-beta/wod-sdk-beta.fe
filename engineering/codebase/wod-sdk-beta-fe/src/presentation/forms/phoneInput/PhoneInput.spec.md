@@ -39,6 +39,10 @@ Public import: `import { PhoneInput } from '@wod-sdk-beta/fe/presentation/forms'
   and Canada, `+7` for Russia and Kazakhstan) reads as the earlier country in the list, unless the reader picked the other.
 - `countries` limits the select to the listed ISO codes, in the order given. Unknown and repeated codes are ignored; a
   list with no known code reads as absent.
+- The number reads left to right in a right-to-left page too.
+- A native form reset restores the default value and the default country.
+- The frame draws the focus ring of the number field, which has no box of its own.
+- The `id`, a caller's `aria-label`, `aria-labelledby` and `aria-describedby` go to the national-number field, the last one joined to the field's description; `class` and every other attribute land on the frame.
 - With one allowed country there is no select: its flag and dial code render as a fixed prefix.
 - The frame is the medium input height (`h-10`, 40px with its border), the same as every other input; the select,
   the prefix and the number field fill it.
@@ -50,19 +54,19 @@ Public import: `import { PhoneInput } from '@wod-sdk-beta/fe/presentation/forms'
   select never shows a disallowed country, and the value is not rewritten until the reader edits.
 - Regression: `tests/unit/presentation/forms/PhoneInput.dom.test.ts`; the edit and caret rules in
   `tests/unit/foundation/phone/PhoneNumbers.test.ts`; the rule in `tests/unit/foundation/validators/Phone.test.ts`.
-- `PhoneCountries` and `PhoneCountry` live in `foundation/phone`; this component's barrel re-exports them.
+- `PhoneCountries` and `PhoneCountry` come from `foundation/phone`.
 - Under a coarse pointer the frame is 44px high (`pointer-coarse:h-11`) and its parts fill it; a fine pointer keeps the 40px frame.
 
 ## Touch
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
-| field box, sizes `sm` and `md` | 32px / 40px → at least 44px tall, text centred | visible height |
-| field text, every size | 14px / 12px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into a focused field | text size |
-| frame | 40px → 44px tall; the country select and the number field fill it | visible height |
-| country `<select>` text | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into it on focus | text size |
+| Element                        | Touch change                                                                                      | Kind           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | -------------- |
+| field box, sizes `sm` and `md` | 32px / 40px → at least 44px tall, text centred                                                    | visible height |
+| field text, every size         | 14px / 12px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into a focused field | text size      |
+| frame                          | 40px → 44px tall; the country select and the number field fill it                                 | visible height |
+| country `<select>` text        | 14px → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into it on focus            | text size      |
 
 ## Props
 
@@ -72,9 +76,11 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 | `defaultValue`   | `string`                | no       | —               | The initial E.164 value when uncontrolled.                                                                    |
 | `defaultCountry` | `string`                | no       | `'US'`          | The ISO code selected before the value carries a recognisable dial prefix. Default `US`.                      |
 | `countries`      | `ReadonlyArray<string>` | no       | —               | The ISO codes the reader may pick, in display order; unknown codes are ignored. Default every known country.  |
-| `isDisabled`     | `boolean`               | no       | `undefined`     | The disabled state. Falls back to the surrounding form control's `isDisabled`.                                |
-| `isReadOnly`     | `boolean`               | no       | `undefined`     | The read-only state. Falls back to the surrounding form control's `isReadOnly`.                               |
-| `isInvalid`      | `boolean`               | no       | `undefined`     | The invalid surface override. Falls back to the surrounding form control's `isInvalid`.                       |
+| `id`             | `string`                | no       | Field id        | The number field's id.                                                                                        |
+| `isDisabled`     | `boolean`               | no       | `undefined`     | The disabled state. Falls back to the surrounding field's `isDisabled`.                                       |
+| `isReadOnly`     | `boolean`               | no       | `undefined`     | The read-only state. Falls back to the surrounding field's `isReadOnly`.                                      |
+| `isRequired`     | `boolean`               | no       | `undefined`     | Marks the number field required. Falls back to the surrounding field's `isRequired`.                          |
+| `isInvalid`      | `boolean`               | no       | `undefined`     | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`.         |
 | `placeholder`    | `string`                | no       | mask with zeros | The national-number placeholder. Default the country's mask with zeros (`00 000 00 00`), none without a mask. |
 | `name`           | `string`                | no       | —               | The hidden input name; the hidden input emits the full E.164 value.                                           |
 
@@ -92,7 +98,7 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+`{ el }` — the national-number `<input>`.
 
 ## Verification
 

@@ -1,6 +1,6 @@
 # ListboxPickerGroup
 
-Renders a heading above a subset of items and wires it as that group's accessible name.
+Renders a heading over some of the rows, which names them as a group.
 
 Source: [ListboxPickerGroup.vue](ListboxPickerGroup.vue).
 
@@ -8,14 +8,14 @@ Public import: `import { ListboxPickerGroup } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Place it around some of the rows. It serves the rows of a `SelectPicker`, a `MultiSelectPicker` and a `ComboboxPicker` too. The heading names the group for assistive technology; with no `label` the group has no name.
+- Attributes and `class` reach the group.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `label` | `string \| number` | no | — | The optional group heading rendered above the contained items. Fill the `label` slot instead for richer content; the prop stays the discriminator. |
+| Prop    | Type               | Required | Default | Meaning                                                           |
+| ------- | ------------------ | -------- | ------- | ----------------------------------------------------------------- |
+| `label` | `string \| number` | no       | —       | The heading over the rows. The `label` slot carries a richer one. |
 
 ## Emits
 
@@ -23,10 +23,10 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The items this group heads. |
-| `label` | `label?(): unknown;` | The heading content, richer than the `label` prop can carry. |
+| Slot      | Signature            | Meaning                                    |
+| --------- | -------------------- | ------------------------------------------ |
+| `default` | `default(): unknown` | The rows of the group.                     |
+| `label`   | `label?(): unknown`  | The heading, richer than the `label` prop. |
 
 ## Exposed handle
 
@@ -34,5 +34,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [ListboxPicker.dom.test.ts](../../../../tests/unit/presentation/forms/ListboxPicker.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

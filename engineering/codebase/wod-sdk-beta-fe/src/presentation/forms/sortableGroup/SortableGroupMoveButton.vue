@@ -1,30 +1,50 @@
 <script lang="ts">
-export interface SortableGroupMoveButtonProps {
-  /** The adjacent position to move this item into. */
-  readonly direction: 'previous' | 'next';
+import type { StepDirection } from './SortableGroupContext';
 
-  /** The localized action label; the default names the direction. */
+/** Defines props for the button that moves a sortable item one place. */
+export interface SortableGroupMoveButtonProps {
+  /** The direction the item moves in. */
+  readonly direction: StepDirection;
+
+  /** The button's text and accessible name. Default `"Move item up"` or `"Move item down"`, localized. */
   readonly label?: string;
 }
 </script>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useSortableItem, useSortableRoot } from './SortableGroupContext';
+import { ButtonType } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
+import { StepDirection as Direction, useSortableItem, useSortableRoot } from './SortableGroupContext';
 
-/** Renders a single-pointer and keyboard alternative to dragging an item. */
+/** Renders a button that moves its item one place, for readers who do not drag. */
 defineOptions({ name: 'SortableGroupMoveButton' });
+
 const props = defineProps<SortableGroupMoveButtonProps>();
-defineSlots<{ default?(): unknown }>();
-const item = useSortableItem();
+
+defineSlots<{
+  /** Replaces the text; the accessible name stays. */
+  default?(): unknown;
+}>();
+
+const locale = useLocale();
 const root = useSortableRoot();
-const target = computed(() => item.index + (props.direction === 'previous' ? -1 : 1));
-const isDisabled = computed(() => target.value < 0 || target.value >= root.count);
-const label = computed(() => props.label ?? (props.direction === 'previous' ? 'Move item up' : 'Move item down'));
+const item = useSortableItem();
+
+const isUp = computed(() => props.direction === Direction.Previous);
+const target = computed(() => item.index + (isUp.value ? -1 : 1));
+const isDisabled = computed(() => root.isLocked || target.value < 0 || target.value >= root.count);
+const label = computed(
+  () =>
+    props.label ??
+    (isUp.value
+      ? locale.t('SortableGroupMoveButton.up', undefined, 'Move item up')
+      : locale.t('SortableGroupMoveButton.down', undefined, 'Move item down')),
+);
 </script>
 
 <template>
-  <button type="button" :aria-label="label" :disabled="isDisabled" @click="root.move(item.index, target)">
+  <button :type="ButtonType.Button" :aria-label="label" :disabled="isDisabled" @click="root.move(item.index, target)">
     <slot>{{ label }}</slot>
   </button>
 </template>

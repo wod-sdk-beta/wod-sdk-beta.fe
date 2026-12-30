@@ -1,118 +1,92 @@
 <script lang="ts">
+/** Defines props for the button that records a keyboard shortcut. */
 export interface KeyboardShortcutPickerProps {
-  /** The captured chord, controlled. The `v-model` binding target. */
+  /** The shortcut's key names, controlled: `['Meta', 'Shift', 'K']`. The `v-model` binding target. */
   readonly modelValue?: ReadonlyArray<string>;
 
-  /** The initial chord when uncontrolled. */
+  /** The initial shortcut when uncontrolled. Default none. */
   readonly defaultValue?: ReadonlyArray<string>;
 
-  /** The idle label. Fill the `placeholder` slot for richer content. */
+  /** The text with no shortcut recorded. Default `"Click to record"`, localized. */
   readonly placeholder?: string | number;
 
-  /** The listening label. Fill the `recordLabel` slot for richer content. */
+  /** The text while the button listens. Default `"Press keys…"`, localized. */
   readonly recordLabel?: string | number;
 
-  /** The hidden input name; the hidden input emits the `+`-joined chord. */
-  readonly name?: string;
-
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
-  readonly id?: string;
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
+  readonly isInvalid?: boolean;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
+  /** The name the form submits the shortcut under, its keys joined by `+`. */
+  readonly name?: string;
+
+  /** The button's id. Default the surrounding field's. */
+  readonly id?: string;
 }
 
-// SSR-safe: `navigator` is undefined in Node < 21.
-const IsMac = typeof navigator !== 'undefined' && navigator.platform?.toLowerCase().includes('mac');
-
-const ModifierNames: Record<string, string> = {
-  Control: 'Ctrl',
-  Meta: IsMac ? '⌘' : 'Meta',
-  Alt: 'Alt',
-  Shift: 'Shift',
-};
-
-function isModifier(key: string): boolean {
-  return ['Control', 'Meta', 'Alt', 'Shift'].includes(key);
-}
-
-function normalizeKey(key: string): string {
-  if (key === ' ') return 'Space';
-  if (key.length === 1) return key.toUpperCase();
-  return key;
-}
+/** The character between two keys of a submitted shortcut. */
+const KeySeparator = '+';
 </script>
 
 <script setup lang="ts">
+import { computed, ref, useTemplateRef, watch } from 'vue';
+import { isApplePlatform } from '../../../foundation/device';
+import {
+  ButtonType,
+  dataAttr,
+  DomEvent,
+  Key,
+  KeyExtensions,
+  onClientReady,
+  useEventListener,
+} from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, ref, watch, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { useId } from '../../../foundation/identifiers';
 import { useControlled } from '../../../foundation/state';
-import { useEventListener } from '../../../foundation/dom';
-import { useFormControl } from '../../../foundation/primitives';
-import KbdText from '../../display/kbdText/KbdText.vue';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
+import { useRootAttrs } from '../../../foundation/styles';
+import KeyboardShortcutText from '../../display/keyboardShortcutText/KeyboardShortcutText.vue';
+import HiddenFormInput from '../HiddenFormInput.vue';
 import ReadOnlyHint from '../ReadOnlyHint.vue';
-import { ReadOnlyLook } from '../InputStyles';
+import { nameWithContent, useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { KeyboardShortcutExtensions } from './KeyboardShortcutExtensions';
+import { keyboardShortcutPickerVariants } from './KeyboardShortcutPicker.variants';
 
-/**
- * Renders a record button that captures the next key chord the reader presses.
- *
- * While listening, Escape cancels the recording and Backspace clears the chord; a captured chord
- * is a normalized name array such as `['Meta', 'Shift', 'K']`.
- */
-/* `inheritAttrs: false` so `class` folds into the button's own `cn()` call, and so the rest of
-   the attrs land on the button rather than being dropped by the multi-root template. */
+/** Renders a button that records the next shortcut pressed: Escape cancels, Backspace clears. */
 defineOptions({ name: 'KeyboardShortcutPicker', inheritAttrs: false });
 
-const inputProps = withDefaults(defineProps<KeyboardShortcutPickerProps>(), {
-  /* Explicit `undefined` defaults: `useControlled` keys on `=== undefined`, and Vue casts an
-     absent `boolean` prop to `false` — which would shadow the form control context. */
+const componentProps = withDefaults(defineProps<KeyboardShortcutPickerProps>(), {
   modelValue: undefined,
+  isInvalid: undefined,
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
 });
-const props = useLocaleDefaults(inputProps, 'KeyboardShortcutPicker', {
+const props = useLocaleDefaults(componentProps, 'KeyboardShortcutPicker', {
   placeholder: 'Click to record',
   recordLabel: 'Press keys…',
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader records or clears a chord — the `v-model` half. */
+  /** Fires when the reader records or clears a shortcut. The `v-model` half. */
   'update:modelValue': [keys: ReadonlyArray<string>];
 }>();
 
 defineSlots<{
+  /** Replaces the text with no shortcut recorded. */
   placeholder?(): unknown;
+  /** Replaces the text while the button listens. */
   recordLabel?(): unknown;
 }>();
 
-const attrs = useAttrs();
+const button = useTemplateRef<HTMLButtonElement>('button');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
 
-/* Inherits id/disabled/invalid/labelledby/describedby from a surrounding <Field>;
-   standalone props win when provided, context fills the gaps (SelectPicker parity). */
-const field = useFormControl();
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? field?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? field?.isReadOnly);
-const inactive = computed(() => finalDisabled.value || finalReadOnly.value);
-
-/* A read-only recorder stays focusable but never listens: a `button` has no `aria-readonly`, so the state is its
-   accessible description. */
-const readOnlyButton = computed(() => Boolean(finalReadOnly.value) && !finalDisabled.value);
-const readOnlyHint = useReadOnlyHint(readOnlyButton);
+const control = useFieldControl(props, { hasReadOnlyHint: true });
 
 const controlled = useControlled<ReadonlyArray<string>>({
   controlled: () => props.modelValue,
@@ -121,159 +95,100 @@ const controlled = useControlled<ReadonlyArray<string>>({
     emit('update:modelValue', next);
   },
 });
-
 const keys = controlled.value;
-const recording = ref(false);
-const button = useTemplateRef<HTMLButtonElement>('button');
-watch(inactive, (value) => {
-  if (value) recording.value = false;
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
+
+const contentId = useId('shortcut');
+/** The label's id with the content's: a label alone would hide the shortcut and the wait for one. */
+const labelledBy = computed(() => nameWithContent(control, contentId));
+
+const isRecording = ref(false);
+const { classes } = useRootAttrs(() => keyboardShortcutPickerVariants({ isRecording: isRecording.value }));
+
+/** Whether the keyboard is Apple's, read in the browser: a server cannot tell, and both must render the same. */
+const isApple = ref(false);
+onClientReady(() => {
+  isApple.value = isApplePlatform();
 });
+const caps = computed(() => KeyboardShortcutExtensions.toCaps(keys.value, isApple.value));
 
-/* Never declared props — a declared `'aria-label'` would arrive as `props.ariaLabel` and stop
-   reaching the DOM. Read off the attrs so the consumer's value can override the context's. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-const ariaLabelledBy = computed(() => attrs[AriaAttribute.LabelledBy] as string | undefined);
-const ariaDescribedBy = computed(() => attrs[AriaAttribute.DescribedBy] as string | undefined);
+/** The document to listen on, only while recording. */
+const listenerTarget = computed(() => (isRecording.value ? (button.value?.ownerDocument ?? null) : null));
 
-/* The document listeners are attached only while recording: the target getter returns `null`
-   otherwise, which is what detaches them. `useEventListener` is post-flush and guards
-   `typeof document`, so nothing here reaches the DOM during SSR. */
-const listenerTarget = computed<Document | null>(() => {
-  if (!recording.value || inactive.value) return null;
-  return button.value?.ownerDocument ?? null;
-});
+/* Stops recording once the control is locked. */
+watch(
+  () => control.isInactive,
+  (isInactive) => {
+    if (isInactive) isRecording.value = false;
+  },
+);
 
+/** Ends the recording with a new shortcut, or with the old one when none is given or it is the same. */
+function finish(shortcut: ReadonlyArray<string> = keys.value): void {
+  isRecording.value = false;
+  if (shortcut.join(KeySeparator) !== keys.value.join(KeySeparator)) controlled.setValue(shortcut);
+}
+
+/* Captured on the document, so the page's own shortcuts stay silent while the reader picks one. */
 useEventListener(
-  'keydown',
-  (event) => {
-    const e = event as KeyboardEvent;
-    if (e.defaultPrevented || e.isComposing || inactive.value) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === 'Escape') {
-      recording.value = false;
-      return;
-    }
-    if (e.key === 'Backspace') {
-      controlled.setValue([]);
-      recording.value = false;
-      return;
-    }
-    if (isModifier(e.key)) return;
-    const captured: Array<string> = [];
-    if (e.metaKey) captured.push('Meta');
-    if (e.ctrlKey) captured.push('Control');
-    if (e.altKey) captured.push('Alt');
-    if (e.shiftKey) captured.push('Shift');
-    captured.push(normalizeKey(e.key));
-    controlled.setValue(captured);
-    recording.value = false;
+  DomEvent.KeyDown,
+  (raw) => {
+    const event = raw as KeyboardEvent;
+    if (event.defaultPrevented || KeyExtensions.isComposing(event) || control.isInactive) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // A repeat belongs to the press that started the recording.
+    if (event.repeat || KeyExtensions.isModifier(event)) return;
+
+    if (event.key === Key.Escape) finish();
+    else if (event.key === Key.Backspace) finish([]);
+    else finish(KeyboardShortcutExtensions.fromEvent(event));
   },
   listenerTarget,
   true,
 );
 
 useEventListener(
-  'pointerdown',
+  DomEvent.PointerDown,
   (event) => {
-    const target = (event as MouseEvent).target as Node | null;
-    if (button.value && target && !button.value.contains(target)) recording.value = false;
+    if (!button.value?.contains(event.target as Node | null)) finish();
   },
   listenerTarget,
 );
 
-function startRecord(): void {
-  if (inactive.value) return;
-  recording.value = true;
+/* A keyboard press on the button arrives as a click too. */
+function onClick(event: MouseEvent): void {
+  if (!event.defaultPrevented && !control.isInactive) isRecording.value = true;
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented) return;
-  if (recording.value) return;
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    startRecord();
-  }
-}
-
-function modifierLabel(key: string): string {
-  return ModifierNames[key] ?? key;
-}
-
-const buttonId = computed(() => props.id ?? field?.id);
-/* Names the trigger from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => ariaLabelledBy.value ?? (ariaLabel.value ? undefined : field?.labelledBy));
-const describedBy = computed(() => readOnlyHint.describedBy(ariaDescribedBy.value ?? field?.describedBy));
-const hiddenValue = computed(() => keys.value.join('+'));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.LabelledBy, AriaAttribute.DescribedBy]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const buttonClass = computed(() =>
-  cn(
-    'inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-muted active:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
-    ReadOnlyLook,
-    'readonly:hover:border-input readonly:active:border-input',
-    recording.value && 'border-primary bg-primary-soft text-primary-soft-foreground',
-    attrs.class as ClassValue,
-  ),
-);
-
-/** The rendered `<button>` — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered `<button>`. */
 defineExpose({ el: button });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
 </script>
 
 <template>
   <button
     :key="formResetRevision"
     ref="button"
-    type="button"
-    :id="buttonId"
-    :aria-pressed="recording"
-    :aria-invalid="field?.isInvalid || undefined"
+    :type="ButtonType.Button"
+    :id="control.id"
+    :aria-pressed="isRecording"
+    :aria-invalid="control.isInvalid || undefined"
     :aria-labelledby="labelledBy"
-    :aria-describedby="describedBy"
-    :disabled="finalDisabled"
-    :data-readonly="readOnlyButton || undefined"
-    :class="buttonClass"
-    v-bind="passthroughAttrs"
-    @click="startRecord"
-    @keydown="onKeydown"
+    :aria-describedby="control.describedBy"
+    :disabled="control.isDisabled"
+    :data-readonly="dataAttr(Boolean(control.readOnlyHintId))"
+    v-bind="control.passthroughAttrs"
+    :class="classes"
+    @click="onClick"
   >
-    <span v-if="recording" class="text-xs text-muted-foreground">
+    <span v-if="isRecording" :id="contentId" class="text-xs text-muted-foreground">
       <slot name="recordLabel">{{ props.recordLabel }}</slot>
     </span>
-    <span v-else-if="keys.length === 0" class="text-xs text-muted-foreground">
+    <span v-else-if="keys.length === 0" :id="contentId" class="text-xs text-muted-foreground">
       <slot name="placeholder">{{ props.placeholder }}</slot>
     </span>
-    <span v-else class="inline-flex items-center gap-1 text-muted-foreground">
-      <template v-for="(k, i) in keys" :key="k">
-        <span v-if="i > 0" aria-hidden="true">+</span>
-        <KbdText>{{ modifierLabel(k) }}</KbdText>
-      </template>
-    </span>
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <KeyboardShortcutText v-else :id="contentId" :keys="caps" />
   </button>
-  <ReadOnlyHint v-if="readOnlyButton" :id="readOnlyHint.hintId" />
-  <input
-    v-if="name"
-    type="hidden"
-    :disabled="finalDisabled"
-    :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-    :name="name"
-    :value="hiddenValue"
-  />
+  <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
+  <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="keys.join(KeySeparator)" />
 </template>

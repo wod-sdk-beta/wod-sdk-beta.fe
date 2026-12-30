@@ -1,285 +1,235 @@
 <script lang="ts">
 import type { CSSProperties } from 'vue';
-import type { HSV } from '../ColorExtensions';
+import { ColorExtensions, type Hsv } from '../../../domain/color';
+import { Key } from '../../../foundation/dom';
+import { ColorChannel } from './ColorChannel';
 
-/** Defines which HSV/alpha channel a color slider drives. */
-export const ColorChannel = {
-  /** Refers to the hue channel (0–360°). */
-  Hue: 'hue',
-  /** Refers to the saturation channel (0–1). */
-  Saturation: 'saturation',
-  /** Refers to the value/brightness channel (0–1). */
-  Value: 'value',
-  /** Refers to the alpha/opacity channel (0–1). */
-  Alpha: 'alpha',
-} as const;
-
-export type ColorChannel = (typeof ColorChannel)[keyof typeof ColorChannel];
-
+/** Defines props for the one-channel colour slider. */
 export interface ColorSliderInputProps {
-  /** The channel the track drives. */
+  /** The channel the track drives. Default `hue`. */
   readonly channel?: ColorChannel;
 
   /** The channel value, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 
-  /** The initial value when uncontrolled. */
+  /** The initial value when uncontrolled. Default 0. */
   readonly defaultValue?: number;
 
-  /** The surrounding color the non-hue gradients are built from. */
-  readonly color?: HSV;
+  /** The colour the saturation, value and alpha gradients are built from. */
+  readonly color?: Hsv;
 
-  /** The arrow-key increment. Defaults to `1` for hue, `0.01` otherwise. */
+  /** The arrow-key step; Shift and the Page keys move ten times as far. Default 1 for hue, else 0.01. */
   readonly step?: number;
 
-  /** The disabled state. Falls back to the surrounding form control's `isDisabled`. */
+  /** The control's id. Auto-filled from the surrounding field when omitted. */
+  readonly id?: string;
+
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
-  /** Prevents editing without removing keyboard focus. */
+
+  /** Keeps the value and refuses changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
-  readonly id?: string;
+  /** The hidden input's name, which submits the channel value. */
+  readonly name?: string;
 }
 
-export function channelMax(channel: ColorChannel): number {
-  return channel === ColorChannel.Hue ? 360 : 1;
-}
+/** @internal How many steps Shift and the Page keys move. */
+const PageStepFactor = 10;
 
-export function defaultStep(channel: ColorChannel): number {
-  return channel === ColorChannel.Hue ? 1 : 0.01;
-}
+/** @internal The keys that go to an end of the track, which a hue does not wrap. */
+const EndKeys: ReadonlySet<string> = new Set([Key.Home, Key.End]);
 
+/** @internal The hue track: the six primaries and secondaries, back to red. */
+const HueGradient =
+  'linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))';
+
+/** @internal The colour the other channels read while the caller names none. */
+const DefaultColor: Hsv = { h: 0, s: 1, v: 1 };
+
+/** @internal The pattern under a translucent track. */
 const CheckerboardBackground: CSSProperties = {
   backgroundImage:
     'linear-gradient(45deg, #ddd 25%, transparent 25%), linear-gradient(-45deg, #ddd 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ddd 75%), linear-gradient(-45deg, transparent 75%, #ddd 75%)',
   backgroundSize: '8px 8px',
   backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
 };
+
+/** The gradient a channel's track draws. */
+function gradientOf(channel: ColorChannel, color: Hsv): string {
+  if (channel === ColorChannel.Hue) return HueGradient;
+  const { h, s, v } = color;
+  if (channel === ColorChannel.Saturation) {
+    const grey = ColorExtensions.hsvToHex({ h, s: 0, v });
+    const full = ColorExtensions.hsvToHex({ h, s: 1, v });
+    return `linear-gradient(to right, ${grey}, ${full})`;
+  }
+  if (channel === ColorChannel.Value) {
+    return `linear-gradient(to right, #000000, ${ColorExtensions.hsvToHex({ h, s, v: 1 })})`;
+  }
+  return `linear-gradient(to right, transparent, ${ColorExtensions.hsvToHex({ h, s, v })})`;
+}
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
-import type { ClassValue } from 'clsx';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef, type StyleValue } from 'vue';
+import { dataAttr, KeyExtensions } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { clamp01, clampHue, hsvToHex } from '../ColorExtensions';
+import { useRootAttrs } from '../../../foundation/styles';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import { SliderKeyExtensions } from '../SliderKeyExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { useTrackDrag } from '../UseTrackDrag';
+import { colorSliderInputVariants } from './ColorSliderInput.variants';
 
-/** Renders a single-channel hue/saturation/value/alpha track, pointer-draggable and keyboard-operable as a slider. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a track for one hue, saturation, value or alpha channel, dragged or stepped as a slider. */
 defineOptions({ name: 'ColorSliderInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ColorSliderInputProps>(), {
   channel: ColorChannel.Hue,
-  /* Explicit `undefined` default: the flag falls back to the form control context, and Vue
-     casts an absent `boolean` prop to `false` — which would shadow the context. */
+  modelValue: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when a drag or arrow key lands the thumb on a new channel value — the `v-model` half. */
+  /** Fires when a drag or a key lands the handle on a new channel value — the `v-model` half. */
   'update:modelValue': [value: number];
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
+/* The `slider` is the track, not the box that takes the passthrough, so its name is bound on it. */
+const control = useFieldControl(props, { owned: ['form', 'aria-label', 'aria-labelledby'] });
 
-const max = computed(() => channelMax(props.channel));
-const stepValue = computed(() => props.step ?? defaultStep(props.channel));
+const isHue = computed(() => props.channel === ColorChannel.Hue);
+const max = computed(() => (isHue.value ? 360 : 1));
+const step = computed(() => {
+  const asked = props.step;
+  if (asked !== undefined && Number.isFinite(asked) && asked > 0) return asked;
+  return isHue.value ? 1 : 0.01;
+});
 
 const controlled = useControlled<number>({
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? 0,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
 
-const val = controlled.value;
+/** The value on the track. A hue of 360 stays at the far end rather than wrapping to the near one. */
+const value = computed(() => {
+  const model = controlled.value.value;
+  if (!isHue.value) return NumberExtensions.clampFraction(model);
+  return model >= max.value ? max.value : ColorExtensions.clampHue(model);
+});
 
-/* Inherits id/disabled/invalid/labelling from a surrounding <Field>; explicit props win. */
-const ctx = useFormControl();
-const disabled = computed(() => props.isDisabled ?? ctx?.isDisabled ?? false);
-const readOnly = computed(() => props.isReadOnly ?? ctx?.isReadOnly ?? false);
-const inactive = computed(() => disabled.value || readOnly.value);
-
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel` and
-   stop reaching the DOM. It is read off the attrs so it can be relocated onto the track. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-
-/* Names the track from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (!ariaLabel.value ? ctx?.labelledBy : undefined));
-
-const track = useTemplateRef<HTMLDivElement>('track');
 const root = useTemplateRef<HTMLDivElement>('root');
+const track = useTemplateRef<HTMLDivElement>('track');
 
-/* `getBoundingClientRect` is safe unguarded — pointer handlers never run on the server. */
-function updateFromClientX(clientX: number): void {
-  const node = track.value;
-  if (!node) return;
-  const rect = node.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return;
-  const ratio = clamp01((clientX - rect.left) / rect.width);
-  const next = ratio * max.value;
-  /* next is already within [0, max] — clampHue would wrap a full-right drag (360) back to 0. */
-  controlled.setValue(props.channel === ColorChannel.Hue ? next : clamp01(next));
+const drag = useTrackDrag({
+  el: track,
+  isInactive: () => control.isInactive,
+  onStart: () => track.value?.focus({ preventScroll: true }),
+  onMove: ({ x }) => commit(NumberExtensions.clampFraction(x) * max.value),
+});
+
+/** Requests a channel value. */
+function commit(next: number): void {
+  if (!control.isInactive && Number.isFinite(next)) controlled.setValue(next);
 }
 
-function onPointerdown(event: PointerEvent): void {
-  if (event.defaultPrevented) return;
-  if (inactive.value) return;
-  if (event.button !== 0) return;
-  event.preventDefault();
-  track.value?.focus();
-  (event.target as Element).setPointerCapture?.(event.pointerId);
-  updateFromClientX(event.clientX);
-}
-
-function onPointermove(event: PointerEvent): void {
-  if (event.defaultPrevented) return;
-  if (inactive.value) return;
-  if (event.buttons !== 1) return;
-  updateFromClientX(event.clientX);
+/** Brings a stepped value back onto the channel: a hue goes round, a fraction stops at its end. */
+function onChannel(next: number): number {
+  return isHue.value ? ColorExtensions.clampHue(next) : NumberExtensions.clampFraction(next);
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented) return;
-  if (inactive.value) return;
-  let next = val.value;
-  switch (event.key) {
-    case 'ArrowRight':
-    case 'ArrowUp':
-      next = val.value + stepValue.value;
-      break;
-    case 'ArrowLeft':
-    case 'ArrowDown':
-      next = val.value - stepValue.value;
-      break;
-    case 'PageUp':
-      next = val.value + stepValue.value * 10;
-      break;
-    case 'PageDown':
-      next = val.value - stepValue.value * 10;
-      break;
-    case 'Home':
-    case 'End':
-      /* Commit the extreme directly — clampHue(360) wraps to 0, which would make End act like Home. */
-      event.preventDefault();
-      controlled.setValue(event.key === 'Home' ? 0 : max.value);
-      return;
-    default:
-      return;
-  }
+  if (control.isInactive || KeyExtensions.isComposing(event) || event.defaultPrevented) return;
+  const next = SliderKeyExtensions.next(event.key, {
+    value: value.value,
+    min: 0,
+    max: max.value,
+    step: step.value,
+    largeStep: step.value * PageStepFactor,
+    isShift: event.shiftKey,
+  });
+  if (next === null) return;
   event.preventDefault();
-  controlled.setValue(props.channel === ColorChannel.Hue ? clampHue(next) : clamp01(next));
+  commit(EndKeys.has(event.key) ? next : onChannel(next));
 }
 
-function buildGradient(channel: ColorChannel, color: HSV | undefined): string {
-  if (channel === ColorChannel.Hue) {
-    return 'linear-gradient(to right, hsl(0,100%,50%), hsl(60,100%,50%), hsl(120,100%,50%), hsl(180,100%,50%), hsl(240,100%,50%), hsl(300,100%,50%), hsl(360,100%,50%))';
-  }
-  const base: HSV = color ?? { h: 0, s: 1, v: 1 };
-  if (channel === ColorChannel.Saturation) {
-    const start = hsvToHex({ h: base.h, s: 0, v: base.v });
-    const end = hsvToHex({ h: base.h, s: 1, v: base.v });
-    return `linear-gradient(to right, ${start}, ${end})`;
-  }
-  if (channel === ColorChannel.Value) {
-    const end = hsvToHex({ h: base.h, s: base.s, v: 1 });
-    return `linear-gradient(to right, #000000, ${end})`;
-  }
-  // alpha
-  const opaque = hsvToHex({ h: base.h, s: base.s, v: base.v });
-  return `linear-gradient(to right, transparent, ${opaque})`;
-}
-
-const isAlpha = computed(() => props.channel === ColorChannel.Alpha);
-
-/* val >= 360 pins the thumb to the right edge — clampHue would wrap the committed max back to 0. */
-const ratio = computed(() =>
-  props.channel === ColorChannel.Hue ? (val.value >= 360 ? 1 : clampHue(val.value) / 360) : clamp01(val.value),
+const styles = computed(() =>
+  colorSliderInputVariants({ isDisabled: control.isDisabled, isReadOnly: control.isReadOnly }),
 );
+
+const { classes: rootClass } = useRootAttrs(() => styles.value.root());
 
 const trackStyle = computed<StyleValue>(() => ({
-  backgroundImage: buildGradient(props.channel, props.color),
-  ...(isAlpha.value ? { backgroundColor: 'transparent' } : null),
+  backgroundImage: gradientOf(props.channel, props.color ?? DefaultColor),
 }));
 
-const thumbStyle = computed<StyleValue>(() => ({ left: `${ratio.value * 100}%` }));
-
-const checkerboardStyle = CheckerboardBackground as StyleValue;
-
-const controlId = computed(() => props.id ?? ctx?.id);
-const finalAriaLabel = computed(() => ariaLabel.value ?? (labelledBy.value ? undefined : `${props.channel} slider`));
-const valueNow = computed(() => Math.round(val.value * 100) / 100);
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-/* `id` and `aria-label` belong on the inner track (the ARIA slider), not the wrapper — the
-   React original placed them there too, so both are kept off the passthrough set. */
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn('relative inline-flex w-full select-none items-center', attrs.class as ClassValue));
-
-const innerClass = computed(() =>
-  cn(
-    'relative h-3 w-full rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-    disabled.value && 'pointer-events-none opacity-50',
-  ),
-);
-
-/** The rendered wrapper — the Vue stand-in for the React original's forwarded ref. */
-defineExpose({ el: root });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
+const channelName = computed(() => {
+  switch (props.channel) {
+    case ColorChannel.Saturation:
+      return locale.t('ColorSliderInput.saturation', undefined, 'Saturation');
+    case ColorChannel.Value:
+      return locale.t('ColorSliderInput.value', undefined, 'Brightness');
+    case ColorChannel.Alpha:
+      return locale.t('ColorSliderInput.alpha', undefined, 'Alpha');
+    default:
+      return locale.t('ColorSliderInput.hue', undefined, 'Hue');
+  }
 });
+
+/** The value in the channel's own unit: degrees of hue, else a percentage. */
+const valueText = computed(() => (isHue.value ? `${Math.round(value.value)}°` : `${Math.round(value.value * 100)}%`));
+
+/** The caller's name, else none while the field's label names the slider. */
+const ariaLabel = computed(() => control.ariaLabel ?? (control.labelledBy ? undefined : channelName.value));
+
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
+
+defineExpose({ el: root });
 </script>
 
 <template>
-  <div :key="formResetRevision" ref="root" :class="rootClass" v-bind="passthroughAttrs">
-    <div v-if="isAlpha" aria-hidden="true" class="absolute inset-0 rounded-full" :style="checkerboardStyle" />
+  <div :key="formResetRevision" ref="root" :class="rootClass" v-bind="control.passthroughAttrs">
+    <div
+      v-if="props.channel === ColorChannel.Alpha"
+      aria-hidden="true"
+      class="absolute inset-0 rounded-full"
+      :style="CheckerboardBackground"
+    />
     <div
       ref="track"
       role="slider"
-      :id="controlId"
-      :tabindex="disabled ? -1 : 0"
-      :aria-label="finalAriaLabel"
-      :aria-labelledby="labelledBy"
+      :id="control.id"
+      :tabindex="control.isDisabled ? -1 : 0"
+      :aria-label="ariaLabel"
+      :aria-labelledby="control.labelledBy"
+      :aria-describedby="control.describedBy"
       :aria-valuemin="0"
       :aria-valuemax="max"
-      :aria-valuenow="valueNow"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
-      :aria-disabled="disabled || undefined"
-      :aria-readonly="readOnly || undefined"
+      :aria-valuenow="NumberExtensions.round(value, 2)"
+      :aria-valuetext="valueText"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-disabled="control.isDisabled || undefined"
+      :aria-readonly="control.isReadOnly || undefined"
       aria-orientation="horizontal"
-      :data-disabled="disabled ? '' : undefined"
+      :data-disabled="dataAttr(control.isDisabled)"
+      :data-readonly="dataAttr(control.isReadOnly)"
+      :data-dragging="dataAttr(drag.isDragging.value)"
       :style="trackStyle"
-      :class="innerClass"
-      @pointerdown="onPointerdown"
-      @pointermove="onPointermove"
+      :class="styles.track()"
+      v-on="drag.listeners"
       @keydown="onKeydown"
     >
-      <div
-        aria-hidden="true"
-        class="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-transparent shadow-md ring-1 ring-shade-20"
-        :style="thumbStyle"
-      />
+      <div aria-hidden="true" :class="styles.thumb()" :style="{ left: `${(value / max) * 100}%` }" />
     </div>
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="String(value)" />
   </div>
 </template>

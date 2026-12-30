@@ -10,7 +10,8 @@ Public import: `import { CurrencyInput } from '@wod-sdk-beta/fe/presentation/for
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- `class` lands on the wrapper; every other attribute and listener reaches `NumberInput`, including one the parent adds after mount.
+- The `Field` wiring, form reset and the `update:modelValue` emit are those of [`NumberInput`](../numberInput/NumberInput.spec.md).
 
 ## Props
 
@@ -30,7 +31,7 @@ None declared.
 
 ## Exposed handle
 
-`{ el: computed(() => inner.value?.el ?? null) }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`, the rendered `<input>`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ## Verification
 

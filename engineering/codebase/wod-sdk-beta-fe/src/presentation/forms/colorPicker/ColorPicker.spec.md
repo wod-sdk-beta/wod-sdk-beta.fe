@@ -16,18 +16,18 @@ Public import: `import { ColorPicker } from '@wod-sdk-beta/fe/presentation/forms
 
 ## Props
 
-| Prop             | Type                        | Required | Default                          | Meaning                                                                                                                                                                                                                                                                                        |
-| ---------------- | --------------------------- | -------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modelValue`     | `string \| null`            | no       | —                                | The selected hex, controlled. The `v-model` binding target.                                                                                                                                                                                                                                    |
-| `defaultValue`   | `string \| null`            | no       | `'#3b82f6'`                      | The initial hex when uncontrolled. Default `#3b82f6`.                                                                                                                                                                                                                                          |
-| `hasAlpha`       | `boolean`                   | no       | `false`                          | Whether the committed hex keeps its alpha channel, and the alpha slider renders.                                                                                                                                                                                                               |
-| `presets`        | `ReadonlyArray<string>`     | no       | —                                | The preset palette rendered under the panel; omitted or empty hides the row.                                                                                                                                                                                                                   |
-| `triggerSize`    | `ColorSwatchPreviewSize`    | no       | `ColorSwatchSizeValue.Md`        | The size step the built-in trigger's swatch renders at.                                                                                                                                                                                                                                        |
-| `triggerVariant` | `ColorPickerTriggerVariant` | no       | `ColorPickerTriggerVariant.Full` | The built-in trigger to render (ignored when the `trigger` slot is filled): - `full` _(default)_ — swatch + hex-value text, framed button. - `swatch` — a bare interactive swatch, no text (compact toolbars, tiles). - `modelValue` — hex-value text only, no swatch (dense / code contexts). |
-| `isDisabled`     | `boolean`                   | no       | `undefined`                      | The disabled state. Falls back to the surrounding form control's `isDisabled`.                                                                                                                                                                                                                 |
-| `isReadOnly`     | `boolean`                   | no       | `undefined`                      | Keeps the committed color but blocks changes. Falls back to the surrounding form control's `isReadOnly`. |
-| `name`           | `string`                    | no       | —                                | The hidden input's name — renders a form-submittable mirror of the hex.                                                                                                                                                                                                                        |
-| `id`             | `string`                    | no       | —                                | The trigger id; falls back to a surrounding `<Field>`'s control id.                                                                                                                                                                                                                            |
+| Prop             | Type                           | Required | Default     | Meaning                                                                     |
+| ---------------- | ------------------------------ | -------- | ----------- | --------------------------------------------------------------------------- |
+| `modelValue`     | `string \| null`               | no       | —           | The selected hex, controlled. The `v-model` binding target.                 |
+| `defaultValue`   | `string \| null`               | no       | `'#3b82f6'` | The initial hex when uncontrolled.                                          |
+| `hasAlpha`       | `boolean`                      | no       | `false`     | Whether the committed hex keeps its alpha channel, with the alpha slider.   |
+| `presets`        | `ReadonlyArray<string>`        | no       | —           | The preset palette under the panel; omitted or empty hides the row.         |
+| `triggerSize`    | `'xs' \| 'sm' \| 'md' \| 'lg'` | no       | `'md'`      | The size step of the built-in trigger's swatch.                             |
+| `triggerVariant` | `ColorPickerTriggerVariant`    | no       | `'full'`    | `full` (swatch and hex), `swatch` (a bare swatch) or `value` (hex only).    |
+| `isDisabled`     | `boolean`                      | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.     |
+| `isReadOnly`     | `boolean`                      | no       | `undefined` | Keeps the colour and refuses changes. Falls back to the surrounding field's. |
+| `name`           | `string`                       | no       | —           | The hidden input's name, which submits the hex.                             |
+| `id`             | `string`                       | no       | —           | The trigger's id. Auto-filled from the surrounding field when omitted.      |
 
 ## Emits
 
@@ -37,22 +37,31 @@ Public import: `import { ColorPicker } from '@wod-sdk-beta/fe/presentation/forms
 
 ## Slots
 
-| Slot      | Signature             | Meaning                     |
-| --------- | --------------------- | --------------------------- |
-| `trigger` | `trigger?(): unknown` | See the declared signature. |
+| Slot      | Meaning                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `trigger` | A custom trigger: one focusable element. It takes the popover wiring and the read-only marks, no more.    |
 
 ## Exposed handle
 
-`{ el: computed(() => trigger.value?.el ?? null) }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`, the trigger element.
+
+## Anatomy
+
+The built-in trigger is a [PickerTrigger](../PickerTrigger.spec.md) around the picker's own button or swatch: it carries the field's id, label, messages and state. The panel holds a [ColorArea](../colorArea/ColorArea.spec.md), the hue and alpha [ColorSliderInput](../colorSliderInput/ColorSliderInput.spec.md)s, a [ColorInput](../colorInput/ColorInput.spec.md) and the preset [ColorSwatchPicker](../colorSwatchPicker/ColorSwatchPicker.spec.md), which take only the locks of the field.
+
+## Accessible names
+
+`ColorPicker.pickAColor` (a built-in trigger nothing else names), `colorPicker` (the panel), `hue`, `alpha`, `hexColor`.
 
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Behaviour: [ColorControls.dom.test.ts](../../../../tests/unit/presentation/forms/ColorControls.dom.test.ts), [PickerSafety.dom.test.ts](../../../../tests/unit/presentation/forms/PickerSafety.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
 ## Editing guarantees
 
-Controlled hex alpha replaces the previous alpha. Internal hue/saturation geometry remains stable when its encoded hex is unchanged. Read-only inherits Field context and prevents picker changes while its named native value remains successful.
+Controlled hex alpha replaces the previous alpha. The panel keeps its hue and saturation while they encode to the held hex, and its hue through every grey, which has none of its own; turning the hue of a grey reports nothing. A colour the owner declines puts the panel back on the held one. Read-only inherits Field context and prevents picker changes while its named native value remains successful.
 
 Applies to every built-in trigger and to a custom `trigger` slot (which receives `data-readonly` and the description).
 

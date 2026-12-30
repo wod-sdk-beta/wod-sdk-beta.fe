@@ -1,6 +1,6 @@
 # WizardForm
 
-Renders the wizard root, owning the step registry, the active step and the pending flag.
+Renders the root of a wizard: it holds the steps, which one is active and whether the wizard is busy.
 
 Source: [WizardForm.vue](WizardForm.vue).
 
@@ -8,36 +8,43 @@ Public import: `import { WizardForm } from '@wod-sdk-beta/fe/presentation/forms'
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The active step is controlled through `v-model:current-step` or seeded by `defaultCurrentStep`, else the first step.
+- Steps stand in the order of the page, whenever they mount. One that appears before the active step does not take its place.
+- Next runs the step's `validate` and stays while it is `false`; on the last step, or one marked `isFinal`, it awaits `onComplete`. The wizard is busy meanwhile, and no press moves it. A step the owner opens during the check stays open.
+- An error of `validate` or `onComplete` reaches the app's error handler, and leaves the wizard on its step, ready for another try. `useWizard().next()` rejects with it.
+- The reader returns to a step they have been on, by Back or the strip, unless `canGoBack` is off. A step counts once it was active, not when a controlled owner declined to open it.
+- `class` merges onto the root and wins a conflict; every other attribute goes to the root.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `currentStep` | `string` | no | `undefined` | The active step id, controlled. The `v-model:current-step` binding target. |
-| `defaultCurrentStep` | `string` | no | `undefined` | The initial active step id when uncontrolled. Defaults to the first registered step. |
-| `onComplete` | `() => void \| Promise<void>` | no | `undefined` | The completion handler, awaited on the final step's Next. Kept a PROP, not an emit: the root AWAITS its result to hold `isPending`, and an emit returns nothing to await. |
-| `canGoBack` | `boolean` | no | `true` | Whether the Back control and step back-jumps are available. Default `true`. |
+| Prop                 | Type                          | Required | Default | Meaning                                                                                  |
+| -------------------- | ----------------------------- | -------- | ------- | ---------------------------------------------------------------------------------------- |
+| `currentStep`        | `string`                      | no       | —       | The active step's id, controlled. The `v-model:current-step` binding target.             |
+| `defaultCurrentStep` | `string`                      | no       | —       | The initial active step's id when uncontrolled. Default the first step.                  |
+| `onComplete`         | `() => void \| Promise<void>` | no       | —       | Runs when the reader finishes the last step. A prop, not an emit: the wizard awaits it.  |
+| `canGoBack`          | `boolean`                     | no       | `true`  | Whether the reader may return to earlier steps, by Back or by the strip. Default `true`. |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:currentStep` | `'update:currentStep': [step: string];` | Fires when the wizard moves to another step — the `v-model:current-step` half. |
+| Event                | Payload          | Meaning                                                                       |
+| -------------------- | ---------------- | ----------------------------------------------------------------------------- |
+| `update:currentStep` | `[step: string]` | Fires when the wizard moves to another step. The `v-model:current-step` half. |
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Props | Meaning                                                                              |
+| --------- | ----- | ------------------------------------------------------------------------------------ |
+| `default` | —     | The `WizardFormSteps` strip, the `WizardFormStep` panels and the `WizardFormFooter`. |
+
+## Parts
+
+[WizardFormSteps](WizardFormSteps.spec.md), [WizardFormStep](WizardFormStep.spec.md) and [WizardFormFooter](WizardFormFooter.spec.md) go in its slot. `useWizard()` gives a part of your own the same state.
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered root.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [WizardForm.dom.test.ts](../../../../tests/unit/presentation/forms/WizardForm.dom.test.ts).

@@ -1,120 +1,99 @@
 <script lang="ts">
-import type { InputSize, InputState } from '../InputStyles';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the combobox picker's text box; an omitted one takes the root's. */
 export interface ComboboxPickerInputProps {
-  /** The control size. */
+  /** The size of the box. Default `md`. */
   readonly size?: InputSize;
 
-  /** The validity surface. */
-  readonly state?: InputState;
+  /** The text of the empty box. */
+  readonly placeholder?: string;
 }
-/* React also inherited `Omit<InputBaseVariants, 'size' | 'state'>` — the `border` / `ring`
-   axes — but never forwarded them to `inputBaseVariants`, so they were dead props that landed
-   on the DOM as unknown attributes. Only the two axes the original consumed are declared here. */
 </script>
 
 <script setup lang="ts">
-import { DomOrderExtensions } from '../../../foundation/dom';
 import { computed, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { inputBaseVariants, InputState as InputStateValue } from '../InputStyles';
-import { useComboboxContext } from './ComboboxPickerContext';
+import { AriaAttribute, Key, KeyExtensions } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { inputBaseVariants } from '../InputStyles';
+import { joinIds } from '../UseFieldControl';
+import { useComboboxContext, type ComboboxPickerItemEntry } from './ComboboxPickerContext';
 
-/** Renders the text box driving the combobox — it opens the panel, filters rows, and owns arrow-key nav. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call. */
+/** Renders the text box of a combobox picker: it opens the panel, narrows its rows and moves the highlight. */
 defineOptions({ name: 'ComboboxPickerInput', inheritAttrs: false });
 
 const props = defineProps<ComboboxPickerInputProps>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useComboboxContext();
+const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(
+  () => inputBaseVariants({ size: props.size ?? ctx.partDefaults.size, state: ctx.control.state }),
+  [AriaAttribute.DescribedBy],
+);
 
-const inputState = computed(() => props.state ?? (ctx.isInvalid ? InputStateValue.Invalid : InputStateValue.Default));
+const ariaLabel = computed(() => (attrs[AriaAttribute.Label] as string | undefined) ?? ctx.control.ariaLabel);
+const describedBy = computed(() =>
+  joinIds(ctx.control.describedBy, attrs[AriaAttribute.DescribedBy] as string | undefined),
+);
+/* The root's `aria-labelledby`, else the field's label for an id of its own; a part's `aria-label` beats both. */
+const labelledBy = computed(() => {
+  if (attrs[AriaAttribute.Label] !== undefined) return undefined;
+  const own = ctx.control.passthroughAttrs[AriaAttribute.LabelledBy] as string | undefined;
+  return own ?? ctx.control.ownIdLabel;
+});
 
 function setRef(node: unknown): void {
   ctx.inputEl.value = (node ?? null) as HTMLInputElement | null;
 }
 
-/* `document` is reached only from a keydown handler, which cannot fire during SSR. */
-function setActiveAndScroll(id: string): void {
-  ctx.setActiveId(id);
-  ctx.inputEl.value?.ownerDocument.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+function highlight(entry: ComboboxPickerItemEntry | undefined): void {
+  if (!entry) return;
+  ctx.setActiveId(entry.id);
+  ctx.rowOf(entry)?.scrollIntoView({ block: 'nearest' });
 }
 
-function enabledItems() {
-  return DomOrderExtensions.inDocumentOrder(
-    ctx.items.filter((item) => !item.isDisabled),
-    (item) => ctx.inputEl.value?.ownerDocument.getElementById(item.id),
-  );
+/** Moves the highlight one row on, around the ends. */
+function moveHighlight(direction: 1 | -1): void {
+  const list = ctx.enabledItems();
+  const index = list.findIndex((item) => item.id === ctx.activeId);
+  const next = index === -1 && direction === -1 ? list.length - 1 : index + direction;
+  highlight(list[(next + list.length) % list.length]);
 }
 
-function moveActive(direction: 1 | -1): void {
-  const list = enabledItems();
-  if (list.length === 0) return;
-  const idx = list.findIndex((i) => i.id === ctx.activeId);
-  let nextIdx = idx + direction;
-  if (idx === -1) nextIdx = direction === 1 ? 0 : list.length - 1;
-  if (nextIdx < 0) nextIdx = list.length - 1;
-  if (nextIdx >= list.length) nextIdx = 0;
-  const next = list[nextIdx];
-  if (next) setActiveAndScroll(next.id);
-}
-
-/* Runs after any caller-supplied `@keydown` (declared after `v-bind`), exactly as React's
-   `onKeyDown?.(e)` ran before this body. */
+/** Moves or picks by key; bound after the caller's own handler, whose prevented event it leaves alone. */
 function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.defaultPrevented || ctx.isDisabled) return;
+  if (KeyExtensions.isComposing(event) || event.defaultPrevented || ctx.control.isInactive) return;
   switch (event.key) {
-    case 'ArrowDown':
+    case Key.ArrowDown:
+    case Key.ArrowUp:
       event.preventDefault();
       if (!ctx.open) ctx.setOpen(true);
-      else moveActive(1);
+      else moveHighlight(event.key === Key.ArrowDown ? 1 : -1);
       break;
-    case 'ArrowUp':
+    case Key.Home:
+    case Key.End:
+      /* With Shift the key selects text in the box. */
+      if (!ctx.open || event.shiftKey) break;
       event.preventDefault();
-      if (!ctx.open) ctx.setOpen(true);
-      else moveActive(-1);
+      highlight(ctx.enabledItems().at(event.key === Key.Home ? 0 : -1));
       break;
-    case 'Home':
-      if (ctx.open) {
-        event.preventDefault();
-        const first = enabledItems()[0];
-        if (first) setActiveAndScroll(first.id);
-      }
-      break;
-    case 'End':
-      if (ctx.open) {
-        event.preventDefault();
-        const list = enabledItems();
-        const last = list[list.length - 1];
-        if (last) setActiveAndScroll(last.id);
-      }
-      break;
-    case 'Tab':
-      /* Lets focus move on — DismissableLayer only closes on pointer/Escape. */
+    case Key.Tab:
+      /* The focus moves on by itself; nothing else would close the panel. */
       if (ctx.open) ctx.setOpen(false);
       break;
-    case 'Enter': {
-      if (!ctx.open || !ctx.activeId) return;
-      const entry = ctx.items.find((i) => i.id === ctx.activeId);
-      if (!entry || entry.isDisabled) return;
+    case Key.Enter: {
+      const entry = ctx.open ? ctx.items.find((item) => item.id === ctx.activeId) : undefined;
+      if (!entry) break;
       event.preventDefault();
-      ctx.selectItem(entry);
+      ctx.select(entry);
       break;
     }
-    case 'Escape':
-      if (ctx.open) {
-        event.preventDefault();
-        ctx.setOpen(false);
-      } else if (ctx.inputValue) {
-        event.preventDefault();
-        ctx.setInputValue('');
-        ctx.setValue(null);
-      }
+    case Key.Escape:
+      if (!ctx.open && !ctx.inputValue) break;
+      event.preventDefault();
+      if (ctx.open) ctx.setOpen(false);
+      else ctx.clear();
       break;
   }
 }
@@ -122,66 +101,55 @@ function onKeydown(event: KeyboardEvent): void {
 function onInput(event: Event): void {
   if ((event as InputEvent).isComposing) return;
   ctx.setInputValue((event.target as HTMLInputElement).value);
-  if (!ctx.open) ctx.setOpen(true);
-  // Clear active when input changes — re-seeded by ComboboxPickerContent's clamp.
+  ctx.setOpen(true);
+  /* The panel highlights the first row of the new list. */
   ctx.setActiveId(null);
 }
 
+/** Opens the panel, and selects a picked label so typing replaces it. */
 function onFocus(): void {
-  if (!ctx.open) ctx.setOpen(true);
+  if (ctx.isAtRest) ctx.inputEl.value?.select();
+  ctx.setOpen(true);
 }
 
 function onBlur(event: FocusEvent): void {
-  /* `relatedTarget === null` = pointer interaction — DismissableLayer owns that path. */
+  /* With no next element the press was outside, which the panel's own layer handles. */
   const next = event.relatedTarget as Node | null;
-  if (!next || !ctx.open) return;
-  if (ctx.inputEl.value?.contains(next)) return;
-  if (ctx.contentEl.value?.contains(next)) return;
+  if (!next || !ctx.open || ctx.contentEl.value?.contains(next)) return;
   ctx.setOpen(false);
 }
 
-/* Only while open — options unmount on close but `activeId` state survives, and a dangling id
-   is an axe aria-valid-attr-value hit. */
-const activeDescendant = computed(() => (ctx.open ? (ctx.activeId ?? undefined) : undefined));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* A read-only combobox is not disabled: its input keeps the focus and takes the native `readonly` attribute. */
-const isHardDisabled = computed(() => ctx.isDisabled && !ctx.isReadOnly);
-
-const inputClass = computed(() =>
-  cn(inputBaseVariants({ size: props.size, state: inputState.value }), attrs.class as ClassValue),
-);
-
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered text box. */
 defineExpose({ el: ctx.inputEl });
 </script>
 
 <template>
+  <!-- The highlighted row is named only while open: the rows unmount on close, and the id would point at nothing. -->
   <input
     :ref="setRef"
     type="text"
     role="combobox"
+    autocomplete="off"
+    :id="ctx.control.id"
+    :placeholder="props.placeholder ?? ctx.partDefaults.placeholder"
     :aria-expanded="ctx.open"
     :aria-controls="ctx.listboxId"
-    :aria-activedescendant="activeDescendant"
-    :id="ctx.id"
-    :aria-describedby="ctx.describedBy"
-    :aria-invalid="inputState === InputStateValue.Invalid || undefined"
-    :aria-required="ctx.isRequired || undefined"
+    :aria-activedescendant="ctx.open ? (ctx.activeId ?? undefined) : undefined"
     aria-autocomplete="list"
-    :aria-disabled="isHardDisabled || undefined"
-    :disabled="isHardDisabled"
-    :readonly="ctx.isReadOnly"
+    :aria-label="ariaLabel"
+    :aria-labelledby="labelledBy"
+    :aria-describedby="describedBy"
+    :aria-invalid="ctx.control.isInvalid || undefined"
+    :aria-required="ctx.control.isRequired || undefined"
+    :disabled="ctx.control.isDisabled"
+    :readonly="ctx.control.isReadOnly"
     :value="ctx.inputValue"
-    :class="inputClass"
-    v-bind="passthroughAttrs"
+    :class="classes"
+    v-bind="rest"
     @input="onInput"
     @compositionend="onInput"
     @focus="onFocus"
+    @click="ctx.setOpen(true)"
     @blur="onBlur"
     @keydown="onKeydown"
   />

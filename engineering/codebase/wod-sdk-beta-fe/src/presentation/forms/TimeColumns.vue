@@ -1,65 +1,116 @@
 <script lang="ts">
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
 
-/** Shared, bounded hour/minute listboxes for the time and datetime control families. */
+/** Defines props for the hour and minute listboxes the time and date-time controls share. */
 export interface TimeColumnsProps {
+  /** The selected time; `null` selects nothing. */
   readonly modelValue: Temporal.PlainTime | null;
-  /** Offered minute interval, integer 1–60. Invalid values use 5. */
+
+  /** The minutes between the offered rows, a whole number from 1 to 60. Default 5, as for any other value. */
   readonly minuteStep?: number;
+
+  /** The earliest selectable time. */
   readonly min?: Temporal.PlainTime | null;
+
+  /** The latest selectable time. */
   readonly max?: Temporal.PlainTime | null;
+
+  /** Blocks changes and takes both columns out of the tab order. */
   readonly isDisabled?: boolean;
+
+  /** Blocks changes and keeps both columns focusable. */
   readonly isReadOnly?: boolean;
 }
+
+/** @internal Defines a column of time rows. */
+const TimeColumn = {
+  /** Refers to the hour rows. */
+  Hour: 'hour',
+
+  /** Refers to the minute rows. */
+  Minute: 'minute',
+} as const;
+
+type TimeColumn = (typeof TimeColumn)[keyof typeof TimeColumn];
+
+/** @internal The rows PageUp and PageDown move over. */
+const PageStep = 5;
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useAttrs, useId, useTemplateRef, watch } from 'vue';
-import { Temporal as TemporalValue } from 'temporal-polyfill';
-import { cn } from '../../foundation/styles';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import {
+  clampTime,
+  isSameTemporal,
+  isTimeInBounds,
+  normalizeMinuteStep,
+} from '../../foundation/datetime/TemporalExtensions';
+import { HoursPerDay, MinutesPerHour, TimeFieldWidth } from '../../foundation/datetime/TimeUnits';
+import { ButtonType, dataAttr, Key, KeyExtensions } from '../../foundation/dom';
 import { useLocale } from '../../foundation/i18n';
-import { clampTime, isTimeInBounds, normalizeMinuteStep } from '../../foundation/datetime/TemporalExtensions';
+import { useId } from '../../foundation/identifiers';
+import { NumberExtensions } from '../../foundation/numbers/NumberExtensions';
+import { useRootAttrs } from '../../foundation/styles';
+import { timeCellVariants, TimeColumnClass, TimeColumnsClass } from './TimeColumns.variants';
 
+/** Renders the paired hour and minute listboxes, scrolling the active rows into view. */
 defineOptions({ name: 'TimeColumns', inheritAttrs: false });
+
 const props = defineProps<TimeColumnsProps>();
-const emit = defineEmits<{ 'update:modelValue': [value: Temporal.PlainTime] }>();
-const attrs = useAttrs();
+
+const emit = defineEmits<{
+  /** Fires when the reader picks another hour or minute. */
+  'update:modelValue': [value: Temporal.PlainTime];
+}>();
+
+const { classes, rest } = useRootAttrs(() => TimeColumnsClass);
 const locale = useLocale();
-const id = useId();
+const id = useId('time-columns');
 const root = useTemplateRef<HTMLDivElement>('root');
-const hoursEl = useTemplateRef<HTMLDivElement>('hoursEl');
-const minutesEl = useTemplateRef<HTMLDivElement>('minutesEl');
-const hours = Array.from({ length: 24 }, (_, hour) => hour);
-const minuteList = computed(() => {
+
+const hours = Array.from({ length: HoursPerDay }, (_, hour) => hour);
+const minutes = computed(() => {
   const step = normalizeMinuteStep(props.minuteStep);
-  const rows = Array.from({ length: Math.ceil(60 / step) }, (_, index) => index * step);
-  // Current and boundary minutes stay reachable even when outside the offered interval.
+  const rows = Array.from({ length: Math.ceil(MinutesPerHour / step) }, (_, index) => index * step);
+  /* The picked and the bounding minutes stay reachable when they fall off the step. */
   for (const time of [props.modelValue, props.min, props.max]) if (time) rows.push(time.minute);
   return [...new Set(rows)].sort((a, b) => a - b);
 });
-const inactive = computed(() => props.isDisabled || props.isReadOnly);
+
+const isInactive = computed(() => props.isDisabled || props.isReadOnly);
 const activeHour = ref<number | null>(null);
 const activeMinute = ref<number | null>(null);
-const timeAt = (hour: number, minute: number): Temporal.PlainTime => new TemporalValue.PlainTime(hour, minute);
-const hourTime = (hour: number): Temporal.PlainTime =>
-  clampTime(timeAt(hour, props.modelValue?.minute ?? 0), props.min, props.max);
-const enabledHour = (hour: number): boolean =>
-  hourTime(hour).hour === hour && isTimeInBounds(hourTime(hour), props.min, props.max);
+/** The hour the minute rows are checked against. */
 const selectedHour = computed(() => props.modelValue?.hour ?? activeHour.value ?? props.min?.hour ?? 0);
-const enabledMinute = (minute: number): boolean =>
-  isTimeInBounds(timeAt(selectedHour.value, minute), props.min, props.max);
+
+const columns = computed(() => [
+  {
+    column: TimeColumn.Hour,
+    idPrefix: `${id}-h`,
+    label: locale.t('TimeColumns.hours', undefined, 'Hours'),
+    rows: hours,
+    activeRow: activeHour.value,
+    pickedRow: props.modelValue?.hour,
+    isEnabled: isHourEnabled,
+  },
+  {
+    column: TimeColumn.Minute,
+    idPrefix: `${id}-m`,
+    label: locale.t('TimeColumns.minutes', undefined, 'Minutes'),
+    rows: minutes.value,
+    activeRow: activeMinute.value,
+    pickedRow: props.modelValue?.minute,
+    isEnabled: isMinuteEnabled,
+  },
+]);
 
 watch(
   () => [props.modelValue, props.min, props.max, props.minuteStep],
   () => {
-    activeHour.value =
-      props.modelValue && enabledHour(props.modelValue.hour)
-        ? props.modelValue.hour
-        : (hours.find(enabledHour) ?? null);
+    const value = props.modelValue;
+    activeHour.value = value && isHourEnabled(value.hour) ? value.hour : (hours.find(isHourEnabled) ?? null);
     activeMinute.value =
-      props.modelValue && enabledMinute(props.modelValue.minute)
-        ? props.modelValue.minute
-        : (minuteList.value.find(enabledMinute) ?? null);
+      value && isMinuteEnabled(value.minute) ? value.minute : (minutes.value.find(isMinuteEnabled) ?? null);
   },
   { immediate: true },
 );
@@ -68,139 +119,99 @@ watch(
   [activeHour, activeMinute],
   async () => {
     await nextTick();
-    hoursEl.value?.querySelector<HTMLElement>('[data-active]')?.scrollIntoView?.({ block: 'nearest' });
-    minutesEl.value?.querySelector<HTMLElement>('[data-active]')?.scrollIntoView?.({ block: 'nearest' });
+    const rows = root.value?.querySelectorAll<HTMLElement>('[data-active]');
+    rows?.forEach((row) => row.scrollIntoView?.({ block: 'nearest' }));
   },
   { flush: 'post' },
 );
 
-function select(column: 'hour' | 'minute', value: number): void {
-  if (inactive.value) return;
-  const next = column === 'hour' ? hourTime(value) : timeAt(selectedHour.value, value);
+/** Returns the time a picked hour lands on: the kept minute, pulled inside the bounds. */
+function timeOfHour(hour: number): Temporal.PlainTime {
+  return clampTime(new Temporal.PlainTime(hour, props.modelValue?.minute ?? 0), props.min, props.max);
+}
+
+function isHourEnabled(hour: number): boolean {
+  const time = timeOfHour(hour);
+  return time.hour === hour && isTimeInBounds(time, props.min, props.max);
+}
+
+function isMinuteEnabled(minute: number): boolean {
+  return isTimeInBounds(new Temporal.PlainTime(selectedHour.value, minute), props.min, props.max);
+}
+
+function select(column: TimeColumn, row: number): void {
+  if (isInactive.value) return;
+  const next = column === TimeColumn.Hour ? timeOfHour(row) : new Temporal.PlainTime(selectedHour.value, row);
   if (!isTimeInBounds(next, props.min, props.max)) return;
-  if (column === 'hour') {
-    activeHour.value = next.hour;
-    activeMinute.value = next.minute;
-    hoursEl.value?.focus();
-  } else {
-    activeMinute.value = next.minute;
-    minutesEl.value?.focus();
-  }
-  emit('update:modelValue', next);
+  if (column === TimeColumn.Hour) activeHour.value = next.hour;
+  activeMinute.value = next.minute;
+  root.value?.querySelector<HTMLElement>(`[data-column="${column}"]`)?.focus();
+  if (!isSameTemporal(props.modelValue, next)) emit('update:modelValue', next);
 }
 
-function onKeydown(event: KeyboardEvent, column: 'hour' | 'minute'): void {
-  if (event.defaultPrevented || event.isComposing || inactive.value) return;
-  const active = column === 'hour' ? activeHour : activeMinute;
-  const rows = column === 'hour' ? hours.filter(enabledHour) : minuteList.value.filter(enabledMinute);
+function onKeydown(event: KeyboardEvent, column: TimeColumn): void {
+  if (event.defaultPrevented || KeyExtensions.isComposing(event) || isInactive.value) return;
+  const active = column === TimeColumn.Hour ? activeHour : activeMinute;
+  const rows = column === TimeColumn.Hour ? hours.filter(isHourEnabled) : minutes.value.filter(isMinuteEnabled);
   if (!rows.length) return;
-  const index = rows.indexOf(active.value ?? -1);
-  let next = index;
-  switch (event.key) {
-    case 'ArrowDown':
-      next = Math.min(index + 1, rows.length - 1);
-      break;
-    case 'ArrowUp':
-      next = Math.max(index - 1, 0);
-      break;
-    case 'Home':
-      next = 0;
-      break;
-    case 'End':
-      next = rows.length - 1;
-      break;
-    case 'PageDown':
-      next = Math.min(index + 5, rows.length - 1);
-      break;
-    case 'PageUp':
-      next = Math.max(index - 5, 0);
-      break;
-    case 'Enter':
-    case ' ':
-      if (active.value !== null) select(column, active.value);
-      event.preventDefault();
-      return;
-    default:
-      return;
+  if (KeyExtensions.isActivation(event)) {
+    event.preventDefault();
+    if (active.value !== null) select(column, active.value);
+    return;
   }
+  const index = rows.indexOf(active.value ?? -1);
+  const targets: Readonly<Record<string, number>> = {
+    [Key.ArrowDown]: index + 1,
+    [Key.ArrowUp]: index - 1,
+    [Key.Home]: 0,
+    [Key.End]: rows.length - 1,
+    [Key.PageDown]: index + PageStep,
+    [Key.PageUp]: index - PageStep,
+  };
+  const target = targets[event.key];
+  if (target === undefined) return;
   event.preventDefault();
-  active.value = rows[next] ?? null;
+  active.value = rows[NumberExtensions.clamp(target, 0, rows.length - 1)] ?? null;
 }
 
-function cellClass(selected: boolean, active: boolean): string {
-  return cn(
-    'grid h-8 w-12 shrink-0 place-items-center rounded-sm text-sm transition-colors hover:bg-primary/10 active:bg-primary/10 disabled:pointer-events-none disabled:opacity-40',
-    selected && 'bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90',
-    active && 'ring-1 ring-inset ring-ring',
-  );
+function pad(row: number): string {
+  return String(row).padStart(TimeFieldWidth, '0');
 }
-const pad = (value: number): string => String(value).padStart(2, '0');
-const passthroughAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== 'class')));
-const rootClass = computed(() =>
-  cn(
-    'flex gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md',
-    attrs.class as string,
-  ),
-);
+
+/** The root element. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <div ref="root" :class="rootClass" v-bind="passthroughAttrs">
+  <div ref="root" :class="classes" v-bind="rest">
     <div
-      ref="hoursEl"
+      v-for="list in columns"
+      :key="list.column"
       role="listbox"
-      :aria-label="locale.t('TimeColumns.hours', undefined, 'Hours')"
-      :tabindex="isDisabled ? -1 : 0"
-      :aria-disabled="isDisabled || undefined"
-      :aria-readonly="isReadOnly || undefined"
-      :aria-activedescendant="activeHour === null ? undefined : `${id}-h-${activeHour}`"
-      class="flex max-h-56 flex-col gap-0.5 overflow-y-auto pr-1 outline-none"
-      @keydown="onKeydown($event, 'hour')"
+      :data-column="list.column"
+      :aria-label="list.label"
+      :tabindex="props.isDisabled ? -1 : 0"
+      :aria-disabled="props.isDisabled || undefined"
+      :aria-readonly="props.isReadOnly || undefined"
+      :aria-activedescendant="list.activeRow === null ? undefined : `${list.idPrefix}-${list.activeRow}`"
+      :class="[TimeColumnClass, { 'pe-1': list.column === TimeColumn.Hour }]"
+      @keydown="onKeydown($event, list.column)"
     >
       <button
-        v-for="hour in hours"
-        :id="`${id}-h-${hour}`"
-        :key="hour"
-        type="button"
+        v-for="row in list.rows"
+        :id="`${list.idPrefix}-${row}`"
+        :key="row"
+        :type="ButtonType.Button"
         role="option"
         tabindex="-1"
-        :disabled="inactive || !enabledHour(hour)"
-        :aria-selected="modelValue?.hour === hour"
-        :data-active="activeHour === hour ? '' : undefined"
-        :data-selected="modelValue?.hour === hour ? '' : undefined"
-        :class="cellClass(modelValue?.hour === hour, activeHour === hour)"
-        @click="select('hour', hour)"
+        :disabled="isInactive || !list.isEnabled(row)"
+        :aria-selected="list.pickedRow === row"
+        :data-active="dataAttr(list.activeRow === row)"
+        :data-selected="dataAttr(list.pickedRow === row)"
+        :class="timeCellVariants({ isSelected: list.pickedRow === row, isActive: list.activeRow === row })"
+        @click="select(list.column, row)"
       >
-        {{ pad(hour) }}
-      </button>
-    </div>
-    <div
-      ref="minutesEl"
-      role="listbox"
-      :aria-label="locale.t('TimeColumns.minutes', undefined, 'Minutes')"
-      :tabindex="isDisabled ? -1 : 0"
-      :aria-disabled="isDisabled || undefined"
-      :aria-readonly="isReadOnly || undefined"
-      :aria-activedescendant="activeMinute === null ? undefined : `${id}-m-${activeMinute}`"
-      class="flex max-h-56 flex-col gap-0.5 overflow-y-auto outline-none"
-      @keydown="onKeydown($event, 'minute')"
-    >
-      <button
-        v-for="minute in minuteList"
-        :id="`${id}-m-${minute}`"
-        :key="minute"
-        type="button"
-        role="option"
-        tabindex="-1"
-        :disabled="inactive || !enabledMinute(minute)"
-        :aria-selected="modelValue?.minute === minute"
-        :data-active="activeMinute === minute ? '' : undefined"
-        :data-selected="modelValue?.minute === minute ? '' : undefined"
-        :class="cellClass(modelValue?.minute === minute, activeMinute === minute)"
-        @click="select('minute', minute)"
-      >
-        {{ pad(minute) }}
+        {{ pad(row) }}
       </button>
     </div>
   </div>

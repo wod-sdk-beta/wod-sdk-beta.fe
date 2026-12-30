@@ -1,63 +1,82 @@
-import { inject, type InjectionKey, type Ref } from 'vue';
+import { inject, type InjectionKey, type ShallowRef } from 'vue';
+import type { EqualityComparer } from '../../../foundation/collections';
+import type { PickerOption } from '../PickerOption';
+import type { InputSize } from '../InputStyles';
+import type { FieldControl } from '../UseFieldControl';
 
-/**
- * The seam between `MultiSelectPicker` and its `Trigger` / `Tags` / `Content` / `Item` children.
- *
- * React attached those as `MultiSelectPicker.Trigger` / `.Tags` / … statics over a `createContext`.
- * An SFC's generated default export cannot carry statics cleanly, so they ship as sibling
- * components and share state through provide/inject instead.
- *
- * Every field but the setters is a live getter — read them off the object, don't destructure.
- */
+/** Defines the root's props that its parts take as defaults, so either place sets them. */
+export interface MultiSelectPickerPartDefaults {
+  /** The text of the closed control with nothing picked. */
+  readonly placeholder?: string | number;
+
+  /** The size of the closed control. Default `md`. */
+  readonly size?: InputSize;
+
+  /** The number of tags shown before the rest collapse into `+N`. Default every one, wrapping. */
+  readonly maxVisible?: number;
+
+  /** Whether the panel has a search box over its rows. Default `false`. */
+  readonly isSearchable?: boolean;
+
+  /** The search box's placeholder and accessible name. Default `"Search…"`, localized. */
+  readonly searchPlaceholder?: string;
+
+  /** The text shown when the search matches nothing. Default `"No results"`, localized. */
+  readonly noResultsLabel?: string | number;
+
+  /** Whether the panel is as wide as the closed control and truncates long rows. Default `false`. */
+  readonly hasTriggerWidth?: boolean;
+}
+
+/** Defines what a `MultiSelectPicker` shares with its parts. A live-getter object: read fields off it. */
 export interface MultiSelectPickerContextValue {
+  /** The root's ids, locks and ARIA. */
+  readonly control: FieldControl;
+
+  /** The root's props the parts fall back to. */
+  readonly partDefaults: MultiSelectPickerPartDefaults;
+
   readonly open: boolean;
-  setOpen: (open: boolean) => void;
-  readonly values: ReadonlyArray<string>;
-  setValues: (values: ReadonlyArray<string>) => void;
+  readonly setOpen: (open: boolean) => void;
 
-  /**
-   * The pill text per selected value.
-   *
-   * React registered each item's `children` (a `ReactNode`) here. It is `string | number`
-   * in this port for the same reason `SelectPickerOption.label` is: a slot cannot be captured into
-   * a plain registry, and the tag also feeds the remove button's accessible name. Rich rows
-   * stay available through `<MultiSelectPickerItem>`'s default slot.
-   */
-  readonly labels: Record<string, string | number>;
-  registerLabel: (value: string, label: string | number) => void;
-  unregisterLabel: (value: string) => void;
+  readonly values: ReadonlyArray<unknown>;
+  readonly isEqual: EqualityComparer<unknown>;
 
-  /**
-   * Resolves a pill label for a value no row carries, and for the server render — `null` when it cannot.
-   *
-   * A closed panel mounts its rows off-document, so rows label a preselected value before the first
-   * open; the registry wins where it has an entry.
-   */
-  getOptionLabel: (value: string) => string | number | null;
+  /** Replaces the picked set; does nothing while the picker is locked. */
+  readonly setValues: (values: ReadonlyArray<unknown>) => void;
 
-  /** Reports a disabled or read-only picker alike — the picker neither opens nor changes. */
-  readonly isDisabled: boolean;
-  /** Reports a read-only picker that is not also disabled: it stays focusable and shows its values. */
-  readonly isReadOnly: boolean;
-  readonly name?: string;
-  readonly isInvalid?: boolean;
+  /** The root's `options` and the mounted items, one per value. */
+  readonly items: ReadonlyArray<PickerOption>;
 
-  /** Stable id of the panel's listbox — wired to the trigger's `aria-controls`. */
+  /** Registers or replaces the option of one mounted item; `owner` is the item instance. */
+  readonly registerItem: (owner: symbol, option: PickerOption) => void;
+  readonly unregisterItem: (owner: symbol) => void;
+
+  /** Whether a closed panel mounts its items off-document, since `options` does not label the whole selection. */
+  readonly needsOptionCollection: boolean;
+
+  /** Returns the text of a picked value: an option's label, `getOptionLabel`, else the serialized value. */
+  readonly labelOf: (value: unknown) => string | number;
+
+  readonly query: string;
+  readonly setQuery: (query: string) => void;
+
+  /** The id of the panel's listbox. */
   readonly listboxId: string;
 
-  /** Form-control wiring inherited from a surrounding `<Field>` (undefined when standalone).
-   *  `labelId`/`describedBy` carry only ids of chrome that is actually rendered. */
-  readonly fieldId?: string;
-  readonly labelId?: string;
-  readonly describedBy?: string;
+  /** The id of the highlighted row. */
+  readonly activeDescendant: string | null;
+  readonly setActiveDescendant: (id: string | null) => void;
+
+  /** The button of the closed control. */
+  readonly triggerEl: ShallowRef<HTMLElement | null>;
 }
 
 export const multiSelectContextKey: InjectionKey<MultiSelectPickerContextValue> = Symbol('wod.multiSelect');
-export const multiSelectSearchKey: InjectionKey<Readonly<Ref<string>>> = Symbol('wod.multiSelect.search');
 
-/** Reads the surrounding multi-select context; throws when used outside a `<MultiSelectPicker>`. */
+/** Reads the surrounding `MultiSelectPicker`; throws outside one. */
 export function useMultiSelectContext(): MultiSelectPickerContextValue {
-  const ctx = inject(multiSelectContextKey, null);
-  if (!ctx) throw new Error('MultiSelectPicker.* must be used inside <MultiSelectPicker>');
-  return ctx;
+  const context = inject(multiSelectContextKey, null);
+  if (!context) throw new Error('MultiSelectPicker parts must be used inside <MultiSelectPicker>');
+  return context;
 }

@@ -1,56 +1,49 @@
 <script lang="ts">
 import type { ListboxPickerIndicator } from './ListboxPickerContext';
 
-/** Represents the prop surface of `ListboxPicker.Item`. */
+/** Defines props for one row of a listbox. */
 export interface ListboxPickerItemProps {
-  /** The item value; compared via the parent listbox's `isEqual`. */
+  /** The value a pick sets, compared with the listbox's `isEqual`. */
   readonly value: unknown;
 
-  /** The disabled state for this item. */
+  /** The text type-to-select matches. Default the text the row shows. */
+  readonly searchText?: string;
+
+  /** Whether the row is listed but cannot be picked. Default `false`. */
   readonly isDisabled?: boolean;
 
-  /** The per-item indicator, overriding the listbox-level indicator. */
+  /** The mark of the picked row. Default the listbox's. */
   readonly indicator?: ListboxPickerIndicator;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue';
 import { Check } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
 import { useId } from '../../../foundation/identifiers';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { listboxItemVariants, ListboxPickerItemState } from './ListboxPicker.variants';
 import { useListboxContext, ListboxPickerIndicator as ListboxPickerIndicatorValue } from './ListboxPickerContext';
 
-const CheckIcon = Check;
-
-/** Renders one selectable option row with its check, checkbox, radio or dot indicator. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders one row to pick, with a check, checkbox, radio or dot as its mark. */
 defineOptions({ name: 'ListboxPickerItem', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ListboxPickerItemProps>(), {
-  isDisabled: false,
-});
+const props = withDefaults(defineProps<ListboxPickerItemProps>(), { isDisabled: false });
 
 defineSlots<{
-  /** The option's content, rendered between the leading and trailing indicators. */
+  /** The content of the row, between a leading mark and a trailing one. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useListboxContext();
 
 const id = useId();
 
-/* React registered in an effect keyed on `[id, value, isDisabled]`; the Vue counterpart is a
-   watcher with `immediate` so the entry exists before the parent's mount-time auto-active runs. */
+/* Immediate, so the row is known before the list highlights its first one on mount. */
 watch(
-  () => ({ value: props.value, isDisabled: props.isDisabled }),
-  ({ value, isDisabled }) => ctx.registerItem({ id, value, isDisabled }),
+  () => ({ value: props.value, searchText: props.searchText, isDisabled: props.isDisabled }),
+  (row) => ctx.registerItem({ id, ...row }),
   { immediate: true },
 );
 onBeforeUnmount(() => ctx.unregisterItem(id));
@@ -67,8 +60,6 @@ const state = computed<ListboxPickerItemState>(() => {
 });
 
 function onClick(event: MouseEvent): void {
-  /* `ctx.isDisabled` = listbox-level disabled — keyboard is blocked in the root's key handler;
-     mirror it for mouse. */
   if (event.defaultPrevented || props.isDisabled || ctx.isDisabled) return;
   ctx.onItemSelect(props.value);
 }
@@ -77,16 +68,11 @@ function onPointerEnter(): void {
   if (!props.isDisabled && !ctx.isDisabled) ctx.setActiveId(id);
 }
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn(listboxItemVariants({ state: state.value }), attrs.class as ClassValue));
+const { classes, rest } = useRootAttrs(() => listboxItemVariants({ state: state.value }));
 
 const root = useTemplateRef<HTMLDivElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered row. */
 defineExpose({ el: root });
 </script>
 
@@ -96,58 +82,53 @@ defineExpose({ el: root });
     :id="id"
     role="option"
     :aria-selected="isSelected"
-    :aria-disabled="isDisabled || ctx.isDisabled || undefined"
+    :aria-disabled="props.isDisabled || ctx.isDisabled || undefined"
     :data-active="isActive ? '' : undefined"
     :data-selected="isSelected ? '' : undefined"
-    :data-disabled="isDisabled ? '' : undefined"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
+    :data-disabled="props.isDisabled ? '' : undefined"
+    :class="classes"
+    v-bind="rest"
     @click="onClick"
     @pointerenter="onPointerEnter"
   >
-    <!-- Leading indicator: checkbox · radio · dot. -->
     <span
       v-if="indicator === ListboxPickerIndicatorValue.Checkbox"
       aria-hidden="true"
       :class="
         cn(
-          'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border',
+          'flex size-4 shrink-0 items-center justify-center rounded-sm border',
           isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
         )
       "
     >
-      <CheckIcon v-if="isSelected" class="h-3 w-3" />
+      <Check v-if="isSelected" class="size-3" />
     </span>
     <span
       v-else-if="indicator === ListboxPickerIndicatorValue.Radio"
       aria-hidden="true"
       :class="
         cn(
-          'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+          'flex size-4 shrink-0 items-center justify-center rounded-full border',
           isSelected ? 'border-primary' : 'border-border',
         )
       "
     >
-      <span v-if="isSelected" class="h-2 w-2 rounded-full bg-primary" />
+      <span v-if="isSelected" class="size-2 rounded-full bg-primary" />
     </span>
     <span
       v-else-if="indicator === ListboxPickerIndicatorValue.Dot"
       aria-hidden="true"
-      :class="cn('h-1.5 w-1.5 shrink-0 rounded-full', isSelected ? 'bg-primary' : 'bg-transparent')"
+      :class="cn('size-1.5 shrink-0 rounded-full', isSelected ? 'bg-primary' : 'bg-transparent')"
     />
 
-    <!--
-      `data-listbox-item-content` is a stable hook for hosts that need to target the option's
-      content wrapper (e.g. SelectPicker's `hasTriggerWidth` truncation) without a brittle structural selector.
-    -->
+    <!-- A panel as wide as its trigger truncates the text through `data-listbox-item-content`. -->
     <span data-listbox-item-content class="flex min-w-0 flex-1 items-center gap-2">
       <slot />
     </span>
 
-    <!-- Trailing indicator: check icon. -->
-    <CheckIcon
+    <Check
       v-if="indicator === ListboxPickerIndicatorValue.Check && isSelected"
-      :class="cn('h-4 w-4 shrink-0', !ctx.isMultiple && 'opacity-80')"
+      :class="cn('size-4 shrink-0', !ctx.isMultiple && 'opacity-80')"
     />
   </div>
 </template>

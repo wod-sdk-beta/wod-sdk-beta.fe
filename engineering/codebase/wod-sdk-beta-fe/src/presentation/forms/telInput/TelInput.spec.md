@@ -8,6 +8,7 @@ Public import: `import { TelInput } from '@wod-sdk-beta/fe/presentation/forms';`
 
 ## Contract
 
+- Renders [`TextInput`](../textInput/TextInput.spec.md), which owns the value, the `Field` wiring and form reset; this component adds the input type and its attribute defaults, and a caller attribute wins over each one.
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
@@ -15,22 +16,19 @@ Public import: `import { TelInput } from '@wod-sdk-beta/fe/presentation/forms';`
 
 ## Props
 
-| Prop           | Type               | Required | Default     | Meaning                                                                                       |
-| -------------- | ------------------ | -------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `size`         | `InputSize`        | no       | —           | The control size.                                                                             |
-| `state`        | `InputState`       | no       | —           | The validity surface.                                                                         |
-| `border`       | `InputBorder`      | no       | —           | The border weight.                                                                            |
-| `ring`         | `InputRing`        | no       | —           | The focus-ring weight.                                                                        |
-| `modelValue`   | `string \| number` | no       | —           | The value, controlled. The `v-model` binding target.                                          |
-| `defaultValue` | `string \| number` | no       | —           | The initial value when uncontrolled.                                                          |
-| `id`           | `string`           | no       | —           | The control's id. Auto-filled from `FormControl` context when omitted.                        |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
-| `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |
-| `isRequired` | `boolean` | no | `undefined` | The required state. Falls back to the surrounding field's `isRequired`. |
-| `required` | `boolean` | no | `undefined` | Deprecated alias of `isRequired`; removed next release. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
-| `readOnly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `readonly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
+| Prop           | Type          | Required | Default     | Meaning                                                                                               |
+| -------------- | ------------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `size`         | `InputSize`   | no       | —           | The control size.                                                                                     |
+| `border`       | `InputBorder` | no       | —           | The border weight.                                                                                    |
+| `ring`         | `InputRing`   | no       | —           | The focus-ring weight.                                                                                |
+| `modelValue`   | `string`      | no       | —           | The value, controlled. The `v-model` binding target.                                                  |
+| `defaultValue` | `string`      | no       | —           | The initial value when uncontrolled.                                                                  |
+| `id`           | `string`      | no       | —           | The control's id. Auto-filled from `Field` context when omitted.                                      |
+| `isDisabled`   | `boolean`     | no       | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`.                               |
+| `isRequired`   | `boolean`     | no       | `undefined` | The required state. Falls back to the surrounding field's `isRequired`.                               |
+| `isReadOnly`   | `boolean`     | no       | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`.               |
+| `isInvalid`    | `boolean`     | no       | `undefined` | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. |
+| `isSkeleton`   | `boolean`     | no       | `undefined` | Draws the control as its own placeholder, inert; defaults to the nearest `DataRegion` first load.     |
 
 ## Emits
 
@@ -44,7 +42,7 @@ None declared.
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`, the rendered `<input>`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ## Verification
 

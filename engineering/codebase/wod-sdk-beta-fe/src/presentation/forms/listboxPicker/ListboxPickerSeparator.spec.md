@@ -1,6 +1,6 @@
 # ListboxPickerSeparator
 
-Renders a decorative rule between groups of items, hidden from the accessibility tree.
+Renders a rule between groups of rows, hidden from assistive technology.
 
 Source: [ListboxPickerSeparator.vue](ListboxPickerSeparator.vue).
 
@@ -8,8 +8,7 @@ Public import: `import { ListboxPickerSeparator } from '@wod-sdk-beta/fe/present
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Place it between rows or groups. It serves the rows of a `SelectPicker`, a `MultiSelectPicker` and a `ComboboxPicker` too. Attributes and `class` reach the rule.
 
 ## Props
 
@@ -29,5 +28,4 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

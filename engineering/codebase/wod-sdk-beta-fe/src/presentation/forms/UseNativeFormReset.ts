@@ -1,22 +1,45 @@
-import { inject, nextTick, onBeforeUnmount, onMounted, provide, shallowRef, type InjectionKey, type Ref } from 'vue';
+import {
+  computed,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  shallowRef,
+  type InjectionKey,
+  type Ref,
+} from 'vue';
 
+/** @internal The elements a native reset reaches. */
+type FormElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+/** Defines the instance of a component that exposes its form element, such as `HiddenFormInput`. */
+export interface FormElementHandle {
+  readonly el: FormElement | null;
+}
+
+/** @internal What a value owner tells the controls inside it: the form it already resets with. */
 interface FormResetScope {
   form(): HTMLFormElement | null;
 }
+
+/** @internal The key of the closest value owner. */
 const FormResetKey: InjectionKey<FormResetScope> = Symbol('presentation.formReset');
 
 /** Routes one reset through the outer value owner; nested controls only reconcile their DOM. */
 export function useNativeFormReset(
-  element: Readonly<Ref<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>>,
+  source: Readonly<Ref<FormElement | FormElementHandle | null>>,
   reset: () => void,
   restore: () => void = () => {},
 ): Readonly<Ref<number>> {
   const parent = inject(FormResetKey, null);
   const revision = shallowRef(0);
+  const element = computed(() => {
+    const node = source.value;
+    return node && 'el' in node ? node.el : node;
+  });
   const scope: FormResetScope = {
-    form: () => {
-      return element.value?.form ?? null;
-    },
+    form: () => element.value?.form ?? null,
   };
   provide(FormResetKey, scope);
   let document: Document | undefined;
@@ -27,7 +50,7 @@ export function useNativeFormReset(
     const root = element.value?.parentElement;
     const hadFocus = Boolean(root && active && root.contains(active));
     const focusAttributes = ['type', 'name', 'role', 'aria-label'] as const;
-    const matchingControls = (container: Element): Element[] =>
+    const matchingControls = (container: Element): Array<Element> =>
       active
         ? [container, ...container.querySelectorAll(active.tagName)].filter(
             (node) =>

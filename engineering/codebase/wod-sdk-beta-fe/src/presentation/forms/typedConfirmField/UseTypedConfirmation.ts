@@ -2,10 +2,7 @@ import { computed, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOr
 
 /** Defines the options of a typed confirmation. */
 export interface UseTypedConfirmationOptions {
-  /**
-   * Whether the action asks for the typed confirmation now — a prod target, say. Default `true`. While `false`,
-   * `isConfirmed` is `true` and `confirm` is `undefined`.
-   */
+  /** Whether the action asks for the typed confirmation now, as for a prod target. Default `true`. */
   readonly isNeeded?: MaybeRefOrGetter<boolean>;
 }
 
@@ -27,15 +24,7 @@ export interface TypedConfirmationControls {
   readonly reset: () => void;
 }
 
-/**
- * Holds the text a reader types to confirm a dangerous action on `expected`, and clears it whenever `expected`
- * changes, so text typed for one target never confirms another.
- * ```ts
- * const { typed, isConfirmed, confirm } = useTypedConfirmation(() => target.value, { isNeeded: () => isProd.value });
- * // <TypedConfirmField v-if="isProd" v-model="typed" :expected="target" />, then Deploy :is-disabled="!isConfirmed"
- * await start({ target: target.value, ...(confirm.value ? { confirm: confirm.value } : {}) });
- * ```
- */
+/** Holds the text typed to confirm an action on `expected`, cleared when that changes, so it never confirms another. */
 export function useTypedConfirmation(
   expected: MaybeRefOrGetter<string>,
   options: UseTypedConfirmationOptions = {},

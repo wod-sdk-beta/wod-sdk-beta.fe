@@ -1,111 +1,93 @@
 <script lang="ts">
 import type { FieldBinding } from '../../../foundation/primitives';
 
+/** Defines props for a labelled control with its messages; `TValue` is the value of the bound `field`. */
 export interface FieldProps<TValue = never> {
-  /** The label text. Fill the `label` slot instead for richer content (e.g. label + tooltip). */
+  /** The label text. Fill the `label` slot instead for richer content, such as a label with a tooltip. */
   readonly label?: string | number;
 
-  /** The helper / hint shown beneath the control. Hidden while errors show. */
+  /** The hint beneath the control, hidden while an error shows. */
   readonly helper?: string | number;
 
-  /**
-   * The error text — renders only when truthy. Sets `isInvalid` on the form context.
-   * On a bound `Field` (`:field="form.field(path)"`) this is an OVERRIDE: leave it unset and the
-   * field's own errors (client + server, all of them) render automatically.
-   */
+  /** The error text, which marks the control invalid. It overrides the errors of a bound `field`. */
   readonly error?: string | number;
 
-  /** The required state (also exposes `isRequired` to the control via context). */
+  /** The required state, which the control takes too. */
   readonly isRequired?: boolean;
 
-  /** The disabled state (also exposes `isDisabled` to the control). */
+  /** The disabled state, which the control takes too. */
   readonly isDisabled?: boolean;
 
-  /** The read-only state (also exposes `isReadOnly` to the control). */
+  /** The read-only state, which the control takes too. */
   readonly isReadOnly?: boolean;
 
   /** Keeps the layout and draws the label, control and helper as skeletons; defaults to the nearest `DataRegion`. */
   readonly isSkeleton?: boolean;
 
-  /**
-   * The form field this block shows: its errors render (an `error` prop still overrides them), the form's disabled
-   * state locks the control, and the default slot receives it as `field`. Leave unset outside a form.
-   */
+  /** The form field this block shows: its errors, its form's lock and the default slot's `field`. */
   readonly field?: FieldBinding<TValue>;
 }
 </script>
 
 <script setup lang="ts" generic="TValue = never">
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { useHasSlot } from '../../../foundation/dom';
 import { FormControlProvider, useFormControl } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
 import LabelText from '../../display/labelText/LabelText.vue';
 import FieldHelperText from '../../display/fieldHelperText/FieldHelperText.vue';
 import FieldErrorCallout from '../../feedback/fieldErrorCallout/FieldErrorCallout.vue';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
+import { openFieldWiring } from '../UseFieldWiring';
 
-/**
- * Renders label, control, helper and error as one block, wiring the control through form-control context.
- *
- * Wraps the default slot in a `FormControlProvider` so the inner control auto-wires `id`,
- * `aria-describedby`, `aria-invalid`, `disabled`, `required`, `readOnly`.
- *
- * Form-aware: bound with `field` (`:field="form.field('slug')"`), it shows that field's errors and the
- * form's lock, and hands the field to its default slot. Inside a hand-written `FormControlProvider` it
- * adopts that provider's id, errors and flags. Standalone (no `field`, no surrounding provider) it behaves
- * exactly as before.
- *
- * Each of React's three `ReactNode` props keeps its scalar form and gains a
- * same-named slot for richer content; the prop stays the discriminator.
- */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders label, control, helper and error as one block, wiring the control through form-control context. */
 defineOptions({ name: 'Field', inheritAttrs: false });
 
 const props = withDefaults(defineProps<FieldProps<TValue>>(), {
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the PARENT
-     context's value, and Vue's Boolean casting would turn an absent prop into an explicit
-     `false` that shadows the parent instead of deferring to it. */
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the provider's flag. */
   isRequired: undefined,
   isDisabled: undefined,
   isReadOnly: undefined,
   isSkeleton: undefined,
 });
 
+defineSlots<{
+  /** The control, which takes its id, name and state from the block; `field` is the bound one. */
+  default?(props: { field: FieldBinding<TValue> }): unknown;
+
+  /** The label's content, in place of the `label` prop. */
+  label?(): unknown;
+
+  /** The hint's content, in place of the `helper` prop. */
+  helper?(): unknown;
+
+  /** The error's content, which marks the control invalid as the `error` prop does. */
+  error?(): unknown;
+}>();
+
+/* Spacing is a margin of the parts, never a flex `gap`, which would open around a password manager's icon. */
+const { classes, rest } = useRootAttrs(() => 'flex flex-col');
+
 /* One flag switches the label, the control and the helper; each draws its own skeleton in its own box. */
 const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
 
-/** The single form control (TextInput, SelectPicker, …) — receives wired id/aria via context. */
-defineSlots<{
-  default?(props: { field: FieldBinding<TValue> }): unknown;
-  label?(): unknown;
-  helper?(): unknown;
-  error?(): unknown;
-}>();
-
-const attrs = useAttrs();
-const slots = useSlots();
-
-/* `parent` is a live-getter object — read fields off it, never destructure. */
+/* A live-getter object: read fields off it, never destructure. */
 const parent = useFormControl();
+openFieldWiring();
 
-/* Passed by reference, never spread: a spread copies the getters and loses the `value` setter. Undefined at run time
-   while `field` is unbound, which is why the slot's `field` is only for a bound `Field`. */
-const slotField = (): FieldBinding<TValue> => props.field as FieldBinding<TValue>;
+const hasLabelSlot = useHasSlot('label');
+const hasHelperSlot = useHasSlot('helper');
+const hasErrorSlot = useHasSlot('error');
+const hasLabel = computed(() => Boolean(props.label) || hasLabelSlot.value);
+const hasHelper = computed(() => Boolean(props.helper) || hasHelperSlot.value);
+const hasOwnError = computed(() => Boolean(props.error) || hasErrorSlot.value);
 
-const hasLabel = computed(() => Boolean(props.label) || Boolean(slots.label));
-const hasHelper = computed(() => Boolean(props.helper) || Boolean(slots.helper));
-const hasOwnError = computed(() => Boolean(props.error) || Boolean(slots.error));
-
-/* A bound field replaces the parent provider as the source of the messages; with no `field` every value is the
-   parent's, as before. */
+/* A bound field replaces the surrounding provider as the source of the messages. */
 const fieldErrors = computed(() => (props.field ? props.field.errors : parent?.errors));
 const fieldInvalid = computed(() => (props.field ? props.field.errors.length > 0 : (parent?.isInvalid ?? false)));
 
-/* Mirrors FieldErrorCallout's visibility so the helper never hides behind an error
-   that won't render. */
+/** Whether `FieldErrorCallout` has something to show; the helper stays while it has not. */
 const showError = computed(() => hasOwnError.value || ((fieldErrors.value?.length ?? 0) > 0 && fieldInvalid.value));
 
 const parentId = computed(() => parent?.id);
@@ -116,19 +98,14 @@ const isDisabled = computed(
 );
 const isReadOnly = computed(() => props.isReadOnly ?? parent?.isReadOnly);
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* Spacing is the chrome's own margin, never a flex `gap`: a password manager (NordPass and others) inserts its icon
-   element beside a focused `<input>`, and a gap would open around that element and push the block — and a page
-   centred on it — by the gap's height. A zero-size or absolutely positioned insert now moves nothing. */
-const rootClass = computed(() => cn('flex flex-col', attrs.class as ClassValue));
-
 const root = useTemplateRef<HTMLDivElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/* By reference, never spread: a copy of the getters loses the `value` setter. `undefined` while `field` is unbound. */
+function slotField(): FieldBinding<TValue> {
+  return props.field as FieldBinding<TValue>;
+}
+
+/** The root element. */
 defineExpose({ el: root });
 </script>
 
@@ -145,24 +122,23 @@ defineExpose({ el: root });
       ref="root"
       :data-skeleton="skeleton.isSkeleton.value || undefined"
       :aria-busy="props.isSkeleton || undefined"
-      :class="rootClass"
-      v-bind="passthroughAttrs"
+      :class="classes"
+      v-bind="rest"
     >
       <LabelText v-if="hasLabel" class="mb-1.5">
-        <slot name="label">{{ label }}</slot>
+        <slot name="label">{{ props.label }}</slot>
       </LabelText>
 
       <slot :field="slotField()" />
 
-      <FieldErrorCallout v-if="showError" class="mt-1.5" :message="hasOwnError ? error : undefined">
-        <!-- Passed only when this Field owns the error: an always-present default slot
-             would read as an override and suppress the context's own `errors`. -->
-        <template v-if="hasOwnError && $slots.error" #default>
+      <FieldErrorCallout v-if="showError" class="mt-1.5" :message="hasOwnError ? props.error : undefined">
+        <!-- Only for an error of this Field's own: a slot that is always there would hide the provider's errors. -->
+        <template v-if="hasErrorSlot" #default>
           <slot name="error" />
         </template>
       </FieldErrorCallout>
       <FieldHelperText v-else-if="hasHelper" class="mt-1.5">
-        <slot name="helper">{{ helper }}</slot>
+        <slot name="helper">{{ props.helper }}</slot>
       </FieldHelperText>
     </div>
   </FormControlProvider>

@@ -1,181 +1,247 @@
 <script lang="ts">
 import type { JsonPath } from './JsonEditorExtensions';
 
-/** Internal — one row of `JsonEditor`'s tree pane. Not exported from the folder barrel. */
+/** Defines props for one row of the tree view. */
 export interface JsonEditorTreeNodeProps {
-  /** The key this node sits under; `null` at the document root. */
+  /** The key the node sits under; `null` at the root. */
   readonly keyName: string | number | null;
 
   /** The node's value. */
   readonly value: unknown;
 
-  /** The node's address inside the document. */
+  /** The node's address in the document. */
   readonly path: JsonPath;
 
-  /** The nesting depth — drives indentation and the initial open state. */
+  /** The nesting depth: it indents the row, and the first two levels start open. */
   readonly depth: number;
 }
+
+/** The depth from which a node starts closed. */
+const ClosedFromDepth = 2;
+
+/** The indent of one level, in px. */
+const DepthIndent = 16;
+
+/** A line break of any system. */
+const LineBreakRegex = /[\r\n]/;
+
+/** Contains the look of the box a value is edited in. */
+const EditorClass = 'rounded-sm bg-background px-1 text-sm font-mono outline-hidden ring-2 ring-ring';
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { ChevronRight, Copy } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
+import { ButtonType, Key, KeyExtensions } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
-import { useFormControl } from '../../../foundation/primitives';
-import { useJsonEditorContext } from './JsonEditorContext';
-import { JsonEditorExtensions } from './JsonEditorExtensions';
+import { cn, FocusRing } from '../../../foundation/styles';
+import { JsonRowButtonClass, jsonLeafVariants } from './JsonEditor.variants';
+import { useJsonEditorContext, useJsonTreeContext } from './JsonEditorContext';
+import { JsonEditorExtensions, JsonValueType } from './JsonEditorExtensions';
 
-/** Renders one tree row — a collapsible object/array summary or an editable primitive leaf, plus copy-path. */
+/** Renders one node of the tree: a collapsible object or array, or a value edited in place, with a copy-path button. */
 defineOptions({ name: 'JsonEditorTreeNode' });
 
 const props = defineProps<JsonEditorTreeNodeProps>();
 
-/* The transient leaf editor is a real editing surface — the Field's helper/error
-   description follows it (the input keeps its own action name). */
-const ctx = useFormControl();
-const editor = useJsonEditorContext();
+const locale = useLocale();
+const { control, updateAt } = useJsonEditorContext();
+/* `tree` is a live-getter object: read fields off it, never destructure. */
+const tree = useJsonTreeContext();
+const row = useTemplateRef<HTMLDivElement>('row');
+const editor = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('editor');
 
-const type = computed(() => JsonEditorExtensions.describeType(props.value));
-const isObject = computed(() => type.value === 'object' || type.value === 'array');
-
-const open = ref(props.depth < 2);
-const editing = ref(false);
+const isOpen = ref(props.depth < ClosedFromDepth);
+const isEditing = ref(false);
 const draft = ref('');
 
-function startEdit(): void {
-  if (editor.isDisabled || editor.isReadOnly || isObject.value) return;
-  editing.value = true;
-  draft.value = typeof props.value === 'string' ? props.value : String(props.value);
-}
+const type = computed(() => JsonEditorExtensions.typeOf(props.value));
+const isBranch = computed(() => type.value === JsonValueType.Object || type.value === JsonValueType.Array);
+const entries = computed(() => JsonEditorExtensions.entriesOf(props.value));
 
-function commitEdit(): void {
-  editing.value = false;
-  if (typeof props.value === 'number') {
-    const n = Number(draft.value);
-    if (!Number.isNaN(n)) editor.updateAt(props.path, n);
-  } else if (typeof props.value === 'boolean') {
-    if (draft.value === 'true' || draft.value === 'false') {
-      editor.updateAt(props.path, draft.value === 'true');
-    }
-  } else if (props.value === null) {
-    if (draft.value === 'null') editor.updateAt(props.path, null);
-  } else {
-    editor.updateAt(props.path, draft.value);
-  }
-}
-
-function onDraftInput(event: Event): void {
-  draft.value = (event.target as HTMLInputElement).value;
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.key === 'Enter') commitEdit();
-  if (event.key === 'Escape') editing.value = false;
-}
-
-/* Guarded on `typeof navigator`; the handler is click-driven, so it is unreachable
-   during SSR either way. */
-function copyPath(): void {
-  const text = JsonEditorExtensions.pathToString(props.path);
-  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-    navigator.clipboard.writeText(text).catch(() => {});
-  }
-}
-
-const entries = computed<ReadonlyArray<readonly [string | number, unknown]>>(() => {
-  if (!isObject.value) return [];
-  if (Array.isArray(props.value)) {
-    return (props.value as unknown[]).map((v, i) => [i, v] as const);
-  }
-  return Object.entries(props.value as Record<string, unknown>);
-});
+const rowId = computed(() => JsonEditorExtensions.rowIdOf(props.path));
+/** Whether this row holds the tree's one tab stop; its copy button is then the next one. */
+const isTabStop = computed(() => tree.activeRow === rowId.value);
 
 const keyLabel = computed(() => (typeof props.keyName === 'string' ? `"${props.keyName}"` : props.keyName));
-
-const summary = computed(() =>
-  Array.isArray(props.value) ? `Array(${entries.value.length})` : `Object(${entries.value.length})`,
+const summary = computed(() => `${type.value === JsonValueType.Array ? 'Array' : 'Object'}(${entries.value.length})`);
+const leafLabel = computed(() =>
+  type.value === JsonValueType.String ? `"${String(props.value)}"` : String(props.value),
 );
+/** The row's accessible name, without the words of the buttons in it. */
+const rowLabel = computed(() => {
+  const text = isBranch.value ? summary.value : leafLabel.value;
+  return props.keyName === null ? text : `${keyLabel.value}: ${text}`;
+});
+const copyLabel = computed(() => {
+  const path = JsonEditorExtensions.pathToString(props.path) || locale.t('JsonEditorTreeNode.root', undefined, 'root');
+  return locale.t('JsonEditorTreeNode.copyPath', { path }, 'Copy path {path}');
+});
 
-const leafLabel = computed(() => (type.value === 'string' ? `"${props.value as string}"` : String(props.value)));
+/** Whether the value under edit has line breaks, which an `<input>` would drop. */
+const isMultiline = computed(() => type.value === JsonValueType.String && LineBreakRegex.test(String(props.value)));
+const editorAttrs = computed(() => ({
+  'aria-label': locale.t('JsonEditorTreeNode.editValue', undefined, 'Edit value'),
+  'aria-invalid': control.isInvalid || undefined,
+  'aria-describedby': control.describedBy,
+  readonly: control.isInactive,
+}));
 
-const copyLabel = computed(() => `Copy path ${JsonEditorExtensions.pathToString(props.path) || 'root'}`);
+/** Opens or closes an object or array. */
+function toggle(): void {
+  isOpen.value = !isOpen.value;
+  // The row with the tab stop may be inside, and Safari gives a pressed button no focus.
+  tree.setActiveRow(rowId.value);
+}
 
-const rowStyle = computed(() => ({ paddingLeft: `${props.depth * 16}px` }));
+/** Opens the editor of a value in place, with the keyboard in it. */
+async function startEdit(): Promise<void> {
+  if (control.isInactive || isBranch.value) return;
+  draft.value = String(props.value);
+  isEditing.value = true;
+  await nextTick();
+  editor.value?.focus();
+}
 
-const chevronClass = computed(() => cn('transition-transform', open.value && 'rotate-90'));
+/** Closes the editor; a key press gives the keyboard back to the row. */
+async function stopEdit(isKeyboard: boolean): Promise<void> {
+  isEditing.value = false;
+  if (!isKeyboard) return;
+  await nextTick();
+  row.value?.focus();
+}
 
-const leafClass = computed(() =>
-  cn(
-    'cursor-text rounded-sm px-1 text-left transition-colors',
-    !editor.isDisabled && !editor.isReadOnly && 'hover:bg-muted active:bg-muted',
-    type.value === 'string' && 'text-info-soft-foreground',
-    type.value === 'number' && 'text-warning-soft-foreground',
-    type.value === 'boolean' && 'text-success-soft-foreground',
-    type.value === 'null' && 'text-muted-foreground italic',
-  ),
-);
+/** Writes the typed value if it is a new one of the same kind. */
+function commitEdit(isKeyboard: boolean): void {
+  // Removing the focused editor blurs it, so a finished or dropped edit lands here a second time.
+  if (!isEditing.value) return;
+  void stopEdit(isKeyboard);
+  const next = JsonEditorExtensions.parseLeaf(draft.value, props.value);
+  if (next !== undefined && !Object.is(next, props.value)) updateAt(props.path, next);
+}
 
-const ChevronIcon = ChevronRight;
-const CopyIcon = Copy;
+/* A handled key is prevented, so Escape drops the edit and leaves the dialog around the editor open. */
+function onEditorKeydown(event: KeyboardEvent): void {
+  if (KeyExtensions.isComposing(event)) return;
+  if (event.key !== Key.Enter && event.key !== Key.Escape) return;
+  if (event.key === Key.Enter && event.shiftKey && isMultiline.value) return;
+  event.preventDefault();
+  if (event.key === Key.Enter) commitEdit(true);
+  else void stopEdit(true);
+}
 
-const locale = useLocale();
+/** Acts on a key of the row itself, and reports whether it was one; the tree moves between the rows. */
+function press(event: KeyboardEvent): boolean {
+  const isActivation = KeyExtensions.isActivation(event);
+  if (isBranch.value) {
+    // The same key opens the row and, once it is open, leads on: the tree takes the second press.
+    if (!isActivation && event.key !== (isOpen.value ? Key.ArrowLeft : Key.ArrowRight)) return false;
+    toggle();
+    return true;
+  }
+  if (control.isInactive || (!isActivation && event.key !== Key.F2)) return false;
+  void startEdit();
+  return true;
+}
+
+function onRowKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.target !== event.currentTarget) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (press(event)) event.preventDefault();
+}
+
+/** Copies the node's address; a browser that refuses leaves the clipboard as it was. */
+function copyPath(): void {
+  navigator.clipboard?.writeText(JsonEditorExtensions.pathToString(props.path)).catch(() => {});
+}
 </script>
 
 <template>
-  <li role="treeitem" :aria-expanded="isObject ? open : undefined" class="px-1">
-    <div class="group flex items-start gap-1 py-0.5" :style="rowStyle">
+  <li role="none" class="px-1">
+    <div
+      ref="row"
+      role="treeitem"
+      :aria-level="props.depth + 1"
+      :aria-expanded="isBranch ? isOpen : undefined"
+      :aria-label="rowLabel"
+      :tabindex="isTabStop ? 0 : -1"
+      :class="['group flex items-start gap-1 rounded-sm py-0.5', FocusRing.Flush]"
+      :style="{ paddingInlineStart: `${props.depth * DepthIndent}px` }"
+      @focusin="tree.setActiveRow(rowId)"
+      @keydown="onRowKeydown"
+    >
       <button
-        v-if="isObject"
-        type="button"
+        v-if="isBranch"
+        :type="ButtonType.Button"
         :aria-label="
-          open
+          isOpen
             ? locale.t('JsonEditorTreeNode.collapse', undefined, 'Collapse')
             : locale.t('JsonEditorTreeNode.expand', undefined, 'Expand')
         "
-        class="inline-flex h-5 w-5 items-center justify-center text-muted-foreground hover:text-foreground active:text-foreground"
-        @click="open = !open"
+        tabindex="-1"
+        :class="JsonRowButtonClass"
+        @click="toggle"
       >
-        <Icon :icon="ChevronIcon" :size="12" :class="chevronClass" />
+        <Icon :icon="ChevronRight" :size="12" :class="cn('transition-transform', isOpen && 'rotate-90')" />
       </button>
       <span v-else class="inline-block h-5 w-5" />
-      <span v-if="keyName !== null" class="text-foreground">
+      <span v-if="props.keyName !== null" class="text-foreground">
         {{ keyLabel }}<span class="text-muted-foreground">: </span>
       </span>
-      <span v-if="isObject" class="text-muted-foreground">{{ summary }}</span>
-      <input
-        v-else-if="editing"
-        autofocus
-        :aria-label="locale.t('JsonEditorTreeNode.editValue', undefined, 'Edit value')"
-        :aria-invalid="editor.isInvalid || undefined"
-        :aria-describedby="ctx?.describedBy"
-        :value="draft"
-        class="h-5 rounded-sm bg-background px-1 text-sm font-mono outline-hidden ring-2 ring-ring"
-        @input="onDraftInput"
-        @keydown="onKeydown"
-        @blur="commitEdit"
+      <span v-if="isBranch" class="text-muted-foreground">{{ summary }}</span>
+      <textarea
+        v-else-if="isEditing && isMultiline"
+        ref="editor"
+        v-model="draft"
+        v-bind="editorAttrs"
+        :class="['field-sizing-content flex-1 resize-none', EditorClass]"
+        @keydown="onEditorKeydown"
+        @blur="commitEdit(false)"
       />
-      <button v-else type="button" :class="leafClass" @click="startEdit">{{ leafLabel }}</button>
+      <input
+        v-else-if="isEditing"
+        ref="editor"
+        v-model="draft"
+        v-bind="editorAttrs"
+        :class="['h-5', EditorClass]"
+        @keydown="onEditorKeydown"
+        @blur="commitEdit(false)"
+      />
       <button
-        type="button"
+        v-else
+        :type="ButtonType.Button"
+        tabindex="-1"
+        :disabled="control.isDisabled"
+        :class="jsonLeafVariants({ type, isInactive: control.isInactive })"
+        @click="startEdit"
+      >
+        {{ leafLabel }}
+      </button>
+      <button
+        :type="ButtonType.Button"
         :aria-label="copyLabel"
-        class="ml-auto opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground"
+        :tabindex="isTabStop ? 0 : -1"
+        :class="
+          cn(
+            JsonRowButtonClass,
+            'ms-auto rounded opacity-0 transition-opacity hover:bg-muted active:bg-muted',
+            'group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+          )
+        "
         @click="copyPath"
       >
-        <Icon :icon="CopyIcon" :size="11" />
+        <Icon :icon="Copy" :size="11" />
       </button>
     </div>
-    <!-- Recursion by implicit self-reference: an SFC may name itself by its filename. -->
-    <ul v-if="isObject && open" role="group">
+    <ul v-if="isBranch && isOpen" role="group">
       <JsonEditorTreeNode
-        v-for="[k, v] in entries"
-        :key="String(k)"
-        :key-name="k"
-        :value="v"
-        :path="[...path, k]"
-        :depth="depth + 1"
+        v-for="[key, child] in entries"
+        :key="String(key)"
+        :key-name="key"
+        :value="child"
+        :path="[...props.path, key]"
+        :depth="props.depth + 1"
       />
     </ul>
   </li>

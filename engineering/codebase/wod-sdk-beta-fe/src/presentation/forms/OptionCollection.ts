@@ -17,13 +17,7 @@ export function useOptionCollection(): boolean {
   return inject(OptionCollectionKey, false);
 }
 
-/**
- * Mounts a closed picker's option slot into a detached element, so each option registers its label before
- * the first open. The panel unmounts its rows while closed, which left the trigger with the raw key.
- *
- * Client-only: the server render and the hydration pass render nothing here. The collection is best-effort,
- * so an option subtree that cannot render outside its panel stops the collection instead of the page.
- */
+/** Mounts a closed picker's option slot off the document, so its labels register; client-only and best-effort. */
 export const OptionCollection = defineComponent({
   name: 'OptionCollection',
   props: {

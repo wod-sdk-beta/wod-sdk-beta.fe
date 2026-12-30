@@ -2,44 +2,48 @@
 
 Renders a trigger that opens a tree of options and shows the picked leaf.
 
-Source: [TreeSelectPicker.vue](TreeSelectPicker.vue) · [TreeSelectPickerNode.vue](TreeSelectPickerNode.vue) (internal) · tree: [TreeViewer](../../display/treeViewer/TreeViewer.spec.md).
+Source: [TreeSelectPicker.vue](TreeSelectPicker.vue) · [TreeSelectPickerNode.vue](TreeSelectPickerNode.vue) (one option, internal).
 
-Public import: `import { TreeSelectPicker, type TreeSelectNode } from '@wod-sdk-beta/fe/presentation/forms';`.
+Public import: `import { TreeSelectPicker } from '@wod-sdk-beta/fe/presentation/forms';`.
 
 ## Contract
 
-- The model is the picked leaf's `value`, or `null`. `modelValue` / `update:modelValue` and `defaultValue` follow the shared controlled-state helper; picking closes the popover.
-- `nodes` describe the tree. A node with children is a branch: activating it expands or collapses it, and it is never picked. A node without children is a leaf. Disabled nodes neither pick nor expand.
-- The popover holds a `TreeViewer` (`role="tree"`, roving focus, arrow-key navigation). It opens with the picked leaf's branches expanded.
-- The trigger shows the leaf label, or its full path (`Europe / France / Paris`) with `isPathShown`. A value no leaf describes shows as its raw value.
-- Disabled, read-only and invalid states fall back to the surrounding `Field`, as do the trigger's id, label and description. Attributes and `class` reach the trigger.
-- A `name` ships the leaf value in a hidden input; native form reset restores the default.
+- `options` are `PickerOptionNode`s: `PickerOption`s with `children`. One with children is a branch, which opens and closes and cannot be picked. A disabled one does neither.
+- The value is the picked leaf's `value`, or `null`. A pick closes the popover.
+- The popover and its tree take the name of the control. It holds a `TreeViewer`, with its keyboard, and opens with the branches above the picked leaf expanded.
+- The trigger shows the leaf's label, or its path with `showPath`. A value no leaf has shows as it is.
+- Attributes and `class` reach the trigger, or the box around it while `isClearable`.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: the leaf's value, and an empty string for none. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for the default back.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `nodes` | `ReadonlyArray<TreeSelectNode>` | yes | — | The top-level nodes: `{ value, label, children?, isDisabled? }`. |
-| `modelValue` | `string \| null` | no | — | The picked leaf, controlled — the `v-model` target. |
-| `defaultValue` | `string \| null` | no | `null` | The initial leaf when uncontrolled. |
-| `isPathShown` | `boolean` | no | `false` | Shows the leaf's full path on the trigger. |
-| `placeholder` | `string` | no | `'Pick an item'` | The trigger text with nothing picked; localized as `TreeSelectPicker.placeholder`. |
-| `size` | `SelectPickerSize` | no | — | The trigger size. |
-| `id` | `string` | no | Field id | The trigger id. |
-| `isDisabled` | `boolean` | no | Field state | Blocks interaction. |
-| `isReadOnly` | `boolean` | no | Field state | Keeps the value but blocks changes. |
-| `isInvalid` | `boolean` | no | Field state | Styles the trigger as invalid. |
-| `name` | `string` | no | — | The hidden input name. |
+| Prop           | Type                              | Required | Default                        | Meaning                                                                                           |
+| -------------- | --------------------------------- | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `options`      | `ReadonlyArray<PickerOptionNode>` | yes      | —                              | The top level of the tree. An option with children is a branch, which opens and cannot be picked. |
+| `modelValue`   | `string \| null`                  | no       | —                              | The picked leaf's value, controlled. The `v-model` binding target; `null` picks nothing.          |
+| `defaultValue` | `string \| null`                  | no       | —                              | The initial leaf when uncontrolled.                                                               |
+| `showPath`     | `boolean`                         | no       | `false`                        | Whether the trigger shows the leaf's full path, as `Europe / France / Paris`.                     |
+| `placeholder`  | `string`                          | no       | `"Pick an item"`, localized    | The trigger text with nothing picked.                                                             |
+| `size`         | `InputSize`                       | no       | `md`                           | The trigger size.                                                                                 |
+| `id`           | `string`                          | no       | —                              | The trigger's id. Auto-filled from `Field` context when omitted.                                  |
+| `isDisabled`   | `boolean`                         | no       | —                              | The disabled state. Falls back to the surrounding field's state.                                  |
+| `isReadOnly`   | `boolean`                         | no       | —                              | Prevents changes while keeping the value submitted. Falls back to the surrounding field's state.  |
+| `isRequired`   | `boolean`                         | no       | —                              | The required state. Falls back to the surrounding field's state.                                  |
+| `isInvalid`    | `boolean`                         | no       | —                              | The invalid state. Falls back to the surrounding field's state.                                   |
+| `isClearable`  | `boolean`                         | no       | `false`                        | Whether a × button over the trigger sets the value back to `null`.                                |
+| `clearLabel`   | `string`                          | no       | `"Clear selection"`, localized | The × button's accessible name.                                                                   |
+| `name`         | `string`                          | no       | —                              | The hidden input name; the leaf value ships with the form.                                        |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [value: string \| null];` | Fires when the reader picks a leaf. |
+| Event               | Payload                   | Meaning                                                                                |
+| ------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
+| `update:modelValue` | `[value: string \| null]` | Fires when the reader picks a leaf, or clears the value to `null`: the `v-model` half. |
 
 ## Slots
 
-None.
+None declared.
 
 ## Exposed handle
 
@@ -47,5 +51,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).
-- Focused tests: [TreeSelectPicker.dom.test.ts](../../../../tests/unit/presentation/forms/TreeSelectPicker.dom.test.ts) — preset path label, expanded ancestors, leaf picks, branch expansion, disabled leaves, hidden value and read-only.
+- [TreeSelectPicker.dom.test.ts](../../../../tests/unit/presentation/forms/TreeSelectPicker.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

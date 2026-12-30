@@ -1,1 +1,2 @@
-export { default as ImageCropEditor, type CropRect, type ImageCropEditorProps } from './ImageCropEditor.vue';
+export { default as ImageCropEditor, type ImageCropEditorProps } from './ImageCropEditor.vue';
+export type { CropRect } from './CropExtensions';

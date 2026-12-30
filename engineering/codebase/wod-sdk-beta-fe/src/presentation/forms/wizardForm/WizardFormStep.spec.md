@@ -1,6 +1,6 @@
 # WizardFormStep
 
-Renders one wizard panel while its step is active, registering the step's metadata and validator.
+Renders one step's panel while the step is active.
 
 Source: [WizardFormStep.vue](WizardFormStep.vue).
 
@@ -8,18 +8,19 @@ Public import: `import { WizardFormStep } from '@wod-sdk-beta/fe/presentation/fo
 
 ## Contract
 
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Used inside a `WizardForm`; the steps follow their order in the page, whenever they mount.
+- A `tabpanel` named by its tab in the strip, unnamed without one.
+- Another `id` replaces the step.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `id` | `string` | yes | — | The step id — the value `currentStep` takes when this step is active. |
-| `label` | `string \| number` | no | — | The step-strip label. Defaults to the id. |
-| `validate` | `() => boolean \| Promise<boolean>` | no | — | The gate run before advancing off this step. Resolving `false` blocks the move. Kept a PROP, not an emit: it RETURNS a verdict (possibly a promise), which an emit cannot do. |
-| `isOptional` | `boolean` | no | — | Whether the step strip marks this step `(optional)`. |
-| `isFinal` | `boolean` | no | — | Whether this is the last step — Next becomes the submit action. |
+| Prop         | Type               | Required | Default | Meaning                                                                                                      |
+| ------------ | ------------------ | -------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `id`         | `string`           | yes      | —       | The step's id, the value of the wizard's `currentStep` while it is active.                                   |
+| `label`      | `string \| number` | no       | —       | The text of the step's tab. Default the id.                                                                  |
+| `validate`   | `StepValidator`    | no       | —       | Runs before the reader leaves the step; `false` keeps them on it. A prop, not an emit: the wizard awaits it. |
+| `isOptional` | `boolean`          | no       | —       | Whether the step's tab says it is optional.                                                                  |
+| `isFinal`    | `boolean`          | no       | —       | Whether Next completes the wizard here. The last step does so without it.                                    |
 
 ## Emits
 
@@ -27,15 +28,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Props | Meaning             |
+| --------- | ----- | ------------------- |
+| `default` | —     | The step's content. |
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered panel, `null` while another step is active.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [WizardForm.dom.test.ts](../../../../tests/unit/presentation/forms/WizardForm.dom.test.ts).

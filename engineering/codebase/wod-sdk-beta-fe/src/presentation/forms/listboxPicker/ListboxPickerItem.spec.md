@@ -1,6 +1,6 @@
 # ListboxPickerItem
 
-Renders one selectable option row with its check, checkbox, radio or dot indicator.
+Renders one row to pick, with a check, checkbox, radio or dot as its mark.
 
 Source: [ListboxPickerItem.vue](ListboxPickerItem.vue).
 
@@ -8,18 +8,18 @@ Public import: `import { ListboxPickerItem } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
-- Mount within the owner supplying `useListboxContext`; a compound part is not an independent root.
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
-- The row is its compact height (32px) under a fine pointer and at least 44px under a coarse one (`pointer-coarse:min-h-11`); the select, multi-select, combobox and pill-select rows share that recipe.
+- Mount inside a `ListboxPicker`.
+- Attributes and `class` reach the row; a prevented click picks nothing. The highlight follows the pointer.
+- The row is 32px high under a fine pointer and at least 44px under a coarse one; every picker's rows share that recipe.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `value` | `unknown` | yes | — | The item value; compared via the parent listbox's `isEqual`. |
-| `isDisabled` | `boolean` | no | `false` | The disabled state for this item. |
-| `indicator` | `ListboxPickerIndicator` | no | — | The per-item indicator, overriding the listbox-level indicator. |
+| Prop         | Type                     | Required | Default                | Meaning                                                       |
+| ------------ | ------------------------ | -------- | ---------------------- | ------------------------------------------------------------- |
+| `value`      | `unknown`                | yes      | —                      | The value a pick sets, compared with the listbox's `isEqual`. |
+| `searchText` | `string`                 | no       | the text the row shows | The text type-to-select matches.                              |
+| `isDisabled` | `boolean`                | no       | `false`                | Whether the row is listed but cannot be picked.               |
+| `indicator`  | `ListboxPickerIndicator` | no       | the listbox's          | The mark of the picked row.                                   |
 
 ## Emits
 
@@ -27,15 +27,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown;` | The option's content, rendered between the leading and trailing indicators. |
+| Slot      | Signature            | Meaning                                                            |
+| --------- | -------------------- | ------------------------------------------------------------------ |
+| `default` | `default(): unknown` | The content of the row, between a leading mark and a trailing one. |
 
 ## Exposed handle
 
-`{ el: root }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered row.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- [ListboxPicker.dom.test.ts](../../../../tests/unit/presentation/forms/ListboxPicker.dom.test.ts), [RegistryOrder.dom.test.ts](../../../../tests/unit/presentation/forms/RegistryOrder.dom.test.ts), [FormTouchTargets.browser.test.ts](../../../../tests/unit/presentation/forms/FormTouchTargets.browser.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

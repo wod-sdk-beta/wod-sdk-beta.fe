@@ -1,6 +1,6 @@
 # WizardFormFooter
 
-Renders the Back and Next control row, where Next turns into Finish on the wizard's last step.
+Renders the Back and Next row of a wizard, where Next finishes the last step.
 
 Source: [WizardFormFooter.vue](WizardFormFooter.vue).
 
@@ -8,17 +8,18 @@ Public import: `import { WizardFormFooter } from '@wod-sdk-beta/fe/presentation/
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Used inside a `WizardForm`.
+- While a validator or `onComplete` runs both buttons are `aria-disabled`, not `disabled`, so the keyboard stays on the pressed one, and Next keeps its name behind the dots.
+- Back leaves on the first step and hands its focus to Next.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `prevLabel` | `string \| number` | no | `'Back'` | The Back button's text. Fill the `prevLabel` slot for richer content. |
-| `nextLabel` | `string \| number` | no | `'Next'` | The Next button's text. Fill the `nextLabel` slot for richer content. |
-| `submitLabel` | `string \| number` | no | `'Finish'` | The final step's confirm text. Fill the `submitLabel` slot for richer content. |
-| `hasPrev` | `boolean` | no | `true` | The visibility of the Prev button when not on first step. Default true. |
+| Prop          | Type               | Required | Default               | Meaning                                                                                                      |
+| ------------- | ------------------ | -------- | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `prevLabel`   | `string \| number` | no       | `'Back'`, localized   | The Back button's text. Default `"Back"`, localized. Fill the `prevLabel` slot instead for richer content.   |
+| `nextLabel`   | `string \| number` | no       | `'Next'`, localized   | The Next button's text. Default `"Next"`, localized. Fill the `nextLabel` slot instead for richer content.   |
+| `submitLabel` | `string \| number` | no       | `'Finish'`, localized | Next's text on the last step. Default `"Finish"`, localized. Fill the `submitLabel` slot for richer content. |
+| `showPrev`    | `boolean`          | no       | `true`                | Whether the row offers Back after the first step. Default `true`.                                            |
 
 ## Emits
 
@@ -26,17 +27,17 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `prevLabel` | `prevLabel?(): unknown;` | See the declared signature. |
-| `nextLabel` | `nextLabel?(): unknown;` | See the declared signature. |
-| `submitLabel` | `submitLabel?(): unknown;` | See the declared signature. |
+| Slot          | Props | Meaning                                |
+| ------------- | ----- | -------------------------------------- |
+| `prevLabel`   | —     | Replaces the Back button's text.       |
+| `nextLabel`   | —     | Replaces the Next button's text.       |
+| `submitLabel` | —     | Replaces Next's text on the last step. |
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered root.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [WizardForm.dom.test.ts](../../../../tests/unit/presentation/forms/WizardForm.dom.test.ts).

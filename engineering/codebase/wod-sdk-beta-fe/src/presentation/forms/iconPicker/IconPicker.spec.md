@@ -1,6 +1,6 @@
 # IconPicker
 
-Renders a searchable grid of icons — a 50+ `lucide-vue-next` subset, or your own `icons` map.
+Renders a searchable grid of icons to pick one from by name.
 
 Source: [IconPicker.vue](IconPicker.vue).
 
@@ -8,33 +8,36 @@ Public import: `import { IconPicker } from '@wod-sdk-beta/fe/presentation/forms'
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The value is the name of the icon in `icons`; an empty string is none.
+- It lies in the page, with no popover. The grid is a `group` of buttons with `aria-pressed`, named by the field or as "Icons"; the field's id and messages land on it.
+- The search finds an icon by its name. It works while read-only, since it changes nothing.
+- Attributes and `class` reach the panel around the search and the grid.
+- A read-only grid keeps its icons in reach, takes the muted surface and is described as "Read only", since a `group` has no `aria-readonly`.
+- The flags, the id, the label and the messages fall back to the surrounding `Field`; a prop, `false` included, wins.
+- With a `name` the value submits in a hidden input: the name. `form` names the form it belongs to, a disabled picker submits nothing and a read-only one keeps its value. A form reset asks for the default back.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `string` | no | `undefined` | The selected icon key, controlled. The `v-model` binding target. |
-| `defaultValue` | `string` | no | — | The initial icon key when uncontrolled. |
-| `icons` | `Record<string, IconAdapter>` | no | `() => BuiltInIcons` | The icon set, keyed by the name the picker emits. Defaults to the built-in lucide subset. |
-| `columns` | `number` | no | `8` | The number of grid columns. Default `8`. |
-| `size` | `number` | no | `20` | The glyph pixel size. Default `20`. |
-| `iconButtonSize` | `number` | no | `36` | The pixel size of each icon button. Default `36`. |
-| `placeholder` | `string` | no | `'Search icons…'` | The search-field placeholder. |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the picked icon but blocks changes; the grid stays focusable and searchable. Falls back to the surrounding form control's `isReadOnly`. |
-| `name` | `string` | no | — | The hidden input name; the hidden input emits the selected icon key. |
-| `id` | `string` | no | — | The control's id. Auto-filled from `FormControl` context when omitted. |
+| Prop             | Type                                    | Required | Default                           | Meaning                                                                                          |
+| ---------------- | --------------------------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `modelValue`     | `string`                                | no       | —                                 | The picked icon's name, controlled. The `v-model` binding target.                                |
+| `defaultValue`   | `string`                                | no       | —                                 | The initial name when uncontrolled.                                                              |
+| `icons`          | `Readonly<Record<string, IconAdapter>>` | no       | a set of about fifty lucide icons | The icons to offer, by the name the picker emits.                                                |
+| `columns`        | `number`                                | no       | `8`                               | The number of columns of the grid.                                                               |
+| `size`           | `number`                                | no       | `20`                              | The size of a glyph, in px.                                                                      |
+| `iconButtonSize` | `number`                                | no       | `36`                              | The size of an icon's button, in px.                                                             |
+| `searchPlaceholder` | `string`                                | no       | `"Search icons…"`, localized      | The search box's placeholder and accessible name.                                                |
+| `isDisabled`     | `boolean`                               | no       | —                                 | The disabled state. Falls back to the surrounding field's state.                                 |
+| `isReadOnly`     | `boolean`                               | no       | —                                 | Prevents changes while keeping the value submitted. Falls back to the surrounding field's state. |
+| `isInvalid`      | `boolean`                               | no       | —                                 | The invalid state. Falls back to the surrounding field's state.                                  |
+| `name`           | `string`                                | no       | —                                 | The hidden input name submitted with the form.                                                   |
+| `id`             | `string`                                | no       | —                                 | The id of the group of icons. Auto-filled from `Field` context when omitted.                     |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [name: string];` | Fires when the reader picks an icon from the grid — the `v-model` half. |
+| Event               | Payload          | Meaning                                                                 |
+| ------------------- | ---------------- | ----------------------------------------------------------------------- |
+| `update:modelValue` | `[name: string]` | Fires when the reader picks an icon, with its name: the `v-model` half. |
 
 ## Slots
 
@@ -42,13 +45,9 @@ None declared.
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered panel.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
-
-## Editing guarantees
-
-Read-only: the grid is described as "Read only" (a `group` has no `aria-readonly`) and takes the muted surface; every icon stays focusable with its `aria-pressed`, takes a default cursor, and picking one changes nothing. The search field stays usable, since it only filters the view. The hidden mirror retains the value.
+- [LocalizedNames.dom.test.ts](../../../../tests/unit/presentation/forms/LocalizedNames.dom.test.ts), [ReadOnlyAria.dom.test.ts](../../../../tests/unit/presentation/forms/ReadOnlyAria.dom.test.ts).
+- Render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts).

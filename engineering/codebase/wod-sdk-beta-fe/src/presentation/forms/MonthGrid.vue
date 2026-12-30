@@ -1,345 +1,302 @@
 <script lang="ts">
-// Shared month-grid renderer for CalendarPicker and RangeCalendarPicker. Co-located in
-// `forms/` as a domain-internal helper. Owns:
-//   - the 42-cell visual layout (header + weekday row + 6×7 grid)
-//   - keyboard navigation (arrows / Home/End / PgUp/PgDn / Shift+PgUp/PgDn)
-//   - focused-cell management (autofocus on focusedDate change)
-//   - month nav buttons
-//
-// Consumers (CalendarPicker, RangeCalendarPicker) provide:
-//   - their own selection state via `dayProps(date)` returning extra attrs
-//   - `onDayActivate(date)` callback for click/Enter/Space
-//
-// Not exported from `forms/index.ts` — internal only.
-
 import type { Temporal } from 'temporal-polyfill';
+import type { Weekday } from '../../foundation/datetime/Weekday';
 import { AriaAttribute } from '../../foundation/dom';
 
 /** @internal An attribute name this component derives or requires. */
 type DayAttribute = typeof AriaAttribute.Selected;
 
+/** Defines the extra attributes a calendar puts on a day cell: its selection, `data-*` and hover listeners. */
 export interface MonthGridDayProps extends Readonly<Partial<Record<DayAttribute, boolean>>> {
   readonly class?: string;
   readonly onPointerenter?: (event: PointerEvent) => void;
   readonly onPointerleave?: (event: PointerEvent) => void;
-  /** The extra `data-*` attributes (data-selected, data-range-start, etc.). */
-  [key: `data-${string}`]: string | boolean | undefined;
+  readonly [key: `data-${string}`]: string | boolean | undefined;
 }
 
-/** Query callbacks return values; state updates emit canonical named model requests. */
+/** Defines what the grid already knows about a day it asks a calendar about. */
+export interface MonthGridDayMeta {
+  readonly isOutOfMonth: boolean;
+  readonly isToday: boolean;
+}
+
+/** Defines props for the month grid the calendars share. */
 export interface MonthGridProps {
-  /** The first day of the visible month (use `startOfMonth(date)`). */
+  /** The grid's accessible name; the framed panel around it has none. */
+  readonly label: string;
+
+  /** The first day of the visible month. */
   readonly viewMonth: Temporal.PlainDate;
 
-  /** The currently focused day (cell tabindex=0). */
+  /** The focused day, which holds the tab stop while it is on view and enabled. */
   readonly focusedDate: Temporal.PlainDate;
+
+  /** The first weekday of a row. Default the locale's: Sunday for `en`, Monday for `ru` and `uz`. */
+  readonly weekStartsOn?: Weekday;
 
   /** The predicate marking a day as disabled. */
   readonly isDayDisabled?: (date: Temporal.PlainDate) => boolean;
 
-  /** Emits the activated day on click / Enter / Space. */
-  readonly onDayActivate?: (date: Temporal.PlainDate, meta: { outOfMonth: boolean }) => void;
+  /** Takes the day activated by click, Enter or Space. */
+  readonly onDayActivate?: (date: Temporal.PlainDate) => void;
 
-  /** The extra per-day attributes for selection styling and hover handlers. */
-  readonly dayProps?: (date: Temporal.PlainDate, meta: { outOfMonth: boolean }) => MonthGridDayProps | undefined;
+  /** The extra per-day attributes for selection styling and hover listeners. */
+  readonly dayProps?: (date: Temporal.PlainDate, meta: MonthGridDayMeta) => MonthGridDayProps | undefined;
 }
 
-// Upper bound when scanning past disabled days — covers a Shift+PageUp/PageDown
-// year jump (≤366 days) with margin.
+/** @internal The farthest a keyboard move scans past disabled days, which covers a year's jump. */
 const MaxDisabledSkip = 400;
+
+/** @internal The cells of the grid, six week rows, so every month is as tall. */
+const CellCount = 6 * DaysPerWeek;
+
+/** @internal One prepared cell, so a render asks each question of a day once. */
+interface MonthGridDay extends MonthGridDayMeta {
+  readonly date: Temporal.PlainDate;
+  readonly iso: string;
+  readonly name: string;
+  readonly isDisabled: boolean;
+  readonly attrs: Readonly<Record<string, unknown>>;
+  readonly class: string;
+}
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../foundation/i18n';
-import { computed, onBeforeUnmount, onMounted, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, useTemplateRef, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { cn } from '../../foundation/styles';
-import {
-  addDays,
-  addMonths,
-  buildMonthGrid,
-  isSameDay,
-  isToday,
-  startOfMonth,
-  sundayIndex,
-} from '../../foundation/datetime/TemporalExtensions';
+import { addDays, addMonths, startOfMonth, today } from '../../foundation/datetime/TemporalExtensions';
+import { DaysPerWeek, MonthsPerYear } from '../../foundation/datetime/TimeUnits';
+import { weekColumnOf, weekStartOf } from '../../foundation/datetime/WeekStart';
+import { ButtonType, dataAttr, isRightToLeft, Key, KeyExtensions } from '../../foundation/dom';
+import { DateNameStyle, formatCalendarDay, formatMonthYear, useLocale, weekdayName } from '../../foundation/i18n';
+import { useRootAttrs } from '../../foundation/styles';
+import { GridFrameClass, GridNavButtonClass } from './CalendarStyles';
+import { monthGridDayVariants } from './MonthGrid.variants';
+import { useGridEntryFocus } from './UseGridEntryFocus';
 
-/** Renders the shared 42-cell month grid — month nav, weekday row, keyboard-navigable day cells. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders the 42-cell month grid: month nav, weekday row and keyboard-navigable day cells. */
 defineOptions({ name: 'MonthGrid', inheritAttrs: false });
 
 const props = defineProps<MonthGridProps>();
 
 const emit = defineEmits<{
+  /** Fires with the first day of a month the reader pages, moves or clicks to. */
   'update:viewMonth': [date: Temporal.PlainDate];
+  /** Fires when a key or a click moves the focused day. */
   'update:focusedDate': [date: Temporal.PlainDate];
 }>();
 
-const attrs = useAttrs();
+const { classes } = useRootAttrs(() => GridFrameClass);
+const locale = useLocale();
 
 const root = useTemplateRef<HTMLDivElement>('root');
 const grid = useTemplateRef<HTMLDivElement>('grid');
 
-/* Tracks keyboard/click interaction so the focus watcher below never steals page focus
-   when a standalone CalendarPicker mounts. */
-let interacted = false;
+/** The weekday of a row's first cell. */
+const firstWeekday = computed(() => props.weekStartsOn ?? weekStartOf(locale.locale.value));
 
-/*
- * Re-focus the active day cell when `focusedDate` changes (keyboard nav).
- *
- * NOT `immediate` — an immediate watcher runs during setup, which happens on the SERVER
- * too, and `querySelector` on a null ref would be the least of it. A mount run would be
- * a no-op behind the `interacted` guard anyway.
- */
+/** The dates on view with their names, apart from `days`, which a hover over a range computes again. */
+const dates = computed(() => {
+  const first = startOfMonth(props.viewMonth);
+  const start = addDays(first, -columnOf(first));
+  return Array.from({ length: CellCount }, (_, index) => {
+    const date = addDays(start, index);
+    return { date, isOutOfMonth: date.month !== first.month, name: dayName(date) };
+  });
+});
+
+const days = computed<ReadonlyArray<MonthGridDay>>(() => {
+  const now = today();
+  return dates.value.map((cell) => prepareDay(cell.date, cell.name, cell.isOutOfMonth, now));
+});
+
+const weeks = computed(() =>
+  Array.from({ length: days.value.length / DaysPerWeek }, (_, week) =>
+    days.value.slice(week * DaysPerWeek, (week + 1) * DaysPerWeek),
+  ),
+);
+
+/** The roving tab stop: the focused day, else the month's first enabled one, so the grid stays Tab-reachable. */
+const tabStop = computed(() => {
+  const focused = days.value.find((day) => day.date.equals(props.focusedDate));
+  if (focused && !focused.isDisabled) return focused.iso;
+  const inMonth = days.value.filter((day) => !day.isOutOfMonth);
+  const enabled = inMonth.find((day) => !day.isDisabled) ?? days.value.find((day) => !day.isDisabled);
+  return (enabled ?? focused ?? inMonth[0])?.iso;
+});
+
+const monthLabel = computed(() => formatMonthYear(props.viewMonth, locale.locale.value));
+
+const weekdayLabels = computed(() =>
+  dates.value
+    .slice(0, DaysPerWeek)
+    .map(({ date }) => weekdayName(date.dayOfWeek, locale.locale.value, DateNameStyle.Short)),
+);
+
+/* Set by a keyboard move or a click, so the focus watcher never takes page focus when a calendar mounts. */
+let isInteracted = false;
+
+/* Moves DOM focus to the focused day after a keyboard move. */
 watch(
   () => props.focusedDate,
   (next) => {
-    if (!interacted) return;
-    const cell = grid.value?.querySelector<HTMLButtonElement>(`[data-date="${next.toString()}"]`);
-    cell?.focus();
+    if (!isInteracted) return;
+    grid.value?.querySelector<HTMLButtonElement>(`[data-date="${next.toString()}"]`)?.focus();
   },
   { flush: 'post' },
 );
 
-/*
- * When the grid mounts inside an open popover (DatePicker), the focus trap lands on the
- * first tabbable (prev-month button); adopt it onto the active day cell. Standalone mounts
- * (activeElement outside the root) are left alone.
- *
- * `onMounted` — never runs on the server, so `document` / `requestAnimationFrame` are safe
- * here without a `typeof` guard.
- */
-let raf = 0;
-onMounted(() => {
-  raf = requestAnimationFrame(() => {
-    if (!root.value?.contains(document.activeElement)) return;
-    grid.value?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-  });
-});
-onBeforeUnmount(() => {
-  if (raf) cancelAnimationFrame(raf);
-});
+useGridEntryFocus(root, grid);
 
-function moveFocus(next: Temporal.PlainDate, dir: 1 | -1): void {
+/** Returns a day's column in its week row, 0 to 6. */
+function columnOf(date: Temporal.PlainDate): number {
+  return weekColumnOf(date.dayOfWeek, firstWeekday.value);
+}
+
+/** Returns a day's accessible name, its weekday and whole date, since the cell shows the number alone. */
+function dayName(date: Temporal.PlainDate): string {
+  const language = locale.locale.value;
+  const iso = date.toString();
+  return `${weekdayName(date.dayOfWeek, language)}, ${formatCalendarDay(iso, language, true) ?? iso}`;
+}
+
+/** Returns a day's cell with everything the template binds. */
+function prepareDay(
+  date: Temporal.PlainDate,
+  name: string,
+  isOutOfMonth: boolean,
+  now: Temporal.PlainDate,
+): MonthGridDay {
+  const isToday = date.equals(now);
+  const isDisabled = props.isDayDisabled?.(date) ?? false;
+  const dayProps: MonthGridDayProps = props.dayProps?.(date, { isOutOfMonth, isToday }) ?? {};
+  const { class: dayClass, ...rest } = dayProps;
+  return {
+    date,
+    iso: date.toString(),
+    name,
+    isOutOfMonth,
+    isToday,
+    isDisabled,
+    attrs: rest,
+    class: monthGridDayVariants({ isOutOfMonth, isDisabled, class: dayClass }),
+  };
+}
+
+/** Moves focus toward a day, skipping disabled ones and clamping back at the range edges. */
+function moveFocus(next: Temporal.PlainDate, direction: 1 | -1): void {
+  const isDisabled = props.isDayDisabled;
   let target = next;
-  if (props.isDayDisabled) {
-    // Skip disabled days in the movement direction…
-    let steps = 0;
-    while (props.isDayDisabled(target) && steps < MaxDisabledSkip) {
-      target = addDays(target, dir);
-      steps += 1;
-    }
-    // …and clamp back toward the origin when none exist (min/max edges).
-    if (props.isDayDisabled(target)) {
+  if (isDisabled) {
+    for (let steps = 0; isDisabled(target) && steps < MaxDisabledSkip; steps += 1) target = addDays(target, direction);
+    if (isDisabled(target)) {
       target = next;
-      steps = 0;
-      while (props.isDayDisabled(target) && steps < MaxDisabledSkip) {
-        target = addDays(target, -dir);
-        steps += 1;
+      for (let steps = 0; isDisabled(target) && steps < MaxDisabledSkip; steps += 1) {
+        target = addDays(target, -direction);
       }
     }
-    if (props.isDayDisabled(target)) return; // nothing focusable in reach — stay put
+    if (isDisabled(target)) return;
   }
-  interacted = true;
+  isInteracted = true;
   if (target.month !== props.viewMonth.month || target.year !== props.viewMonth.year) {
     emit('update:viewMonth', startOfMonth(target));
   }
   emit('update:focusedDate', target);
 }
 
-function onCellKeydown(event: KeyboardEvent, date: Temporal.PlainDate, outOfMonth: boolean): void {
-  switch (event.key) {
-    case 'ArrowRight':
-      event.preventDefault();
-      moveFocus(addDays(date, 1), 1);
-      break;
-    case 'ArrowLeft':
-      event.preventDefault();
-      moveFocus(addDays(date, -1), -1);
-      break;
-    case 'ArrowDown':
-      event.preventDefault();
-      moveFocus(addDays(date, 7), 1);
-      break;
-    case 'ArrowUp':
-      event.preventDefault();
-      moveFocus(addDays(date, -7), -1);
-      break;
-    case 'Home':
-      // Scan toward the origin so a disabled week start clamps to the
-      // first enabled day of the week instead of leaving it.
-      event.preventDefault();
-      moveFocus(addDays(date, -sundayIndex(date)), 1);
-      break;
-    case 'End':
-      event.preventDefault();
-      moveFocus(addDays(date, 6 - sundayIndex(date)), -1);
-      break;
-    case 'PageDown':
-      event.preventDefault();
-      moveFocus(addMonths(date, event.shiftKey ? 12 : 1), 1);
-      break;
-    case 'PageUp':
-      event.preventDefault();
-      moveFocus(addMonths(date, event.shiftKey ? -12 : -1), -1);
-      break;
-    case 'Enter':
-    case ' ':
-      event.preventDefault();
-      if (!props.isDayDisabled?.(date)) props.onDayActivate?.(date, { outOfMonth });
-      break;
+function onCellKeydown(event: KeyboardEvent, day: MonthGridDay): void {
+  if (KeyExtensions.isActivation(event)) {
+    event.preventDefault();
+    if (!day.isDisabled) props.onDayActivate?.(day.date);
+    return;
   }
+  const { date } = day;
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(grid.value));
+  const months = event.shiftKey ? MonthsPerYear : 1;
+  const column = columnOf(date);
+  /* Home and End scan toward the day they left, so a disabled week edge stops at the first enabled day. */
+  const moves: Readonly<Record<string, readonly [Temporal.PlainDate, 1 | -1]>> = {
+    [next]: [addDays(date, 1), 1],
+    [previous]: [addDays(date, -1), -1],
+    [Key.ArrowDown]: [addDays(date, DaysPerWeek), 1],
+    [Key.ArrowUp]: [addDays(date, -DaysPerWeek), -1],
+    [Key.Home]: [addDays(date, -column), 1],
+    [Key.End]: [addDays(date, DaysPerWeek - 1 - column), -1],
+    [Key.PageDown]: [addMonths(date, months), 1],
+    [Key.PageUp]: [addMonths(date, -months), -1],
+  };
+  const move = moves[event.key];
+  if (!move) return;
+  event.preventDefault();
+  moveFocus(move[0], move[1]);
 }
 
-function dayDisabled(date: Temporal.PlainDate): boolean {
-  return props.isDayDisabled?.(date) ?? false;
+function onCellClick(day: MonthGridDay): void {
+  if (day.isDisabled) return;
+  isInteracted = true;
+  props.onDayActivate?.(day.date);
+  emit('update:focusedDate', day.date);
+  if (day.isOutOfMonth) emit('update:viewMonth', startOfMonth(day.date));
 }
 
-const cells = computed(() => buildMonthGrid(props.viewMonth.year, props.viewMonth.month));
-
-/* Each row carries the date it starts on: a positional index would reuse the wrong row on a month change. */
-const weeks = computed(() =>
-  Array.from({ length: 6 }, (_, w) => cells.value.slice(w * 7, w * 7 + 7)).map((week) => ({
-    key: week[0]?.date.toString() ?? '',
-    cells: week,
-  })),
-);
-
-/* Roving tab stop — the focused date unless it's disabled (e.g. today before `min`); then
-   the first enabled cell so the grid stays Tab-reachable. */
-const tabStopDate = computed(() => {
-  if (!dayDisabled(props.focusedDate)) return props.focusedDate;
-  const fallback =
-    cells.value.find((c) => !c.outOfMonth && !dayDisabled(c.date)) ?? cells.value.find((c) => !dayDisabled(c.date));
-  return fallback ? fallback.date : props.focusedDate;
-});
-
-function onCellClick(date: Temporal.PlainDate, outOfMonth: boolean): void {
-  if (dayDisabled(date)) return;
-  interacted = true;
-  props.onDayActivate?.(date, { outOfMonth });
-  emit('update:focusedDate', date);
-  if (outOfMonth) emit('update:viewMonth', startOfMonth(date));
-}
-
-/** The consumer's per-day attrs minus `class`, which is folded into the cell's own `cn()`. */
-function cellAttrs(date: Temporal.PlainDate, outOfMonth: boolean): Record<string, unknown> {
-  const consumer = props.dayProps?.(date, { outOfMonth }) ?? {};
-  const { class: _class, ...rest } = consumer as Record<string, unknown>;
-  return rest;
-}
-
-/*
- * `bg-primary/10` — the ghost/outline hover the rest of the package uses (see
- * `Button.variants`) — NOT `bg-muted`: the grid paints on `bg-popover`, and in most themes
- * `muted` and `popover` are within a point of each other, so a muted hover is invisible.
- * A tint of the selection colour reads on every surface, light and dark.
- *
- * Both halves are also what a consumer's `dayProps` OVERRIDES for its selected cells, and
- * tailwind-merge can only drop a class it recognises as conflicting — same utility group AND
- * same variant. So a consumer that wants a different selected-hover has to spell both
- * `hover:bg-*` and `hover:text-*`; a bare `text-primary-foreground` does not displace
- * `hover:text-foreground` here and the day number flips to near-black on hover.
- */
-function cellClass(date: Temporal.PlainDate, outOfMonth: boolean): string {
-  const consumer = props.dayProps?.(date, { outOfMonth });
-  return cn(
-    'grid h-9 w-9 place-items-center text-sm transition-colors',
-    'hover:bg-primary/10 active:bg-primary/10 hover:text-foreground active:text-foreground',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    outOfMonth && 'text-muted-foreground/60',
-    dayDisabled(date) && 'pointer-events-none opacity-40',
-    consumer?.class,
-  );
-}
-
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel` and
-   stop reaching the DOM. It is read off the attrs so it can be relocated onto the grid. */
-const ariaLabel = computed(() => (attrs[AriaAttribute.Label] as string | undefined) ?? 'Calendar');
-
-const monthLabel = computed(() =>
-  props.viewMonth.toLocaleString(locale.locale.value, { month: 'long', year: 'numeric' }),
-);
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex flex-col gap-2 rounded-md border border-border bg-popover p-3 text-popover-foreground',
-    attrs.class as ClassValue,
-  ),
-);
-
-const WeekdayLabels = computed(() =>
-  Array.from({ length: 7 }, (_, index) =>
-    addDays(props.viewMonth.subtract({ days: sundayIndex(props.viewMonth) }), index).toLocaleString(
-      locale.locale.value,
-      { weekday: 'short' },
-    ),
-  ),
-);
-const ChevronLeftIcon = ChevronLeft;
-const ChevronRightIcon = ChevronRight;
-
+/** The root element. */
 defineExpose({ el: root });
-
-const locale = useLocale();
 </script>
 
 <template>
-  <div ref="root" :class="rootClass">
-    <!-- Header -->
+  <div ref="root" :class="classes">
     <div class="flex items-center justify-between gap-2 px-1">
       <button
-        type="button"
+        :type="ButtonType.Button"
         :aria-label="locale.t('MonthGrid.previousMonth', undefined, 'Previous month')"
-        class="grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        @click="emit('update:viewMonth', addMonths(viewMonth, -1))"
+        :class="GridNavButtonClass"
+        @click="emit('update:viewMonth', addMonths(props.viewMonth, -1))"
       >
-        <ChevronLeftIcon class="h-4 w-4" />
+        <ChevronLeft class="h-4 w-4 rtl:-scale-x-100" />
       </button>
       <div class="text-sm font-medium" aria-live="polite">{{ monthLabel }}</div>
       <button
-        type="button"
+        :type="ButtonType.Button"
         :aria-label="locale.t('MonthGrid.nextMonth', undefined, 'Next month')"
-        class="grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        @click="emit('update:viewMonth', addMonths(viewMonth, 1))"
+        :class="GridNavButtonClass"
+        @click="emit('update:viewMonth', addMonths(props.viewMonth, 1))"
       >
-        <ChevronRightIcon class="h-4 w-4" />
+        <ChevronRight class="h-4 w-4 rtl:-scale-x-100" />
       </button>
     </div>
 
-    <!-- Weekday row -->
     <div class="grid grid-cols-7 gap-0 px-1">
       <div
-        v-for="w in WeekdayLabels"
-        :key="w"
+        v-for="label in weekdayLabels"
+        :key="label"
         class="grid h-7 w-9 place-items-center text-xs font-medium text-muted-foreground"
       >
-        {{ w }}
+        {{ label }}
       </div>
     </div>
 
-    <!-- Day grid -->
-    <div ref="grid" role="grid" :aria-label="ariaLabel" class="px-1">
-      <div v-for="week in weeks" :key="week.key" role="row" class="grid grid-cols-7 gap-0">
+    <div ref="grid" role="grid" :aria-label="props.label" class="px-1">
+      <!-- A row is keyed by its first day: a positional key would reuse the wrong row on a month change. -->
+      <div v-for="week in weeks" :key="week[0]!.iso" role="row" class="grid grid-cols-7 gap-0">
         <button
-          v-for="cell in week.cells"
-          :key="cell.date.toString()"
-          type="button"
+          v-for="day in week"
+          :key="day.iso"
+          :type="ButtonType.Button"
           role="gridcell"
-          :data-date="cell.date.toString()"
-          :aria-disabled="dayDisabled(cell.date) || undefined"
-          :data-today="isToday(cell.date) ? '' : undefined"
-          :data-out-of-month="cell.outOfMonth ? '' : undefined"
-          :data-disabled="dayDisabled(cell.date) ? '' : undefined"
-          :tabindex="isSameDay(tabStopDate, cell.date) ? 0 : -1"
-          v-bind="cellAttrs(cell.date, cell.outOfMonth)"
-          :class="cellClass(cell.date, cell.outOfMonth)"
-          @click="onCellClick(cell.date, cell.outOfMonth)"
-          @keydown="onCellKeydown($event, cell.date, cell.outOfMonth)"
+          :data-date="day.iso"
+          :aria-label="day.name"
+          :aria-current="day.isToday ? 'date' : undefined"
+          :aria-disabled="day.isDisabled || undefined"
+          :data-today="dataAttr(day.isToday)"
+          :data-out-of-month="dataAttr(day.isOutOfMonth)"
+          :data-disabled="dataAttr(day.isDisabled)"
+          :tabindex="day.iso === tabStop ? 0 : -1"
+          v-bind="day.attrs"
+          :class="day.class"
+          @click="onCellClick(day)"
+          @keydown="onCellKeydown($event, day)"
         >
-          {{ cell.date.day }}
+          {{ day.date.day }}
         </button>
       </div>
     </div>

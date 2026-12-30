@@ -1,197 +1,102 @@
 <script lang="ts">
-import type {
-  SurfaceElevation,
-  SurfacePadding,
-  SurfaceRadius,
-  SurfaceTone,
-  SurfaceVariant,
-} from '../../../foundation/styles';
+import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
+import type { PickerOption } from '../PickerOption';
 
-/**
- * Represents the prop surface of the `SelectPickerContent`.
- *
- * React declared the surface axes by `extends SurfaceLayoutVariants`; they are spelled
- * out here because the SFC compiler's type resolver cannot follow a
- * `VariantProps<typeof …>` base and fails the build on it while `vue-tsc` stays
- * green. The aliases below are the canonical ones from `foundation/styles`.
- */
+/** Defines props for the select picker's panel; an omitted search or width prop takes the root's. */
 export interface SelectPickerContentProps {
   /** The visual recipe. */
   readonly variant?: SurfaceVariant;
 
   /** The color tone the recipe is tinted with. */
-  readonly tone?: SurfaceTone;
+  readonly tone?: Tone;
 
   /** The corner rounding. */
   readonly radius?: SurfaceRadius;
 
-  /** The inner spacing step. Defaults to `none`. */
+  /** The inner spacing step. Default `none`. */
   readonly padding?: SurfacePadding;
 
   /** The shadow depth. */
   readonly elevation?: SurfaceElevation;
 
-  /** The searchable state, rendering a search input above the items and filtering by label substring. */
+  /** Whether the panel has a search box over its rows. Default `false`. */
   readonly isSearchable?: boolean;
 
-  /** The placeholder of the search input. */
+  /** The search box's placeholder and accessible name. Default `"Search…"`, localized. */
   readonly searchPlaceholder?: string;
 
-  /** The label rendered when the search yields no matches. */
+  /** The text shown when the search matches nothing. Default `"No results"`, localized. */
   readonly noResultsLabel?: string | number;
 
-  /** Locks the surface width to the trigger's, truncating long items. Default `false`. */
+  /** Whether the panel is as wide as the trigger and truncates long rows. Default `false`. */
   readonly hasTriggerWidth?: boolean;
-  /** @deprecated Use `hasTriggerWidth`; this alias is removed next release. */
-  readonly matchWidth?: boolean;
 }
-
-/** The navigation keys the search input forwards to the ListboxPicker keyboard handler. */
-const ForwardedNavKeys = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp', 'Enter']);
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { computed, useTemplateRef, watch, type ComponentPublicInstance } from 'vue';
-import { Loader2 } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { PopoverContent } from '../../overlays';
-import ListboxPicker from '../listboxPicker/ListboxPicker.vue';
-import ListboxPickerEmpty from '../listboxPicker/ListboxPickerEmpty.vue';
-import SearchInput from '../searchInput/SearchInput.vue';
+import { computed } from 'vue';
+import { useLocale } from '../../../foundation/i18n';
+import { Padding } from '../../../foundation/styles';
 import { OptionCollection } from '../OptionCollection';
+import { OptionSearchExtensions } from '../OptionSearchExtensions';
+import PickerListPanel from '../PickerListPanel.vue';
+import { usePanelName } from '../UsePanelName';
 import { useSelectContext } from './SelectPickerContext';
 
-const LoaderIcon = Loader2;
-
-/** Renders the floating panel below the trigger — an optional search box over the listbox of options. */
+/** Renders the panel below the trigger: the root's `options` as rows, or the rows in its slot. */
 defineOptions({ name: 'SelectPickerContent', inheritAttrs: false });
 
-/** The item list — `SelectPickerItem`, `ListboxPickerGroup`, `ListboxPickerSeparator`. React's `children`. */
-defineSlots<{ default(): unknown }>();
-
-const inputProps = withDefaults(defineProps<SelectPickerContentProps>(), {
-  isSearchable: false,
-
+const props = withDefaults(defineProps<SelectPickerContentProps>(), {
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the root's. */
+  isSearchable: undefined,
   hasTriggerWidth: undefined,
-  matchWidth: undefined,
-});
-const props = useLocaleDefaults(inputProps, 'SelectPickerContent', {
-  searchPlaceholder: 'Search…',
-  noResultsLabel: 'No results',
 });
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+const slots = defineSlots<{
+  /** The rows, in place of the root's `options`: `SelectPickerItem`, `ListboxPickerGroup`, `ListboxPickerSeparator`. */
+  default?(): unknown;
+  /** Replaces the content of a row drawn from the root's `options`. */
+  option?(props: { option: PickerOption }): unknown;
+}>();
+
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useSelectContext();
+const locale = useLocale();
+const name = usePanelName(ctx.control, () => (ctx.open ? ctx.triggerEl.value : null));
 
-const visibleCount = computed(() =>
-  ctx.query ? ctx.items.filter((i) => i.text.toLowerCase().includes(ctx.query.toLowerCase())).length : ctx.items.length,
-);
-
-const showEmpty = computed(() => visibleCount.value === 0);
-
-const listbox = useTemplateRef<ComponentPublicInstance & { el?: HTMLElement | null }>('listbox');
-
-/* Publishes the ListboxPicker's DOM node onto the context so the search input's keyboard bridge can
-   re-dispatch nav keys onto it. React passed `ctx.listboxRef` straight in as a ref. */
-watch(
-  listbox,
-  (instance) => {
-    const node = (instance?.el ?? instance?.$el ?? null) as HTMLElement | null;
-    ctx.listboxEl.value = node;
-  },
-  { immediate: true, flush: 'post' },
-);
-
-/* Bridges nav keys from the search input to the ListboxPicker by re-dispatching a bubbling
-   KeyboardEvent onto the listbox node; printable chars stay in the input for filtering. The
-   active-id change is mirrored back via the ListboxPicker's `active-change` after commit. */
-function handleSearchKeyDown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') {
-    /* Let the popover's DismissableLayer close + restore focus to the trigger. */
-    return;
-  }
-  if (!ForwardedNavKeys.has(event.key)) return;
-  const node = ctx.listboxEl.value;
-  if (!node) return;
-  event.preventDefault();
-  node.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, bubbles: true, cancelable: true }));
-}
-
-function onListboxValueChange(next: unknown): void {
-  if (next === null || next === undefined) return;
-  const entry = ctx.items.find((i) => ctx.keyEquals(i.itemKey, next));
-  if (entry) ctx.onSelect(entry);
-}
-
-const contentClass = computed(() =>
-  cn(
-    'overflow-hidden',
-    /* Truncate the option's first content child (the label) so trailing meta stays visible.
-       Targets ListboxPickerItem's stable `data-listbox-item-content` wrapper rather than a deep
-       `[role=option]>span.flex-1>:first-child` chain that breaks if the markup shifts. */
-    (props.hasTriggerWidth ?? props.matchWidth ?? false)
-      ? 'w-(--anchor-width) [&_[data-listbox-item-content]>:first-child]:truncate'
-      : 'w-auto min-w-(--anchor-width)',
-  ),
-);
-
-const selectedForListbox = computed(() => ctx.selectedKey ?? undefined);
+/** The root's options and the mounted rows that hold the searched text. */
+const matches = computed(() => OptionSearchExtensions.filter(ctx.items, ctx.query, locale.locale.value));
+const isEmpty = computed(() => matches.value.length === 0);
 </script>
 
 <template>
-  <PopoverContent
-    :variant="variant"
-    :tone="tone"
-    :radius="radius"
-    :padding="padding ?? 'none'"
-    :elevation="elevation"
-    v-bind="$attrs"
-    :class="[contentClass, $attrs.class]"
+  <!-- Slotted rows are not read here: a row that registers would render the slot again, and with it the row. -->
+  <PickerListPanel
+    :variant="props.variant"
+    :tone="props.tone"
+    :radius="props.radius"
+    :padding="props.padding ?? Padding.None"
+    :elevation="props.elevation"
+    v-bind="{ ...name, ...$attrs }"
+    :listbox-id="ctx.listboxId"
+    :value="ctx.value"
+    :options="slots.default ? undefined : matches"
+    :is-empty="isEmpty"
+    :is-equal="ctx.isEqual"
+    :is-locked="!ctx.isEditable"
+    :is-searchable="props.isSearchable ?? ctx.partDefaults.isSearchable"
+    :search-placeholder="props.searchPlaceholder ?? ctx.partDefaults.searchPlaceholder"
+    :no-results-label="props.noResultsLabel ?? ctx.partDefaults.noResultsLabel"
+    :loading-label="ctx.isLoading ? ctx.loadingLabel : undefined"
+    :query="ctx.query"
+    :has-trigger-width="props.hasTriggerWidth ?? ctx.partDefaults.hasTriggerWidth"
+    @update:query="ctx.setQuery"
+    @select="ctx.select"
+    @active-change="ctx.setActiveDescendant"
   >
-    <div v-if="isSearchable" class="border-b border-border p-1">
-      <SearchInput
-        size="sm"
-        autofocus
-        role="combobox"
-        aria-expanded="true"
-        :aria-controls="ctx.listboxId"
-        :aria-activedescendant="ctx.activeDescendant ?? undefined"
-        aria-autocomplete="list"
-        :model-value="ctx.query"
-        :placeholder="props.searchPlaceholder"
-        is-clearable
-        class="rounded-sm"
-        @update:model-value="ctx.setQuery($event)"
-        @keydown="handleSearchKeyDown"
-        @clear="ctx.setQuery('')"
-      />
-    </div>
-    <ListboxPicker
-      ref="listbox"
-      :id="ctx.listboxId"
-      :model-value="selectedForListbox"
-      :is-equal="ctx.keyEquals"
-      :is-disabled="ctx.isDisabled || ctx.isLoading"
-      variant="flat"
-      radius="none"
-      :tabindex="isSearchable ? -1 : 0"
-      @update:modelValue="onListboxValueChange"
-      @active-change="ctx.setActiveDescendant($event)"
-    >
-      <!--
-        In-list loading affordance — visible when options resolve asynchronously while the panel
-        is open (e.g. a dependent re-fetch). Suppresses the no-results message so a mid-load
-        empty set doesn't read as "no results".
-      -->
-      <div v-if="ctx.isLoading" role="status" class="flex items-center gap-2 px-2 py-2 text-sm text-subtle-foreground">
-        <LoaderIcon class="h-4 w-4 animate-spin" />
-        <span>{{ ctx.loadingLabel }}</span>
-      </div>
-      <slot />
-      <ListboxPickerEmpty v-if="!ctx.isLoading && showEmpty">{{ props.noResultsLabel }}</ListboxPickerEmpty>
-    </ListboxPicker>
-  </PopoverContent>
-  <!-- The closed panel's options, mounted off-document so the trigger labels the selection before the first open. -->
-  <OptionCollection :is-active="!ctx.open && ctx.needsOptionCollection"><slot /></OptionCollection>
+    <template v-if="slots.default" #default><slot /></template>
+    <template v-if="slots.option" #option="row"><slot name="option" :option="row.option" /></template>
+  </PickerListPanel>
+  <!-- The closed panel's rows, mounted off-document so the trigger can label the picked one before the first open. -->
+  <OptionCollection v-if="slots.default" :is-active="!ctx.open && ctx.needsOptionCollection"><slot /></OptionCollection>
 </template>

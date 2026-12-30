@@ -1,81 +1,70 @@
 <script lang="ts">
-/* `Orientation` is imported here (not in `<script setup>`) so the one binding
-   serves as both the type below and the runtime value used in `withDefaults`. */
-import { Orientation } from '../../../foundation/styles';
+import { Orientation, type SizeValue } from '../../../foundation/styles';
 
 /** Defines props for a labelled group of controls. */
 export interface ControlGroupFieldProps {
-  /**
-   * The group's label — muted; sits beside the control(s) when horizontal, above them when vertical.
-   * React typed this `ReactNode`; a Vue prop renders text, so richer content goes through the
-   * same-named `label` slot, which overrides this value.
-   */
+  /** The group's label, which names the group. Fill the `label` slot instead for richer content. */
   readonly label: string | number;
 
-  /** The label-to-control layout — `horizontal` (label beside) or `vertical` (label above). Default `horizontal`. */
+  /** Whether the label sits beside the controls or above them. Default `horizontal`. */
   readonly orientation?: Orientation;
 
-  /** The hairline between this and the next group (settings-list look). Default `true`. */
+  /** Whether a hairline parts the group from the next one. Default `true`. */
   readonly hasDivider?: boolean;
-  /** @deprecated Use `hasDivider`; this alias is removed next release. */
-  readonly divided?: boolean;
 
-  /** The fixed label width in the horizontal layout, e.g. `"6rem"` — aligns rows. Omit for content-driven width. */
-  readonly labelWidth?: string;
+  /** The fixed label width beside the controls, such as `"6rem"`, which aligns rows. Default the label's own. */
+  readonly labelWidth?: SizeValue;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef, type CSSProperties } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef, type CSSProperties } from 'vue';
+import { AriaAttribute } from '../../../foundation/dom';
+import { useId } from '../../../foundation/identifiers';
+import { CssExtensions, useRootAttrs } from '../../../foundation/styles';
 import { controlGroupVariants } from './ControlGroupField.variants';
 
-/**
- * Renders a labelled group of controls — a muted label bound to its control(s),
- * laid out horizontally (label beside) or vertically (label above). Stacked
- * groups auto-divide via a hairline unless `:has-divider="false"`.
- */
+/** Renders a muted label with the controls it names, as one row of a settings list or stacked. */
 defineOptions({ name: 'ControlGroupField', inheritAttrs: false });
-
-defineSlots<{
-  /** Rich-content override for the `label` prop. */
-  label?(): unknown;
-  /** The control(s) bound to the label — React's required `children`. */
-  default(): unknown;
-}>();
 
 const props = withDefaults(defineProps<ControlGroupFieldProps>(), {
   orientation: Orientation.Horizontal,
-  hasDivider: undefined,
-  divided: undefined,
-  labelWidth: undefined,
+  hasDivider: true,
 });
 
-const attrs = useAttrs();
+defineSlots<{
+  /** The label's content, in place of the `label` prop. */
+  label?(): unknown;
+
+  /** The controls the label names. */
+  default(): unknown;
+}>();
+
+const styles = computed(() => controlGroupVariants({ orientation: props.orientation, divided: props.hasDivider }));
+const { classes, rest } = useRootAttrs(() => styles.value.root());
+
+const labelId = useId('control-group-label');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const styles = computed(() =>
-  controlGroupVariants({ orientation: props.orientation, divided: props.hasDivider ?? props.divided ?? true }),
-);
-
-const rootClasses = computed(() => cn(styles.value.root(), attrs.class as string | undefined));
+/** The root's attributes: a caller's own role and name win, but not ones left `undefined`. */
+const rootAttrs = computed<Record<string, unknown>>(() => ({
+  ...rest.value,
+  role: rest.value.role ?? 'group',
+  [AriaAttribute.LabelledBy]:
+    rest.value[AriaAttribute.LabelledBy] ?? (rest.value[AriaAttribute.Label] === undefined ? labelId : undefined),
+}));
 
 const labelStyle = computed<CSSProperties | undefined>(() =>
-  props.labelWidth ? { flex: `0 0 ${props.labelWidth}` } : undefined,
+  props.labelWidth === undefined ? undefined : { flex: `0 0 ${CssExtensions.toCss(props.labelWidth)}` },
 );
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
+/** The root element. */
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" v-bind="rest" :class="rootClasses">
-    <span :class="styles.label()" :style="labelStyle">
+  <div ref="el" v-bind="rootAttrs" :class="classes">
+    <span :id="labelId" :class="styles.label()" :style="labelStyle">
       <slot name="label">{{ props.label }}</slot>
     </span>
     <div :class="styles.content()"><slot /></div>

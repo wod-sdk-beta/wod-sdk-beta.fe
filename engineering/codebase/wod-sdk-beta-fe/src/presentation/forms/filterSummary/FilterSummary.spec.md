@@ -21,12 +21,13 @@ Public import: `import { FilterSummary, FilterSummaryFiltersButton } from '@wod-
   container does not use, so a reader hears only the visible one.
 - `isCounting` keeps the current text in place but invisible, lays a quiet pulsing bar over it and marks the region
   `aria-busy`, so the pill keeps its width until the numbers arrive.
-- The clear button is disabled while `isFiltered` is false and emits `clear` only when enabled.
-- The default filters button emits `open-filters`. The `filters-trigger` slot replaces it: an app wraps
+- The clear button is disabled while `isFiltered` is false and emits `clear` only when enabled. As it disables itself, the
+  focus it held goes to the filters button, or to the first action of a pill without one.
+- The default filters button emits `open-filters`. The `filtersTrigger` slot replaces it: an app wraps
   `FilterSummaryFiltersButton` in its own trigger with `as-child` (a `ModalTrigger` for a sheet, a `PopoverTrigger`
   for a panel). The button reads `activeFilterCount` and the filters label from the summary around it, and its root is
   the button element, so the trigger's attributes and handlers land on it.
-- `hasFilters` false renders no filters button and no `filters-trigger` slot: an app with no advanced filters gets a
+- `hasFilters` false renders no filters button and no `filtersTrigger` slot: an app with no advanced filters gets a
   pill of the count and the clear button only.
 - Above 0 active filters the filters button carries a badge (`99+` above 99), hidden from assistive tech; the
   accessible name becomes `{filters} ({count})`.
@@ -39,19 +40,19 @@ The count reads "{matched} / {total}" when the nearest size-container ancestor (
 300px, and "{matched} out of {total}" from 300px. The app marks its filter row or pane `@container`; with no container
 around it the pill keeps the full form. It never switches by device class.
 
-| Threshold | Below | At and above | Tested at |
-|---|---|---|---|
-| 300px | compact count, count box `min-w-12` | full count, count box `min-w-20` | 299px, 300px |
+| Threshold | Below                               | At and above                     | Tested at    |
+| --------- | ----------------------------------- | -------------------------------- | ------------ |
+| 300px     | compact count, count box `min-w-12` | full count, count box `min-w-20` | 299px, 300px |
 
 ## Touch
 
 Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
 
-| Element | Touch change | Kind |
-|---|---|---|
-| pill | 40px → 44px tall (`pointer-coarse:h-11`), like the fields beside it in a filter row; width and contents keep their x | visible height |
-| filters and clear buttons | none: the 32px box stays; an invisible 44 x 44px hit area (`CoarseHitArea`, through `Button`) takes the tap | hit area |
-| every button, with `actions` | none: the 32px box stays; its hit area is 36px wide and 44px tall | hit area |
+| Element                      | Touch change                                                                                                         | Kind           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------- |
+| pill                         | 40px → 44px tall (`pointer-coarse:h-11`), like the fields beside it in a filter row; width and contents keep their x | visible height |
+| filters and clear buttons    | none: the 32px box stays; an invisible 44 x 44px hit area (`CoarseHitArea`, through `Button`) takes the tap          | hit area       |
+| every button, with `actions` | none: the 32px box stays; its hit area is 36px wide and 44px tall                                                    | hit area       |
 
 The pill sets `--coarse-hit-gap: 14px` (twice its 6px padding plus its 1px border), which caps each hit area at the
 pill's outer edge: the two hit areas never meet (the count sits between them) and never reach a neighbour of the pill.
@@ -60,41 +61,41 @@ With `actions`, the last action sits 4px from the clear button, so the pill also
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `matched` | `number` | yes | — | The items matching the filters in effect. |
-| `total` | `number` | yes | — | The items with no filter applied. |
-| `isFiltered` | `boolean` | yes | — | The filtered state; the clear button is disabled without it. |
-| `isCounting` | `boolean` | no | `false` | The counting state: a quiet placeholder over the kept count box. |
-| `activeFilterCount` | `number` | no | `0` | The advanced filters in effect; above 0 the filters button shows a badge. |
-| `hasFilters` | `boolean` | no | `true` | The filters state; `false` renders no filters button and no `filters-trigger` slot. |
-| `labels` | `FilterSummaryLabels` | no | — | The words; each one left out falls back to the locale, then to English. |
+| Prop                | Type                  | Required | Default | Meaning                                                                            |
+| ------------------- | --------------------- | -------- | ------- | ---------------------------------------------------------------------------------- |
+| `matched`           | `number`              | yes      | —       | The items matching the filters in effect.                                          |
+| `total`             | `number`              | yes      | —       | The items with no filter applied.                                                  |
+| `isFiltered`        | `boolean`             | yes      | —       | The filtered state; the clear button is disabled without it.                       |
+| `isCounting`        | `boolean`             | no       | `false` | The counting state: a quiet placeholder over the kept count box.                   |
+| `activeFilterCount` | `number`              | no       | `0`     | The advanced filters in effect; above 0 the filters button shows a badge.          |
+| `hasFilters`        | `boolean`             | no       | `true`  | The filters state; `false` renders no filters button and no `filtersTrigger` slot. |
+| `labels`            | `FilterSummaryLabels` | no       | —       | The words; each one left out falls back to the locale, then to English.            |
 
 `FilterSummaryLabels`, with locale keys `FilterSummary.{clear,filters,match,compactMatch}` and `FilterSummary.group`
 for the group name:
 
-| Key | Default | Meaning |
-|---|---|---|
-| `clear` | `Clear filters` | The clear button's accessible name and tooltip. |
-| `filters` | `Filters` | The filters button's accessible name and tooltip. |
-| `match` | `{matched} out of {total}` | The full count template. |
-| `compactMatch` | `{matched} / {total}` | The compact count template. |
+| Key            | Default                    | Meaning                                           |
+| -------------- | -------------------------- | ------------------------------------------------- |
+| `clear`        | `Clear filters`            | The clear button's accessible name and tooltip.   |
+| `filters`      | `Filters`                  | The filters button's accessible name and tooltip. |
+| `match`        | `{matched} out of {total}` | The full count template.                          |
+| `compactMatch` | `{matched} / {total}`      | The compact count template.                       |
 
-`FilterSummaryFiltersButton` takes no props; its attrs and listeners go to the button.
+`FilterSummaryFiltersButton` takes no props; its attrs and listeners go to the button, and its `class` merges over the button's own.
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `open-filters` | `'open-filters': [];` | Fires when the reader presses the default filters button; a `filters-trigger` slot owns its own press. |
-| `clear` | `clear: [];` | Fires when the reader presses the enabled clear button. |
+| Event          | Signature             | Meaning                                                                                               |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `open-filters` | `'open-filters': [];` | Fires when the reader presses the default filters button; a `filtersTrigger` slot owns its own press. |
+| `clear`        | `clear: [];`          | Fires when the reader presses the enabled clear button.                                               |
 
 ## Slots
 
-| Slot | Props | Meaning |
-|---|---|---|
-| `filters-trigger` | — | Replaces the filters button; wrap `FilterSummaryFiltersButton` in a trigger with `as-child`. Not rendered while `hasFilters` is false. |
-| `actions` | — | Controls that act on the shown results, such as refresh, between the count and the clear button. Nothing renders while it is empty. |
+| Slot             | Props | Meaning                                                                                                                                |
+| ---------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `filtersTrigger` | —     | Replaces the filters button; wrap `FilterSummaryFiltersButton` in a trigger with `as-child`. Not rendered while `hasFilters` is false. |
+| `actions`        | —     | Controls that act on the shown results, such as refresh, between the count and the clear button. Nothing renders while it is empty.    |
 
 ## Exposed handle
 

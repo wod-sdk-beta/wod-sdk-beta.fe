@@ -10,7 +10,9 @@ Public import: `import { NumberInput } from '@wod-sdk-beta/fe/presentation/forms
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed value is a finite number or null for an empty input. An invalid native numeric draft does not commit.
-- Stepper buttons honor disabled and readonly; input mode is decimal.
+- The field keeps the reader's own spelling, such as `1.0` or `2.50`, while it reads as the value; a value set from outside shows in its own. `-0` commits as `0`.
+- Stepper buttons honor disabled and readonly, and fire no `input` or `change` at a bound; input mode is decimal.
+- Inside a `Field` the control takes its id, disabled, read-only, required and invalid states; a set prop wins, and the caller's `aria-describedby` joins the field's description.
 - Native form reset requests the original seed through the state owner and restores the resulting DOM representation; a cancelled reset changes nothing.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
@@ -20,22 +22,19 @@ Public import: `import { NumberInput } from '@wod-sdk-beta/fe/presentation/forms
 | Prop             | Type             | Required | Default       | Meaning                                                                                                                         |
 | ---------------- | ---------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `size`           | `InputSize`      | no       | —             | The control size.                                                                                                               |
-| `state`          | `InputState`     | no       | —             | The validity surface.                                                                                                           |
 | `border`         | `InputBorder`    | no       | —             | The border weight.                                                                                                              |
 | `ring`           | `InputRing`      | no       | —             | The focus-ring weight.                                                                                                          |
+| `inputClass`     | `string`         | no       | —             | Classes for the `<input>` itself; `class` lands on the wrapper.                                                                 |
 | `step`           | `number`         | no       | `1`           | The increment granularity of the stepper buttons and arrow keys. Default 1.                                                     |
 | `incrementLabel` | `string`         | no       | `'Increment'` | Accessible text for the increment action.                                                                                       |
 | `decrementLabel` | `string`         | no       | `'Decrement'` | Accessible text for the decrement action.                                                                                       |
 | `modelValue`     | `number \| null` | no       | —             | The value, controlled. The `v-model` binding target. Emits a finite number, or null when cleared. Invalid drafts do not commit. |
 | `defaultValue`   | `number \| null` | no       | —             | The initial value when uncontrolled.                                                                                            |
-| `id`             | `string`         | no       | —             | The control's id. Auto-filled from `FormControl` context when omitted.                                                          |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding field's `isDisabled`. |
-| `disabled` | `boolean` | no | `undefined` | Deprecated alias of `isDisabled`; removed next release. |
-| `isRequired` | `boolean` | no | `undefined` | The required state. Falls back to the surrounding field's `isRequired`. |
-| `required` | `boolean` | no | `undefined` | Deprecated alias of `isRequired`; removed next release. |
-| `isReadOnly` | `boolean` | no | `undefined` | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
-| `readOnly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
-| `readonly` | `boolean` | no | `undefined` | Deprecated alias of `isReadOnly`; removed next release. |
+| `id`             | `string`         | no       | —             | The control's id. Auto-filled from `Field` context when omitted.                                                                |
+| `isDisabled`     | `boolean`        | no       | `undefined`   | The disabled state. Falls back to the surrounding field's `isDisabled`.                                                         |
+| `isRequired`     | `boolean`        | no       | `undefined`   | The required state. Falls back to the surrounding field's `isRequired`.                                                         |
+| `isReadOnly`     | `boolean`        | no       | `undefined`   | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`.                                         |
+| `isInvalid`      | `boolean`        | no       | `undefined`   | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`.                           |
 
 ## Emits
 

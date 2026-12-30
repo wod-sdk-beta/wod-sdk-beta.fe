@@ -1,167 +1,93 @@
 <script lang="ts">
-import type { Size } from '../../../foundation/styles';
+import { Size, type ControlSize } from '../../../foundation/styles';
 
+/** Defines props for the switch. */
 export interface SwitchInputProps {
-  /** The control size. */
-  readonly size?: Size;
+  /** The track size. Default `md`. */
+  readonly size?: ControlSize;
 
-  /** The checked state, controlled. The `v-model` binding target. */
+  /** The checked state, controlled: the `v-model` target. */
   readonly modelValue?: boolean;
 
   /** The initial checked state when uncontrolled. */
   readonly defaultValue?: boolean;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The control's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  /** The disabled state. Default the surrounding field's. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  /** Whether the value is kept and changes are refused. Default the surrounding field's. */
   readonly isReadOnly?: boolean;
 
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
-
-  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  /** The required state. Default the surrounding field's. */
   readonly isRequired?: boolean;
 
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
-
-  /** Draws the track as its own placeholder, inert; defaults to the nearest `DataRegion` first load. */
+  /** Whether the track draws as its own placeholder, inert. Default the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
-
-/* Sizes not listed fall back to the `md` row at the call site. */
-const TrackClass: Partial<Record<Size, string>> = {
-  sm: 'h-4 w-7',
-  md: 'h-5 w-9',
-  lg: 'h-6 w-11',
-};
-const ThumbClass: Partial<Record<Size, string>> = {
-  sm: 'h-3 w-3',
-  md: 'h-4 w-4',
-  lg: 'h-5 w-5',
-};
-/* `peer-checked:` cannot reach descendants — the track, a peer of the input, slides the thumb via a child selector. */
-const TrackCheckedClass: Partial<Record<Size, string>> = {
-  sm: 'peer-checked:[&>span]:translate-x-3',
-  md: 'peer-checked:[&>span]:translate-x-4',
-  lg: 'peer-checked:[&>span]:translate-x-5',
-};
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, nextTick, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Size as SizeValue } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
+import { computed } from 'vue';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
+import { CheckedInputClass } from '../CheckedInputStyles';
+import { useCheckedInput } from '../UseCheckedInput';
+import { useFieldControl } from '../UseFieldControl';
+import { SwitchReadOnlyClass, SwitchThumbClass, SwitchTrackClass, SwitchTravelClass } from './SwitchInput.variants';
 
-/** Renders a native checkbox as an iOS-style track and thumb toggle, carrying no label of its own. */
-/* `inheritAttrs: false` so `class` folds into the wrapper's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a native checkbox as a track and thumb switch, with no label of its own. */
 defineOptions({ name: 'SwitchInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<SwitchInputProps>(), {
-  size: SizeValue.Md,
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
+  size: Size.Md,
+  /* Explicit `undefined` keeps each flag falling back to the field and the model uncontrolled. */
   modelValue: undefined,
   defaultValue: undefined,
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
   isRequired: undefined,
-  required: undefined,
   isSkeleton: undefined,
 });
 
 const emit = defineEmits<{
-  /** Fires when the user flips the switch — the `v-model` half. */
+  /** Fires when the reader flips the switch. */
   'update:modelValue': [checked: boolean];
 }>();
 
-const attrs = useAttrs();
+const control = useFieldControl(props, { owned: ['checked'] });
 
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
-
-const controlled = useControlled<boolean>({
-  controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? false,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+const { input, isChecked, onChange, onClick } = useCheckedInput(props, {
+  control,
+  onChange: (next) => emit('update:modelValue', next),
 });
-
-const isChecked = controlled.value;
-
-function onChange(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) {
-    (event.target as HTMLInputElement).checked = isChecked.value;
-    return;
-  }
-  const box = event.target as HTMLInputElement;
-  controlled.setValue(box.checked);
-  /* A controlled owner that declines the change keeps its prop, and Vue skips an unchanged binding — so the
-     native box would keep the reader's toggle. Re-syncs it once the owner's update has flushed. */
-  void nextTick(() => {
-    box.checked = isChecked.value;
-  });
-}
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly ?? false);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-/* The field's helper and error ids join the consumer's own `aria-describedby`. */
-const describedBy = computed(
-  () => [attrs['aria-describedby'] as string | undefined, ctx?.describedBy].filter(Boolean).join(' ') || undefined,
-);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'checked', 'aria-describedby']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const wrapperClass = computed(() =>
-  cn('relative inline-flex shrink-0', TrackClass[props.size] ?? TrackClass.md, attrs.class as ClassValue),
-);
 
 /* In skeleton mode the track keeps its pill and size as the placeholder; the checked fill and the thumb hide. */
 const skeleton = useSkeletonState(() => props.isSkeleton);
 
-const trackClass = computed(() =>
-  skeleton.isSkeleton.value
-    ? cn('pointer-events-none flex h-full w-full items-center rounded-full px-0.5', skeleton.boxClass.value)
-    : cn(
-        'pointer-events-none flex h-full w-full items-center rounded-full bg-input px-0.5 transition-colors',
-        'peer-checked:bg-primary',
-        TrackCheckedClass[props.size] ?? TrackCheckedClass.md,
-        'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1',
-        'peer-disabled:opacity-50',
-      ),
-);
+/** The box around the input, which takes the caller's class. */
+const { classes: wrapperClass } = useRootAttrs(() => ['relative inline-flex shrink-0', SwitchTrackClass[props.size]]);
 
-const thumbClass = computed(() =>
-  cn('rounded-full bg-background shadow-sm transition-transform duration-150', ThumbClass[props.size] ?? ThumbClass.md),
-);
-
-const input = useTemplateRef<HTMLInputElement>('input');
-
-/** The rendered `<input>` — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(input, controlled.reset, () => {
-  if (input.value) input.value.checked = Boolean(isChecked.value);
+const trackClass = computed(() => {
+  const base = 'pointer-events-none flex h-full w-full items-center rounded-full px-0.5';
+  if (skeleton.isSkeleton.value) return cn(base, skeleton.boxClass.value);
+  return cn(
+    base,
+    'bg-input transition-colors peer-checked:bg-primary',
+    SwitchTravelClass[props.size],
+    'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1',
+    'peer-disabled:opacity-50',
+    control.isReadOnly && SwitchReadOnlyClass,
+  );
 });
 
+const thumbClass = computed(() =>
+  cn('rounded-full bg-background shadow-sm transition-transform duration-150', SwitchThumbClass[props.size]),
+);
+
+/** The rendered `<input>`. */
 defineExpose({ el: input });
 </script>
 
@@ -175,17 +101,18 @@ defineExpose({ el: input });
       ref="input"
       type="checkbox"
       role="switch"
-      :id="inputId"
-      :disabled="finalDisabled"
-      :required="finalRequired"
+      :id="control.id"
+      :disabled="control.isDisabled"
+      :required="control.isRequired"
       :checked="isChecked"
-      :aria-invalid="isInvalid"
-      :aria-describedby="describedBy"
-      class="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed pointer-coarse:top-1/2 pointer-coarse:left-1/2 pointer-coarse:size-11 pointer-coarse:-translate-1/2"
-      v-bind="passthroughAttrs"
+      :aria-invalid="control.isInvalid || undefined"
+      :aria-labelledby="control.ownIdLabel"
+      :aria-describedby="control.describedBy"
+      :class="CheckedInputClass"
+      v-bind="control.passthroughAttrs"
+      :aria-readonly="control.isReadOnly || undefined"
       @change="onChange"
-      @click="finalReadOnly && $event.preventDefault()"
-      :aria-readonly="finalReadOnly || undefined"
+      @click="onClick"
     />
     <span aria-hidden="true" :class="trackClass">
       <span :class="thumbClass" />

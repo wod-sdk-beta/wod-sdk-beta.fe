@@ -1,243 +1,245 @@
 <script lang="ts">
-import type { VNodeChild } from 'vue';
 import { AriaAttribute } from '../../../foundation/dom';
-import { type ColorTone } from '../../../foundation/styles';
-import type { ButtonProps } from '../../actions/button';
-import type { ToggleInputElement, ToggleInputVariant, ToggleInputVariants } from './ToggleInput.variants';
+import { Tone, type ColorTone, type Size } from '../../../foundation/styles';
+import { ButtonVariant, type ButtonProps } from '../../actions/button';
+import type { ChoiceVariant } from '../ChoiceVariant';
+import { ToggleInputElement, type ToggleInputVariants } from './ToggleInput.variants';
 
-/* Fn signature for state-aware string props. */
-type PressedFn<T> = (args: { pressed: boolean }) => T;
-type StateAware<T> = T | PressedFn<T>;
+/** Defines a value, or a function of the pressed state that returns it. */
+export type StateAware<T> = T | ((args: { isPressed: boolean }) => T);
 
-/* `ButtonProps` and `ToggleInputVariants` are `@vue-ignore`d: everything not declared below
-   flows to the underlying `Button` through attribute fallthrough (the counterpart of the
-   original's `{...buttonProps}` spread), and `ToggleInputVariants` resolves through
-   `typeof toggleButtonVariants`, which the SFC prop compiler cannot walk. */
 /** @internal An attribute name this component derives or requires. */
 type LabelAttribute = typeof AriaAttribute.Label;
 
-/* The state-aware accessible label rides on the ignored heritage rather than the body — a declared
-   `'aria-label'` would be camelized to `props.ariaLabel` and never reach the DOM. */
+/* On the ignored heritage: a declared `'aria-label'` would be camelized and never reach the DOM. */
 type ToggleInputAttributes = Omit<ButtonProps, 'variant' | 'tone' | 'children' | 'title' | LabelAttribute | 'color'> &
   Partial<Record<LabelAttribute, StateAware<string>>>;
 
+/* The heritage is `@vue-ignore`d: the rest falls through to `Button`, and the compiler cannot walk it. */
+/** Defines props for the two-state button. */
 export interface ToggleInputProps
   extends /* @vue-ignore */ ToggleInputAttributes, /* @vue-ignore */ Omit<ToggleInputVariants, 'variant' | 'tone'> {
-  /** The press-state surface style. */
-  readonly variant?: ToggleInputVariant;
+  /** The press-state surface style. Default the group's, else `ghost`. */
+  readonly variant?: ChoiceVariant;
 
-  /** The semantic tone palette. */
+  /** The semantic tone palette. Default the group's, else `primary`. */
   readonly tone?: ColorTone;
 
-  /** The controlled pressed state. */
+  /** The size step. Default the group's, else the button's. */
+  readonly size?: Size;
+
+  /** The pressed state, controlled: the `v-model` target. */
   readonly modelValue?: boolean;
 
-  /** The uncontrolled initial state. Ignored if `modelValue` is set. */
+  /** The initial pressed state when uncontrolled. */
   readonly defaultValue?: boolean;
 
-  /** The identity inside a `ToggleGroup`, keying its selection. Also the native `value` attr. */
+  /** The identity in a `ToggleGroup`'s selection, and the text a pressed toggle submits. Default `on`. */
   readonly value?: string;
 
-  /** The tooltip text — a string, or a fn receiving `{ pressed }` for a state-aware label. */
+  /** The name the form submits a pressed toggle under; in a `ToggleGroup` the group's `name` does. */
+  readonly name?: string;
+
+  /** The tooltip text, or a function of `{ isPressed }`. */
   readonly title?: StateAware<string>;
 
-  /** The rich tooltip for icon-only toggles. A string degrades to native `title`; a node is ignored. */
-  readonly tooltip?: VNodeChild;
-
-  /** The render element. `div` (role=button) lets interactive children nest. Default `button`. */
+  /** The rendered element; `div` (with `role="button"`) lets it hold interactive children. Default `button`. */
   readonly as?: ToggleInputElement;
-  /** Prevents changing the pressed state while remaining focusable. */
+
+  /** The disabled state. Default the surrounding field's; a disabled group also disables it. */
+  readonly isDisabled?: boolean;
+
+  /** Whether a press is in flight, which blocks another one. */
+  readonly isLoading?: boolean;
+
+  /** Keeps the state and refuses changes while staying focusable. Default the field's; a group also sets it. */
   readonly isReadOnly?: boolean;
-  /** Keeps the segment's box and draws its label as a bar, inert; defaults to the nearest `DataRegion` first load. */
+
+  /** Whether the segment draws its label as a bar, inert. Default the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { useFieldWiring } from '../UseFieldWiring';
-import { useTemplateRef } from 'vue';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, inject, useAttrs } from 'vue';
+import { computed, inject, useAttrs, useTemplateRef } from 'vue';
 import type { ClassValue } from 'clsx';
-import { cn, ColorTone as ColorToneValue } from '../../../foundation/styles';
-import { Key } from '../../../foundation/dom';
-import { useFormControl } from '../../../foundation/primitives';
+import { dataAttr, KeyExtensions } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
+import { cn } from '../../../foundation/styles';
 import Button from '../../actions/button/Button.vue';
-import { ButtonVariant } from '../../actions/button';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import ReadOnlyHint from '../ReadOnlyHint.vue';
 import { ToggleGroupKey } from '../toggleGroup/ToggleGroupContext';
-import { ToggleItemRole } from '../toggleGroup/ToggleGroup.variants';
-import {
-  toggleButtonVariants,
-  ToggleInputElement as ToggleInputElementValue,
-  ToggleInputVariant as ToggleInputVariantValue,
-} from './ToggleInput.variants';
+import { joinIds, useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
+import { toggleButtonVariants } from './ToggleInput.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call; everything else is
-   forwarded onto `Button` by hand, which is where the original's `{...buttonProps}` landed. */
-/** Renders a two-state action button that shows and announces whether it is currently pressed. */
+/* `inheritAttrs: false` so `class` merges here and everything else reaches the `Button` by hand. */
+/** Renders a two-state button that shows and announces whether it is pressed. */
 defineOptions({ name: 'ToggleInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToggleInputProps>(), {
-  variant: ToggleInputVariantValue.Ghost,
-  tone: ColorToneValue.Primary,
-  as: ToggleInputElementValue.Button,
-  /* Explicit `undefined` keeps Vue's boolean casting from collapsing an absent `modelValue` to
-     `false`, which would pin the toggle to the controlled branch permanently. */
+  variant: undefined,
+  tone: undefined,
+  size: undefined,
+  as: ToggleInputElement.Button,
+  /* Explicit `undefined` keeps the model uncontrolled and each flag falling back to the field. */
   modelValue: undefined,
   defaultValue: undefined,
-  /* `VNodeChild` includes `boolean`, so Vue's boolean casting turns an absent node-valued prop
-     into `false` rather than `undefined` — which reads as "supplied" at every `!== undefined`
-     check. An explicit `undefined` default suppresses the cast. */
-  tooltip: undefined,
+  isDisabled: undefined,
+  isLoading: undefined,
   isReadOnly: undefined,
   isSkeleton: undefined,
 });
 
-/* A segment keeps its own box — border, padding, radius — and only its label turns into a bar; the pressed state
-   hides. The inner `Button` stays out of skeleton mode, so it does not fill the whole segment. */
-const skeleton = useSkeletonState(() => props.isSkeleton);
-
 const emit = defineEmits<{
-  /** Fires when the reader turns the toggle on or off, carrying the new pressed state. */
+  /** Fires when the reader presses or releases the toggle. */
   'update:modelValue': [pressed: boolean];
 }>();
 
 defineSlots<{
-  /** The button's label — receives `{ pressed }` so the content can track the toggle state. */
-  default(props: { pressed: boolean }): unknown;
+  /** The label, which gets `{ isPressed }`. */
+  default(props: { isPressed: boolean }): unknown;
 }>();
 
+/* Present inside a `ToggleGroup` only; a lone toggle owns its state. */
+const group = inject(ToggleGroupKey, null);
 const attrs = useAttrs();
-const field = useFormControl();
+
+/** Whether a native attribute is set, which arrives as an attribute rather than a prop. */
 const attrFlag = (key: string): boolean => attrs[key] === true || attrs[key] === '' || attrs[key] === 'true';
-const inactive = computed(
-  () =>
-    attrFlag('disabled') ||
-    attrFlag('isDisabled') ||
-    attrFlag('is-disabled') ||
-    attrFlag('isLoading') ||
-    attrFlag('is-loading') ||
-    attrFlag('readonly') ||
-    Boolean(props.isReadOnly ?? field?.isReadOnly) ||
-    Boolean(field?.isDisabled),
+
+/* A lone toggle takes the field's id and description; in a group they belong to the group, which claimed them. */
+const control = useFieldControl(
+  {
+    get isDisabled() {
+      return props.isDisabled;
+    },
+    /* A group, or a native `readonly`, locks the toggle whatever its own flag says. */
+    get isReadOnly() {
+      return group?.isReadOnly || attrFlag('readonly') ? true : props.isReadOnly;
+    },
+  },
+  { owned: [AriaAttribute.Label, 'form'], isHost: true, hasReadOnlyHint: true },
 );
 
-/* Present only inside a `ToggleGroup`; standalone toggles own their state. */
-const group = inject(ToggleGroupKey, null);
-/* A grouped item is one of several buttons: the field's id and description belong to the group, not to each item. */
-const wiring = group ? undefined : useFieldWiring();
+/* A segment keeps its box and only its label turns into a bar; the inner `Button` stays out of skeleton mode. */
+const skeleton = useSkeletonState(() => props.isSkeleton);
 
-const pressedCtl = useControlled<boolean>({
-  /* Inside a group the selection lives on the group, which makes the item controlled — the same
-     state the original produced by cloning `modelValue` onto each child. An explicit `modelValue`
-     prop still wins over the group. */
+const isToggleDisabled = computed(() => control.isDisabled || Boolean(group?.isDisabled));
+/** Whether presses are refused because the toggle is unusable, which assistive technology hears as disabled. */
+const isBlocked = computed(() => isToggleDisabled.value || Boolean(props.isLoading) || attrFlag('disabled'));
+const inactive = computed(() => isBlocked.value || control.isReadOnly);
+
+/* A button has no `aria-readonly`, so a hint describes the state while nothing blocks the press. */
+const readOnlyHintId = computed(() => (isBlocked.value ? undefined : control.readOnlyHintId));
+const describedBy = computed(() =>
+  joinIds(control.field?.describedBy, attrs[AriaAttribute.DescribedBy] as string | undefined, readOnlyHintId.value),
+);
+
+const controlled = useControlled<boolean>({
+  /* A group makes its items controlled; an item's own `modelValue` still wins. */
   controlled: () => props.modelValue ?? group?.isPressed(props.value),
-  default: props.defaultValue ?? false,
+  default: () => props.defaultValue ?? false,
   onChange: (pressed) => emit('update:modelValue', pressed),
 });
-const { value: pressed, setValue: setPressed } = pressedCtl;
+const { value: pressed, setValue: setPressed } = controlled;
 
-/* `aria-label` is read off `attrs`, not `props`: Vue camelizes declared prop keys, so a declared
-   `'aria-label'` would arrive as `props.ariaLabel` and never render. It is stripped here and
-   re-bound onto `Button` below, so the state-resolved value is the one that lands. */
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
+const isDiv = computed(() => props.as === ToggleInputElement.Div);
+
+const tone = computed(() => props.tone ?? group?.tone ?? Tone.Primary);
+
+const resolvedTitle = computed(() =>
+  typeof props.title === 'function' ? props.title({ isPressed: pressed.value }) : props.title,
 );
-
-const isDiv = computed(() => props.as === ToggleInputElementValue.Div);
-
-/* Resolve state-aware string props to plain strings for the underlying Button. */
-const resolvedTitle = computed(() => {
-  const title = typeof props.title === 'function' ? props.title({ pressed: pressed.value }) : props.title;
-  /* `presentation/display` has not ported yet, so a string `tooltip` degrades to the native
-     attribute rather than silently vanishing. An explicit `title` always wins. */
-  return title ?? (typeof props.tooltip === 'string' ? props.tooltip : undefined);
-});
 
 const resolvedAriaLabel = computed(() => {
   const label = attrs[AriaAttribute.Label] as StateAware<string> | undefined;
-  return typeof label === 'function' ? label({ pressed: pressed.value }) : label;
+  return typeof label === 'function' ? label({ isPressed: pressed.value }) : label;
 });
 
-const rootClass = computed(() =>
-  cn(toggleButtonVariants({ variant: props.variant, tone: props.tone }), attrs.class as ClassValue),
+/* A title equal to `aria-label` would be read twice; a `div` keeps both, as its controls cannot be hidden. */
+/** Whether the tooltip alone names the toggle, with its content hidden from assistive technology. */
+const isNamedByTitle = computed(
+  () => !isDiv.value && resolvedTitle.value !== undefined && resolvedTitle.value === resolvedAriaLabel.value,
 );
 
-/* Tablist wiring is layered by the group, exactly as the original's `cloneElement` did. */
-const itemRole = computed(() => (group?.itemRole === ToggleItemRole.Tab ? ('tab' as const) : undefined));
-const ariaSelected = computed(() => (itemRole.value === 'tab' ? pressed.value : undefined));
+const rootClass = computed(() =>
+  cn(
+    toggleButtonVariants({
+      variant: props.variant ?? group?.variant ?? ButtonVariant.Ghost,
+      tone: tone.value,
+    }),
+    'readonly:cursor-default',
+    attrs.class as ClassValue,
+  ),
+);
 
+/** Flips the toggle, unless presses are refused. */
 function toggle(): void {
   if (inactive.value) return;
   setPressed(!pressed.value);
   group?.toggle(props.value);
 }
 
-/* Chained after the consumer's own click (attribute fallthrough puts theirs first) and skipped
-   when they called `preventDefault()` — the original's `onClick?.(e); if (!e.defaultPrevented)`. */
+/* Runs after the caller's own click, which can refuse the press with `preventDefault()`. */
 function handleClick(event: MouseEvent): void {
   if (event.defaultPrevented) return;
   toggle();
 }
 
-function handleDivKeyDown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing || inactive.value) return;
-  if (event.target !== event.currentTarget) return;
-  if (event.key === Key.Space || event.key === Key.Enter) {
-    event.preventDefault();
-    toggle();
-  }
+function handleDivKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || KeyExtensions.isComposing(event) || inactive.value) return;
+  if (event.target !== event.currentTarget || !KeyExtensions.isActivation(event)) return;
+  event.preventDefault();
+  toggle();
 }
 
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  pressedCtl.reset();
-});
+/** What the toggle submits, as a checkbox does: its value while pressed, nothing while released. */
+const submitted = computed(() => (pressed.value ? [props.value ?? 'on'] : []));
+
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
 </script>
 
 <template>
-  <!-- Two-state action button (on/off) — sets `aria-pressed` + `data-pressed="true|false"`. Wraps
-       Button to inherit the size step, shape, asChild and loading. Press appearance
-       lives in `toggleButtonVariants` (variant × tone matrix); ToggleInput's own appearance
-       overrides Button's neutral-ghost baseline via class order. -->
+  <!-- The press look layers over the `Button`'s ghost, so the size, shape, `asChild` and loading come from it. -->
   <Button
     :key="formResetRevision"
     :variant="ButtonVariant.Ghost"
-    :tone="tone ?? undefined"
+    :tone="tone"
+    :size="props.size ?? group?.size"
+    :is-disabled="isToggleDisabled"
+    :is-loading="props.isLoading"
     :as-child="isDiv"
-    :value="value"
+    :value="props.value"
     :aria-pressed="pressed"
-    :aria-disabled="inactive || undefined"
-    :id="wiring?.id"
-    :aria-describedby="wiring?.describedBy"
-    :data-invalid="wiring?.isInvalid || undefined"
-    :aria-label="resolvedAriaLabel"
+    :aria-disabled="isBlocked || undefined"
+    :id="control.id"
+    :aria-describedby="describedBy"
+    :data-invalid="dataAttr(control.isInvalid)"
+    :data-readonly="dataAttr(control.isReadOnly)"
+    :aria-label="isNamedByTitle ? undefined : resolvedAriaLabel"
     :data-pressed="pressed && !skeleton.isSkeleton.value ? 'true' : 'false'"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :inert="skeleton.isSkeleton.value || undefined"
     :is-skeleton="false"
     :title="resolvedTitle"
-    :role="itemRole"
-    :aria-selected="ariaSelected"
     :class="rootClass"
-    v-bind="passthroughAttrs"
+    v-bind="control.passthroughAttrs"
     @click="handleClick"
   >
-    <!-- `as="div"` → render through the asChild merge onto a real <div> so consumers may nest
-         interactive children (button-in-button is invalid markup). Keyboard parity added here. -->
-    <div v-if="isDiv" role="button" :tabindex="inactive ? -1 : 0" @keydown="handleDivKeyDown">
-      <SkeletonStateLine :is-skeleton="skeleton.isSkeleton.value"><slot :pressed="pressed" /></SkeletonStateLine>
+    <!-- `as="div"` merges onto a real `<div>`, so it can hold interactive children; it gets its own keys. -->
+    <div v-if="isDiv" role="button" :tabindex="isBlocked ? -1 : 0" @keydown="handleDivKeydown">
+      <SkeletonStateLine :is-skeleton="skeleton.isSkeleton.value"><slot :is-pressed="pressed" /></SkeletonStateLine>
     </div>
-    <SkeletonStateLine v-else :is-skeleton="skeleton.isSkeleton.value"><slot :pressed="pressed" /></SkeletonStateLine>
+    <SkeletonStateLine v-else :is-skeleton="skeleton.isSkeleton.value">
+      <span v-if="isNamedByTitle" aria-hidden="true" class="contents"><slot :is-pressed="pressed" /></span>
+      <slot v-else :is-pressed="pressed" />
+    </SkeletonStateLine>
   </Button>
-  <input
-    ref="formResetAnchor"
-    type="hidden"
-    :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-    aria-hidden="true"
-  />
+  <HiddenFormInput ref="formInput" :control="control" :name="group ? undefined : props.name" :value="submitted" />
+  <ReadOnlyHint v-if="readOnlyHintId" :id="readOnlyHintId" />
 </template>

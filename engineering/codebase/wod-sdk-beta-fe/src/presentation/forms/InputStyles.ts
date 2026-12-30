@@ -1,22 +1,12 @@
-// Shared visual primitives for form atoms. Co-located in `forms/` so imports
-// stay within-domain (ESLint boundaries allow same-domain imports).
+// Shared visual primitives for form atoms.
 
-import { tv, type VariantProps } from '../../foundation/styles';
+import { tv, type AssertExact, type Size, type VariantProps } from '../../foundation/styles';
 
-/*
- * A read-only control takes the disabled look without the disabled semantics: the muted surface and text, a default
- * cursor, no hover border and a 1px neutral focus ring in place of the brand ring — it stays focusable and its
- * value stays selectable. The `readonly:` variant (index.css) reads the native `readonly` attribute, or
- * `aria-readonly` / `data-readonly` on a trigger or a composite's frame. A disabled control keeps the muted
- * surface it had under `:read-only`, which also matched every `<button>` trigger; triggers now rest on the field.
- */
+/* Read-only takes the muted look, a default cursor and a 1px neutral ring, and stays focusable and selectable. */
 export const inputBaseVariants = tv({
   base: 'flex w-full rounded-md bg-field text-foreground placeholder:text-subtle-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 readonly:cursor-default readonly:bg-muted readonly:text-muted-foreground readonly:focus-visible:ring-1',
   variants: {
-    /* Declared touch changes (each field's spec, `## Touch`): sm and md lift to a visible 44px floor under a coarse
-       pointer (a finger), content centred, leaving the fine-pointer box as is; lg is already taller and xs is the
-       deliberately dense step. Every size takes 16px text under a coarse pointer, so iOS never zooms the page into a
-       focused field. Every control built on this recipe (the select trigger, the pickers' inputs) inherits both. */
+    /* Under a coarse pointer `sm` and `md` rise to 44px and every size takes 16px text, so iOS never zooms. */
     size: {
       xs: 'h-7 px-2 text-xs pointer-coarse:text-base',
       sm: 'h-8 px-2.5 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base',
@@ -55,32 +45,14 @@ export const inputBaseVariants = tv({
   },
 });
 
-export type InputBaseVariants = VariantProps<typeof inputBaseVariants>;
-
-/**
- * The read-only look for a control that does not extend `inputBaseVariants` (a custom trigger, a drop zone): the muted
- * surface and text, a default cursor, no hover fill and the 1px neutral focus ring. It reads the same `readonly:`
- * variant, so the control carries `data-readonly` while read-only. The control adds `readonly:hover:border-*` for its
- * own resting border, which the hover would otherwise replace.
- */
+/** The read-only look without `inputBaseVariants`; it needs `data-readonly` and a `readonly:hover:border-*`. */
 export const ReadOnlyLook =
   'readonly:cursor-default readonly:bg-muted readonly:text-muted-foreground readonly:hover:bg-muted readonly:active:bg-muted readonly:focus-visible:ring-1 readonly:focus-visible:ring-muted-foreground';
 
-/** Defines the size step of a form input control. */
-export const InputSize = {
-  /** Refers to the extra-small step (h-7). */
-  Xs: 'xs',
-  /** Refers to the small step (h-8). */
-  Sm: 'sm',
-  /** Refers to the medium (default) step (h-10). */
-  Md: 'md',
-  /** Refers to the large step (h-12). */
-  Lg: 'lg',
-} as const;
+/** Defines the size steps of a text input and of a picker's trigger. */
+export type InputSize = Exclude<Size, typeof Size.Xl>;
 
-export type InputSize = (typeof InputSize)[keyof typeof InputSize];
-
-/** Defines the validity surface of a form input control. */
+/** @internal Defines the validity surface of a form input control. */
 export const InputState = {
   /** Refers to the default (valid / untouched) surface. */
   Default: 'default',
@@ -123,7 +95,6 @@ export const InputRing = {
 export type InputRing = (typeof InputRing)[keyof typeof InputRing];
 
 /* Compile-time lock: enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertInputSize: AssertExact<InputSize, NonNullable<VariantProps<typeof inputBaseVariants>['size']>> = true;
 const _assertInputState: AssertExact<InputState, NonNullable<VariantProps<typeof inputBaseVariants>['state']>> = true;
 const _assertInputBorder: AssertExact<

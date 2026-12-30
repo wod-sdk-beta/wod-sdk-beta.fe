@@ -1,2 +1,0 @@
-/* Scan only PointControl's compiled SFC modules; consumers provide Tailwind and semantic theme tokens. */
-@source './PointControl*.js';

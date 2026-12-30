@@ -1,10 +1,7 @@
 <script lang="ts">
-// Shared period grid for MonthPicker and YearPicker — a three-column page of twelve months (one year) or of
-// twelve years (a decade framed by its neighbours). Works in index space: a month is `year × 12 + month − 1`,
-// a year is itself. Not exported from `forms/index.ts` — internal only.
-import type { PeriodKind } from './PeriodExtensions';
+import { PeriodExtensions, PeriodKind } from './PeriodExtensions';
 
-/** Query callbacks return values; activation emits. */
+/** Defines props for one page of months or years, in period-index space. */
 export interface PeriodGridProps {
   /** Months, a year per page, or years, a decade per page. */
   readonly kind: PeriodKind;
@@ -31,7 +28,10 @@ const Columns = 3;
 /** @internal Cells per page. */
 const PageCells = 12;
 
-/** @internal The farthest a keyboard move scans past disabled cells — covers a ten-page jump. */
+/** @internal The pages a Shift with Page Up or Page Down turns. */
+const ShiftedPages = 10;
+
+/** @internal The farthest a keyboard move scans past disabled cells, which covers a ten-page jump. */
 const MaxDisabledSkip = 1_200;
 
 /** @internal One cell of the page. */
@@ -43,15 +43,18 @@ interface PeriodCell {
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { useLocale } from '../../foundation/i18n';
+import { ButtonType, dataAttr, isRightToLeft, Key, KeyExtensions } from '../../foundation/dom';
+import { DateNameStyle, formatMonthYear, monthName, useLocale } from '../../foundation/i18n';
 import { useId } from '../../foundation/identifiers';
-import { cn } from '../../foundation/styles';
-import { currentPeriodIndex, PeriodKind as PeriodKindValue, periodPageSpan, periodStartDate } from './PeriodExtensions';
+import { NumberExtensions } from '../../foundation/numbers/NumberExtensions';
+import { useRootAttrs } from '../../foundation/styles';
+import { GridFrameClass } from './CalendarStyles';
+import { PeriodNavButtonClass, periodCellVariants } from './PeriodGrid.variants';
+import { useGridEntryFocus } from './UseGridEntryFocus';
 
-/** Renders one page of months or years — period nav, a keyboard-navigable 3 × 4 cell grid. */
+/** Renders one page of months or years: period nav and a keyboard-navigable 3 × 4 cell grid. */
 defineOptions({ name: 'PeriodGrid', inheritAttrs: false });
 
 const props = withDefaults(defineProps<PeriodGridProps>(), {
@@ -66,32 +69,18 @@ const emit = defineEmits<{
   activate: [index: number];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => GridFrameClass);
 const locale = useLocale();
 const headerId = useId('period-heading');
 
 const root = useTemplateRef<HTMLDivElement>('root');
 const grid = useTemplateRef<HTMLDivElement>('grid');
 
-const isMonths = computed(() => props.kind === PeriodKindValue.Month);
-const span = computed(() => periodPageSpan(props.kind));
-const currentIndex = currentPeriodIndex(props.kind);
-
-/** Whether a cell is outside `min`/`max` or rejected by the predicate. */
-function isDisabled(index: number): boolean {
-  if (props.min !== null && index < props.min) return true;
-  if (props.max !== null && index > props.max) return true;
-  return props.isIndexDisabled?.(index) ?? false;
-}
-
-/** Clamps an index into `min`/`max`. */
-function clampIndex(index: number): number {
-  const floor = props.min === null ? index : Math.max(index, props.min);
-  return props.max === null ? floor : Math.min(floor, props.max);
-}
-
+const currentIndex = PeriodExtensions.currentIndex(props.kind);
 const focusedIndex = ref(clampIndex(props.initialIndex));
 
+const isMonths = computed(() => props.kind === PeriodKind.Month);
+const span = computed(() => PeriodExtensions.pageSpan(props.kind));
 const pageStart = computed(() => Math.floor(focusedIndex.value / span.value) * span.value);
 
 /** The page's twelve cells; a year page frames its decade with the neighbouring years. */
@@ -108,8 +97,7 @@ const rows = computed(() =>
   Array.from({ length: PageCells / Columns }, (_, row) => cells.value.slice(row * Columns, row * Columns + Columns)),
 );
 
-/* Roving tab stop — the focused cell unless it is disabled; then the first enabled cell on the page, so the
-   grid stays Tab-reachable. */
+/** The roving tab stop: the focused cell, else the page's first enabled one, so the grid stays Tab-reachable. */
 const tabStopIndex = computed(() => {
   if (!isDisabled(focusedIndex.value)) return focusedIndex.value;
   return cells.value.find((cell) => !cell.isOutside && !isDisabled(cell.index))?.index ?? focusedIndex.value;
@@ -118,14 +106,9 @@ const tabStopIndex = computed(() => {
 const isPreviousDisabled = computed(() => props.min !== null && pageStart.value - 1 < props.min);
 const isNextDisabled = computed(() => props.max !== null && pageStart.value + span.value > props.max);
 
-/** Formats a year with the locale's numerals. */
-function yearText(year: number): string {
-  return periodStartDate(PeriodKindValue.Year, year).toLocaleString(locale.locale.value, { year: 'numeric' });
-}
-
 const headerLabel = computed(() =>
   isMonths.value
-    ? yearText(Math.floor(pageStart.value / 12))
+    ? yearText(pageStart.value / span.value)
     : `${yearText(pageStart.value)} – ${yearText(pageStart.value + span.value - 1)}`,
 );
 
@@ -140,19 +123,7 @@ const nextLabel = computed(() =>
     : locale.t('PeriodGrid.nextDecade', undefined, 'Next decade'),
 );
 
-/** The visible cell text — the short month, or the year. */
-function cellText(index: number): string {
-  if (!isMonths.value) return yearText(index);
-  return periodStartDate(props.kind, index).toLocaleString(locale.locale.value, { month: 'short' });
-}
-
-/** The month cell's full name, since the short month alone omits the year. */
-function cellName(index: number): string | undefined {
-  if (!isMonths.value) return undefined;
-  return periodStartDate(props.kind, index).toLocaleString(locale.locale.value, { month: 'long', year: 'numeric' });
-}
-
-/* DOM focus follows the focused index only after a keyboard move — never on mount or a page-button click. */
+/* DOM focus follows the focused index only after a keyboard move, never on mount or a page-button click. */
 let isKeyboardMove = false;
 
 watch(
@@ -165,18 +136,35 @@ watch(
   { flush: 'post' },
 );
 
-/* Inside an open popover the focus trap lands on the first tabbable (the previous-page button); adopt it onto
-   the tab-stop cell. A standalone mount outside the active element is left alone. */
-let frame = 0;
-onMounted(() => {
-  frame = requestAnimationFrame(() => {
-    if (!root.value?.contains(document.activeElement)) return;
-    grid.value?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-  });
-});
-onBeforeUnmount(() => {
-  if (frame) cancelAnimationFrame(frame);
-});
+useGridEntryFocus(root, grid);
+
+/** Returns whether a cell is outside `min`/`max` or rejected by the predicate. */
+function isDisabled(index: number): boolean {
+  if (props.min !== null && index < props.min) return true;
+  if (props.max !== null && index > props.max) return true;
+  return props.isIndexDisabled?.(index) ?? false;
+}
+
+/** Returns the index within `min`/`max`. */
+function clampIndex(index: number): number {
+  return NumberExtensions.clamp(index, props.min ?? -Infinity, props.max ?? Infinity);
+}
+
+/** Formats a year with the locale's numerals. */
+function yearText(year: number): string {
+  return PeriodExtensions.startDate(PeriodKind.Year, year).toLocaleString(locale.locale.value, { year: 'numeric' });
+}
+
+/** Returns the visible cell text: the short month, or the year. */
+function cellText(index: number): string {
+  if (!isMonths.value) return yearText(index);
+  return monthName(PeriodExtensions.monthAt(index).month, locale.locale.value, DateNameStyle.Short);
+}
+
+/** Returns a month cell's full name, since the short month alone omits the year. */
+function cellName(index: number): string | undefined {
+  return isMonths.value ? formatMonthYear(PeriodExtensions.monthAt(index), locale.locale.value) : undefined;
+}
 
 /** Moves focus toward a target, skipping disabled cells and clamping back at the range edges. */
 function moveFocus(target: number, direction: 1 | -1): void {
@@ -192,22 +180,23 @@ function moveFocus(target: number, direction: 1 | -1): void {
 }
 
 function onCellKeydown(event: KeyboardEvent, cell: PeriodCell): void {
-  if (event.key === 'Enter' || event.key === ' ') {
+  if (KeyExtensions.isActivation(event)) {
     event.preventDefault();
     activate(cell.index);
     return;
   }
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(grid.value));
   const rowStart = cell.index - (cell.position % Columns);
-  const page = span.value * (event.shiftKey ? 10 : 1);
+  const page = span.value * (event.shiftKey ? ShiftedPages : 1);
   const moves: Readonly<Record<string, readonly [number, 1 | -1]>> = {
-    ArrowRight: [cell.index + 1, 1],
-    ArrowLeft: [cell.index - 1, -1],
-    ArrowDown: [cell.index + Columns, 1],
-    ArrowUp: [cell.index - Columns, -1],
-    Home: [rowStart, 1],
-    End: [rowStart + Columns - 1, -1],
-    PageDown: [cell.index + page, 1],
-    PageUp: [cell.index - page, -1],
+    [next]: [cell.index + 1, 1],
+    [previous]: [cell.index - 1, -1],
+    [Key.ArrowDown]: [cell.index + Columns, 1],
+    [Key.ArrowUp]: [cell.index - Columns, -1],
+    [Key.Home]: [rowStart, 1],
+    [Key.End]: [rowStart + Columns - 1, -1],
+    [Key.PageDown]: [cell.index + page, 1],
+    [Key.PageUp]: [cell.index - page, -1],
   };
   const move = moves[event.key];
   if (!move) return;
@@ -227,61 +216,40 @@ function turnPage(direction: 1 | -1): void {
   focusedIndex.value += direction * span.value;
 }
 
-const NavButtonClass =
-  'grid h-7 w-7 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted active:bg-muted ' +
-  'hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ' +
-  'disabled:pointer-events-none disabled:opacity-40';
-
 function cellClass(cell: PeriodCell): string {
-  const isSelected = cell.index === props.selectedIndex;
-  return cn(
-    'h-9 w-16 rounded-md text-sm transition-colors',
-    'hover:bg-primary/10 active:bg-primary/10 hover:text-foreground active:text-foreground',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    cell.isOutside && 'text-muted-foreground/60',
-    cell.index === currentIndex && 'font-semibold text-primary-soft-foreground',
-    isSelected &&
-      'bg-primary text-primary-foreground hover:bg-primary active:bg-primary hover:text-primary-foreground active:text-primary-foreground',
-    isDisabled(cell.index) && 'pointer-events-none opacity-40',
-  );
+  return periodCellVariants({
+    isOutside: cell.isOutside,
+    isCurrent: cell.index === currentIndex,
+    isSelected: cell.index === props.selectedIndex,
+    isDisabled: isDisabled(cell.index),
+  });
 }
 
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex flex-col gap-2 rounded-md border border-border bg-popover p-3 text-popover-foreground',
-    attrs.class as ClassValue,
-  ),
-);
-
+/** The root element. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <div ref="root" v-bind="rest" :class="rootClass">
+  <div ref="root" v-bind="rest" :class="classes">
     <div class="flex items-center justify-between gap-2 px-1">
       <button
-        type="button"
+        :type="ButtonType.Button"
         :aria-label="previousLabel"
         :disabled="isPreviousDisabled"
-        :class="NavButtonClass"
+        :class="PeriodNavButtonClass"
         @click="turnPage(-1)"
       >
-        <ChevronLeft class="h-4 w-4" />
+        <ChevronLeft class="h-4 w-4 rtl:-scale-x-100" />
       </button>
       <div :id="headerId" class="text-sm font-medium" aria-live="polite">{{ headerLabel }}</div>
       <button
-        type="button"
+        :type="ButtonType.Button"
         :aria-label="nextLabel"
         :disabled="isNextDisabled"
-        :class="NavButtonClass"
+        :class="PeriodNavButtonClass"
         @click="turnPage(1)"
       >
-        <ChevronRight class="h-4 w-4" />
+        <ChevronRight class="h-4 w-4 rtl:-scale-x-100" />
       </button>
     </div>
     <div ref="grid" role="grid" :aria-labelledby="headerId" class="flex flex-col gap-1">
@@ -289,16 +257,16 @@ defineExpose({ el: root });
         <button
           v-for="cell in row"
           :key="cell.index"
-          type="button"
+          :type="ButtonType.Button"
           role="gridcell"
           :data-index="cell.index"
           :aria-label="cellName(cell.index)"
           :aria-selected="cell.index === props.selectedIndex"
           :aria-disabled="isDisabled(cell.index) || undefined"
-          :data-selected="cell.index === props.selectedIndex ? '' : undefined"
-          :data-current="cell.index === currentIndex ? '' : undefined"
-          :data-outside="cell.isOutside ? '' : undefined"
-          :data-disabled="isDisabled(cell.index) ? '' : undefined"
+          :data-selected="dataAttr(cell.index === props.selectedIndex)"
+          :data-current="dataAttr(cell.index === currentIndex)"
+          :data-outside="dataAttr(cell.isOutside)"
+          :data-disabled="dataAttr(isDisabled(cell.index))"
           :tabindex="cell.index === tabStopIndex ? 0 : -1"
           :class="cellClass(cell)"
           @click="activate(cell.index)"

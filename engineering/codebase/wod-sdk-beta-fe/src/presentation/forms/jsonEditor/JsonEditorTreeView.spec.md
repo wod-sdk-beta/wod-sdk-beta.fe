@@ -1,21 +1,22 @@
 # JsonEditorTreeView
 
-Renders the document as an ARIA tree of nodes, and carries the surrounding field's labelling.
+Renders the document as a tree with one tab stop, which carries the editor's id and name.
 
 Source: [JsonEditorTreeView.vue](JsonEditorTreeView.vue).
 
-Internal implementation: compose through the family’s public exports in [index.ts](index.ts).
+Internal: not exported.
 
 ## Contract
 
-- Mount within the owner supplying `useJsonEditorContext`; a compound part is not an independent root.
-- Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Rendered inside a `JsonEditor`, which provides its context and the name of the `tree`.
+- One row is the tab stop. Arrow Up and Down, Home and End walk the shown rows; Arrow Right opens a branch or enters it, Arrow Left closes it or goes to its parent. The rows read left to right in every page, so the two keep their sides.
+- A row that leaves with its value hands the tab stop to the root.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `value` | `unknown` | yes | — | The document rendered as a tree. |
+| Prop    | Type      | Required | Default | Meaning       |
+| ------- | --------- | -------- | ------- | ------------- |
+| `value` | `unknown` | yes      | —       | The document. |
 
 ## Emits
 
@@ -27,9 +28,8 @@ None declared.
 
 ## Exposed handle
 
-No explicit exposed handle.
+None.
 
 ## Verification
 
-- This internal part is exercised through its owning family; no independent public render fixture is claimed.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Behaviour: [TextEditors.dom.test.ts](../../../../tests/unit/presentation/forms/TextEditors.dom.test.ts).

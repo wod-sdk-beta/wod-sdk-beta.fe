@@ -8,7 +8,7 @@ Source: [ExactNumberInput.vue](ExactNumberInput.vue).
 
 - `modelValue`/`update:modelValue` owns a committed `ExactNumber | null` value.
 - `defaultValue` seeds uncontrolled state once. Controlled ownership follows the shared fixed-mode contract.
-- Typing changes a separate text draft. Blur or Enter commits a complete value; Escape discards the draft.
+- Typing changes a separate text draft. Blur or Enter commits a complete value; Escape discards the draft; with none it passes on, so a dialog around the field can close.
 - Empty text commits null. Accepted nonempty text is one JSON numeric token, such as `-12.5` or `1.25e3`.
 - Editing uses ASCII digits, dot decimals and optional decimal exponents. Grouping, comma decimals,
   leading plus, surrounding whitespace, `.5`, `1.`, NaN and Infinity do not commit.
@@ -23,11 +23,12 @@ Source: [ExactNumberInput.vue](ExactNumberInput.vue).
 ## Props and events
 
 - Value props: `modelValue?`, `defaultValue?`: `ExactNumber | null`.
-- Shared input props: `size`, `state`, `border`, `ring`, `id`, `isDisabled`, `isRequired`, `isReadOnly` (deprecated aliases `disabled`, `required`, `readonly`, `readOnly` are removed next release).
+- Shared input props: `size`, `border`, `ring`, `id`, `isDisabled`, `isRequired`, `isReadOnly`, `isInvalid`.
+- `isInvalid` falls back to the surrounding `Field`; a rejected draft draws the invalid surface either way.
 - `invalidMessage?`: native validity text; omitted text resolves from `ExactNumberInput.invalidMessage`.
 - `update:modelValue(value)` reports a committed model update.
 - `draft-change(text)` reports editable text without claiming numeric validity.
-- `invalid(failure, text)` reports the SDK NumberFailure and rejected draft.
+- `invalid(text, failure)` reports the rejected draft and the SDK NumberFailure.
 
 ## Native and Field integration
 

@@ -4,7 +4,7 @@ A portable image-editing surface. It composes `ImageCropEditor`, the shared snap
 checkboxes and numeric inputs. Processing and persistence belong to the caller.
 
 Public component: `@wod-sdk-beta/fe/presentation/forms`.
-Public values: `@wod-sdk-beta/fe/domain/imageEditing` (also exported by `presentation/forms`).
+Public values: `ImageEditRecipeExtensions`, `ImageEditFormat` and `ImageEditIssue` from `@wod-sdk-beta/fe/domain/imageEditing`.
 
 ## State and intents
 
@@ -27,7 +27,7 @@ and approved media persistence separately. A successful preview is not publicati
 | `canRemoveBackground`           | false          | Explicit configured processing capability                                      |
 | `maxDimension`                  | 8192           | Maximum output width or height                                                 |
 | `maxPixels`                     | 50,000,000     | Maximum source and output pixel count; callers may lower it                    |
-| `isBusy`                        | false          | Blocks all user edit, preview and apply intents; announces processing          |
+| `isLoading`                     | false          | Blocks all user edit, preview and apply intents; announces processing          |
 | `error`                         | absent         | Caller processing failure, announced through `role=alert`                      |
 | `isDisabled`, `isReadOnly`      | Field context  | Blocks interaction                                                             |
 
@@ -59,24 +59,32 @@ and approved media persistence separately. A successful preview is not publicati
 ## Interaction
 
 The original crop engine owns pointer handles and arrow-key crop adjustment. Presets provide free, square,
-portrait 4:5 and landscape 16:9; full image clears cropping. Rotation changes in quarter turns. Resizing
+portrait 4:5 and landscape 16:9, always inside the original; full image clears cropping. Rotation changes in quarter turns. Resizing
 keeps proportions by default, calculates from the cropped/rotated dimensions, and reduces excessive requests
 to the configured dimension/pixel bounds. Users may unlock proportions explicitly.
 
 History contains at most 50 immutable recipes. Undo/redo emit edit intent; a new edit drops the redo branch.
-Reset edits returns the untransformed recipe. Native form reset restores the initial seed, respecting a cancelled
-reset event. External controlled replacements reset local history; rejected controlled intent never replaces
+Reset edits returns the untransformed recipe. Native form reset asks for `defaultValue`, else the recipe the
+editor started with, and respects a cancelled reset event. External controlled replacements reset local history; rejected controlled intent never replaces
 what is rendered or submitted. All controls use native keyboard interactions and translated visible labels.
 
-A source URL or source dimension change clears history/aspect mode and requests the default recipe. Callers
+A read-only editor is described as "Read only". `{ el }` exposes the section element.
+
+A source URL or source dimension change clears history/aspect mode and, while there are edits, requests the default recipe. Callers
 must replace or clear controlled state when changing sources. Any source or recipe change hides the old processed
 preview. Supply a fresh `previewSrc` for the newly processed result; cancel or ignore stale processing responses
 using the source identity and recipe revision at the app boundary. The original image remains available after failure.
 
+## Parts
+
+Internal, not exported: `ImageEditCropPanel` (crop box and aspect presets), `ImageEditTransformPanel` (turns and
+mirrors), `ImageEditResizePanel` (output size), `ImageEditOutputPanel` (format, quality, background removal) and
+`UseEditHistory.ts` (the undo history of the recipe).
+
 ## Verification
 
 Focused DOM tests cover intent-only processing, original coordinate preservation, undo/redo/reset, controlled
-rejection/replacement, source changes, busy/disabled/read-only states, limits, format/quality, capability gating,
+rejection/replacement, source changes, loading/disabled/read-only states, limits, format/quality, capability gating,
 error announcements and native form reset. Pure tests cover the portable geometry and limits. The shared gallery
 fixture participates in SSR/mount breadth. Existing ImageCropEditor browser tests own crop pointer/pixel behavior.
 Manual assistive technology and real application worker behavior require their separate consumer review.

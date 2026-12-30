@@ -1,6 +1,6 @@
 # SortableGroupItem
 
-Renders one reorderable row, `draggable` only while its `SortableGroupHandle` is pressed.
+Renders one item of a sortable list, draggable only while its handle is pressed.
 
 Source: [SortableGroupItem.vue](SortableGroupItem.vue).
 
@@ -8,14 +8,14 @@ Public import: `import { SortableGroupItem } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
-- Mount within the owner supplying `useSortableRoot`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Used inside a `SortableGroup`.
+- `data-dragging` marks the dragged item and `data-over` the one under it.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `index` | `number` | yes | — | The zero-based position of this item in the list. |
+| Prop    | Type     | Required | Default | Meaning                                  |
+| ------- | -------- | -------- | ------- | ---------------------------------------- |
+| `index` | `number` | yes      | —       | The item's place in the list, from zero. |
 
 ## Emits
 
@@ -23,16 +23,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Props | Meaning                                             |
+| --------- | ----- | --------------------------------------------------- |
+| `default` | —     | The item's content, with its `SortableGroupHandle`. |
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered item.
 
 ## Verification
 
-- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [EditingBehavior.dom.test.ts](../../../../tests/unit/presentation/forms/EditingBehavior.dom.test.ts). Consult the named test assertions for the behavior actually covered.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [SortableGroup.dom.test.ts](../../../../tests/unit/presentation/forms/SortableGroup.dom.test.ts).

@@ -2,8 +2,7 @@
 import type { IconAdapter } from '../../../foundation/icons';
 import type { ToggleInputProps } from '../toggleInput';
 
-/* Every `ToggleInput` prop other than the ones declared below flows to the inner `ToggleInput` through attribute
-   fallthrough, so the heritage is `@vue-ignore`d: the SFC prop compiler cannot walk it. */
+/* The heritage is `@vue-ignore`d: the rest falls through to `ToggleInput`, and the compiler cannot walk it. */
 /** Defines props for one toggle button of a `ToggleGroup`, with an optional icon and count. */
 export interface ToggleGroupItemProps extends /* @vue-ignore */ Omit<ToggleInputProps, 'value'> {
   /** The identity keying this item in the group's selection. */
@@ -26,16 +25,14 @@ export interface ToggleGroupItemProps extends /* @vue-ignore */ Omit<ToggleInput
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue';
 import { AriaAttribute } from '../../../foundation/dom';
-import { useLocale, useLocaleFormatters } from '../../../foundation/i18n';
+import { useRootAttrs } from '../../../foundation/styles';
+import { useLocale } from '../../../foundation/i18n';
+import { writeNumber } from '../../../foundation/i18n/IntlFormatters';
 import { Icon } from '../../../foundation/icons';
 import ToggleInput from '../toggleInput/ToggleInput.vue';
 
-/**
- * Renders one toggle button of a `ToggleGroup` — a label with an optional leading icon and a trailing count, for
- * facet and filter pills.
- */
-/* `inheritAttrs: false` so the attrs reach the inner `ToggleInput` by hand, `aria-label` aside: it is rebuilt below
-   to carry the count. */
+/** Renders one toggle button of a `ToggleGroup`: a label with an optional leading icon and trailing count. */
+/* `inheritAttrs: false`: the attrs reach `ToggleInput` by hand, and `aria-label` is rebuilt with the count. */
 defineOptions({ name: 'ToggleGroupItem', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToggleGroupItemProps>(), {
@@ -46,18 +43,21 @@ const props = withDefaults(defineProps<ToggleGroupItemProps>(), {
 });
 
 defineSlots<{
-  /** The label content, richer than the `label` prop it falls back to; receives `{ pressed }`. */
-  default?(props: { pressed: boolean }): unknown;
+  /** The label content, richer than the `label` prop it falls back to; receives `{ isPressed }`. */
+  default?(props: { isPressed: boolean }): unknown;
 }>();
 
 const attrs = useAttrs();
+/* `aria-label` is rebuilt below to carry the count; `class` is bound on its own, merged. */
+const { classes, rest } = useRootAttrs(undefined, [AriaAttribute.Label]);
 const locale = useLocale();
-const formatters = useLocaleFormatters();
 
 /** The count as the reader's locale writes it (`1,200` / `1 200`). */
-const countText = computed(() => (props.count === undefined ? undefined : formatters.value.number(props.count)));
+const countText = computed(() =>
+  props.count === undefined ? undefined : writeNumber(props.count, locale.locale.value),
+);
 
-type PressedName = (args: { pressed: boolean }) => string;
+type PressedName = (args: { isPressed: boolean }) => string;
 
 /** Appends the count to a name: `"Conference"` → `"Conference 12"`, ordered by the locale's message. */
 function withCount(name: string | undefined): string | undefined {
@@ -71,18 +71,14 @@ const accessibleName = computed<string | PressedName | undefined>(() => {
   if (typeof named === 'function') return (args) => withCount(named(args)) ?? '';
   return withCount(named);
 });
-
-const forwarded = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== AriaAttribute.Label)),
-);
 </script>
 
 <template>
-  <ToggleInput v-bind="forwarded" :value="value" :aria-label="accessibleName">
-    <template #default="{ pressed }">
+  <ToggleInput v-bind="rest" :class="classes" :value="props.value" :aria-label="accessibleName">
+    <template #default="{ isPressed }">
       <Icon v-if="icon" :icon="icon" :size="iconSize" />
       <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <slot :pressed="pressed">{{ label }}</slot>
+        <slot :is-pressed="isPressed">{{ label }}</slot>
         <span v-if="countText !== undefined" data-toggle-count class="tabular-nums opacity-70">{{ countText }}</span>
       </span>
     </template>

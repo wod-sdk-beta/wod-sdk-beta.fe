@@ -1,67 +1,46 @@
 <script lang="ts">
-/** Represents the prop surface of the `SelectPickerValue`. */
+/** Defines props for the text of the select picker's closed control. */
 export interface SelectPickerValueProps {
-  /** The content shown when no item is selected. Fill the `placeholder` slot for richer content. */
+  /** The text shown with nothing picked. Default the root's `placeholder`. */
   readonly placeholder?: string | number;
 
-  /**
-   * The override for the auto-resolved label, rendered as-is with no item lookup —
-   * React's `children`. The default slot does the same for richer content.
-   */
+  /** The text shown in place of the picked option's own. */
   readonly label?: string | number;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useSlots } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed } from 'vue';
 import { useSelectContext } from './SelectPickerContext';
 
-/** Renders the selected item's label inside the trigger, or the placeholder while nothing is selected. */
+/** Renders the picked option's text, the placeholder for none, or the loading text until its option is in. */
 defineOptions({ name: 'SelectPickerValue' });
 
 const props = defineProps<SelectPickerValueProps>();
 
-defineSlots<{
-  /** The label override, rendered with no item lookup. Falls back to the `label` prop. */
+const slots = defineSlots<{
+  /** Content shown in place of the picked option's text. */
   default?(): unknown;
-  /** The empty-selection content, richer than the `placeholder` prop can carry. */
+  /** The content shown with nothing picked, richer than the `placeholder` prop. */
   placeholder?(): unknown;
 }>();
 
-const slots = useSlots();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
+/* `ctx` is a live-getter object: read fields off it, never destructure. */
 const ctx = useSelectContext();
 
-const hasOverride = computed(() => Boolean(props.label) || Boolean(slots.default));
+/* An empty `label` is none, so the picked option's text, or the placeholder, shows. */
+const label = computed(() => (props.label === undefined || props.label === '' ? ctx.selectedLabel : props.label));
 
-/* Resolution order: registry (`options`, the open panel's rows, or the closed panel's off-document
-   collection) → label captured at selection → persistent cache → `getOptionLabel` (a key no option
-   carries, or the server render) → serialized key. */
-const resolvedLabel = computed<string | number | null>(() => {
-  if (!ctx.hasSelection) return null;
-  const match = ctx.items.find((i) => ctx.keyEquals(i.itemKey, ctx.selectedKey));
-  return (
-    match?.label ??
-    ctx.selectedLabel ??
-    ctx.getCachedLabel(ctx.selectedKey) ??
-    ctx.getOptionLabel(ctx.selectedKey) ??
-    ctx.serializeKey(ctx.selectedKey)
-  );
-});
-
-/* `muted-foreground` (not `subtle-foreground`): the trigger surface is muted, where subtle is
-   only 4.2:1 (see index.css). */
-const valueClass = computed(() => cn('truncate text-left', !resolvedLabel.value && 'text-muted-foreground'));
+/** Whether the value waits for the option that labels it. */
+const isLabelPending = computed(() => ctx.isLoading && ctx.hasSelection);
 </script>
 
 <template>
-  <span v-if="hasOverride" class="truncate">
-    <slot>{{ label }}</slot>
-  </span>
-  <span v-else :class="valueClass">
-    <template v-if="resolvedLabel !== null">{{ resolvedLabel }}</template>
-    <slot v-else name="placeholder">{{ placeholder }}</slot>
+  <span v-if="slots.default" class="truncate"><slot /></span>
+  <span v-else-if="label !== null" class="truncate text-start">{{ label }}</span>
+  <!-- `muted-foreground`, not `subtle-foreground`, which reads at only 4.2:1 on a muted trigger. -->
+  <span v-else class="truncate text-start text-muted-foreground">
+    <template v-if="isLabelPending">{{ ctx.loadingLabel }}</template>
+    <slot v-else name="placeholder">{{ props.placeholder ?? ctx.partDefaults.placeholder }}</slot>
   </span>
 </template>

@@ -9,6 +9,7 @@ Public import: `import { EditableInputInput } from '@wod-sdk-beta/fe/presentatio
 ## Contract
 
 - Mount within the owner supplying `useEditableContext`; a compound part is not an independent root.
+- The input has the name of the root, its `aria-label` or the label of its `Field`, unless it has a name of its own.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -16,7 +17,7 @@ Public import: `import { EditableInputInput } from '@wod-sdk-beta/fe/presentatio
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `size` | `InputSize` | no | — | The control size. |
-| `state` | `InputState` | no | — | The validity surface. |
+| `isInvalid` | `boolean` | no | `undefined` | Draws the invalid surface and sets `aria-invalid`. Falls back to the surrounding field's `isInvalid`. |
 
 ## Emits
 

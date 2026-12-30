@@ -12,23 +12,27 @@ Public import: `import { EditableInput } from '@wod-sdk-beta/fe/presentation/for
 - Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
 
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- The root is a `group` named by the caller's `aria-label` or the field's label. Inside a `Field` it takes the field's id and description, and `data-invalid` while the field is invalid. A read-only root announces "Read only".
+- Ending an edit with Enter, Escape or a button gives the focus back to the preview; an edit that a blur ends leaves it where it went.
+- An edit commits once: the blur of an input that goes away after Enter commits nothing more.
+- An Enter that confirms an IME conversion keeps the edit open.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
 
-| Prop                | Type      | Required | Default           | Meaning                                                                |
-| ------------------- | --------- | -------- | ----------------- | ---------------------------------------------------------------------- |
-| `modelValue`        | `string`  | no       | `undefined`       | The committed value, controlled. The `v-model` binding target.         |
-| `defaultValue`      | `string`  | no       | —                 | The initial committed value when uncontrolled.                         |
-| `editing`           | `boolean` | no       | `undefined`       | The edit-mode state, controlled. The `v-model:editing` binding target. |
-| `defaultEditing`    | `boolean` | no       | `false`           | The initial edit-mode state when uncontrolled. Default `false`.        |
-| `placeholder`       | `string`  | no       | `'Click to edit'` | The preview text shown when the value is empty.                        |
-| `canSubmitOnBlur`   | `boolean` | no       | `true`            | Whether blurring the input commits the draft. Default `true`.          |
-| `canSubmitOnEnter`  | `boolean` | no       | `true`            | Whether Enter commits the draft. Default `true`.                       |
-| `canCancelOnEscape` | `boolean` | no       | `true`            | Whether Escape discards the draft. Default `true`.                     |
-| `isDisabled`        | `boolean` | no       | `false`           | The disabled state. Default `false`.                                   |
-| `isReadOnly`        | `boolean` | no       | `false`           | The read-only state. Default `false`.                                  |
-| `name`              | `string`  | no       | —                 | The hidden input name; the hidden input emits the committed value.     |
+| Prop                | Type      | Required | Default           | Meaning                                                                                 |
+| ------------------- | --------- | -------- | ----------------- | --------------------------------------------------------------------------------------- |
+| `modelValue`        | `string`  | no       | `undefined`       | The committed value, controlled. The `v-model` binding target.                          |
+| `defaultValue`      | `string`  | no       | —                 | The initial committed value when uncontrolled.                                          |
+| `editing`           | `boolean` | no       | `undefined`       | The edit-mode state, controlled. The `v-model:editing` binding target.                  |
+| `defaultEditing`    | `boolean` | no       | `false`           | The initial edit-mode state when uncontrolled. Default `false`.                         |
+| `placeholder`       | `string`  | no       | `'Click to edit'` | The preview text shown when the value is empty.                                         |
+| `canSubmitOnBlur`   | `boolean` | no       | `true`            | Whether blurring the input commits the draft. Default `true`.                           |
+| `canSubmitOnEnter`  | `boolean` | no       | `true`            | Whether Enter commits the draft. Default `true`.                                        |
+| `canCancelOnEscape` | `boolean` | no       | `true`            | Whether Escape discards the draft. Default `true`.                                      |
+| `isDisabled`        | `boolean` | no       | `undefined`       | The disabled state. Falls back to the surrounding field's `isDisabled`.                 |
+| `isReadOnly`        | `boolean` | no       | `undefined`       | Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. |
+| `name`              | `string`  | no       | —                 | The hidden input name; the hidden input emits the committed value.                      |
 
 ## Emits
 
@@ -39,13 +43,13 @@ Public import: `import { EditableInput } from '@wod-sdk-beta/fe/presentation/for
 
 ## Slots
 
-| Slot      | Signature            | Meaning                     |
-| --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Signature            | Meaning                                            |
+| --------- | -------------------- | -------------------------------------------------- |
+| `default` | `default(): unknown` | The preview, input and buttons of the inline edit. |
 
 ## Exposed handle
 
-No explicit exposed handle.
+`{ el }` — the root element.
 
 ## Verification
 

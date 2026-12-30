@@ -1,10 +1,11 @@
 import { tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the visual state of a listbox item. */
 export const ListboxPickerItemState = {
   /** Refers to the resting item. */
   Default: 'default',
-  /** Refers to the active (roving-focused) item. */
+  /** Refers to the highlighted item. */
   Active: 'active',
   /** Refers to a selected item. */
   Selected: 'selected',
@@ -14,13 +15,12 @@ export const ListboxPickerItemState = {
 
 export type ListboxPickerItemState = (typeof ListboxPickerItemState)[keyof typeof ListboxPickerItemState];
 
-/* ListboxPicker container — STRUCTURAL only. SurfaceLayout chrome (bg, border, shadow,
-   rounded, padding) is composed from `surfaceVariants` in `ListboxPicker.tsx`. */
+/** Contains the list's layout; its surface comes from `surfaceVariants`. */
 export const listboxVariants = tv({
   base: 'flex max-h-72 flex-col gap-0.5 overflow-y-auto text-sm outline-hidden',
 });
 
-/* The row is 32px under a fine pointer and at least 44px under a coarse one, as a menu row is. */
+/** Contains the row's look: 32px under a fine pointer and at least 44px under a finger, as a menu row. */
 export const listboxItemVariants = tv({
   base: 'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden pointer-coarse:min-h-11',
   variants: {
@@ -46,11 +46,6 @@ export const listboxEmptyVariants = tv({
   base: 'px-2 py-6 text-center text-sm text-muted-foreground',
 });
 
-export type ListboxPickerVariants = VariantProps<typeof listboxVariants>;
-export type ListboxPickerItemVariants = VariantProps<typeof listboxItemVariants>;
-
-/* Compile-time lock: enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertListboxItemState: AssertExact<
   ListboxPickerItemState,
   NonNullable<VariantProps<typeof listboxItemVariants>['state']>

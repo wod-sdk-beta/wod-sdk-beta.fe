@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
-import type { SelectPickerSize } from '../selectPicker';
+import { PeriodExtensions, PeriodKind } from '../PeriodExtensions';
+import type { InputSize } from '../InputStyles';
 
 /** Defines props for the month picker. */
 export interface MonthPickerProps {
@@ -16,7 +17,7 @@ export interface MonthPickerProps {
   /** The latest selectable month. */
   readonly max?: Temporal.PlainYearMonth | null;
 
-  /** The custom per-month disable predicate. Kept a prop: it returns a value. */
+  /** The custom per-month disable predicate. */
   readonly isMonthDisabled?: (month: Temporal.PlainYearMonth) => boolean;
 
   /** The trigger's formatter. Default the localized long month and year. */
@@ -26,21 +27,30 @@ export interface MonthPickerProps {
   readonly placeholder?: string;
 
   /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  readonly size?: InputSize;
 
-  /** The trigger's id. Auto-filled from `Field` context when omitted. */
+  /** The trigger's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's state. */
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the value submitted. */
+  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid state. Falls back to the surrounding field's state. */
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
-  /** The hidden input name; the month ships as ISO `YYYY-MM`. */
+  /** Whether a × button on the trigger empties the picker. */
+  readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
+
+  /** The name of a hidden input that submits ISO `YYYY-MM`, empty with none picked. */
   readonly name?: string;
 }
 </script>
@@ -48,7 +58,6 @@ export interface MonthPickerProps {
 <script setup lang="ts">
 import { computed, useAttrs } from 'vue';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { monthIndexOf, PeriodKind, yearMonthAt } from '../PeriodExtensions';
 import PeriodPicker from '../PeriodPicker.vue';
 
 /** Renders a trigger that opens a year page of months and shows the picked month. */
@@ -59,45 +68,42 @@ const componentProps = withDefaults(defineProps<MonthPickerProps>(), {
   defaultValue: null,
   min: null,
   max: null,
-  isMonthDisabled: undefined,
-  format: undefined,
-  size: undefined,
-  id: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
-  name: undefined,
 });
 const props = useLocaleDefaults(componentProps, 'MonthPicker', { placeholder: 'Pick a month' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a month — the `v-model` half. */
+  /** Fires when the reader picks a month or clears the pick — the `v-model` half. */
   'update:modelValue': [month: Temporal.PlainYearMonth | null];
 }>();
 
 const attrs = useAttrs();
 
-/** Maps a month to its index, keeping `null` and `undefined` apart. */
-function toIndex(month: Temporal.PlainYearMonth | null | undefined): number | null | undefined {
-  return month ? monthIndexOf(month) : month;
-}
-
 const isIndexDisabled = computed(() => {
   const test = props.isMonthDisabled;
-  return test ? (index: number) => test(yearMonthAt(index)) : undefined;
+  return test ? (index: number) => test(PeriodExtensions.monthAt(index)) : undefined;
 });
 
 const formatIndex = computed(() => {
   const format = props.format;
-  return format ? (index: number) => format(yearMonthAt(index)) : undefined;
+  return format ? (index: number) => format(PeriodExtensions.monthAt(index)) : undefined;
 });
 
-function serializeIndex(index: number): string {
-  return yearMonthAt(index).toString();
+/** Maps a month to its index, keeping `null` and `undefined` apart. */
+function toIndex(month: Temporal.PlainYearMonth | null | undefined): number | null | undefined {
+  return month ? PeriodExtensions.indexOfMonth(month) : month;
 }
 
-function handleUpdate(index: number | null): void {
-  emit('update:modelValue', index === null ? null : yearMonthAt(index));
+function serializeIndex(index: number): string {
+  return PeriodExtensions.monthAt(index).toString();
+}
+
+function onPick(index: number | null): void {
+  emit('update:modelValue', index === null ? null : PeriodExtensions.monthAt(index));
 }
 </script>
 
@@ -117,8 +123,11 @@ function handleUpdate(index: number | null): void {
     :id="props.id"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
+    :is-required="props.isRequired"
     :is-invalid="props.isInvalid"
+    :is-clearable="props.isClearable"
+    :clear-label="props.clearLabel"
     :name="props.name"
-    @update:model-value="handleUpdate"
+    @update:model-value="onPick"
   />
 </template>

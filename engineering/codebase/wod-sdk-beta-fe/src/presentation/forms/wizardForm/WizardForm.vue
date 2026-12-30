@@ -1,65 +1,58 @@
 <script lang="ts">
+/** Defines props for the root of a wizard. */
 export interface WizardFormProps {
-  /** The active step id, controlled. The `v-model:current-step` binding target. */
+  /** The active step's id, controlled. The `v-model:current-step` binding target. */
   readonly currentStep?: string;
 
-  /** The initial active step id when uncontrolled. Defaults to the first registered step. */
+  /** The initial active step's id when uncontrolled. Default the first step. */
   readonly defaultCurrentStep?: string;
 
-  /**
-   * The completion handler, awaited on the final step's Next.
-   *
-   * Kept a PROP, not an emit: the root AWAITS its result to hold `isPending`, and an emit
-   * returns nothing to await.
-   */
+  /** Runs when the reader finishes the last step. A prop, not an emit: the wizard awaits it. */
   readonly onComplete?: () => void | Promise<void>;
 
-  /** Whether the Back control and step back-jumps are available. Default `true`. */
+  /** Whether the reader may return to earlier steps, by Back or by the strip. Default `true`. */
   readonly canGoBack?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
+import { computed, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { DomOrderExtensions } from '../../../foundation/dom';
 import { useId } from '../../../foundation/identifiers';
-import { wizardContextKey, type StepInfo, type WizardFormContextValue } from './WizardFormContext';
+import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
+import { WizardFormKey, type StepInfo, type StepValidator, type WizardFormContextValue } from './WizardFormContext';
 
-/**
- * Renders the wizard root, owning the step registry, the active step and the pending flag.
- *
- * Publishes all three to `WizardFormSteps` / `WizardFormStep` / `WizardFormFooter` through injection.
- */
-/* `inheritAttrs: false` so `class` folds into the root's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders the root of a wizard: it holds the steps, which one is active and whether the wizard is busy. */
 defineOptions({ name: 'WizardForm', inheritAttrs: false });
 
-/** The wizard tree — the step strip, the steps, and the footer. React's `children`. */
-defineSlots<{ default(): unknown }>();
-
-const props = withDefaults(defineProps<WizardFormProps>(), {
-  canGoBack: true,
-  /* Explicit `undefined` default: `useControlled` keys on `=== undefined`. */
-  currentStep: undefined,
-  defaultCurrentStep: undefined,
-  onComplete: undefined,
-});
+const props = withDefaults(defineProps<WizardFormProps>(), { canGoBack: true });
 
 const emit = defineEmits<{
-  /** Fires when the wizard moves to another step — the `v-model:current-step` half. */
+  /** Fires when the wizard moves to another step. The `v-model:current-step` half. */
   'update:currentStep': [step: string];
 }>();
 
-const attrs = useAttrs();
+defineSlots<{
+  /** The `WizardFormSteps` strip, the `WizardFormStep` panels and the `WizardFormFooter`. */
+  default(): unknown;
+}>();
+
 const el = useTemplateRef<HTMLDivElement>('el');
+const idBase = useId('wizard');
+const { classes, rest } = useRootAttrs(() => 'flex flex-col gap-4');
 
-const steps = ref<Array<StepInfo>>([]);
-/* A plain Map, matching React's: it is only ever read inside `next()`, never rendered. */
-const validators = new Map<string, () => boolean | Promise<boolean>>();
+const steps = shallowRef<ReadonlyArray<StepInfo>>([]);
+/** The rendered node of each step, by id: a comment while the step is inactive. */
+const nodes = new Map<string, () => Node | null | undefined>();
+/** The step the wizard opened on by default, which stays active when another appears before it. */
+const openingId = ref<string>();
+const validators = new Map<string, StepValidator>();
+const isPending = ref(false);
+const stripCount = ref(0);
+const seen = shallowRef<ReadonlySet<string>>(new Set());
 
-const stepCtl = useControlled<string>({
+const stepControl = useControlled<string>({
   controlled: () => props.currentStep,
   default: () => props.defaultCurrentStep ?? '',
   onChange: (next) => {
@@ -67,26 +60,52 @@ const stepCtl = useControlled<string>({
   },
 });
 
-/**
- * The active step id.
- *
- * React pre-walked its children to seed the first step id before anything mounted. Vue steps
- * register on mount instead, so the first registered id is the fallback — resolved here rather
- * than written through `setValue`, which would fire a spurious `update:currentStep` on mount.
- */
-const activeStepId = computed(() => stepCtl.value.value || (steps.value[0]?.id ?? ''));
+/** The active step's id. Steps register as they mount, so the first one stands in without an update of its own. */
+const currentId = computed(() => stepControl.value.value || (openingId.value ?? ''));
+const currentIndex = computed(() => steps.value.findIndex((step) => step.id === currentId.value));
+const activeStep = computed<StepInfo | undefined>(() => {
+  const step = steps.value[currentIndex.value];
+  return step && { ...step, isFinal: step.isFinal || currentIndex.value === steps.value.length - 1 };
+});
+const visited = computed<ReadonlySet<string>>(
+  () => new Set([...seen.value, currentId.value, ...steps.value.slice(0, 1).map((step) => step.id)]),
+);
 
-const visitedSet = ref<ReadonlySet<string>>(new Set<string>());
-/* The first step counts as visited without an explicit `goTo`, exactly as React seeded it. */
-const visited = computed<ReadonlySet<string>>(() => {
-  const first = steps.value[0]?.id;
-  if (!first) return visitedSet.value;
-  return new Set([...visitedSet.value, first]);
+/* A step counts as visited once it is active, not when a controlled owner was only asked for it. */
+watch(currentId, (_id, previous) => {
+  if (previous) seen.value = new Set([...seen.value, previous]);
 });
 
-const isPending = ref(false);
-const idBase = useId('wizard');
-const stripCount = ref(0);
+/* Steps register as they mount, which puts one that appears later at the end whatever its place. */
+watch(steps, orderSteps, { flush: 'post' });
+onUpdated(orderSteps);
+
+/** Puts the steps in document order. */
+function orderSteps(): void {
+  const ordered = DomOrderExtensions.inDocumentOrder(steps.value, (step) => nodes.get(step.id)?.());
+  if (ordered.some((step, index) => step !== steps.value[index])) steps.value = ordered;
+}
+
+function registerStep(info: StepInfo, getNode?: () => Node | null | undefined): void {
+  const isKnown = steps.value.some((step) => step.id === info.id);
+  if (getNode) nodes.set(info.id, getNode);
+  openingId.value ??= info.id;
+  steps.value = isKnown ? steps.value.map((step) => (step.id === info.id ? info : step)) : [...steps.value, info];
+}
+
+function unregisterStep(id: string): void {
+  nodes.delete(id);
+  steps.value = steps.value.filter((step) => step.id !== id);
+  if (openingId.value === id) openingId.value = steps.value[0]?.id;
+}
+
+function registerValidator(id: string, validator: StepValidator): void {
+  validators.set(id, validator);
+}
+
+function unregisterValidator(id: string): void {
+  validators.delete(id);
+}
 
 function registerStrip(): () => void {
   stripCount.value += 1;
@@ -95,73 +114,37 @@ function registerStrip(): () => void {
   };
 }
 
-const currentIndex = computed(() => steps.value.findIndex((s) => s.id === activeStepId.value));
-const currentStepInfo = computed<StepInfo | undefined>(() => steps.value[currentIndex.value]);
-
-function registerStep(info: StepInfo): void {
-  const idx = steps.value.findIndex((s) => s.id === info.id);
-  if (idx >= 0) {
-    const next = steps.value.slice();
-    next[idx] = info;
-    steps.value = next;
-    return;
-  }
-  steps.value = [...steps.value, info];
-}
-
-function unregisterStep(id: string): void {
-  steps.value = steps.value.filter((s) => s.id !== id);
-}
-
-function registerValidator(id: string, validator: () => boolean | Promise<boolean>): void {
-  validators.set(id, validator);
-}
-
-function unregisterValidator(id: string): void {
-  validators.delete(id);
-}
-
 function goTo(idOrIndex: string | number): void {
-  const target = typeof idOrIndex === 'number' ? steps.value[idOrIndex]?.id : idOrIndex;
-  if (!target) return;
-  stepCtl.setValue(target);
-  visitedSet.value = new Set([...visitedSet.value, target]);
+  const id = typeof idOrIndex === 'number' ? steps.value[idOrIndex]?.id : idOrIndex;
+  if (id) stepControl.setValue(id);
+}
+
+/** Holds the wizard busy while a caller's function runs. */
+async function whilePending<T>(run: () => T | Promise<T>): Promise<T> {
+  isPending.value = true;
+  try {
+    return await run();
+  } finally {
+    isPending.value = false;
+  }
 }
 
 async function next(): Promise<void> {
-  const step = currentStepInfo.value;
+  const step = activeStep.value;
   if (!step || isPending.value) return;
   const validator = validators.get(step.id);
-  if (validator) {
-    isPending.value = true;
-    try {
-      const ok = await validator();
-      if (!ok) return;
-    } finally {
-      isPending.value = false;
-    }
-  }
-  if (step.isFinal) {
-    isPending.value = true;
-    try {
-      await props.onComplete?.();
-    } finally {
-      isPending.value = false;
-    }
-    return;
-  }
-  const nextStep = steps.value[currentIndex.value + 1];
-  if (nextStep) goTo(nextStep.id);
+  if (validator && !(await whilePending(validator))) return;
+  // The owner may have opened another step while the check ran.
+  if (activeStep.value?.id !== step.id) return;
+  if (step.isFinal) await whilePending(() => props.onComplete?.());
+  else goTo(currentIndex.value + 1);
 }
 
 function back(): void {
-  if (!props.canGoBack) return;
-  const prev = steps.value[currentIndex.value - 1];
-  if (prev) goTo(prev.id);
+  if (props.canGoBack && !isPending.value) goTo(currentIndex.value - 1);
 }
 
-/* Live getters, not a snapshot — every part re-reads the registry as it changes. */
-provide<WizardFormContextValue>(wizardContextKey, {
+provide<WizardFormContextValue>(WizardFormKey, {
   get steps() {
     return steps.value;
   },
@@ -169,42 +152,35 @@ provide<WizardFormContextValue>(wizardContextKey, {
     return currentIndex.value;
   },
   get currentStep() {
-    return currentStepInfo.value;
+    return activeStep.value;
   },
-  goTo,
-  next,
-  back,
   get canGoBack() {
     return props.canGoBack;
   },
   get visited() {
     return visited.value;
   },
+  get isPending() {
+    return isPending.value;
+  },
+  get hasStrip() {
+    return stripCount.value > 0;
+  },
+  idBase,
+  goTo,
+  next,
+  back,
   registerStep,
   unregisterStep,
   registerValidator,
   unregisterValidator,
-  get isPending() {
-    return isPending.value;
-  },
-  idBase,
-  get hasStrip() {
-    return stripCount.value > 0;
-  },
   registerStrip,
 });
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn('flex flex-col gap-4', attrs.class as ClassValue));
-
-/** The rendered root `<div>` — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered root. */
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" :class="rootClass" v-bind="passthroughAttrs"><slot /></div>
+  <div ref="el" v-bind="rest" :class="classes"><slot /></div>
 </template>

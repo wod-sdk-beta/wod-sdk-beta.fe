@@ -1,12 +1,12 @@
 <script lang="ts">
-import type { PillSelectOption } from './PillSelect.vue';
+import type { PillSelectOption } from './PillSelectOption';
 
-/** Defines props for one pill inside a `PillSelect` field: a chosen option, or the `+N` of the hidden ones. */
+/** Defines props for one pill of a `PillSelect` field: a chosen option, or the `+N` of the hidden ones. */
 export interface PillSelectPillProps {
-  /** The chosen option the pill shows. Unset, the pill is the `+N` one and reads `moreCount`. */
+  /** The chosen option the pill shows. Omit it for the `+N` pill, which reads `moreCount`. */
   readonly option?: PillSelectOption;
 
-  /** Whether the chosen option holds no rows — its `count` is exactly `0` — so the pill reads muted. */
+  /** Whether the option matches no rows, which mutes the pill. */
   readonly isEmpty?: boolean;
 
   /** The number of chosen options the field has no room for; the `+N` pill shows it. */
@@ -18,46 +18,40 @@ export interface PillSelectPillProps {
 </script>
 
 <script setup lang="ts">
-import { useLocaleFormatters } from '../../../foundation/i18n';
+import { dataAttr } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
+import { writeNumber } from '../../../foundation/i18n/IntlFormatters';
 import { Icon } from '../../../foundation/icons';
 
-/**
- * Renders one pill of a `PillSelect` field. An icon-only pill has a fixed square size and uses the option label as its
- * accessible name. Text and overflow pills grow with their labels.
- */
+/** Renders one pill of a `PillSelect` field: an icon named by its option, a label, or the `+N` of the hidden ones. */
 defineOptions({ name: 'PillSelectPill' });
 
-withDefaults(defineProps<PillSelectPillProps>(), {
-  option: undefined,
-  isEmpty: false,
-  moreCount: undefined,
-  moreLabel: undefined,
-});
+const props = defineProps<PillSelectPillProps>();
 
-const formatters = useLocaleFormatters();
+const { locale } = useLocale();
 </script>
 
 <template>
   <span
-    v-if="option"
-    :role="option.icon ? 'img' : undefined"
-    :aria-label="option.icon ? option.label : undefined"
-    :title="option.hint ? undefined : option.label"
-    :data-empty="isEmpty ? '' : undefined"
+    v-if="props.option"
+    :role="props.option.icon ? 'img' : undefined"
+    :aria-label="props.option.icon ? String(props.option.label) : undefined"
+    :title="props.option.hint ? undefined : String(props.option.label)"
+    :data-empty="dataAttr(props.isEmpty)"
     data-pill-select-pill
     class="inline-flex h-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-medium whitespace-nowrap text-primary-soft-foreground data-[empty]:text-muted-foreground data-[empty]:opacity-60"
-    :class="option.icon ? 'w-6' : 'max-w-32 min-w-6 px-1.5'"
+    :class="props.option.icon ? 'w-6' : 'max-w-32 min-w-6 px-1.5'"
   >
-    <Icon v-if="option.icon" :icon="option.icon" :size="14" />
-    <span v-else class="truncate">{{ option.label }}</span>
+    <Icon v-if="props.option.icon" :icon="props.option.icon" :size="14" />
+    <span v-else class="truncate">{{ props.option.label }}</span>
   </span>
   <span
     v-else
     role="img"
-    :aria-label="moreLabel"
+    :aria-label="props.moreLabel"
     data-pill-select-more
     class="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-medium tabular-nums text-muted-foreground"
   >
-    +{{ formatters.number(moreCount ?? 0) }}
+    +{{ writeNumber(props.moreCount ?? 0, locale) }}
   </span>
 </template>

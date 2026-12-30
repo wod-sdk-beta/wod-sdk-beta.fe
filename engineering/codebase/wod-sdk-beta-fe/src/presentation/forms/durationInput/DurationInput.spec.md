@@ -13,7 +13,7 @@ Public import: `import { DurationInput, DurationUnit } from '@wod-sdk-beta/fe/pr
 - Every emitted duration is balanced over the shown units: typing `90` minutes emits `PT1H30M` at once. The segments keep the reader's text until blur, then show the balanced split. A controlled owner that declines a change sees the segments revert on blur.
 - Segments accept digits only (six at most). ArrowUp / ArrowDown step that unit by one, ten with Shift, and stop at zero.
 - The segments form a `role="group"`, named by the caller's `aria-label` or the surrounding `Field` label. Each segment is named by its localized long unit (`hours`); the narrow suffix (`h`) is decorative.
-- Disabled, read-only and invalid states fall back to the surrounding `Field`, as do the first segment's id and the description. Attributes and `class` reach the group.
+- Disabled, read-only, required and invalid states fall back to the surrounding `Field`, as do the first segment's id and the description, to which the caller's `aria-describedby` is joined. A read-only group announces "Read only" and carries `data-readonly`; an invalid one carries `data-invalid`. Attributes and `class` reach the group.
 - A `name` ships ISO 8601 (`PT1H30M`) in a hidden input; native form reset restores the default.
 
 ## Props
@@ -27,6 +27,7 @@ Public import: `import { DurationInput, DurationUnit } from '@wod-sdk-beta/fe/pr
 | `id` | `string` | no | Field id | The first segment's id. |
 | `isDisabled` | `boolean` | no | Field state | Blocks interaction. |
 | `isReadOnly` | `boolean` | no | Field state | Keeps the value but blocks changes. |
+| `isRequired` | `boolean` | no | Field state | Marks the first segment `aria-required`. |
 | `isInvalid` | `boolean` | no | Field state | Styles the group as invalid and marks each segment `aria-invalid`. |
 | `name` | `string` | no | — | The hidden input name. |
 
@@ -42,7 +43,7 @@ None.
 
 ## Exposed handle
 
-No explicit exposed handle.
+`{ el }` — the group.
 
 ## Verification
 

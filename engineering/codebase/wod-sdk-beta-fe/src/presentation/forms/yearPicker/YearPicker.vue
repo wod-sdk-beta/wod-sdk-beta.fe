@@ -1,5 +1,6 @@
 <script lang="ts">
-import type { SelectPickerSize } from '../selectPicker';
+import { PeriodKind } from '../PeriodExtensions';
+import type { InputSize } from '../InputStyles';
 
 /** Defines props for the year picker. */
 export interface YearPickerProps {
@@ -15,7 +16,7 @@ export interface YearPickerProps {
   /** The latest selectable year. */
   readonly max?: number | null;
 
-  /** The custom per-year disable predicate. Kept a prop: it returns a value. */
+  /** The custom per-year disable predicate. */
   readonly isYearDisabled?: (year: number) => boolean;
 
   /** The trigger's formatter. Default the year in the locale's numerals. */
@@ -25,21 +26,30 @@ export interface YearPickerProps {
   readonly placeholder?: string;
 
   /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  readonly size?: InputSize;
 
-  /** The trigger's id. Auto-filled from `Field` context when omitted. */
+  /** The trigger's id. Default the surrounding field's. */
   readonly id?: string;
 
-  /** The disabled state. Falls back to the surrounding field's state. */
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** Prevents changes while keeping the value submitted. */
+  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid state. Falls back to the surrounding field's state. */
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
-  /** The hidden input name; the year ships as its decimal digits. */
+  /** Whether a × button on the trigger empties the picker. */
+  readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
+
+  /** The name of a hidden input that submits the year's digits, empty with none picked. */
   readonly name?: string;
 }
 </script>
@@ -47,7 +57,6 @@ export interface YearPickerProps {
 <script setup lang="ts">
 import { useAttrs } from 'vue';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { PeriodKind } from '../PeriodExtensions';
 import PeriodPicker from '../PeriodPicker.vue';
 
 /** Renders a trigger that opens a decade page of years and shows the picked year. */
@@ -58,27 +67,20 @@ const componentProps = withDefaults(defineProps<YearPickerProps>(), {
   defaultValue: null,
   min: null,
   max: null,
-  isYearDisabled: undefined,
-  format: undefined,
-  size: undefined,
-  id: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
+  isRequired: undefined,
   isInvalid: undefined,
-  name: undefined,
 });
 const props = useLocaleDefaults(componentProps, 'YearPicker', { placeholder: 'Pick a year' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a year — the `v-model` half. */
+  /** Fires when the reader picks a year or clears the pick — the `v-model` half. */
   'update:modelValue': [year: number | null];
 }>();
 
 const attrs = useAttrs();
-
-function handleUpdate(year: number | null): void {
-  emit('update:modelValue', year);
-}
 </script>
 
 <template>
@@ -97,8 +99,11 @@ function handleUpdate(year: number | null): void {
     :id="props.id"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
+    :is-required="props.isRequired"
     :is-invalid="props.isInvalid"
+    :is-clearable="props.isClearable"
+    :clear-label="props.clearLabel"
     :name="props.name"
-    @update:model-value="handleUpdate"
+    @update:model-value="(year) => emit('update:modelValue', year)"
   />
 </template>

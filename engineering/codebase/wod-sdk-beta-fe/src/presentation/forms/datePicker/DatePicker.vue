@@ -1,245 +1,158 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
-import type { SelectPickerSize } from '../selectPicker';
-import type { InputState } from '../InputStyles';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
+import type { InputSize } from '../InputStyles';
 
+/** Defines props for the date picker. */
 export interface DatePickerProps {
-  /** The selected date, controlled. The `v-model` binding target. */
+  /** The picked date, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainDate | null;
 
-  /** The uncontrolled initial selection. */
+  /** The initial date when uncontrolled. */
   readonly defaultValue?: Temporal.PlainDate | null;
 
-  /** The empty-state text on the trigger. */
+  /** The trigger text with no date picked. Default `"Pick a date"`, localized. */
   readonly placeholder?: string;
 
-  /**
-   * The trigger's date formatter.
-   *
-   * Kept a PROP, not an emit: it RETURNS the rendered string, which an emit cannot do.
-   */
+  /** The trigger's date formatter. Default the locale's short date. */
   readonly format?: (date: Temporal.PlainDate) => string;
 
-  /** The minimum selectable date. */
+  /** The earliest selectable date. */
   readonly min?: Temporal.PlainDate | null;
 
-  /** The maximum selectable date. */
+  /** The latest selectable date. */
   readonly max?: Temporal.PlainDate | null;
 
-  /** The custom per-day disable predicate. Kept a prop: it returns a value. */
+  /** The custom per-day disable predicate. */
   readonly isDateDisabled?: (date: Temporal.PlainDate) => boolean;
 
-  /**
-   * The disabled state. Falls back to the surrounding field's `isDisabled`. A function here is the deprecated
-   * spelling of `isDateDisabled`, still honoured this release.
-   */
-  readonly isDisabled?: boolean | ((date: Temporal.PlainDate) => boolean);
+  /** The first weekday of the calendar's rows. Default the locale's: Sunday for `en`, Monday for `ru` and `uz`. */
+  readonly weekStartsOn?: Weekday;
+
+  /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
+  readonly isDisabled?: boolean;
 
   /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
 
-  /** The invalid surface override. Falls back to the surrounding form control's `isInvalid`. */
+  /** The required state. Falls back to the surrounding field's `isRequired`. */
+  readonly isRequired?: boolean;
+
+  /** The invalid state. Falls back to the surrounding field's `isInvalid`. */
   readonly isInvalid?: boolean;
 
-  /** The hidden input name; when set, a hidden input ships the ISO value with form submission. */
+  /** Whether a × button on the trigger empties the picker. */
+  readonly isClearable?: boolean;
+
+  /** The × button's accessible name. Default `"Clear selection"`, localized. */
+  readonly clearLabel?: string;
+
+  /** The name of a hidden input that submits the ISO date, empty with none picked. */
   readonly name?: string;
 
   /** The trigger size. */
-  readonly size?: SelectPickerSize;
+  readonly size?: InputSize;
 
-  /** The validity surface. */
-  readonly state?: InputState;
-
-  /** The trigger's id. Auto-filled from `FormControl` context when omitted. */
+  /** The trigger's id. Default the surrounding field's. */
   readonly id?: string;
-
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { claimFieldWiring } from '../UseFieldWiring';
-import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { useReadOnlyHint } from '../UseReadOnlyHint';
-import ReadOnlyHint from '../ReadOnlyHint.vue';
-import { computed, ref, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { Calendar as CalendarIcon } from 'lucide-vue-next';
-import { AriaAttribute } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
-import { Popover, PopoverContent, PopoverTrigger } from '../../overlays';
-import { selectTriggerVariants } from '../selectPicker/SelectPicker.variants';
-import { InputState as InputStateValue } from '../InputStyles';
+import { computed, ref, useTemplateRef } from 'vue';
+import { Calendar } from 'lucide-vue-next';
 import { formatPlainDate, today } from '../../../foundation/datetime/TemporalExtensions';
+import { formatDay, useLocale, useLocaleDefaults } from '../../../foundation/i18n';
+import { Placement } from '../../../foundation/primitives';
+import { useControlled } from '../../../foundation/state';
+import { Popover, PopoverContent } from '../../overlays';
 import CalendarPicker from '../calendarPicker/CalendarPicker.vue';
+import HiddenFormInput from '../HiddenFormInput.vue';
+import PickerTrigger from '../PickerTrigger.vue';
+import { TriggerDateFormat } from '../TriggerDateFormat';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset, type FormElementHandle } from '../UseNativeFormReset';
 
-/** Renders a trigger button that opens a popover `CalendarPicker` and shows the picked date. */
-/* `inheritAttrs: false` so `class` folds into the trigger's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a trigger button that opens a popover calendar and shows the picked date. */
 defineOptions({ name: 'DatePicker', inheritAttrs: false });
 
-const inputProps = withDefaults(defineProps<DatePickerProps>(), {
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
-  isInvalid: undefined,
+const componentProps = withDefaults(defineProps<DatePickerProps>(), {
   isDateDisabled: undefined,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
   isReadOnly: undefined,
-  disabled: undefined,
-  readonly: undefined,
+  isRequired: undefined,
+  isInvalid: undefined,
 });
-const locale = useLocale();
-const props = useLocaleDefaults(inputProps, 'DatePicker', { placeholder: 'Pick a date' });
-
-/** The per-day predicate: `isDateDisabled`, or the deprecated function form of `isDisabled`. */
-const dayPredicate = computed(
-  () => props.isDateDisabled ?? (typeof props.isDisabled === 'function' ? props.isDisabled : undefined),
-);
-
-/** The boolean `isDisabled`, ignoring its deprecated predicate form. */
-const disabledFlag = computed(() => (typeof props.isDisabled === 'boolean' ? props.isDisabled : undefined));
+const props = useLocaleDefaults(componentProps, 'DatePicker', { placeholder: 'Pick a date' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks a day in the popover. The `v-model` half. */
+  /** Fires when the reader picks a day or clears the pick — the `v-model` half. */
   'update:modelValue': [date: Temporal.PlainDate | null];
 }>();
 
-const attrs = useAttrs();
-
-/* Inherits id/disabled/invalid/labelledby/describedby from a surrounding <Field>;
-   standalone props win when provided, context fills the gaps (SelectPicker parity). */
-const field = useFormControl();
-/* The trigger or input carries the field's id; the panel it opens must not repeat it. */
-claimFieldWiring();
-
-const finalDisabled = computed(() => disabledFlag.value ?? props.disabled ?? field?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? field?.isReadOnly ?? false);
-const finalInvalid = computed(() => props.isInvalid ?? field?.isInvalid);
+const locale = useLocale();
+/* A host: the calendar in the panel must not take the field's id and label too. */
+const control = useFieldControl(props, { owned: ['form'], isHost: true, hasReadOnlyHint: true });
 
 const controlled = useControlled<Temporal.PlainDate | null>({
-  /* `??` is wrong here — `null` is a MEANINGFUL selection, and `??` would fall through it
-     to `modelValue`. Only `undefined` means "not controlled". */
   controlled: () => props.modelValue,
   default: () => props.defaultValue ?? null,
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  onChange: (next) => emit('update:modelValue', next),
 });
-
-const date = controlled.value;
+const value = controlled.value;
 
 const open = ref(false);
+const trigger = useTemplateRef<{ el: HTMLElement | null }>('trigger');
+const formInput = useTemplateRef<FormElementHandle>('formInput');
+const formResetRevision = useNativeFormReset(formInput, controlled.reset);
+
+const displayText = computed(() => (value.value ? formatDate(value.value) : props.placeholder));
+
+function formatDate(date: Temporal.PlainDate): string {
+  return props.format?.(date) ?? formatDay(date, locale.locale.value, TriggerDateFormat);
+}
 
 function onCalendarChange(next: Temporal.PlainDate | null): void {
-  if (finalDisabled.value || finalReadOnly.value) return;
-  controlled.setValue(next);
-  open.value = false;
+  if (!control.isInactive) controlled.setValue(next);
 }
 
-const triggerState = computed(
-  () => props.state ?? (finalInvalid.value ? InputStateValue.Invalid : InputStateValue.Default),
-);
-
-const formatDate = (date: Temporal.PlainDate): string =>
-  props.format?.(date) ?? date.toLocaleString(locale.locale.value, { year: 'numeric', month: 'short', day: 'numeric' });
-const displayText = computed(() => (date.value ? formatDate(date.value) : props.placeholder));
-
-/* Never a declared prop — a declared `'aria-label'` would arrive as `props.ariaLabel`. */
-const ariaLabel = computed(() => attrs[AriaAttribute.Label] as string | undefined);
-
-const triggerId = computed(() => props.id ?? field?.id);
-/* Names the trigger from the Field label when present; an explicit aria-label always wins. */
-const labelledBy = computed(() => (ariaLabel.value ? undefined : field?.labelledBy));
-/* A read-only trigger is a `button`, whose role has no `aria-readonly`: the state is its accessible description. */
-const readOnlyTrigger = computed(() => finalReadOnly.value && !finalDisabled.value);
-const readOnlyHint = useReadOnlyHint(readOnlyTrigger);
-const describedBy = computed(() =>
-  readOnlyHint.describedBy((attrs[AriaAttribute.DescribedBy] as string | undefined) ?? field?.describedBy),
-);
-const ariaInvalid = computed(() => triggerState.value === InputStateValue.Invalid || undefined);
-
-const defaultMonth = computed(() => date.value ?? today());
-const hiddenValue = computed(() => formatPlainDate(date.value));
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', AriaAttribute.Label, AriaAttribute.DescribedBy]);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-/* A read-only trigger stays focusable but neither opens its panel nor changes the value: `PopoverTrigger` skips a
-   click its caller prevented, and a keyboard activation arrives as a click. */
-function onTriggerClick(event: MouseEvent): void {
-  if (finalReadOnly.value) event.preventDefault();
+function onClear(): void {
+  if (!control.isInactive) controlled.setValue(null);
 }
 
-const triggerClass = computed(() =>
-  cn(selectTriggerVariants({ size: props.size, state: triggerState.value }), attrs.class as ClassValue),
-);
-
-const labelClass = computed(() => cn('truncate', !date.value && 'text-muted-foreground'));
-
-const trigger = useTemplateRef<{ el: HTMLElement | null }>('trigger');
-
-/** The rendered trigger — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered trigger. */
 defineExpose({ el: computed(() => trigger.value?.el ?? null) });
-
-const formResetAnchor = useTemplateRef<HTMLInputElement>('formResetAnchor');
-const formResetRevision = useNativeFormReset(formResetAnchor, () => {
-  controlled.reset();
-});
 </script>
 
 <template>
-  <Popover :key="formResetRevision" v-model:open="open" placement="bottom-start" :offset="6">
-    <PopoverTrigger
+  <Popover :key="formResetRevision" v-model:open="open" :placement="Placement.BottomStart" :offset="6">
+    <PickerTrigger
       ref="trigger"
-      :id="triggerId"
-      :disabled="finalDisabled"
-      :data-readonly="readOnlyTrigger || undefined"
-      :aria-invalid="ariaInvalid"
-      :aria-label="ariaLabel"
-      :aria-labelledby="labelledBy"
-      :aria-describedby="describedBy"
-      :class="triggerClass"
-      v-bind="passthroughAttrs"
-      @click="onTriggerClick"
+      :control="control"
+      :size="props.size"
+      :icon="Calendar"
+      :is-empty="!value"
+      :is-clearable="props.isClearable"
+      :clear-label="props.clearLabel"
+      :class="$attrs.class"
+      @clear="onClear"
     >
-      <!-- `muted-foreground` (not `subtle-foreground`): the trigger surface is muted, where
-           subtle is only 4.2:1 (see index.css). -->
-      <span :class="labelClass">{{ displayText }}</span>
-      <CalendarIcon class="h-4 w-4 shrink-0 text-muted-foreground" />
-    </PopoverTrigger>
-    <ReadOnlyHint v-if="readOnlyTrigger" :id="readOnlyHint.hintId" />
-    <PopoverContent is-bare>
+      {{ displayText }}
+    </PickerTrigger>
+    <PopoverContent is-bare :aria-label="control.ariaLabel ?? props.placeholder" :aria-labelledby="control.labelledBy">
       <CalendarPicker
-        :model-value="date"
-        :default-month="defaultMonth"
-        :min="min"
-        :max="max"
-        :is-date-disabled="dayPredicate"
-        :is-disabled="Boolean(finalDisabled || finalReadOnly)"
-        @update:modelValue="onCalendarChange"
+        :model-value="value"
+        :default-month="value ?? today()"
+        :min="props.min"
+        :max="props.max"
+        :is-date-disabled="props.isDateDisabled"
+        :week-starts-on="props.weekStartsOn"
+        :is-disabled="control.isInactive"
+        @update:model-value="onCalendarChange"
+        @select="open = false"
       />
     </PopoverContent>
-    <input
-      v-if="name"
-      type="hidden"
-      :disabled="finalDisabled"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      :name="name"
-      :value="hiddenValue"
-    />
-    <input
-      ref="formResetAnchor"
-      type="hidden"
-      :form="typeof $attrs.form === 'string' ? $attrs.form : undefined"
-      aria-hidden="true"
-    />
+    <HiddenFormInput ref="formInput" :control="control" :name="props.name" :value="formatPlainDate(value)" />
   </Popover>
 </template>

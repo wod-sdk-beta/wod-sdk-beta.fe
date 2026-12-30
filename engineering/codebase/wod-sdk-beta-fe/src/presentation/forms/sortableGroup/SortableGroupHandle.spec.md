@@ -1,6 +1,6 @@
 # SortableGroupHandle
 
-Renders the grab affordance of a `SortableGroupItem` — pointer arms the drag, Arrow Up/Down moves one.
+Renders the handle of a sortable item: it starts the drag, and Arrow Up or Down moves the item one place.
 
 Source: [SortableGroupHandle.vue](SortableGroupHandle.vue).
 
@@ -8,12 +8,12 @@ Public import: `import { SortableGroupHandle } from '@wod-sdk-beta/fe/presentati
 
 ## Contract
 
-- Mount within the owner supplying `useSortableItem`, `useSortableRoot`; a compound part is not an independent root.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Used inside a `SortableGroupItem`. A press makes the item draggable; Arrow Up and Down move it one place. Disabled while the list is locked.
+- A `keydown` listener of the caller keeps a key with `preventDefault()`.
 
 ## Props
 
-No declared props.
+None declared.
 
 ## Emits
 
@@ -21,15 +21,15 @@ None declared.
 
 ## Slots
 
-| Slot | Signature | Meaning |
-|---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| Slot      | Props | Meaning             |
+| --------- | ----- | ------------------- |
+| `default` | —     | The handle's glyph. |
 
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered button.
 
 ## Verification
 
-- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [SortableGroup.dom.test.ts](../../../../tests/unit/presentation/forms/SortableGroup.dom.test.ts), [PickerSafety.dom.test.ts](../../../../tests/unit/presentation/forms/PickerSafety.dom.test.ts).

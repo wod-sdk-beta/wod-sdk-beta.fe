@@ -1,6 +1,6 @@
 # AddressEditor
 
-Renders a country-aware address block whose country select relabels the region and postal fields.
+Renders the parts of a postal address, whose region and postal code follow the country.
 
 Source: [AddressEditor.vue](AddressEditor.vue).
 
@@ -8,48 +8,55 @@ Public import: `import { AddressEditor } from '@wod-sdk-beta/fe/presentation/for
 
 ## Contract
 
-- Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
-- Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
-
-- The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The value is controlled through `v-model` or seeded once by its default. Only the reader's own edits emit.
+- The country is any ISO 3166-1 region, found by its name or code, or `XX`, "Other", for one outside the list. It names the region and the postal code; for the United States and Canada the region is picked from a list. Another country clears the region.
+- A browser's autofill reaches every part. A picker has an unseen text field beside it for that: a filled country is read by its code or by its name in the page's language, the reader's languages or English, and a filled region by its code. An unknown text changes nothing.
+- With a `name` the form submits each part as `{name}.{part}`.
+- Inside a `Field` the root is the group its label names; each part has a label of its own and takes only the locks.
+- Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included. Read-only keeps the value submitted.
+- A form reset asks for the first value again, once, through the outermost owner; a cancelled reset changes nothing.
 
 ## Touch
 
-Under a coarse pointer (a finger) at one viewport size, against a fine one (a mouse):
-
-| Element | Touch change | Kind |
-|---|---|---|
-| fields and the country / region `<select>`s (`InputStyles` `md`) | 40px → 44px tall, text centred | visible height |
-| field and `<select>` text | → 16px (`pointer-coarse:text-base`), so iOS never zooms the page into it on focus | text size |
+The parts are [SelectPicker](../selectPicker/SelectPicker.spec.md)s and [TextInput](../textInput/TextInput.spec.md)s, and grow under a finger as those do.
 
 ## Props
 
-| Prop | Type | Required | Default | Meaning |
-|---|---|---|---|---|
-| `modelValue` | `Address` | no | `undefined` | The address, controlled. The `v-model` binding target. |
-| `defaultValue` | `Address` | no | `undefined` | The initial address when uncontrolled. |
-| `isDisabled` | `boolean` | no | `undefined` | The disabled state. Falls back to the surrounding form control's `isDisabled`. |
-| `isReadOnly` | `boolean` | no | `undefined` | The read-only state. Falls back to the surrounding form control's `isReadOnly`. |
-| `isCompact` | `boolean` | no | — | Whether city / region / postal stack in one column instead of three. |
-| `name` | `string` | no | — | The prefix for hidden inputs (`{name}.line1`, etc.). |
-| `id` | `string` | no | — | The control's id. Auto-filled from `FormControl` context when omitted. |
+| Prop           | Type      | Required | Default | Meaning                                                                                         |
+| -------------- | --------- | -------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `modelValue`   | `Address` | no       | —       | The address, controlled. The `v-model` binding target.                                          |
+| `defaultValue` | `Address` | no       | —       | The initial address when uncontrolled. Default an empty one in the United States.               |
+| `isDisabled`   | `boolean` | no       | —       | Disables every part. Falls back to the surrounding field's `isDisabled`.                        |
+| `isReadOnly`   | `boolean` | no       | —       | Keeps the address but blocks changes. Falls back to the surrounding field's `isReadOnly`.       |
+| `isCompact`    | `boolean` | no       | —       | Whether the city, region and postal code stack in one column instead of three. Default `false`. |
+| `name`         | `string`  | no       | —       | The prefix the form submits each part under: `{name}.line1` and so on.                          |
+| `id`           | `string`  | no       | —       | The root's id. Default the surrounding field's.                                                 |
 
 ## Emits
 
-| Event | Signature | Meaning |
-|---|---|---|
-| `update:modelValue` | `'update:modelValue': [address: Address];` | Fires when the reader edits any address field — the `v-model` half. |
+| Event               | Payload              | Meaning                                                 |
+| ------------------- | -------------------- | ------------------------------------------------------- |
+| `update:modelValue` | `[address: Address]` | Fires when the reader edits a part. The `v-model` half. |
 
 ## Slots
 
 None declared.
 
+## Parts
+
+An internal [AutofillInput](AutofillInput.spec.md) beside each picker. `AddressAutofillExtensions` maps its text to a code.
+
+## Accessible names
+
+`AddressEditor.*` for the shared labels and `CountryPicker.*` for the words of the country's panel.
+
+The region and the postal code are named by `AddressRegion.{country}` and `AddressPostalCode.{country}`; a country without one takes `AddressEditor.region` and `AddressEditor.postalCode`, never its English word. With neither message the country's own English word shows, such as "State" and "ZIP code".
+
 ## Exposed handle
 
-`{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ el }`: the rendered root.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). It covers rendering on the client and the server only.
+- Behaviour: [AddressEditor.dom.test.ts](../../../../tests/unit/presentation/forms/AddressEditor.dom.test.ts).

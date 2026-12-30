@@ -1,77 +1,62 @@
 <script lang="ts">
-import type { Size } from '../../../foundation/styles';
+import { Size, type ControlSize } from '../../../foundation/styles';
 
+/** Defines props for the one-thumb slider. */
 export interface SliderInputProps {
-  /** The control size. */
-  readonly size?: Size;
+  /** The track scale. Default `md`. */
+  readonly size?: ControlSize;
 
   /** The value, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 
-  /** The initial value when uncontrolled. */
+  /** The initial value when uncontrolled. Default `min`. */
   readonly defaultValue?: number;
 
   /** The lower bound. Default 0. */
-  readonly min?: string | number;
+  readonly min?: number;
 
   /** The upper bound. Default 100. */
-  readonly max?: string | number;
+  readonly max?: number;
 
-  /** The control's id. Auto-filled from `FormControl` context when omitted. */
+  /** The distance between two values the thumb may rest on. Default 1. */
+  readonly step?: number;
+
+  /** The control's id. Auto-filled from the surrounding field when omitted. */
   readonly id?: string;
 
   /** The disabled state. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 
-  /** @deprecated Use `isDisabled`; this alias is removed next release. */
-  readonly disabled?: boolean;
-  /** Keeps the value but blocks changes. Falls back to the surrounding field's `isReadOnly`. */
+  /** Keeps the value and refuses changes. Falls back to the surrounding field's `isReadOnly`. */
   readonly isReadOnly?: boolean;
-
-  /** @deprecated Use `isReadOnly`; this alias is removed next release. */
-  readonly readonly?: boolean;
 
   /** The required state. Falls back to the surrounding field's `isRequired`. */
   readonly isRequired?: boolean;
-
-  /** @deprecated Use `isRequired`; this alias is removed next release. */
-  readonly required?: boolean;
 }
-
-/* Complete literal class strings — interpolating into the arbitrary variant would hide them from Tailwind's scanner.
-   Sizes not listed fall back to the `md` row at the call site. */
-const TrackClass: Partial<Record<Size, string>> = {
-  sm: '[&::-webkit-slider-runnable-track]:h-1 [&::-moz-range-track]:h-1',
-  md: '[&::-webkit-slider-runnable-track]:h-1.5 [&::-moz-range-track]:h-1.5',
-  lg: '[&::-webkit-slider-runnable-track]:h-2 [&::-moz-range-track]:h-2',
-};
 </script>
 
 <script setup lang="ts">
-import { useNativeFormReset } from '../UseNativeFormReset';
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Size as SizeValue } from '../../../foundation/styles';
+import { nextTick, useTemplateRef } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
 import { useControlled } from '../../../foundation/state';
-import { useFormControl } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import { SliderKeyExtensions } from '../SliderKeyExtensions';
+import { useFieldControl } from '../UseFieldControl';
+import { useNativeFormReset } from '../UseNativeFormReset';
+import { sliderInputVariants } from './SliderInput.variants';
 
 /** Renders one draggable thumb on a horizontal track, as a cross-browser-styled native range input. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 defineOptions({ name: 'SliderInput', inheritAttrs: false });
 
 const props = withDefaults(defineProps<SliderInputProps>(), {
-  size: SizeValue.Md,
+  size: Size.Md,
   min: 0,
   max: 100,
-  /* Explicit `undefined` defaults are load-bearing: each flag falls back to the form control
-     context, and Vue casts an absent `boolean` prop to `false` — which would shadow it. */
+  step: 1,
+  /* Explicit `undefined`: Vue casts an absent boolean prop to `false`, which would shadow the field's flag. */
   isDisabled: undefined,
-  disabled: undefined,
   isReadOnly: undefined,
-  readonly: undefined,
   isRequired: undefined,
-  required: undefined,
 });
 
 const emit = defineEmits<{
@@ -79,63 +64,47 @@ const emit = defineEmits<{
   'update:modelValue': [value: number];
 }>();
 
-const attrs = useAttrs();
-
-/* `ctx` is a live-getter object — read fields off it, never destructure. */
-const ctx = useFormControl();
+const control = useFieldControl(props, { owned: ['value'] });
 
 const controlled = useControlled<number>({
   controlled: () => props.modelValue,
-  default: () => props.defaultValue ?? Number(props.min ?? 0),
-  onChange: (next) => {
-    emit('update:modelValue', next);
-  },
+  default: () => props.defaultValue ?? props.min,
+  onChange: (next) => emit('update:modelValue', next),
 });
 
-const currentValue = controlled.value;
-
-function onInput(event: Event): void {
-  if (event.defaultPrevented || finalDisabled.value || finalReadOnly.value) {
-    (event.target as HTMLInputElement).value = String(currentValue.value);
-    return;
-  }
-  if ((event as InputEvent).isComposing) return;
-  controlled.setValue((event.target as HTMLInputElement).valueAsNumber);
-}
-
-const inputId = computed(() => props.id ?? ctx?.id);
-const finalDisabled = computed(() => props.isDisabled ?? props.disabled ?? ctx?.isDisabled);
-const finalReadOnly = computed(() => props.isReadOnly ?? props.readonly ?? ctx?.isReadOnly ?? false);
-const finalRequired = computed(() => props.isRequired ?? props.required ?? ctx?.isRequired);
-const isInvalid = computed(() => ctx?.isInvalid || undefined);
-const describedBy = computed(() => ctx?.describedBy);
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'value']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
-    'w-full appearance-none bg-transparent disabled:cursor-not-allowed disabled:opacity-50',
-    TrackClass[props.size] ?? TrackClass.md,
-    // WebKit
-    '[&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-muted',
-    '[&::-webkit-slider-thumb]:mt-[-6px] [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-background',
-    // Firefox
-    '[&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-muted',
-    '[&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-background',
-    'focus-visible:outline-hidden focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ring',
-    attrs.class as ClassValue,
-  ),
-);
+const value = controlled.value;
 
 const root = useTemplateRef<HTMLInputElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-useNativeFormReset(root, controlled.reset, () => {
-  if (root.value) root.value.value = String(currentValue.value ?? '');
-});
+/** Puts the thumb back on the model, which the browser moves it off before the owner answers. */
+function settle(): void {
+  if (root.value) root.value.value = String(value.value);
+}
+
+useNativeFormReset(root, controlled.reset, settle);
+
+function onInput(event: Event): void {
+  if (event.defaultPrevented || control.isInactive) {
+    settle();
+    return;
+  }
+  controlled.setValue((event.target as HTMLInputElement).valueAsNumber);
+  /* Vue skips a binding that did not change, so a move the owner declines is undone here. */
+  void nextTick(settle);
+}
+
+/** A range input has no `readonly`: a read-only one refuses the presses and keys that move it, and no others. */
+function onPointerDown(event: PointerEvent): void {
+  if (control.isReadOnly) event.preventDefault();
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (control.isReadOnly && SliderKeyExtensions.moves(event.key)) event.preventDefault();
+}
+
+const { classes: rootClass } = useRootAttrs(() =>
+  sliderInputVariants({ size: props.size, isReadOnly: control.isReadOnly }),
+);
 
 defineExpose({ el: root });
 </script>
@@ -144,20 +113,22 @@ defineExpose({ el: root });
   <input
     ref="root"
     type="range"
-    :id="inputId"
-    :disabled="finalDisabled"
-    :required="finalRequired"
-    :min="min"
-    :max="max"
-    :value="currentValue"
-    :aria-invalid="isInvalid"
-    :aria-describedby="describedBy"
+    :id="control.id"
+    :disabled="control.isDisabled"
+    :required="control.isRequired"
+    :min="props.min"
+    :max="props.max"
+    :step="props.step"
+    :value="value"
+    :aria-invalid="control.isInvalid || undefined"
+    :aria-readonly="control.isReadOnly || undefined"
+    :aria-labelledby="control.labelledBy"
+    :aria-describedby="control.describedBy"
+    v-bind="control.passthroughAttrs"
+    :data-readonly="dataAttr(control.isReadOnly)"
     :class="rootClass"
-    v-bind="passthroughAttrs"
     @input="onInput"
-    :aria-readonly="finalReadOnly || undefined"
-    @pointerdown="finalReadOnly && $event.preventDefault()"
-    @keydown="finalReadOnly && $event.preventDefault()"
-    @compositionend="onInput"
+    @pointerdown="onPointerDown"
+    @keydown="onKeydown"
   />
 </template>

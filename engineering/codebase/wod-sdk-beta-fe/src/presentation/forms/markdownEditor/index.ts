@@ -1,1 +1,2 @@
-export { default as MarkdownEditor, MarkdownEditorView, type MarkdownEditorProps } from './MarkdownEditor.vue';
+export { default as MarkdownEditor, type MarkdownEditorProps } from './MarkdownEditor.vue';
+export { MarkdownEditorView } from './MarkdownEditorView';

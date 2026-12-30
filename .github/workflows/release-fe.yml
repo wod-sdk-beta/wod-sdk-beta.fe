@@ -57,17 +57,43 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # The browsers change only with the playwright version the lockfile pins, so that version is the cache key.
+      - name: Read the playwright version
+        id: playwright
+        run: |
+          VERSION=$(sed -nE 's/^  playwright@([0-9][0-9.]*):.*/\1/p' pnpm-lock.yaml | sort -u | paste -sd- -)
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Cache browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # Run on a cache hit too: the system libraries are not cached, and a browser already there is not downloaded again.
       - name: Install browsers
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Format
-        run: pnpm format:check
+      # The three static checks run at once, as the pre-push gate runs them; each log prints under its own group.
+      - name: Typecheck, lint, format
+        run: |
+          pnpm typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1 & typecheck=$!
+          pnpm lint > "$RUNNER_TEMP/lint.log" 2>&1 & lint=$!
+          pnpm format:check > "$RUNNER_TEMP/format.log" 2>&1 & format=$!
+          failed=()
+          wait "$typecheck" || failed+=(typecheck)
+          wait "$lint" || failed+=(lint)
+          wait "$format" || failed+=(format)
+          for check in typecheck lint format; do
+            echo "::group::$check"
+            cat "$RUNNER_TEMP/$check.log"
+            echo "::endgroup::"
+          done
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Failed: ${failed[*]}"
+            exit 1
+          fi
 
       - name: Tests
         run: pnpm test

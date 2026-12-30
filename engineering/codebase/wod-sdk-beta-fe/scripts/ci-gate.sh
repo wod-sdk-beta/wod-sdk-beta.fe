@@ -67,7 +67,7 @@ Runs the release-fe CI checks in Docker (Playwright image, CI=true) so a push is
                 amd64 is CI's exact platform, under Rosetta and slower: use it to reproduce a red CI run (--ref)
   CPUs          amd64: CI's 4, so a CI run reproduces exactly. arm64: Docker's CPUs up to 8 (docker info NCPU):
                 it is not CI's platform anyway, and the tests and the build chain run at once, so the extra cores
-                keep them from slowing each other. vitest sizes its workers from them (7 at 8 CPUs, CI's 3),
+                keep them from slowing each other. vitest sizes its workers from them (4 at 8 CPUs, CI's 3),
                 so a timing flake seen only on CI needs --arch amd64. GATE_CPUS overrides both
   Tests         default: only the affected tests, `vitest related --run <files>` across all projects
                 changed = committed, uncommitted and untracked files under the package vs the base
@@ -77,7 +77,7 @@ Runs the release-fe CI checks in Docker (Playwright image, CI=true) so a push is
                 the full suite runs when a changed file is an install, config or global test input:
                 any package.json, pnpm-lock.yaml, pnpm-workspace.yaml, vite/vitest/tsconfig/eslint/prettier
                 configs, apps/lib-source-alias.mjs, tests/** except *.test.ts, src/index.css and the token files
-                src/foundation/themes/Tokens.ts, src/foundation/styles/enums/StyleTokens.ts;
+                src/foundation/themes/Tokens.ts, src/foundation/styles/enums/{Tone,Size,Radius,Padding}.ts;
                 a package.json change to "version" alone (CI's release bump) does not force it
   --full-tests  the full suite (`pnpm test`), as CI runs it; --ref always runs the full suite
   --ref         validate the package dir at a git ref (git archive) instead of the working tree
@@ -244,7 +244,9 @@ is_full_input() { # package-relative path; an install, config or global test inp
   case $1 in
     pnpm-lock.yaml | pnpm-workspace.yaml) return 0 ;;
     apps/lib-source-alias.mjs) return 0 ;; # vitest.config.ts imports it
-    src/index.css | src/foundation/themes/Tokens.ts | src/foundation/styles/enums/StyleTokens.ts) return 0 ;;
+    src/index.css | src/foundation/themes/Tokens.ts) return 0 ;;
+    src/foundation/styles/enums/Tone.ts | src/foundation/styles/enums/Size.ts) return 0 ;;
+    src/foundation/styles/enums/Radius.ts | src/foundation/styles/enums/Padding.ts) return 0 ;;
     tests/*.test.ts) return 1 ;;
     tests/*) return 0 ;; # setup files, the sequencer, harnesses, case lists, fixtures, types
   esac

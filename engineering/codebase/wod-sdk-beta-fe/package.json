@@ -111,6 +111,16 @@
       "import": "./dist/foundation/i18n/index.js",
       "default": "./dist/foundation/i18n/index.js"
     },
+    "./foundation/i18n/messages/ru": {
+      "types": "./dist/foundation/i18n/messages/RussianSdkMessages.d.ts",
+      "import": "./dist/foundation/i18n/messages/RussianSdkMessages.js",
+      "default": "./dist/foundation/i18n/messages/RussianSdkMessages.js"
+    },
+    "./foundation/i18n/messages/uz": {
+      "types": "./dist/foundation/i18n/messages/UzbekSdkMessages.d.ts",
+      "import": "./dist/foundation/i18n/messages/UzbekSdkMessages.js",
+      "default": "./dist/foundation/i18n/messages/UzbekSdkMessages.js"
+    },
     "./foundation/config": {
       "types": "./dist/foundation/config/index.d.ts",
       "import": "./dist/foundation/config/index.js",
@@ -241,6 +251,11 @@
       "import": "./dist/foundation/net/index.js",
       "default": "./dist/foundation/net/index.js"
     },
+    "./foundation/net/signalr": {
+      "types": "./dist/foundation/net/signalr/index.d.ts",
+      "import": "./dist/foundation/net/signalr/index.js",
+      "default": "./dist/foundation/net/signalr/index.js"
+    },
     "./foundation/oauth": {
       "types": "./dist/foundation/oauth/index.d.ts",
       "import": "./dist/foundation/oauth/index.js",
@@ -291,12 +306,12 @@
       "import": "./dist/presentation/forms/index.js",
       "default": "./dist/presentation/forms/index.js"
     },
-    "./presentation/forms/point-control": {
-      "types": "./dist/presentation/forms/pointControl/index.d.ts",
-      "import": "./dist/presentation/forms/pointControl/index.js",
-      "default": "./dist/presentation/forms/pointControl/index.js"
+    "./presentation/forms/point-input": {
+      "types": "./dist/presentation/forms/pointInput/index.d.ts",
+      "import": "./dist/presentation/forms/pointInput/index.js",
+      "default": "./dist/presentation/forms/pointInput/index.js"
     },
-    "./presentation/forms/point-control/styles.css": "./dist/presentation/forms/pointControl/styles.css",
+    "./presentation/forms/point-input/styles.css": "./dist/presentation/forms/pointInput/styles.css",
     "./presentation/overlays/tour-popover": {
       "types": "./dist/presentation/overlays/tourPopover/index.d.ts",
       "import": "./dist/presentation/overlays/tourPopover/index.js",
@@ -329,6 +344,11 @@
       "import": "./dist/router/index.js",
       "default": "./dist/router/index.js"
     },
+    "./router/hooks": {
+      "types": "./dist/router/hooks/index.d.ts",
+      "import": "./dist/router/hooks/index.js",
+      "default": "./dist/router/hooks/index.js"
+    },
     "./query": {
       "types": "./dist/query/index.d.ts",
       "import": "./dist/query/index.js",
@@ -338,6 +358,11 @@
       "types": "./dist/query/Testing.d.ts",
       "import": "./dist/query/Testing.js",
       "default": "./dist/query/Testing.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     },
     "./auth": {
       "types": "./dist/auth/index.d.ts",
@@ -397,7 +422,7 @@
   "scripts": {
     "build": "vite build && node scripts/copy-styles.mjs && node scripts/build-themes-css.mjs",
     "dev": "vite build --watch",
-    "typecheck": "node scripts/sync-tsconfig-paths.mjs --check && vue-tsc --noEmit -p tsconfig.typecheck.json && pnpm check:capabilities && node scripts/check-sfc.mjs",
+    "typecheck": "node scripts/sync-tsconfig-paths.mjs --check && node --max-old-space-size=4096 node_modules/vue-tsc/bin/vue-tsc.js --noEmit -p tsconfig.typecheck.json && pnpm check:capabilities && node scripts/check-sfc.mjs && pnpm check:usage",
     "lint": "eslint .",
     "format": "prettier --write \"{src,tests}/**/*.{ts,vue,css}\"",
     "format:check": "prettier --check \"{src,tests}/**/*.{ts,vue,css}\"",
@@ -411,10 +436,12 @@
     "check:package": "node scripts/check-package.mjs",
     "check:capabilities": "node --test scripts/source-paths.test.mjs scripts/package-map.test.mjs && node scripts/check-capabilities.mjs --all",
     "check:sfc": "node scripts/check-sfc.mjs",
+    "check:usage": "node --test scripts/check-usage.test.mjs && node scripts/check-usage.mjs",
     "gate": "bash scripts/ci-gate.sh",
     "playground": "pnpm --filter playground dev"
   },
   "peerDependencies": {
+    "@microsoft/signalr": "^10.0.0",
     "@tanstack/vue-form": "^1.0.0",
     "@tanstack/vue-query": "^5.102.8",
     "@vue/test-utils": "^2.4.6",
@@ -423,6 +450,9 @@
     "vue-router": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "@microsoft/signalr": {
+      "optional": true
+    },
     "tailwindcss": {
       "optional": true
     },
@@ -453,6 +483,7 @@
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "@lobehub/icons-static-svg": "1.104.0",
+    "@microsoft/signalr": "10.0.11",
     "@tailwindcss/vite": "^4.1.0",
     "@tanstack/vue-form": "^1.0.0",
     "@tanstack/vue-query": "^5.102.8",

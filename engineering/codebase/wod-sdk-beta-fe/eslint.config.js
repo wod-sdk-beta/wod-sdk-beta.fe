@@ -57,6 +57,13 @@ export default tseslint.config(
     },
   },
   {
+    // `Array<T>` and `ReadonlyArray<T>`, never `T[]` or `readonly T[]`; `eslint --fix` rewrites them.
+    files: ['**/*.{ts,vue}'],
+    rules: {
+      '@typescript-eslint/array-type': ['error', { default: 'generic', readonly: 'generic' }],
+    },
+  },
+  {
     // Components are one-per-folder PascalCase files (`Button.vue`) — single-word names are
     // the convention here, not a smell. Scoped to `{ts,vue}` because headless primitives are
     // authored as `defineComponent()` in plain `.ts`, which the rule also inspects.
@@ -131,6 +138,8 @@ export default tseslint.config(
         // Like `feedback`, it is a headless evaluator a presentation adapter may consume — never
         // the other way round.
         { type: 'flags', pattern: 'src/flags/**' },
+        // Testing = the `./testing` entry an app's tests import; composes foundation only, never imported by a layer.
+        { type: 'testing', pattern: 'src/testing/**' },
         { type: 'root', pattern: 'src/index.ts' },
       ],
     },
@@ -161,6 +170,7 @@ export default tseslint.config(
             { from: ['reporting'], allow: ['foundation', 'reporting'] },
             { from: ['formsEngine'], allow: ['foundation', 'formsEngine'] },
             { from: ['flags'], allow: ['foundation', 'flags'] },
+            { from: ['testing'], allow: ['foundation', 'testing'] },
             { from: ['root'], allow: ['foundation', 'domain', 'presentation'] },
           ],
         },

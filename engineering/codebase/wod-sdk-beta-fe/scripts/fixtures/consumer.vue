@@ -75,7 +75,7 @@ const columns: ReadonlyArray<DataTableColumn<(typeof rows)[number]>> = [
     <ExactNumberInput
       v-model="amount"
       @invalid="
-        (failure, draft) => {
+        (draft, failure) => {
           failure.code.toUpperCase();
           draft.toUpperCase();
         }

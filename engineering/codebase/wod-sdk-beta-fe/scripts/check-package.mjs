@@ -42,6 +42,7 @@ const adapters = {
   './query': ['@tanstack/vue-query'],
   './query/testing': ['@tanstack/vue-query', '@vue/test-utils'],
   './forms-engine/tanstack': ['@tanstack/vue-form'],
+  './foundation/net/signalr': ['@microsoft/signalr'],
 };
 
 try {
@@ -91,6 +92,14 @@ try {
     }
   }
   console.log(`check-package: ${engineFiles} packed files import a date or decimal engine, each for its own module.`);
+
+  // A packed module that imports an `index.js` would load the whole capability for one symbol.
+  for (const { path } of packed.files.filter((file) => /(?<!\/index)\.js$/.test(file.path))) {
+    const barrel = /^(?:import|export) [^;]*?["'](\.[^"']*\/index\.js)["']/m.exec(
+      readFileSync(join(packageRoot, path), 'utf8'),
+    );
+    if (barrel) throw new Error(`${path} imports a barrel: ${barrel[1]}`);
+  }
 
   const optional = published.peerDependenciesMeta ?? {};
   for (const name of Object.keys(published.dependencies ?? {})) linkDependency(name);
@@ -238,14 +247,14 @@ try {
   }
   console.log('check-package: production consumer bundles packed JavaScript and generates SDK utility CSS.');
 
-  // A component-only consumer can scan PointControl without pulling the package-wide utility surface.
+  // A component-only consumer can scan PointInput without pulling the package-wide utility surface.
   writeFileSync(
-    join(scratch, 'point-control.css'),
+    join(scratch, 'point-input.css'),
     `@import 'tailwindcss' source(none);\n` +
-      `@import '${published.name}/presentation/forms/point-control/styles.css';\n` +
+      `@import '${published.name}/presentation/forms/point-input/styles.css';\n` +
       `@theme { --color-border: #ccc; --color-ring: #000; --color-primary: #000; }\n`,
   );
-  writeFileSync(join(scratch, 'point-control.ts'), `import './point-control.css';\n`);
+  writeFileSync(join(scratch, 'point-input.ts'), `import './point-input.css';\n`);
   const pointBundles = await build({
     root: scratch,
     configFile: false,
@@ -255,7 +264,7 @@ try {
       write: false,
       minify: false,
       cssMinify: false,
-      lib: { entry: join(scratch, 'point-control.ts'), formats: ['es'], cssFileName: 'point-control' },
+      lib: { entry: join(scratch, 'point-input.ts'), formats: ['es'], cssFileName: 'point-input' },
     },
   });
   const pointCss = (Array.isArray(pointBundles) ? pointBundles : [pointBundles])
@@ -264,10 +273,10 @@ try {
     .map((item) => String(item.source))
     .join('\n');
   for (const token of ['.aspect-square', '.touch-none', '.bg-primary']) {
-    if (!pointCss.includes(token)) throw new Error(`PointControl CSS omits component styling: ${token}`);
+    if (!pointCss.includes(token)) throw new Error(`PointInput CSS omits component styling: ${token}`);
   }
-  if (pointCss.includes('.h-9')) throw new Error('PointControl CSS scanned unrelated SDK controls.');
-  console.log('check-package: PointControl public stylesheet scans only its compiled component modules.');
+  if (pointCss.includes('.h-9')) throw new Error('PointInput CSS scanned unrelated SDK controls.');
+  console.log('check-package: PointInput public stylesheet scans only its compiled component modules.');
 
   // A component-only toast consumer gets the host, card and countdown styling without the package-wide surface.
   writeFileSync(
@@ -319,8 +328,11 @@ try {
   // duplicate class-merge engine.
   // createApiClient carries the F5 credential-origin and Retry-After logic: 4_325 gzip bytes before it, 4_629 with it
   // (the home-origin check, the Retry-After reader, a token read per attempt), so 4_850 keeps about 5% headroom.
+  // LoadMoreButton and ToastHost write counts: the exact-number formatter behind them cost bignumber.js, 14 kB each.
   for (const [entry, symbol, maximumGzip, needs = []] of [
     ['presentation/actions', 'Button', 32_000],
+    ['presentation/actions', 'LoadMoreButton', 34_500],
+    ['presentation/feedback/toast-host', 'ToastHost', 58_000],
     ['presentation/display', 'Text', 18_000],
     ['presentation/display', 'Card', 19_500],
     ['foundation/http', 'createApiClient', 4_850],

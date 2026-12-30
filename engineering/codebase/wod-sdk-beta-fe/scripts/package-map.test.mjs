@@ -262,16 +262,16 @@ test('copyStyles copies every .css export from its src twin', async () => {
   makePackage(root, {
     styles: {
       './styles.css': './dist/index.css',
-      './presentation/forms/point-control/styles.css': './dist/presentation/forms/pointControl/styles.css',
+      './presentation/forms/point-input/styles.css': './dist/presentation/forms/pointInput/styles.css',
     },
   });
   write(root, 'src/index.css', '@theme { --a: 1; }\n');
-  write(root, 'src/presentation/forms/pointControl/styles.css', '.point { color: red; }\n');
+  write(root, 'src/presentation/forms/pointInput/styles.css', '.point { color: red; }\n');
   // `./themes.css` is built by build-themes-css.mjs: it has no src twin and must not be copied or required.
   copyStyles(root);
   assert.equal(readFileSync(path.join(root, 'dist/index.css'), 'utf8'), '@theme { --a: 1; }\n');
   assert.equal(
-    readFileSync(path.join(root, 'dist/presentation/forms/pointControl/styles.css'), 'utf8'),
+    readFileSync(path.join(root, 'dist/presentation/forms/pointInput/styles.css'), 'utf8'),
     '.point { color: red; }\n',
   );
   assert.equal(existsSync(path.join(root, 'dist/themes.css')), false);

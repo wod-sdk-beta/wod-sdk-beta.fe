@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import { Temporal } from 'temporal-polyfill';
@@ -138,6 +138,23 @@ describe('DateInput — popover by default, native only on request', () => {
 
     expect(wrapper.find('input').attributes('type')).toBe('date');
     expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false);
+
+    wrapper.unmount();
+  });
+
+  it('follows the value in a native field without its attribute, whose every write empties a half-typed date in Firefox', async () => {
+    const wrapper = mount(DateInput, {
+      props: { isNative: true, modelValue: Temporal.PlainDate.from('2026-03-04'), title: 'Start' },
+    });
+    const input = wrapper.find('input');
+    expect([input.element.value, input.attributes('value')]).toEqual(['2026-03-04', '2026-03-04']);
+    const onWrite = vi.spyOn(input.element, 'setAttribute');
+
+    await wrapper.setProps({ modelValue: Temporal.PlainDate.from('2026-07-19'), title: 'End' });
+    expect([input.element.value, input.attributes('title')]).toEqual(['2026-07-19', 'End']);
+    await wrapper.setProps({ modelValue: null });
+    expect(input.element.value).toBe('');
+    expect(onWrite.mock.calls.map(([name]) => name)).not.toContain('value');
 
     wrapper.unmount();
   });

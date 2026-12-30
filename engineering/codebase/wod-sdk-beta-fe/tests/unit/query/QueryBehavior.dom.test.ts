@@ -277,6 +277,39 @@ it('a lazy endpoint getter that throws leaves a running fetch to settle', async 
   expect(result.isFetching.value).toBe(false);
   expect(result.data.value).toBe(7);
 });
+it('keeps a lazy failure while the next fetch goes, and clears it once that one succeeds', async () => {
+  const answers: Array<(result: Result<number, ApiFailure>) => void> = [];
+  let asked = 0;
+  const { result } = harness(() =>
+    useAppLazyQuery({
+      endpoint: () => ({
+        key: ['retried', ++asked],
+        queryFn: () => {
+          const answer = deferred<Result<number, ApiFailure>>();
+          answers.push(answer.resolve);
+          return answer.promise;
+        },
+      }),
+    }),
+  );
+  async function answer(value: Result<number, ApiFailure>, fetched: Promise<unknown>): Promise<void> {
+    await flushPromises();
+    answers.shift()!(value);
+    await fetched;
+  }
+
+  await answer(R.ok(1), result.fetch());
+  await answer(R.fail(ApiFailureFactory.create('transport')), result.fetch());
+  expect(result.error.value?.code).toBe('transport');
+
+  const retried = result.fetch();
+  expect(result.isFetching.value).toBe(true);
+  expect(result.error.value?.code).toBe('transport');
+  expect(result.data.value).toBe(1);
+  await answer(R.ok(3), retried);
+  expect(result.error.value).toBeNull();
+  expect(result.data.value).toBe(3);
+});
 it('reads once for keys that differ only by an undefined member', async () => {
   const query = ref<{ q?: string }>({});
   const queryFn = vi.fn(async () => R.ok('rows'));

@@ -9,8 +9,36 @@ import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house';
 import { useFieldArray } from '@wod-sdk-beta/fe/forms-engine';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
-import { ExactNumberInput, TextInput, Field } from '@wod-sdk-beta/fe/presentation/forms';
-import { DataTable, type DataTableColumn } from '@wod-sdk-beta/fe/presentation/display';
+import {
+  ChatComposerInput,
+  CheckboxField,
+  CheckboxGroup,
+  CodeEditor,
+  ExactNumberInput,
+  Field,
+  FilePicker,
+  RangeSliderInput,
+  SliderInput,
+  TextInput,
+  TimePicker,
+} from '@wod-sdk-beta/fe/presentation/forms';
+import {
+  AudioPlayer,
+  Card,
+  CardLink,
+  DataTable,
+  ImagePreview,
+  LabelText,
+  QuoteText,
+  RadiusGlyph,
+  RelativeTime,
+  TableCell,
+  TableHeaderCell,
+  Timeline,
+  TimelineItem,
+  VideoPlayer,
+  type DataTableColumn,
+} from '@wod-sdk-beta/fe/presentation/display';
 
 const decodeTitle = (value: unknown) =>
   typeof value === 'object' && value !== null && 'title' in value && typeof value.title === 'string'
@@ -86,4 +114,31 @@ const columns: ReadonlyArray<DataTableColumn<(typeof rows)[number]>> = [
     </DataTable>
     <Button type="submit">Save</Button>
   </form>
+
+  <!-- One use of each native kind: strict templates refuse a name the packed type lacks. -->
+  <Card id="card" title="Card" role="region" tabindex="0" @click="(event) => event.clientX">Any element</Card>
+  <TimePicker form="consumer-form" autofocus />
+  <CardLink href="/title" target="_blank" rel="noopener">Link</CardLink>
+  <ImagePreview src="photo.png" alt="Photo" loading="lazy" />
+  <AudioPlayer src="song.mp3" preload="none" crossorigin="anonymous" />
+  <VideoPlayer src="clip.mp4" preload="none" playsinline />
+  <RadiusGlyph :extent="0.5" viewBox="0 0 24 24" />
+  <table>
+    <tbody>
+      <tr>
+        <TableHeaderCell scope="row">Name</TableHeaderCell>
+        <TableCell colspan="2" headers="name">Ada</TableCell>
+      </tr>
+    </tbody>
+  </table>
+  <Timeline start="3"><TimelineItem value="3">First</TimelineItem></Timeline>
+  <RelativeTime :value="0" datetime="1970-01-01" />
+  <LabelText for="consumer-slider">Level</LabelText>
+  <QuoteText cite="/source">Quote</QuoteText>
+  <CheckboxGroup form="consumer-form"><CheckboxField name="topics" value="news" /></CheckboxGroup>
+  <FilePicker accept="application/json" />
+  <RangeSliderInput form="consumer-form" />
+  <SliderInput id="consumer-slider" list="ticks" />
+  <CodeEditor rows="4" />
+  <ChatComposerInput action="/send" method="post" />
 </template>

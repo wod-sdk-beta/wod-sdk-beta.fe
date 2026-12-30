@@ -210,7 +210,7 @@ describe('ColorInput drafts', () => {
     const wrapper = mount(ColorInput, { props: { modelValue: '#000000' } });
     await wrapper.get('input').setValue('#ffffff');
     await wrapper.get('input').trigger('blur');
-    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 5));
     expect(emitted(wrapper)).toEqual(['#ffffff']);
     expect(wrapper.get('input').element.value).toBe('#000000');
   });

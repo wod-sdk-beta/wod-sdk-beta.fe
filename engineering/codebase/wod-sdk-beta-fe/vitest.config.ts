@@ -7,6 +7,7 @@ import { availableParallelism } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { libSourceAliases } from './apps/lib-source-alias.mjs';
+import { chromiumLaunch } from './scripts/chromium-launch.mjs';
 import { CoarseLastSequencer } from './tests/support/CoarseLastSequencer';
 
 // Tests live under `tests/` (source-only `src/`); they reach back into source via the
@@ -173,7 +174,7 @@ export default defineConfig({
             headless: true,
             provider: playwright(),
             instances: [
-              { browser: 'chromium', name: 'chromium' },
+              { browser: 'chromium', name: 'chromium', provider: playwright({ launchOptions: chromiumLaunch }) },
               /*
                * One Firefox test file at a time. Playwright opens each parallel file in its own Firefox window, and
                * the windows take OS focus from each other; a test whose window just lost it keeps
@@ -188,7 +189,7 @@ export default defineConfig({
               {
                 browser: 'chromium',
                 name: 'chromium-forced-colors',
-                provider: playwright({ contextOptions: { forcedColors: 'active' } }),
+                provider: playwright({ launchOptions: chromiumLaunch, contextOptions: { forcedColors: 'active' } }),
                 /* A dozen and a half short files: one page is done with them long before Firefox. */
                 fileParallelism: false,
                 include: forcedColorsFiles,

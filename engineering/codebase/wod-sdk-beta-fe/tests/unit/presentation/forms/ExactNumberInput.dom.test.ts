@@ -36,14 +36,43 @@ describe('exact decimal editing', () => {
     const input = wrapper.get('input');
     await input.setValue('-');
     await input.trigger('blur');
+    await input.trigger('blur');
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-    expect(wrapper.emitted('invalid')![0]).toEqual(['-', expect.anything()]);
-    expect((input.element as HTMLInputElement).value).toBe('-');
-    expect((input.element as HTMLInputElement).validity.customError).toBe(true);
+    expect(wrapper.emitted('invalid')).toEqual([['-', expect.anything()]]);
+    expect(input.element.value).toBe('-');
+    expect(input.element.validity.customError).toBe(true);
     expect(input.attributes('aria-invalid')).toBe('true');
     await input.trigger('keydown', { key: 'Escape' });
-    expect((input.element as HTMLInputElement).value).toBe('12.5');
-    expect((input.element as HTMLInputElement).validity.customError).toBe(false);
+    expect([input.element.value, input.attributes('aria-invalid')]).toEqual(['12.5', undefined]);
+    expect(input.element.validity.customError).toBe(false);
+  });
+
+  it('keeps a refused draft marked until it reads as a number or is empty', async () => {
+    const wrapper = mount(ExactNumberInput, { props: { defaultValue: exact('12.5') } });
+    const input = wrapper.get('input');
+    const isMarked = (): boolean => input.element.validity.customError && input.attributes('aria-invalid') === 'true';
+    await input.setValue('1.');
+    await input.trigger('blur');
+    await input.setValue('1.x');
+    expect(isMarked()).toBe(true);
+    await input.trigger('blur');
+    expect(wrapper.emitted('invalid')).toHaveLength(2);
+    await input.setValue('-3');
+    expect(isMarked()).toBe(false);
+    await input.trigger('blur');
+    expect(String(wrapper.emitted('update:modelValue')![0])).toBe('-3');
+  });
+
+  it('keeps the text typed on over an answer that comes late', async () => {
+    const wrapper = mount(ExactNumberInput, { props: { modelValue: exact('1') } });
+    const input = wrapper.get('input');
+    await input.setValue('2');
+    await input.trigger('keydown', { key: 'Enter' });
+    await input.setValue('25');
+    await wrapper.setProps({ modelValue: exact('2') });
+    expect(input.element.value).toBe('25');
+    await wrapper.setProps({ modelValue: exact('7') });
+    expect(input.element.value).toBe('7');
   });
 
   it('commits on Enter, suppresses duplicate blur commits, and supports clearing', async () => {
@@ -66,6 +95,8 @@ describe('exact decimal editing', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     await wrapper.get('input').setValue('3');
     await wrapper.get('input').trigger('blur');
+    /* A task later: a submit of the same key or press sends what was typed. */
+    await new Promise((resolve) => setTimeout(resolve, 5));
     expect((wrapper.get('input').element as HTMLInputElement).value).toBe('2');
   });
 

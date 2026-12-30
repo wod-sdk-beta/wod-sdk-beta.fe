@@ -55,7 +55,7 @@ describe('useAbortableRequest', () => {
     scope.stop();
   });
 
-  it('keeps the last value through a failure, and clears the failure on the next run', async () => {
+  it('changes value and failure only when a run settles: the failure stays while the retry goes', async () => {
     const { calls, scope, state } = request();
     const first = state.run(1, '');
     calls[0]!.settle(ResultExtensions.ok('one'));
@@ -68,10 +68,13 @@ describe('useAbortableRequest', () => {
     expect(state.value.value).toBe('one');
 
     const again = state.run(3, '');
-    expect(state.failure.value).toBeNull();
+    expect(state.failure.value).toBe('boom');
+    expect(state.value.value).toBe('one');
+    expect(state.isPending.value).toBe(true);
     calls[2]!.settle(ResultExtensions.ok('three'));
     await again;
     expect(state.value.value).toBe('three');
+    expect(state.failure.value).toBeNull();
     scope.stop();
   });
 
@@ -88,7 +91,7 @@ describe('useAbortableRequest', () => {
     void state.run(3, '');
     calls[1]!.reject(new DOMException('aborted', 'AbortError'));
     await expect(superseded).resolves.toBeNull();
-    expect(state.failure.value).toBeNull();
+    expect(state.failure.value).toBe(thrown);
     expect(state.isPending.value).toBe(true);
     scope.stop();
   });

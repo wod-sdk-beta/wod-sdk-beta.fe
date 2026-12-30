@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { chromiumLaunch } from '../../../scripts/chromium-launch.mjs';
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
 await stat(resolve(dist, 'index.html')).catch(() => {
@@ -49,6 +50,7 @@ try {
   });
   origin = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({
+    ...chromiumLaunch,
     headless: true,
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   });

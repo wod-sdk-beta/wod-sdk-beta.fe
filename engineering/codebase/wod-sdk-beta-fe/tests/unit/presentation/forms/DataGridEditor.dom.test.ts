@@ -247,7 +247,7 @@ describe('DataGridEditor editing', () => {
     expect(changes(wrapper)).toBeUndefined();
   });
 
-  it('keeps the last whole number of a half-typed one', async () => {
+  it('commits nothing of a half-typed number: a key leaves it open as invalid, a blur drops it', async () => {
     const wrapper = mountGrid();
     await wrapper.findAll('td')[1]!.trigger('click');
     const editor = wrapper.get<HTMLInputElement>('td input');
@@ -255,7 +255,10 @@ describe('DataGridEditor editing', () => {
     Object.defineProperty(editor.element, 'validity', { value: { badInput: true } });
     await editor.setValue('');
     await editor.trigger('keydown', { key: 'Enter' });
-    expect(changes(wrapper)).toEqual([['a', 'amount', 12]]);
+    expect(editor.attributes('aria-invalid')).toBe('true');
+    await editor.trigger('blur');
+    expect(wrapper.find('td input').exists()).toBe(false);
+    expect(changes(wrapper)).toBeUndefined();
   });
 
   it('shows the label of a picked choice, and says yes and no in words', () => {

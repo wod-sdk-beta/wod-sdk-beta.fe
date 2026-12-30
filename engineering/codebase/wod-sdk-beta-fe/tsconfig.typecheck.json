@@ -64,6 +64,7 @@
       "@wod-sdk-beta/fe/foundation/storage": ["src/foundation/storage/index.ts"],
       "@wod-sdk-beta/fe/foundation/styles": ["src/foundation/styles/index.ts"],
       "@wod-sdk-beta/fe/foundation/sync": ["src/foundation/sync/index.ts"],
+      "@wod-sdk-beta/fe/foundation/system": ["src/foundation/system/index.ts"],
       "@wod-sdk-beta/fe/foundation/themes": ["src/foundation/themes/index.ts"],
       "@wod-sdk-beta/fe/foundation/uploads": ["src/foundation/uploads/index.ts"],
       "@wod-sdk-beta/fe/foundation/validators": ["src/foundation/validators/index.ts"],

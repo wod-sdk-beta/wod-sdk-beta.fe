@@ -60,10 +60,30 @@ describe('useAbortableResource', () => {
     expect(resource.value.value).toBe('one');
 
     const third = resource.reload();
-    expect(resource.failure.value).toBeNull();
+    expect(resource.failure.value).toBe('boom');
+    expect(resource.isPending.value).toBe(true);
     calls[2]!.settle(ResultExtensions.ok('three'));
     await third;
     expect(resource.value.value).toBe('three');
+    expect(resource.failure.value).toBeNull();
+    scope.stop();
+  });
+
+  it('drops the failure of the source before, and keeps the last value, once the source changes', async () => {
+    const { calls, load } = loader();
+    const source = ref(1);
+    const scope = effectScope();
+    const resource = scope.run(() => useAbortableResource(source, load))!;
+    calls[0]!.settle(ResultExtensions.ok('one'));
+    await nextTick();
+    void resource.reload();
+    calls[1]!.settle(ResultExtensions.fail('1 not found'));
+    await nextTick();
+    expect(resource.failure.value).toBe('1 not found');
+
+    source.value = 2;
+    await nextTick();
+    expect([resource.failure.value, resource.value.value, resource.isPending.value]).toEqual([null, 'one', true]);
     scope.stop();
   });
 

@@ -39,6 +39,7 @@ function mountField(input: Record<string, unknown> = {}, attrs: Record<string, u
             draft,
             icon: Clock,
             openLabel: 'Choose',
+            invalidMessage: 'Enter a country',
             placeholder: 'XX',
             class: 'w-40',
             ...input,
@@ -74,6 +75,12 @@ describe('TypedPopoverInput', () => {
     await input.trigger('blur');
     expect(input.attributes('aria-invalid')).toBe('true');
     expect(input.classes()).toContain('border-destructive-soft-foreground');
+  });
+
+  it('hands a native picker no flex box, in which Chrome puts the icon right after the text', () => {
+    const { input } = mountField({ nativeType: NativePickerType.Date });
+    expect(input.classes()).toContain('grid');
+    expect(input.classes()).not.toContain('flex');
   });
 
   it('opens the panel from its named button and closes it from the panel', async () => {

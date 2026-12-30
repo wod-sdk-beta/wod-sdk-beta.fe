@@ -261,6 +261,11 @@
       "import": "./dist/foundation/oauth/index.js",
       "default": "./dist/foundation/oauth/index.js"
     },
+    "./foundation/system": {
+      "types": "./dist/foundation/system/index.d.ts",
+      "import": "./dist/foundation/system/index.js",
+      "default": "./dist/foundation/system/index.js"
+    },
     "./flags": {
       "types": "./dist/flags/index.d.ts",
       "import": "./dist/flags/index.js",

@@ -329,6 +329,7 @@ try {
   // createApiClient carries the F5 credential-origin and Retry-After logic: 4_325 gzip bytes before it, 4_629 with it
   // (the home-origin check, the Retry-After reader, a token read per attempt), so 4_850 keeps about 5% headroom.
   // LoadMoreButton and ToastHost write counts: the exact-number formatter behind them cost bignumber.js, 14 kB each.
+  // A schema only asks whether a value is exact; asking through `ExactNumber` put 12_868 gzip bytes into this one.
   for (const [entry, symbol, maximumGzip, needs = []] of [
     ['presentation/actions', 'Button', 32_000],
     ['presentation/actions', 'LoadMoreButton', 34_500],
@@ -337,9 +338,10 @@ try {
     ['presentation/display', 'Card', 19_500],
     ['foundation/http', 'createApiClient', 4_850],
     ['foundation/numbers', 'ExactNumber', 12_500, ['bignumber.js']],
+    ['foundation/validators', 'modelSchema, string', 2_300],
   ]) {
-    const file = join(scratch, `budget-${symbol}.mjs`);
-    writeFileSync(file, `import { ${symbol} } from '${published.name}/${entry}'; globalThis.__sdkBudget = ${symbol};`);
+    const file = join(scratch, `budget-${symbol.replace(/\W+/g, '-')}.mjs`);
+    writeFileSync(file, `import { ${symbol} } from '${published.name}/${entry}'; globalThis.__sdkBudget = [${symbol}];`);
     const result = await build({
       root: scratch,
       configFile: false,

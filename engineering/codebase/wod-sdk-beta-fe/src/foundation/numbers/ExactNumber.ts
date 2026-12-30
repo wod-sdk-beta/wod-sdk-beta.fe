@@ -6,18 +6,17 @@ import { DecimalOperation } from './enums/DecimalOperation';
 import { NumberFailureCode } from './enums/NumberFailureCode';
 import { NumberRounding } from './enums/NumberRounding';
 import { NumberLimits } from './NumberLimits';
+import {
+  ExactNumberValues,
+  isExactNumber,
+  TimesHundred,
+  type DecimalParts,
+  type ScalableExactNumber,
+} from './ExactNumberRegistry';
 import { calculateDecimal, decimalIntegerText } from './adapters/bignumber/DecimalArithmetic';
 
 /** Defines an immutable exact decimal; `models/ExactNumber` holds its members. */
 export type ExactNumber = ExactNumberValue;
-/** The lexical parts of a token: the digits without outer zeros and the power of ten behind them. */
-interface DecimalParts {
-  readonly text: string;
-  readonly digits: string;
-  readonly power: bigint;
-  readonly negative: boolean;
-}
-const Values = new WeakMap<ExactNumberValue, DecimalParts>();
 const NumericToken = /^(-?)(0|[1-9]\d*)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
 
 function fail(code: NumberFailureCode, message: string): Result<never, NumberFailure> {
@@ -25,7 +24,7 @@ function fail(code: NumberFailureCode, message: string): Result<never, NumberFai
 }
 
 function parts(value: ExactNumberValue): DecimalParts {
-  const stored = Values.get(value);
+  const stored = ExactNumberValues.get(value);
   if (!stored) throw new TypeError('Expected an SDK ExactNumber.');
   return stored;
 }
@@ -171,6 +170,12 @@ const ExactNumberPrototype = Object.freeze<ExactNumberValue>({
     const value = parts(this);
     return value.text;
   },
+  // Moves the exponent alone, so no digit is rewritten and nothing rounds; a caller of it needs no factory.
+  [TimesHundred](): Result<ExactNumberValue, NumberFailure> {
+    const match = NumericToken.exec(parts(this).text)!;
+    const fraction = match[3] === undefined ? '' : '.' + match[3];
+    return parse(`${match[1]}${match[2]}${fraction}e${BigInt(match[4] ?? '0') + 2n}`);
+  },
   toJSON(): never {
     throw new TypeError('Serialize ExactNumber with LosslessJson.stringify.');
   },
@@ -179,13 +184,13 @@ const ExactNumberPrototype = Object.freeze<ExactNumberValue>({
     if (hint === 'string') return value.text;
     throw new TypeError('Use explicit ExactNumber arithmetic or conversion methods.');
   },
-} as ExactNumberValue);
+} as ScalableExactNumber);
 
 function make(value: DecimalParts): ExactNumberValue {
   const instance = Object.create(ExactNumberPrototype) as ExactNumberValue;
   // An own function makes `structuredClone` fail instead of silently losing the value.
   Object.defineProperty(instance, 'toJSON', { value: ExactNumberPrototype.toJSON, enumerable: true });
-  Values.set(instance, value);
+  ExactNumberValues.set(instance, value);
   return Object.freeze(instance);
 }
 
@@ -206,9 +211,7 @@ function parse(text: string): Result<ExactNumberValue, NumberFailure> {
 /** Creates immutable exact decimals without passing through a native number (ExactNumber.spec.md). */
 export const ExactNumber = Object.freeze({
   parse,
-  isExactNumber(value: unknown): value is ExactNumberValue {
-    return typeof value === 'object' && value !== null && Values.has(value as ExactNumberValue);
-  },
+  isExactNumber,
   fromBigInt(value: bigint): Result<ExactNumberValue, NumberFailure> {
     return typeof value === 'bigint'
       ? parse(value.toString())

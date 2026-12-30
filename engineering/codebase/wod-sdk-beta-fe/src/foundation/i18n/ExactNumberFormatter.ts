@@ -1,4 +1,8 @@
-import { ExactNumber, NumberFailureCode, NumberLimits, NumberRounding, type NumberFailure } from '../numbers';
+import type { ExactNumber, NumberFailure } from '../numbers';
+import { NumberFailureCode } from '../numbers/enums/NumberFailureCode';
+import { NumberRounding } from '../numbers/enums/NumberRounding';
+import { isExactNumber, TimesHundred, type ScalableExactNumber } from '../numbers/ExactNumberRegistry';
+import { NumberLimits } from '../numbers/NumberLimits';
 import { ResultExtensions, type Result } from '../results';
 import { CurrencyDisplay } from './enums/CurrencyDisplay';
 import type { CurrencySign } from './enums/CurrencySign';
@@ -75,15 +79,6 @@ function expand(value: ExactNumber): Result<DecimalText, NumberFailure> {
   return ResultExtensions.ok({ integer, fraction });
 }
 
-/** Scales by a hundred on the exponent, before rounding. */
-function percentValue(value: ExactNumber): Result<ExactNumber, NumberFailure> {
-  const match = NumericToken.exec(value.toString());
-  if (!match) throw new Error('Exact number token invariant failed.');
-  return ExactNumber.parse(
-    `${match[1]}${match[2]}${match[3] === undefined ? '' : '.' + match[3]}e${BigInt(match[4] ?? '0') + 2n}`,
-  );
-}
-
 /** Reads a locale's digits and decimal mark from `Intl`. */
 function localeDigits(locale: string): LocaleDigits {
   return memoIntl(`exact-digits|${locale}`, () => {
@@ -118,7 +113,7 @@ export function formatExactNumber(
   locale: string,
   options: ExactNumberFormatOptions = {},
 ): Result<string, NumberFailure> {
-  if (!ExactNumber.isExactNumber(value)) throw new TypeError('Expected an SDK ExactNumber.');
+  if (!isExactNumber(value)) throw new TypeError('Expected an SDK ExactNumber.');
   assertDigitOption('minimumFractionDigits', options.minimumFractionDigits);
   assertDigitOption('maximumFractionDigits', options.maximumFractionDigits);
   if (
@@ -141,7 +136,9 @@ export function formatExactNumber(
   const minimumFractionDigits =
     options.minimumFractionDigits ??
     Math.min(defaults.minimumFractionDigits ?? 0, options.maximumFractionDigits ?? Infinity);
-  const scaled = style === NumberStyle.Percent ? percentValue(value) : ResultExtensions.ok(value);
+  // A percentage is scaled before any rounding.
+  const scaled =
+    style === NumberStyle.Percent ? (value as ScalableExactNumber)[TimesHundred]() : ResultExtensions.ok(value);
   if (!scaled.ok) return scaled;
   const rounded =
     options.maximumFractionDigits === undefined

@@ -1,6 +1,6 @@
 // The catalogue that renders a rule code, so the client and the server word one rule the same way.
 
-import { ExactNumber } from '../numbers';
+import { isExactNumber } from '../numbers/ExactNumberRegistry';
 
 import { ValidationCode, ValidationUnit, type FieldIssue } from './RuleCodes';
 
@@ -39,7 +39,7 @@ export type ResolveValidationMessage = (issue: FieldIssue, path: string) => stri
 /** Reads an operand as text: a number, or the string a JSON payload carries. */
 function operand(params: Readonly<Record<string, unknown>>, key: string): string | null {
   const value = Object.hasOwn(params, key) ? params[key] : undefined;
-  if (ExactNumber.isExactNumber(value)) return value.toString();
+  if (isExactNumber(value)) return value.toString();
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   if (typeof value === 'string' && value.length > 0) return value;
   return null;

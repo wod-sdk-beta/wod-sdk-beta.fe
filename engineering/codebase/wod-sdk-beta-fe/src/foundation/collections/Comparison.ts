@@ -1,7 +1,7 @@
 // Shallow, one-level and deep structural equality, the deep one safe on circular structures.
 
 import { Equality } from './Equality';
-import { ExactNumber } from '../numbers';
+import { isExactNumber } from '../numbers/ExactNumberRegistry';
 
 /**
  * Compares two arrays element by element with `Object.is`.
@@ -50,7 +50,7 @@ function deepEqualWithin(first: unknown, second: unknown, seen: Map<object, Set<
   if (Object.is(first, second)) return true;
   if (first === null || second === null) return false;
   if (typeof first !== 'object' || typeof second !== 'object') return false;
-  if (ExactNumber.isExactNumber(first) || ExactNumber.isExactNumber(second)) {
+  if (isExactNumber(first) || isExactNumber(second)) {
     return Equality.shallowEquals(first as Record<string, unknown>, second as Record<string, unknown>);
   }
 

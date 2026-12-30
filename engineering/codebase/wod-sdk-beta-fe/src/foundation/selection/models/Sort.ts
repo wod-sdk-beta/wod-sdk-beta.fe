@@ -1,6 +1,6 @@
 // The multi-field sort model: absent values last in both directions, and a click cycles asc, desc, none.
 
-import { ExactNumber } from '../../numbers';
+import { isExactNumber } from '../../numbers/ExactNumberRegistry';
 import type { Temporal } from 'temporal-polyfill';
 
 import { compareStrings } from '../../i18n/Compare';
@@ -56,7 +56,7 @@ export interface ToggleSortOptions {
  */
 export function compareValues(a: unknown, b: unknown, options: LocaleOptions = {}): number {
   if (Object.is(a, b)) return 0;
-  if (ExactNumber.isExactNumber(a) && ExactNumber.isExactNumber(b)) {
+  if (isExactNumber(a) && isExactNumber(b)) {
     const comparison = a.compare(b);
     if (comparison.ok) return comparison.value;
     throw new TypeError('Exact numeric values could not be compared');

@@ -1,4 +1,5 @@
 import { ExactNumber, NumberFailureCode } from '../numbers';
+import { isExactNumber } from '../numbers/ExactNumberRegistry';
 import { ResultExtensions, type Result } from '../results';
 import type { JsonFailure } from './models/JsonFailure';
 import type { LosslessJsonValue } from './models/LosslessJsonValue';
@@ -52,12 +53,7 @@ export const LosslessJson = Object.freeze({
         return value.value;
       });
       const restore = (value: unknown): LosslessJsonValue => {
-        if (
-          value === null ||
-          typeof value === 'string' ||
-          typeof value === 'boolean' ||
-          ExactNumber.isExactNumber(value)
-        )
+        if (value === null || typeof value === 'string' || typeof value === 'boolean' || isExactNumber(value))
           return value;
         if (Array.isArray(value)) return value.map(restore);
         if (typeof value !== 'object' || value === null) throw new Error('JSON parser value invariant failed.');
@@ -96,7 +92,7 @@ export const LosslessJson = Object.freeze({
           spend(jsonStringLength(item, JsonLimits.maxCharacters - characters));
           return item;
         }
-        if (ExactNumber.isExactNumber(item)) {
+        if (isExactNumber(item)) {
           spend(item.toString().length);
           return item;
         }

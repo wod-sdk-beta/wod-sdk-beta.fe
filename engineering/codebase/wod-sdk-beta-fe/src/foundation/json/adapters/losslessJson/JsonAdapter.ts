@@ -1,5 +1,6 @@
 import { parse, stringify } from 'lossless-json';
-import { ExactNumber } from '../../../numbers';
+import type { ExactNumber } from '../../../numbers';
+import { isExactNumber } from '../../../numbers/ExactNumberRegistry';
 
 /** @internal Parses text whose keys are already encoded, away from the vendor's special properties. */
 export function parseJson(text: string, number: (token: string) => ExactNumber): unknown {
@@ -10,9 +11,9 @@ export function parseJson(text: string, number: (token: string) => ExactNumber):
 export function stringifyJson(value: unknown, space = 0): string {
   const text = stringify(value, undefined, space, [
     {
-      test: ExactNumber.isExactNumber,
+      test: isExactNumber,
       stringify: (number) => {
-        if (!ExactNumber.isExactNumber(number)) throw new Error('Exact number serialization invariant failed.');
+        if (!isExactNumber(number)) throw new Error('Exact number serialization invariant failed.');
         return number.toString();
       },
     },

@@ -1,6 +1,6 @@
 // The validator every builder returns: immutable chains over one parse function, each a Standard Schema.
 
-import { ExactNumber } from '../numbers';
+import { isExactNumber } from '../numbers/ExactNumberRegistry';
 import { ValidationCode } from './RuleCodes';
 import type { StandardSchemaV1 } from './StandardSchema';
 import { invalid, valid, type PathSegmentKey, type ValidatorParseResult } from './ValidationOutcome';
@@ -85,7 +85,7 @@ export class Validator<TOutput, TInput = TOutput> implements StandardSchemaV1<TI
    */
   default(fallback: Exclude<TOutput, undefined>): Validator<Exclude<TOutput, undefined>, TInput | undefined> {
     if (
-      (typeof fallback === 'object' && fallback !== null && !ExactNumber.isExactNumber(fallback)) ||
+      (typeof fallback === 'object' && fallback !== null && !isExactNumber(fallback)) ||
       typeof fallback === 'function'
     )
       throw new TypeError('Use defaultFactory for object or function defaults.');

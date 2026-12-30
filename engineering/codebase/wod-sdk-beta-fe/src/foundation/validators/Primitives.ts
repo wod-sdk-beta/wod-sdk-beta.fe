@@ -1,6 +1,7 @@
 // Scalar validators. They are strict: nothing is coerced, so ask for that with `.transform()`.
 
-import { ExactNumber } from '../numbers';
+import type { ExactNumber } from '../numbers';
+import { isExactNumber } from '../numbers/ExactNumberRegistry';
 import { ValidationCode, ValidationUnit } from './RuleCodes';
 import { describeType, invalid, valid, type ValidatorParseResult } from './ValidationOutcome';
 import { Validator } from './Validator';
@@ -163,7 +164,7 @@ export class ExactNumberValidator extends Validator<ExactNumber> {
 /** Accepts an `ExactNumber`; a string or a native number needs an explicit conversion first. */
 export function exactNumber(message?: string): ExactNumberValidator {
   return new ExactNumberValidator('ExactNumber', (value, path) =>
-    ExactNumber.isExactNumber(value)
+    isExactNumber(value)
       ? valid(value)
       : invalid([
           {

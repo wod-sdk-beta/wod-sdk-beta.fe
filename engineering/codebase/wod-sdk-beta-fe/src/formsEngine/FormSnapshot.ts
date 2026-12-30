@@ -1,10 +1,10 @@
-import { ExactNumber } from '../foundation/numbers';
+import { isExactNumber } from '../foundation/numbers/ExactNumberRegistry';
 
 /** Copies plain objects, arrays and dates; files, Temporal, exact numbers and class instances are kept. */
 export function snapshotFormValues<T>(value: T): T {
   const copies = new WeakMap<object, unknown>();
   const copy = (current: unknown): unknown => {
-    if (current === null || typeof current !== 'object' || ExactNumber.isExactNumber(current)) return current;
+    if (current === null || typeof current !== 'object' || isExactNumber(current)) return current;
     const existing = copies.get(current);
     if (existing !== undefined) return existing;
     if (current instanceof Date) {

@@ -53,6 +53,8 @@ The supported arithmetic is finite decimal addition, subtraction, multiplication
 
 ## Implementation and evidence
 
+Only making a value loads bignumber.js. `ExactNumberRegistry.ts` holds the values the SDK made, the guard over them and the key of the percent scaling a value carries, and imports no engine. Code that only asks whether a value is exact, then compares, scales or prints it through the value's own methods, imports that file and never the factory, so a validator, a comparer, a sort or a locale formatter adds no engine to a consumer. `scripts/check-package.mjs` holds a `modelSchema` consumer to that.
+
 The private bignumber.js adapter uses isolated constructors and operation-specific rounding configuration. Public arithmetic does not depend on consumer changes to the vendor's global configuration. The library implements decimal arithmetic; SDK code validates the JSON numeric form, retains the token, enforces resource budgets and translates expected failures.
 
 Tests independently compute signed/scaled integer arithmetic with native BigInt, check exact cancellation, rounding signs/ties, conversion limits, negative zero, immutable values, coercion and resource behavior. The JSON suite also compares results with actual .NET 10 default serializer/decimal fixtures.

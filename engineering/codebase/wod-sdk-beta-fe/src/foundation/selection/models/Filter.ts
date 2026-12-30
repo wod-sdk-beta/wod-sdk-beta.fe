@@ -1,6 +1,6 @@
 // A closed set of filter operators, AND-ed together; it is deliberately not a query language.
 
-import { ExactNumber } from '../../numbers';
+import { isExactNumber } from '../../numbers/ExactNumberRegistry';
 
 import { isNullish, readField, toText, type FieldAccessors, type LocaleOptions } from './Field';
 import { compareValues, isTemporalValue } from './Sort';
@@ -79,7 +79,7 @@ function valuesEqual(a: unknown, b: unknown, isCaseSensitive: boolean, locale: s
     return foldText(a, isCaseSensitive, locale) === foldText(b, isCaseSensitive, locale);
   }
   if (a === b) return true;
-  if (ExactNumber.isExactNumber(a) && ExactNumber.isExactNumber(b)) return compareValues(a, b, { locale }) === 0;
+  if (isExactNumber(a) && isExactNumber(b)) return compareValues(a, b, { locale }) === 0;
   if (isDateLike(a) && isDateLike(b)) return compareValues(a, b, { locale }) === 0;
   return false;
 }

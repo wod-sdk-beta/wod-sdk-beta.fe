@@ -216,6 +216,9 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Ability to draw several series in `Sparkline` | feature | Wheelhouse product cards stack dev and prod weekly bars locally (`WeeklyBars`) |
 | Ability to refresh a view's data when its tab returns after being hidden for a set time | feature | SCFD console, developer 2026-12-08: a flag per query turns it on and sets the hidden time; a polling interval while visible is part of the same design |
 | Fix every optional peer installing in a consumer | fix | GitHub Packages drops `peerDependenciesMeta` from its metadata, so pnpm installs every optional peer (`@microsoft/signalr` and 16 packages since `0.0.120`) |
+| Ability to tie `useAbortableRequest` and `useAbortableResource` to a source | feature | On a change the older value, failure and late answer go; a write already sent is not aborted. Events builds it locally (`UseSourceRequest.ts`) |
+| Ability to check a `novalidate` form's unreadable date and number fields | feature | Events builds it locally (`FormExtensions.checkReadable`); the native and engine forms of `0.0.121` do it themselves |
+| Ability to keep keyboard focus after a Reload succeeds | feature | The alert leaves with its button and focus falls to `body`; seen on nine Events screens and the console's "Try again" |
 
 ## Vectors
 

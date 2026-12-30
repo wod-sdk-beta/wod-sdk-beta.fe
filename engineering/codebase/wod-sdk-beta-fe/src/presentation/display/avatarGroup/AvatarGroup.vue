@@ -1,91 +1,85 @@
 <script lang="ts">
+import type { SizeValue } from '../../../foundation/styles';
 import { AvatarSize } from '../avatar/Avatar.variants';
 
+/** Defines props for the overlapping stack of avatars. */
 export interface AvatarGroupProps {
-  /** The maximum avatars to render. Excess is shown as a "+N" tile. */
-  readonly max?: number;
+  /** The most avatars to draw, the rest counted in a "+N" tile; rounded, at least 0. Default every one. */
+  readonly maxVisible?: number;
 
-  /** The avatar size applied to all children. Default `md`. */
+  /** The size of every avatar. Default `md`. */
   readonly size?: AvatarSize;
 
-  /** The negative-margin overlap class applied between avatars. Default `-ml-2`. */
-  readonly overlap?: string;
+  /** How far each avatar covers the one before it: pixels or a CSS length. Default `0.5rem`. */
+  readonly overlap?: SizeValue;
 }
 </script>
 
 <script setup lang="ts">
-import { cloneVNode, computed, useAttrs, useSlots, useTemplateRef, type VNode } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { renderableChildren } from '../../../foundation/primitives';
-import Avatar from '../avatar/Avatar.vue';
+import { cloneVNode, useSlots, useTemplateRef, type CSSProperties, type VNode } from 'vue';
 import { useLocale } from '../../../foundation/i18n';
+import { renderableChildren } from '../../../foundation/primitives';
+import { CssExtensions, useRootAttrs } from '../../../foundation/styles';
+import Avatar from '../avatar/Avatar.vue';
 
-/** Renders a stack of overlapping `Avatar` children, with a "+N more" pill once they exceed `max`. */
+/** Renders a stack of overlapping `Avatar` children, with a "+N" tile once they exceed `maxVisible`. */
 defineOptions({ name: 'AvatarGroup', inheritAttrs: false });
 
-/** The `Avatar` children — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `Avatar` children. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<AvatarGroupProps>(), {
-  max: undefined,
+  maxVisible: undefined,
   size: AvatarSize.Md,
-  overlap: '-ml-2',
+  overlap: '0.5rem',
 });
 
-const attrs = useAttrs();
 const slots = useSlots();
+const locale = useLocale();
+const { classes, rest } = useRootAttrs(() => 'inline-flex items-center');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-/**
- * React rebuilt every child as `<Avatar {...child.props} size={size} />`, which forced the
- * group's size *and* the `Avatar` type. A Vue slot hands over already-rendered vnodes, so
- * each is cloned with `size` instead — same size coercion, and a child that is a wrapped or
- * decorated `Avatar` keeps its own type rather than being flattened into a bare one.
- *
- * A function, not a `computed`: the slot is re-invoked on every render, so the vnodes handed
- * to `v-for` are always fresh rather than a cached array of already-mounted ones.
- */
-function sizedChildren(): Array<VNode> {
+defineExpose({ el });
+
+/** Splits the children into the ones drawn, each at the group's size, and the count of the rest. */
+function stack(): { visible: Array<VNode>; overflow: number } {
   const all = renderableChildren(slots.default?.());
-  const visible = props.max ? all.slice(0, props.max) : all;
-  return visible.map((child) => cloneVNode(child, { size: props.size }));
+  const limit = props.maxVisible;
+  const visible = limit !== undefined && Number.isFinite(limit) ? all.slice(0, Math.max(0, Math.round(limit))) : all;
+  return {
+    visible: visible.map((child) => cloneVNode(child, { size: props.size })),
+    overflow: all.length - visible.length,
+  };
 }
 
-const locale = useLocale();
-
-const overflow = computed(() => {
-  const count = renderableChildren(slots.default?.()).length;
-  return props.max ? Math.max(0, count - props.max) : 0;
-});
-
-const classes = computed(() => cn('inline-flex items-center', attrs.class as string | undefined));
-
-const itemClasses = (index: number): string => cn('ring-2 ring-background rounded-full', index > 0 && props.overlap);
-
-const overflowClasses = computed(() => cn(props.overlap, 'ring-2 ring-background'));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-defineExpose({ el });
+/** Pulls a tile back over the one before it, on the inline start. */
+function overlapStyle(): CSSProperties {
+  return { marginInlineStart: `calc(-1 * ${CssExtensions.toCss(props.overlap)})` };
+}
 </script>
 
 <template>
   <div ref="el" v-bind="rest" :class="classes">
-    <div v-for="(child, index) in sizedChildren()" :key="child.key ?? index" :class="itemClasses(index)">
-      <!-- Force consistent size -->
-      <component :is="child" />
-    </div>
-    <!-- "+3" is the pill's look; its name says what it counts. -->
-    <Avatar
-      v-if="overflow > 0"
-      :size="props.size"
-      :fallback="`+${overflow}`"
-      :alt="locale.t('AvatarGroup.more', { count: overflow }, '{count} more')"
-      :class="overflowClasses"
-    />
+    <template v-for="(group, hoist) in [stack()]" :key="hoist">
+      <div
+        v-for="(child, index) in group.visible"
+        :key="child.key ?? index"
+        class="rounded-full ring-2 ring-background"
+        :style="index > 0 ? overlapStyle() : undefined"
+      >
+        <component :is="child" />
+      </div>
+      <!-- "+3" is the tile's look; its name says what it counts. -->
+      <Avatar
+        v-if="group.overflow > 0"
+        :size="props.size"
+        :fallback="`+${group.overflow}`"
+        :alt="locale.t('AvatarGroup.more', { count: group.overflow }, '{count} more')"
+        class="ring-2 ring-background"
+        :style="group.visible.length > 0 ? overlapStyle() : undefined"
+      />
+    </template>
   </div>
 </template>

@@ -1,62 +1,58 @@
 <script lang="ts">
-import type { Orientation } from '../../../foundation/styles';
-import type { TabsGroupActivationMode } from './TabsGroupContext';
+import { Orientation } from '../../../foundation/styles';
+import { TabsGroupActivationMode } from './TabsGroupContext';
 
+/** Defines props for the tabs root. */
 export interface TabsGroupProps {
   /** The controlled active tab value. */
   readonly modelValue?: string;
-  /** The uncontrolled initial tab value. */
+
+  /** The initial active tab value when uncontrolled. */
   readonly defaultValue?: string;
+
   /** The layout axis. Default `horizontal`. */
   readonly orientation?: Orientation;
+
   /** Whether focus alone activates a tab. Default `automatic`. */
   readonly activationMode?: TabsGroupActivationMode;
+
   /** Keeps every tab's box and draws its label as a bar, inert; defaults to the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn, Orientation as OrientationValue } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
+import { provide, useTemplateRef } from 'vue';
 import { useId } from '../../../foundation/identifiers';
+import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
-import {
-  TabsGroupActivationMode as TabsGroupActivationModeValue,
-  TabsGroupKey,
-  type TabsGroupContextValue,
-} from './TabsGroupContext';
+import { TabsGroupKey, type TabsGroupContextValue } from './TabsGroupContext';
 
-/**
- * Renders the tabs root that owns the active value and shares it with its parts.
- *
- * `TabsGroupList` / `TabsGroupTab` / `TabsGroupPanel` read it through injection — React attached those as
- * `TabsGroup.List` / `.Tab` /
- * `.Panel` statics, which an SFC's default export cannot carry.
- */
+/** Renders the tabs root that owns the active value and shares it with its list, tabs and panels. */
 defineOptions({ name: 'TabsGroup', inheritAttrs: false });
 
-/** The tablist and panels — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `TabsGroupList` and the `TabsGroupPanel` children. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<TabsGroupProps>(), {
   modelValue: undefined,
   defaultValue: undefined,
-  orientation: OrientationValue.Horizontal,
-  activationMode: TabsGroupActivationModeValue.Automatic,
+  orientation: Orientation.Horizontal,
+  activationMode: TabsGroupActivationMode.Automatic,
   isSkeleton: undefined,
 });
-
-/* One flag switches the tabs and the panel content; each draws its own skeleton. */
-provideSkeletonState(useSkeletonState(() => props.isSkeleton));
 
 const emit = defineEmits<{
   /** Fires when the reader selects a different tab, with its value. */
   'update:modelValue': [value: string];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() =>
+  props.orientation === Orientation.Vertical ? 'flex gap-2' : 'flex flex-col gap-2',
+);
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const { value: active, setValue: setActive } = useControlled<string>({
@@ -67,8 +63,9 @@ const { value: active, setValue: setActive } = useControlled<string>({
 
 const baseId = useId();
 
-/* Live getters, not a snapshot — an orientation or activation-mode change on
-   the root has to reach every already-mounted tab. */
+// One flag switches the tabs and the panel content; each draws its own skeleton.
+provideSkeletonState(useSkeletonState(() => props.isSkeleton));
+
 provide<TabsGroupContextValue>(TabsGroupKey, {
   get value() {
     return active.value;
@@ -81,19 +78,6 @@ provide<TabsGroupContextValue>(TabsGroupKey, {
     return props.activationMode;
   },
   baseId,
-});
-
-const classes = computed(() =>
-  cn(
-    props.orientation === OrientationValue.Vertical ? 'flex gap-2' : 'flex flex-col gap-2',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
 });
 
 defineExpose({ el });

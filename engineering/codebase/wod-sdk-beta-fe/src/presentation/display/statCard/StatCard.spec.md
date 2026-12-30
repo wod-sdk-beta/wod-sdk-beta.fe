@@ -26,8 +26,8 @@ Public import: `import { StatCard } from '@wod-sdk-beta/fe/presentation/display'
 | `trend` | `StatCardTrend` | no | — | `{ value, text?, label? }` — the signed change, its readout and caption. |
 | `isLowerBetter` | `boolean` | no | `false` | A falling value is the good direction; the trend colours flip. |
 | `helper` | `string \| number` | no | — | The supporting text under the trend. Rich content goes through the `helper` slot. |
-| `size` | `StatCardSize` | no | `'md'` | The visual size. Default `md`. The value renders 30px at `sm` and `md`, 48px at `lg`. |
-| `href` | `string` | no | — | Makes the tile a link. |
+| `size` | `ControlSize` | no | `'md'` | The visual size. Default `md`. The value renders 30px at `sm` and `md`, 48px at `lg`. |
+| `href` | `string` | no | — | Makes the tile a link. A scheme other than http(s), `mailto:` or `tel:` makes no link. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps the tile's size and draws the label, value, trend and helper as bars; an empty value draws a short bar. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
@@ -51,5 +51,5 @@ Public import: `import { StatCard } from '@wod-sdk-beta/fe/presentation/display'
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [StatAndMeter.dom.test.ts](../../../../tests/unit/presentation/display/StatAndMeter.dom.test.ts).
+- Focused test references: [StatAndMeter.dom.test.ts](../../../../tests/unit/presentation/display/StatAndMeter.dom.test.ts), [SafeHref.dom.test.ts](../../../../tests/unit/presentation/display/SafeHref.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

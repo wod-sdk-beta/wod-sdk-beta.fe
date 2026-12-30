@@ -1,15 +1,17 @@
 <script lang="ts">
-import type { ListGroupMarker, ListGroupSpacing } from './ListGroup.variants';
+import type { Density } from '../../../foundation/styles';
+import { ListGroupMarker, listVariants } from './ListGroup.variants';
 
+/** Defines props for a list. */
 export interface ListGroupProps {
-  /** The ordered mode — renders `<ol>` instead of `<ul>`. */
+  /** Whether the list renders as `<ol>` in place of `<ul>`. */
   readonly isOrdered?: boolean;
 
-  /** The item marker style. */
+  /** The item marker style. Default `none`. */
   readonly marker?: ListGroupMarker;
 
-  /** The vertical spacing between items. */
-  readonly spacing?: ListGroupSpacing;
+  /** The vertical spacing between items. Default `comfortable`. */
+  readonly density?: Density;
 
   /** Keeps every row and draws its content as skeletons; defaults to the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
@@ -17,51 +19,39 @@ export interface ListGroupProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { listVariants } from './ListGroup.variants';
+import { computed, provide, useTemplateRef } from 'vue';
+import { HtmlElement } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { ListGroupKey } from './ListGroupContext';
 
-/**
- * Renders a bulleted, numbered, or check list container.
- *
- * Pair with `ListGroupItem` for the leading-trailing row shape; a bare `<li>` works too.
- */
+/** Renders a bulleted, numbered or check list, for `ListGroupItem` rows or bare `<li>` elements. */
 defineOptions({ name: 'ListGroup', inheritAttrs: false });
 
-/** The list items — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The list items. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<ListGroupProps>(), { isOrdered: undefined, isSkeleton: undefined });
 
-/* One flag switches every row: each keeps its box and masks its own content. */
+// One flag switches every row: each keeps its box and masks its own content.
 const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => listVariants({ marker: props.marker, density: props.density }));
 const el = useTemplateRef<HTMLElement>('el');
 
-const tag = computed(() => (props.isOrdered ? 'ol' : 'ul'));
+const tag = computed(() => (props.isOrdered ? HtmlElement.Ol : HtmlElement.Ul));
 
-/* `marker="check"` sets `list-none` — the check itself is drawn by `ListGroupItem`, which
-   needs the root's marker to know that. A getter keeps the value live. */
+// A check marker is drawn by each row, so the rows read the list's marker.
 provide(ListGroupKey, {
   get marker() {
-    return props.marker ?? 'none';
+    return props.marker ?? ListGroupMarker.None;
   },
 });
 
-const classes = computed(() =>
-  cn(listVariants({ marker: props.marker, spacing: props.spacing }), attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
+/* In the template the list role is stated, since Safari drops it from a list drawn without markers. */
 defineExpose({ el });
 </script>
 
@@ -69,6 +59,7 @@ defineExpose({ el });
   <component
     :is="tag"
     ref="el"
+    role="list"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :aria-busy="props.isSkeleton || undefined"
     v-bind="rest"

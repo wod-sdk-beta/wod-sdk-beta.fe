@@ -13,7 +13,9 @@ Public import: `import { DotsGlyph } from '@wod-sdk-beta/fe/presentation/display
 
 ## Props
 
-Props follow `GlyphProps`; resolve the imported contract from the source imports.
+| Prop | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `size` | `number` | no | `20` | The glyph's pixel size. |
 
 ## Emits
 
@@ -29,5 +31,6 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

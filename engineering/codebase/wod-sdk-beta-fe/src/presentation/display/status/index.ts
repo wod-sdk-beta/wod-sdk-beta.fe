@@ -1,1 +1,1 @@
-export { default as Status, StatusSize, type StatusProps } from './Status.vue';
+export { default as Status, type StatusProps } from './Status.vue';

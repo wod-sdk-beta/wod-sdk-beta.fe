@@ -1,15 +1,17 @@
-/** A line-level edit; line numbers stay one-based and absent sides are null. */
+import { DiffOp } from './DiffOp';
+
+/** Represents a line-level edit; line numbers are one-based and an absent side is `null`. */
 export interface DiffRow {
-  op: 'unchanged' | 'added' | 'removed';
-  leftNum: number | null;
-  rightNum: number | null;
-  text: string;
+  readonly op: DiffOp;
+  readonly beforeNum: number | null;
+  readonly afterNum: number | null;
+  readonly text: string;
 }
 
 /** Computes an exact LCS diff with linear working memory and common-edge trimming. */
-export function computeDiff(left: string, right: string): ReadonlyArray<DiffRow> {
-  const a = left.split('\n');
-  const b = right.split('\n');
+export function computeDiff(before: string, after: string): ReadonlyArray<DiffRow> {
+  const a = before.split('\n');
+  const b = after.split('\n');
   const matches: Array<readonly [number, number]> = [];
 
   function lengths(a0: number, a1: number, b0: number, b1: number, reverse: boolean): Uint32Array {
@@ -74,13 +76,13 @@ export function computeDiff(left: string, right: string): ReadonlyArray<DiffRow>
     for (let offset = 0; offset < suffix; offset++) matches.push([a1 + offset, b1 + offset]);
   }
   visit(0, a.length, 0, b.length);
-  const rows: DiffRow[] = [];
+  const rows: Array<DiffRow> = [];
   let i = 0;
   let j = 0;
   for (const [ai, bj] of [...matches, [a.length, b.length] as const]) {
-    while (i < ai) rows.push({ op: 'removed', leftNum: ++i, rightNum: null, text: a[i - 1]! });
-    while (j < bj) rows.push({ op: 'added', leftNum: null, rightNum: ++j, text: b[j - 1]! });
-    if (ai < a.length) rows.push({ op: 'unchanged', leftNum: ++i, rightNum: ++j, text: a[i - 1]! });
+    while (i < ai) rows.push({ op: DiffOp.Removed, beforeNum: ++i, afterNum: null, text: a[i - 1]! });
+    while (j < bj) rows.push({ op: DiffOp.Added, beforeNum: null, afterNum: ++j, text: b[j - 1]! });
+    if (ai < a.length) rows.push({ op: DiffOp.Unchanged, beforeNum: ++i, afterNum: ++j, text: a[i - 1]! });
   }
   return rows;
 }

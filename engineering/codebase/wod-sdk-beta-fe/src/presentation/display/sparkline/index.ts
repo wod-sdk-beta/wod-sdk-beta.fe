@@ -1,6 +1,5 @@
 export {
   default as Sparkline,
-  SparklineTone,
   SparklineVariant,
   type SparklinePoint,
   type SparklineProps,

@@ -16,7 +16,7 @@ Public import: `import { FieldHelperText } from '@wod-sdk-beta/fe/presentation/d
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `id` | `string` | no | — | The node's own id. An explicit id detaches it from the context's `helperId`, so the control's `aria-describedby` stops referencing it. |
+| `id` | `string` | no | — | The node's own id; it detaches the hint from the control's `aria-describedby`. |
 
 ## Emits
 
@@ -26,7 +26,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | The hint copy — the default slot. |
+| `default` | `default(): unknown` | The hint's copy. |
 
 ## Exposed handle
 
@@ -35,4 +35,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Focused test: [SmallDisplayRoots.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayRoots.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -20,7 +20,7 @@ Public import: `import { CardLink } from '@wod-sdk-beta/fe/presentation/display'
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `href` | `string` | no | — | The address the card opens; ignored with `asChild`. |
+| `href` | `string` | no | — | The address the card opens; ignored with `asChild`. A scheme other than http(s), `mailto:` or `tel:` renders no `href`. |
 | `asChild` | `boolean` | no | `false` | Merges onto the single slot child instead of rendering an `a`. |
 
 ## Emits
@@ -47,5 +47,5 @@ No explicit exposed handle.
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Card.dom.test.ts](../../../../tests/unit/presentation/display/Card.dom.test.ts).
+- Focused test references: [Card.dom.test.ts](../../../../tests/unit/presentation/display/Card.dom.test.ts), [SafeHref.dom.test.ts](../../../../tests/unit/presentation/display/SafeHref.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

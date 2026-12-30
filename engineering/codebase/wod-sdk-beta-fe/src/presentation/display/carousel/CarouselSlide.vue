@@ -1,30 +1,20 @@
 <script lang="ts">
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- kept as an
-   exported name: React declared `CarouselSlideProps` (an alias of the div's HTML
-   attributes) and consumers import it. Every attribute falls through here. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- exported name; every attribute falls through */
 export interface CarouselSlideProps {}
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/** Renders one slide's content box; React shipped it as `Carousel.Slide`. */
+/** Renders one slide's content box. */
 defineOptions({ name: 'CarouselSlide', inheritAttrs: false });
 
-/** The slide content — React's `children`. */
+/** The slide content. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() => cn('h-full w-full', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'h-full w-full');
 
 defineExpose({ el });
 </script>

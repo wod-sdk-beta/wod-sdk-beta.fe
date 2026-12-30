@@ -1,46 +1,51 @@
 <script lang="ts">
+import type { SizeValue } from '../../../foundation/styles';
+
+/** Defines props for the PDF viewer. */
 export interface PdfViewerProps {
   /** The PDF URL. */
   readonly src: string;
+
   /** The controlled page number (1-based). */
   readonly page?: number;
+
   /** The uncontrolled initial page. Default `1`. */
   readonly defaultPage?: number;
+
   /** The controlled zoom percentage. */
   readonly zoom?: number;
+
   /** The uncontrolled initial zoom percentage. Default `100`. */
   readonly defaultZoom?: number;
-  /** The total page count, when known — enables `n / total` and clamps `next`. */
+
+  /** The total page count, when known: enables `n / total` and clamps the next page. */
   readonly pageCount?: number;
+
   /** The iframe title. Default `PDF document`. */
   readonly title?: string;
+
   /** The download-link state. Default `true`. */
   readonly canDownload?: boolean;
-  /** The CSS height of the document area. Default `70vh`. */
-  readonly height?: string;
+
+  /** The height of the document area: pixels or a CSS length. Default `70vh`. */
+  readonly height?: SizeValue;
 }
 
-const ZoomLevels: ReadonlyArray<number> = [50, 75, 100, 125, 150, 175, 200, 250, 300, 400];
+/** @internal The zoom percentages the buttons step through. */
+const ZoomLevels = [50, 75, 100, 125, 150, 175, 200, 250, 300, 400] as const;
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { UrlExtensions } from '../../../foundation/dom';
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
+import { UrlExtensions } from '../../../foundation/dom';
+import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
+import { useControlled } from '../../../foundation/state';
+import { CssExtensions, useRootAttrs } from '../../../foundation/styles';
+import { PdfViewerClass } from './PdfViewer.variants';
 
-const locale = useLocale();
-
-/**
- * Renders a PDF inline with page and zoom controls over the browser built-in viewer.
- *
- * First-gen: an `<iframe>` driven by the `#page=N&zoom=Z` URL hash. Per-page rendering, thumbnails, search, and
- * annotations all need a PDF.js wrap — deferred to a follow-up that slots into this contract.
- */
+/** Renders a PDF in the browser's own viewer, with page and zoom controls driven through the URL hash. */
 defineOptions({ name: 'PdfViewer', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<PdfViewerProps>(), {
@@ -61,7 +66,7 @@ const emit = defineEmits<{
   'update:zoom': [zoom: number];
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const { value: activePage, setValue: setPage } = useControlled<number>({
@@ -76,21 +81,14 @@ const { value: activeZoom, setValue: setZoom } = useControlled<number>({
   onChange: (next) => emit('update:zoom', next),
 });
 
-// Build URL with hash for page/zoom hint to native PDF viewer.
+/** The source with the page and zoom hint the native viewer reads, in place of a fragment of its own. */
 const hashedSrc = computed(() => {
-  const safe = UrlExtensions.safeResource(props.src);
-  if (safe === undefined) return undefined;
-  try {
-    const url = new URL(safe, typeof window !== 'undefined' ? window.location.href : 'http://localhost');
-    url.hash = `page=${activePage.value}&zoom=${activeZoom.value}`;
-    return url.toString();
-  } catch {
-    return `${safe}#page=${activePage.value}&zoom=${activeZoom.value}`;
-  }
+  const [address] = UrlExtensions.safeResource(props.src)?.split('#') ?? [];
+  return address === undefined ? undefined : `${address}#page=${activePage.value}&zoom=${activeZoom.value}`;
 });
 
-const minZoom = computed(() => ZoomLevels[0]!);
-const maxZoom = computed(() => ZoomLevels[ZoomLevels.length - 1]!);
+const canZoomIn = computed(() => activeZoom.value < ZoomLevels[ZoomLevels.length - 1]!);
+const canZoomOut = computed(() => activeZoom.value > ZoomLevels[0]);
 
 function goPrev(): void {
   setPage(Math.max(1, activePage.value - 1));
@@ -110,36 +108,25 @@ function zoomOut(): void {
   if (next) setZoom(next);
 }
 
-const classes = computed(() =>
-  cn(
-    'flex flex-col overflow-hidden rounded-md border border-border bg-card text-card-foreground shadow-sm',
-    attrs.class as string | undefined,
-  ),
-);
+const { classes, rest } = useRootAttrs(() => PdfViewerClass.Root);
 
-/** Vue does not append `px` to a numeric `:style` value — spelled out. */
-const frameStyle = computed(() => ({ height: props.height, border: '0' }));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/** Vue adds no `px` to a numeric `:style` value, so the height is a CSS length. */
+const frameStyle = computed(() => ({ height: CssExtensions.toCss(props.height), border: '0' }));
 
 defineExpose({ el });
 </script>
 
 <template>
   <div ref="el" v-bind="rest" :class="classes">
-    <div class="flex items-center gap-1 border-b border-border bg-muted/40 px-2 py-1.5">
+    <div :class="PdfViewerClass.Toolbar">
       <button
         type="button"
         :aria-label="locale.t('PdfViewer.previousPage', undefined, 'Previous page')"
         :disabled="activePage <= 1"
-        class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground disabled:opacity-40"
+        :class="PdfViewerClass.Button"
         @click="goPrev"
       >
-        <Icon :icon="ChevronLeft" :size="14" />
+        <Icon :icon="ChevronLeft" :size="14" class="rtl:-scale-x-100" />
       </button>
       <span class="px-1 text-xs tabular-nums text-foreground">{{
         pageCount
@@ -150,17 +137,17 @@ defineExpose({ el });
         type="button"
         :aria-label="locale.t('PdfViewer.nextPage', undefined, 'Next page')"
         :disabled="pageCount != null && activePage >= pageCount"
-        class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground disabled:opacity-40"
+        :class="PdfViewerClass.Button"
         @click="goNext"
       >
-        <Icon :icon="ChevronRight" :size="14" />
+        <Icon :icon="ChevronRight" :size="14" class="rtl:-scale-x-100" />
       </button>
       <span class="mx-2 h-4 w-px bg-border" aria-hidden="true" />
       <button
         type="button"
         :aria-label="locale.t('PdfViewer.zoomOut', undefined, 'Zoom out')"
-        :disabled="activeZoom <= minZoom"
-        class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground disabled:opacity-40"
+        :disabled="!canZoomOut"
+        :class="PdfViewerClass.Button"
         @click="zoomOut"
       >
         <Icon :icon="ZoomOut" :size="14" />
@@ -169,24 +156,25 @@ defineExpose({ el });
       <button
         type="button"
         :aria-label="locale.t('PdfViewer.zoomIn', undefined, 'Zoom in')"
-        :disabled="activeZoom >= maxZoom"
-        class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground disabled:opacity-40"
+        :disabled="!canZoomIn"
+        :class="PdfViewerClass.Button"
         @click="zoomIn"
       >
         <Icon :icon="ZoomIn" :size="14" />
       </button>
-      <div class="ml-auto flex items-center gap-1">
+      <div class="ms-auto flex items-center gap-1">
         <a
           v-if="canDownload"
           :href="UrlExtensions.safeResource(src)"
           download
           :aria-label="locale.t('PdfViewer.downloadPDF', undefined, 'Download PDF')"
-          class="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground"
+          :class="PdfViewerClass.Button"
         >
           <Icon :icon="Download" :size="14" />
         </a>
       </div>
     </div>
-    <iframe :src="hashedSrc" :title="props.title" :style="frameStyle" class="w-full bg-muted" />
+    <!-- A new frame per page and zoom: Chrome's viewer ignores a source that changes only its fragment. -->
+    <iframe :key="hashedSrc" :src="hashedSrc" :title="props.title" :style="frameStyle" :class="PdfViewerClass.Frame" />
   </div>
 </template>

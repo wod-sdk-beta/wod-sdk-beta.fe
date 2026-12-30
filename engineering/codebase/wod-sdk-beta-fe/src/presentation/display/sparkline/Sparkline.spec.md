@@ -9,12 +9,14 @@ Public import: `import { Sparkline } from '@wod-sdk-beta/fe/presentation/display
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- `class` merges with the chart's own classes, the skeleton paint winning; every other attribute goes to the `<svg>`.
+- The chart is one image, `role="img"`, named by the caller's `aria-label`, else `Trend` (locale key `Sparkline.label`);
+  a `<title>` shows the same name on hover.
 - `points` places each reading by its instant inside `since`…`until` (each defaults to the first / last instant), so a
   short history sits at the right end; `data` is ignored while `points` is set.
-- `thresholds` draw a dashed line per level on the series' scale, in its tone (default `muted`); pass `min` and `max`
+- `thresholds` draw a dashed line per level on the series' scale, in its tone (default `neutral`); pass `min` and `max`
   so a level outside the series stays on the chart.
+- A reading or a threshold that is not a finite number is left out; the others keep their places.
 - Strokes keep their width when CSS stretches the chart (`class="h-12 w-full"`): the viewBox stretches
   (`preserveAspectRatio="none"`) while every stroke is `non-scaling-stroke`.
 
@@ -27,14 +29,13 @@ Public import: `import { Sparkline } from '@wod-sdk-beta/fe/presentation/display
 | `since` | `number` | no | first instant | The time window's start, epoch ms. |
 | `until` | `number` | no | last instant | The time window's end, epoch ms. |
 | `thresholds` | `ReadonlyArray<SparklineThreshold>` | no | `[]` | Dashed reference lines `{ value, tone? }`. |
-| `variant` | `SparklineVariant` | no | `'line'` | The render style. Default `line`. |
+| `variant` | `SparklineVariant` | no | `SparklineVariant.Line` | The render style. |
 | `width` | `number` | no | `120` | The px width of the viewBox. Default `120`. |
 | `height` | `number` | no | `32` | The px height of the viewBox. Default `32`. |
-| `tone` | `SparklineTone` | no | `'brand'` | The color tone. Default `brand`. |
+| `tone` | `MarkTone` | no | `MarkTone.Primary` | The color tone. |
 | `min` | `number` | no | `undefined` | The lower bound of the value scale. Defaults to the series minimum. |
 | `max` | `number` | no | `undefined` | The upper bound of the value scale. Defaults to the series maximum. |
-| `hasLast` | `boolean` | no | `undefined` | The emphasized dot on the final point. |
-| `ariaLabel` | `string` | no | `'Trend'` | The accessible label summarizing the trend. |
+| `showLast` | `boolean` | no | `undefined` | The emphasized dot on the final point. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps the chart's width and height as one `aria-hidden` placeholder with no series. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
@@ -55,7 +56,7 @@ None declared.
   :until="now"
   :min="0"
   :max="100"
-  :thresholds="[{ value: 80, tone: 'warning' }, { value: 95, tone: 'danger' }]"
+  :thresholds="[{ value: 80, tone: MarkTone.Warning }, { value: 95, tone: MarkTone.Danger }]"
   aria-label="CPU: now 42%, peak 71%"
 />
 ```

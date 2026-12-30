@@ -8,8 +8,9 @@ Public import: `import { DiffViewer } from '@wod-sdk-beta/fe/presentation/displa
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Rows carry `data-state` (`unchanged`, `added`, `removed`); in `split` a removed line shares its row with the added line that follows it.
+- A missing `before` or `after` reads as an empty text.
+- `class` merges with the box's classes; every other attribute goes to the root element.
 
 ## Difference algorithm
 
@@ -23,12 +24,12 @@ Regression: `tests/unit/presentation/display/DiffAndWaveform.dom.test.ts`.
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `left` | `string` | yes | `''` | Declared by the source contract. |
-| `right` | `string` | yes | `''` | Declared by the source contract. |
-| `view` | `DiffView` | no | `DiffView.Split` | Declared by the source contract. |
-| `leftLabel` | `string \| number` | no | `'Before'` | The label for the original text. Default `"Before"`. Rich content → the `leftLabel` slot. |
-| `rightLabel` | `string \| number` | no | `'After'` | The label for the modified text. Default `"After"`. Rich content → the `rightLabel` slot. |
-| `hasStats` | `boolean` | no | `true` | Declared by the source contract. |
+| `before` | `string` | yes | `''` | The original text. |
+| `after` | `string` | yes | `''` | The modified text. |
+| `view` | `DiffView` | no | `DiffView.Split` | Side-by-side columns (`Split`) or one interleaved column (`Unified`). |
+| `beforeLabel` | `string \| number` | no | `'Before'` | The label of the original text; rich content goes in the `beforeLabel` slot. |
+| `afterLabel` | `string \| number` | no | `'After'` | The label of the modified text; rich content goes in the `afterLabel` slot. |
+| `showStats` | `boolean` | no | `true` | Shows the header with the labels and the added and removed counts. |
 
 ## Emits
 
@@ -38,8 +39,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `leftLabel` | `leftLabel(): unknown;` | The left-label override, when a plain string is not enough. |
-| `rightLabel` | `rightLabel(): unknown;` | The right-label override, when a plain string is not enough. |
+| `beforeLabel` | `beforeLabel?(): unknown;` | The before-label override, when a plain string is not enough. |
+| `afterLabel` | `afterLabel?(): unknown;` | The after-label override, when a plain string is not enough. |
 
 ## Exposed handle
 
@@ -48,5 +49,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [DiffViewer.dom.test.ts](../../../../tests/unit/presentation/display/DiffViewer.dom.test.ts), [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

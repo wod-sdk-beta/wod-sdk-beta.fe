@@ -1,8 +1,9 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { Density, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the ListGroup item marker style. */
 export const ListGroupMarker = {
-  /** Refers to no marker (flush list). */
+  /** Refers to no marker, a flush list. */
   None: 'none',
   /** Refers to a filled-disc bullet. */
   Disc: 'disc',
@@ -14,36 +15,24 @@ export const ListGroupMarker = {
 
 export type ListGroupMarker = (typeof ListGroupMarker)[keyof typeof ListGroupMarker];
 
-/** Defines the vertical spacing between ListGroup items. */
-export const ListGroupSpacing = {
-  /** Refers to tight spacing. */
-  Tight: 'tight',
-  /** Refers to normal (default) spacing. */
-  Normal: 'normal',
-  /** Refers to loose spacing. */
-  Loose: 'loose',
-} as const;
-
-export type ListGroupSpacing = (typeof ListGroupSpacing)[keyof typeof ListGroupSpacing];
-
 export const listVariants = tv({
   base: 'list-outside',
   variants: {
     marker: {
-      none: 'list-none pl-0',
-      disc: 'list-disc pl-5',
-      decimal: 'list-decimal pl-5',
-      check: 'list-none pl-0',
+      none: 'list-none ps-0',
+      disc: 'list-disc ps-5',
+      decimal: 'list-decimal ps-5',
+      check: 'list-none ps-0',
     },
-    spacing: {
-      tight: '[&>li]:py-0.5',
-      normal: '[&>li]:py-1',
-      loose: '[&>li]:py-2',
+    density: {
+      compact: '[&>li]:py-0.5',
+      comfortable: '[&>li]:py-1',
+      spacious: '[&>li]:py-2',
     },
   },
   defaultVariants: {
-    marker: 'none',
-    spacing: 'normal',
+    marker: ListGroupMarker.None,
+    density: Density.Comfortable,
   },
 });
 
@@ -51,14 +40,8 @@ export const listItemVariants = tv({
   base: 'flex items-start gap-3 text-sm text-foreground',
 });
 
-export type ListGroupVariants = VariantProps<typeof listVariants>;
-
-/* Compile-time lock: enum values ≡ tv marker/spacing value-sets (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: the enum values and the tv marker and density keys are the same sets. */
 const _assertListMarker: AssertExact<ListGroupMarker, NonNullable<VariantProps<typeof listVariants>['marker']>> = true;
-const _assertListSpacing: AssertExact<
-  ListGroupSpacing,
-  NonNullable<VariantProps<typeof listVariants>['spacing']>
-> = true;
+const _assertListDensity: AssertExact<Density, NonNullable<VariantProps<typeof listVariants>['density']>> = true;
 void _assertListMarker;
-void _assertListSpacing;
+void _assertListDensity;

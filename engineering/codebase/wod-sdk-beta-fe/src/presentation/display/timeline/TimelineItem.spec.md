@@ -1,6 +1,6 @@
 # TimelineItem
 
-Renders one rail node — marker and connector column, then the content column.
+Renders one rail row: the marker or avatar with its connector, then the content column.
 
 Source: [TimelineItem.vue](TimelineItem.vue).
 
@@ -15,7 +15,7 @@ Public import: `import { TimelineItem } from '@wod-sdk-beta/fe/presentation/disp
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `status` | `TimelineStatus` | no | `TimelineStatus.Default` | The semantic tone of the node marker. Default `default`. |
+| `tone` | `Tone` | no | `Tone.Neutral` | The semantic tone of the node marker. Default `neutral`. |
 
 ## Emits
 
@@ -25,8 +25,24 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `icon` | `icon?(): unknown;` | The marker glyph — the legacy `icon` node prop. Defaults to a filled dot. |
-| `default` | `default(): unknown;` | The node content — the default slot. |
+| `icon` | `icon?(): unknown` | The marker glyph; a filled dot without it. |
+| `avatar` | `avatar?(): unknown` | An avatar in place of the marker, which makes the row an activity. |
+| `default` | `default(): unknown` | The row content, such as a title and description, or the activity sentence. |
+| `timestamp` | `timestamp?(): unknown` | The time, muted after the content. |
+| `preview` | `preview?(): unknown` | A boxed preview under the content: a quoted comment, a file name, an image. |
+| `actions` | `actions?(): unknown` | The actions under the content. |
+
+```vue
+<Timeline is-compact>
+  <TimelineItem>
+    <template #avatar><Avatar name="Ada Lovelace" size="sm" /></template>
+    Ada Lovelace commented on the report
+    <template #timestamp>2h ago</template>
+    <template #preview>The totals are off by one day.</template>
+    <template #actions><Button variant="link" size="xs">Reply</Button></template>
+  </TimelineItem>
+</Timeline>
+```
 
 ## Exposed handle
 

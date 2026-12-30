@@ -1,18 +1,15 @@
 <script lang="ts">
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- kept as an
-   exported name that consumers import; the slides arrive through the default
-   slot, so the interface carries no members. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an exported name; the slides come in the slot */
 export interface CarouselSlidesProps {}
 </script>
 
 <script setup lang="ts">
+import { computed, onMounted, onUpdated, useSlots, useTemplateRef, type VNode } from 'vue';
 import { useLocale } from '../../../foundation/i18n';
-import { computed, onMounted, onUpdated, useAttrs, useSlots, useTemplateRef, type VNode } from 'vue';
-import { cn } from '../../../foundation/styles';
 import { renderableChildren } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import { CarouselTrackClass } from './Carousel.variants';
 import { useCarouselContext } from './CarouselContext';
-
-const locale = useLocale();
 
 /** Renders the sliding track, wrapping each child in its own `role="group"` slide frame. */
 defineOptions({ name: 'CarouselSlides', inheritAttrs: false });
@@ -20,53 +17,39 @@ defineOptions({ name: 'CarouselSlides', inheritAttrs: false });
 /** The slides. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
 const slots = useSlots();
 const el = useTemplateRef<HTMLDivElement>('el');
 const carousel = useCarouselContext();
 
-/**
- * A function, not a `computed`: the slot is re-invoked on every render, so the
- * vnodes handed to `v-for` are always fresh rather than a cached array of
- * already-mounted ones. Call it — `v-for` over a bare function iterates nothing.
- */
+/** The child count of the latest render. A plain `let`: it is written while rendering, so it must not be reactive. */
+let renderedCount = 0;
+
+/** A function, not a `computed`: each render calls the slot again, so `v-for` gets fresh vnodes. */
 function slideChildren(): Array<VNode> {
-  return renderableChildren(slots.default?.());
+  const children = renderableChildren(slots.default?.());
+  renderedCount = children.length;
+  return children;
 }
 
-/**
- * No children array exists to depend on, so the count is re-read after every
- * render of this component — which is precisely when the slot content can have
- * changed. Writing an unchanged count is a no-op on a ref, so this cannot loop.
- */
+/** Publishes the rendered count after each render, the only time the slot may have changed. */
 function syncCount(): void {
-  carousel.setCount(slideChildren().length);
+  carousel.setCount(renderedCount);
 }
 
 onMounted(syncCount);
 onUpdated(syncCount);
 
-const classes = computed(() =>
-  cn('flex transition-transform duration-300 ease-out', attrs.class as string | undefined),
-);
+const { classes, rest } = useRootAttrs(() => CarouselTrackClass);
 
-/** Vue does not append units to a numeric `:style` value — spelled out. */
-const trackStyle = computed(() => ({ transform: `translateX(-${carousel.index * 100}%)` }));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const trackStyle = computed(() => ({ '--carousel-index': carousel.index }));
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div ref="el" :aria-live="carousel.rotating ? 'off' : 'polite'" v-bind="rest" :class="classes" :style="trackStyle">
-    <!-- The single-element `v-for` hoists the slot call into a template local, so
-         the slot is invoked once per render and `length` is the live child count
-         rather than the injected count, which lags by a tick. -->
+  <div ref="el" :aria-live="carousel.isRotating ? 'off' : 'polite'" v-bind="rest" :class="classes" :style="trackStyle">
+    <!-- The one-item `v-for` calls the slot once per render and keeps `length` as the live child count. -->
     <template v-for="(children, hoist) in [slideChildren()]" :key="hoist">
       <div
         v-for="(child, slideIndex) in children"
@@ -74,7 +57,11 @@ defineExpose({ el });
         role="group"
         :aria-roledescription="locale.t('CarouselSlides.slide', undefined, 'slide')"
         :aria-label="
-          locale.t('CarouselSlides.position', { index: slideIndex + 1, total: children.length }, '{index} of {total}')
+          locale.t(
+            'CarouselSlides.position',
+            { index: slideIndex + 1, total: carousel.count || children.length },
+            '{index} of {total}',
+          )
         "
         :aria-hidden="slideIndex !== carousel.index || undefined"
         :inert="slideIndex !== carousel.index || undefined"

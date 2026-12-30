@@ -8,28 +8,36 @@ Public import: `import { GanttTimeline } from '@wod-sdk-beta/fe/presentation/dis
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A named group (`GanttTimeline.ganttTimelineChart`, `Gantt chart`); the label column's head is `GanttTimeline.task`.
+- Months and task dates are written in the active `LocaleProvider` locale. A bar is named `{label}: {start} – {end}`.
+- The header names a month over the first day drawn and over each 1st.
+- A bar is drawn for its days inside the range, with the days done filled; a task outside the range keeps its row alone.
+- The today line follows the viewer's day and moves at midnight, on the page's shared clock
+  ([UseMinuteClock.spec.md](../../../foundation/datetime/hooks/UseMinuteClock.spec.md)).
+- Days run in the reading direction: under `dir="rtl"` the bars and the arrows, milestones and today line are mirrored.
+- Each milestone's `label` is the `<title>` of its marker.
+- The day gridlines and weekend shading are one layer under all the rows.
+- Automatic attribute inheritance is disabled; `class` merges onto the root and every other attribute reaches it.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `tasks` | `ReadonlyArray<GanttTimelineTask>` | yes | `() => []` | Declared by the source contract. |
-| `dependencies` | `ReadonlyArray<GanttTimelineDependency>` | no | `() => []` | Declared by the source contract. |
-| `milestones` | `ReadonlyArray<GanttTimelineMilestone>` | no | `() => []` | Declared by the source contract. |
-| `from` | `Temporal.PlainDate` | no | — | Declared by the source contract. |
-| `to` | `Temporal.PlainDate` | no | — | Declared by the source contract. |
-| `cellWidth` | `number` | no | `40` | Declared by the source contract. |
-| `rowHeight` | `number` | no | `36` | Declared by the source contract. |
-| `labelWidth` | `number` | no | `200` | Declared by the source contract. |
-| `hasWeekends` | `boolean` | no | `true` | Declared by the source contract. |
+| `tasks` | `ReadonlyArray<GanttTimelineTask>` | yes | `() => []` | The tasks, one per row. |
+| `dependencies` | `ReadonlyArray<GanttTimelineDependency>` | no | `() => []` | The arrows between tasks. |
+| `milestones` | `ReadonlyArray<GanttTimelineMilestone>` | no | `() => []` | The dated markers. |
+| `from` | `Temporal.PlainDate` | no | the earliest task start, else today | The first day drawn. |
+| `to` | `Temporal.PlainDate` | no | the latest task end, else the first day | The last day drawn. |
+| `cellWidth` | `number` | no | `40` | The width of one day (px). |
+| `rowHeight` | `number` | no | `36` | The height of one row (px). |
+| `labelWidth` | `number` | no | `200` | The width of the label column (px). |
+| `hasWeekends` | `boolean` | no | `true` | Shades the weekends. |
 
 ## Emits
 
 | Event | Signature | Meaning |
 |---|---|---|
-| `task-click` | `'task-click': [task: GanttTimelineTask];` | Fires when a task bar is clicked. Replaces the legacy `onTaskClick`. |
+| `task-click` | `'task-click': [task: GanttTimelineTask];` | Fires when a task bar is clicked. |
 
 ## Slots
 
@@ -44,5 +52,7 @@ Public import: `import { GanttTimeline } from '@wod-sdk-beta/fe/presentation/dis
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused tests: [GanttTimeline.dom.test.ts](../../../../tests/unit/presentation/display/GanttTimeline.dom.test.ts) (names,
+  range, clipped bars, today), [TimeGridsRtl.browser.test.ts](../../../../tests/unit/presentation/display/TimeGridsRtl.browser.test.ts),
+  [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

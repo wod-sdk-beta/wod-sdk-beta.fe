@@ -9,9 +9,9 @@ Public import: `import { CarouselViewport } from '@wod-sdk-beta/fe/presentation/
 ## Contract
 
 - Mount within the owner supplying `useCarouselContext`; a compound part is not an independent root.
-- `ArrowLeft` / `ArrowRight` on the focused frame step one slide.
+- The arrow key toward the next slide steps forward on the focused frame, the other one back: `ArrowRight` / `ArrowLeft`, mirrored in a right-to-left page.
 - A horizontal touch or pen swipe of at least 48 px, further across than down, steps exactly one slide on release —
-  leftward forward, rightward back. A mouse does not swipe: it has the arrows and the keys, and its drag selects text.
+  leftward forward, rightward back, mirrored in a right-to-left page. A mouse does not swipe: it has the arrows and the keys, and its drag selects text.
 - The swipe never captures the pointer, so a tap on a link or button inside a slide still clicks it. The click a pen
   release fires after a swipe is swallowed.
 - Strokes that start on `input`, `textarea`, `select` or editable content stay with that control; a second finger
@@ -34,7 +34,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The track, `CarouselSlides`. |
 
 ## Exposed handle
 

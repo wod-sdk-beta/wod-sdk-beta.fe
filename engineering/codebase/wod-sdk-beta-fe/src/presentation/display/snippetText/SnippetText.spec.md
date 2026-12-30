@@ -10,14 +10,15 @@ Public import: `import { SnippetText } from '@wod-sdk-beta/fe/presentation/displ
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The copy button is a `CopyButton`: a polite status says `Copied` or `Copy failed`, and its icon turns to a check or a cross for two seconds.
 - `block` renders the text with `white-space: pre`, so a shell command's `\` continuations and a JSON document's indentation read as written; `inline` collapses whitespace like any text run.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `text` | `string` | yes | — | The code text to display + copy. |
-| `variant` | `SnippetTextVariant` | no | `SnippetTextVariant.Inline` | The visual variant — `inline` (single line) or `block` (multi-line). Default `inline`. |
+| `text` | `string` | yes | — | The code text to show and copy. |
+| `variant` | `CodeTextVariant` | no | `CodeTextVariant.Inline` | A single line or a multi-line block. |
 
 ## Emits
 

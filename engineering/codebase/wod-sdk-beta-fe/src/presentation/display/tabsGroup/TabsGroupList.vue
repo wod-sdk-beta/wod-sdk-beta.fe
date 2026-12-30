@@ -1,50 +1,33 @@
 <script lang="ts">
-/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- kept as an
-   exported name: React declared `TabsGroupListProps` and consumers import it. Its only
-   member was `children`, which is the default slot here; every attribute falls through. */
+/* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the public name of the list's props. */
 export interface TabsGroupListProps {}
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn, Orientation } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { resolveElement } from '../../../foundation/dom';
 import { RovingFocusGroup, type ComponentElement } from '../../../foundation/primitives';
+import { Orientation, useRootAttrs } from '../../../foundation/styles';
 import { useTabsContext } from './TabsGroupContext';
 
-/** Renders the tablist strip, taking arrow-key navigation from `RovingFocusGroup`. */
+/** Renders the tablist strip, with arrow-key moves between its tabs. */
 defineOptions({ name: 'TabsGroupList', inheritAttrs: false });
 
-/** The `TabsGroupTab` children — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `TabsGroupTab` children. */
+  default(): unknown;
+}>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<ComponentElement>('el');
 const tabs = useTabsContext();
+const { classes, rest } = useRootAttrs(() => [
+  'inline-flex border-border',
+  tabs.orientation === Orientation.Vertical
+    ? 'flex-col border-e [--coarse-hit-gap-y:0px]'
+    : 'flex-row border-b [--coarse-hit-gap-x:0px]',
+]);
+const el = useTemplateRef<ComponentElement>('el');
 
-const classes = computed(() =>
-  cn(
-    'inline-flex border-border',
-    tabs.orientation === Orientation.Vertical
-      ? 'flex-col border-r [--coarse-hit-gap-y:0px]'
-      : 'flex-row border-b [--coarse-hit-gap-x:0px]',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** Exposes the child's documented DOM handle, never its component instance. */
-const rootElement = computed<HTMLElement | null>(() => {
-  const node = el.value?.el;
-  const elementType = node?.ownerDocument.defaultView?.HTMLElement;
-  return elementType && node instanceof elementType ? node : null;
-});
-
-defineExpose({ el: rootElement });
+defineExpose({ el: computed(() => resolveElement(el.value)) });
 </script>
 
 <template>

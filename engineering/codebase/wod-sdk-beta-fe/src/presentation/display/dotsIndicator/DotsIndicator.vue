@@ -1,4 +1,5 @@
 <script lang="ts">
+/** Defines props for a `DotsIndicator`. */
 export interface DotsIndicatorProps {
   /** The total number of items the dots stand for. */
   readonly count: number;
@@ -7,35 +8,28 @@ export interface DotsIndicatorProps {
   readonly index: number;
 
   /** The most dots shown; every item when there are fewer. Default 5. */
-  readonly visibleCount?: number;
+  readonly maxVisible?: number;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import { cn } from '../../../foundation/styles';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { DotsIndicatorDotClass } from './DotsIndicator.variants';
 import { dotsIndicatorWindowOf, type DotsIndicatorDot } from './DotsIndicatorWindow';
 
-const locale = useLocale();
-
-/**
- * Renders a row of dots for a position in a longer series, such as the image a card shows. It calculates its own
- * window: with more items than `visibleCount` it shows that many dots, keeps the current item's dot highlighted on
- * the centre while it can, slides along as `index` moves, and draws the edge dot smaller when more items lie beyond it.
- *
- * The dots are drawn in the current text colour, so a text colour utility such as `text-white` on a photograph
- * colours them; the current dot is solid and the rest are faded. Each dot is a slot of the row, not an item: when the
- * window slides and the current dot stays on the same slot, that dot does nothing at all, and only a slot whose state
- * changes animates. It is presentational: the row is one image named by its position, `3 of 10`.
- */
+/** Renders the dots of a position in a longer series, windowed around the current item. */
 defineOptions({ name: 'DotsIndicator', inheritAttrs: false });
 
-const props = withDefaults(defineProps<DotsIndicatorProps>(), { visibleCount: 5 });
-const attrs = useAttrs();
+const props = withDefaults(defineProps<DotsIndicatorProps>(), { maxVisible: 5 });
+
+const locale = useLocale();
+const { classes, rest } = useRootAttrs(() => 'inline-flex items-center gap-1');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const dots = computed(() => dotsIndicatorWindowOf(props.count, props.index, props.visibleCount));
+const dots = computed(() => dotsIndicatorWindowOf(props.count, props.index, props.maxVisible));
 const current = computed(() => dots.value.find((dot) => dot.isActive)?.position ?? 0);
 const label = computed(() =>
   locale.t(
@@ -45,22 +39,14 @@ const label = computed(() =>
   ),
 );
 
-const classes = computed(() => cn('inline-flex items-center gap-1', attrs.class as string | undefined));
-
-/** One dot's size and fade: the current one solid, a window edge with more beyond it small and faint. */
+/** Returns one dot's classes: the current one solid, a window edge with more beyond it small and faint. */
 function dotClasses(dot: DotsIndicatorDot): string {
   return cn(
-    'shrink-0 rounded-full bg-current transition-all duration-200 motion-reduce:transition-none',
+    DotsIndicatorDotClass,
     dot.edge ? 'size-1 opacity-35' : 'size-1.5',
     dot.isActive ? 'opacity-100' : dot.edge ? '' : 'opacity-50',
   );
 }
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -72,7 +58,9 @@ defineExpose({ el });
       :key="slot"
       :class="dotClasses(dot)"
       aria-hidden="true"
-      v-bind="{ 'data-dot': '', 'data-active': dot.isActive || undefined, 'data-edge': dot.edge }"
+      data-dot
+      :data-active="dataAttr(dot.isActive)"
+      :data-edge="dot.edge"
     ></span>
   </div>
 </template>

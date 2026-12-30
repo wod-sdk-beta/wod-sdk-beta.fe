@@ -1,39 +1,24 @@
 <script lang="ts">
-/* No props of its own — every attribute falls through. The block itself is load-bearing:
-   in a `<script setup>`-only SFC, `vue-eslint-parser` loses `ignoreRestSiblings` and the
-   `const { class: _class, ...others }` omission below trips `no-unused-vars`. */
+import { TableRole, TableSection } from './TableContext';
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { TableSection, TableSectionKey, stackAttribute, stackRole, useTableContext } from './TableContext';
+import { provide, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { TableSectionKey, stackAttribute, stackRole, useTableContext } from './TableContext';
+import { FooterClass } from './Table.variants';
 
 /** Renders the `tfoot` section of a `Table`, for summary rows under the body. */
 defineOptions({ name: 'TableFooter', inheritAttrs: false });
 
-/** The footer rows — React's `children`. */
+/** The footer rows. */
 defineSlots<{ default(): unknown }>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLTableSectionElement>('el');
 const table = useTableContext();
 provide(TableSectionKey, TableSection.Foot);
 
-const classes = computed(() =>
-  cn(
-    'border-t border-border bg-muted/50 font-medium',
-    'table-stacked:mt-2 table-stacked:flex table-stacked:flex-col table-stacked:gap-2',
-    'table-stacked:border-t-0 table-stacked:bg-transparent',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => FooterClass);
 
 defineExpose({ el });
 </script>
@@ -41,7 +26,7 @@ defineExpose({ el });
 <template>
   <tfoot
     ref="el"
-    :role="stackRole(table, 'rowgroup')"
+    :role="stackRole(table, TableRole.RowGroup)"
     :data-stack="stackAttribute(table)"
     v-bind="rest"
     :class="classes"

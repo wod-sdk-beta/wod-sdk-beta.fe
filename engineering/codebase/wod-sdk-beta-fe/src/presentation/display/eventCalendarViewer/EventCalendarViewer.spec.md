@@ -23,16 +23,18 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 
 ## Props
 
-| Prop          | Type                                      | Required | Default                               | Meaning                                                                                                                 |
-| ------------- | ----------------------------------------- | -------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `events`      | `ReadonlyArray<EventCalendarViewerEvent>` | yes      | `() => []`                            | Declared by the source contract.                                                                                        |
-| `view`        | `EventCalendarViewerView`                 | no       | —                                     | The visible range mode, controlled. The `v-model:view` binding target.                                                  |
-| `defaultView` | `EventCalendarViewerView`                 | no       | `EventCalendarViewerViewValue.Month`  | The initial view when uncontrolled.                                                                                     |
-| `date`        | `Temporal.ZonedDateTime`                  | no       | —                                     | The focused instant, controlled; its calendar day drives the visible month/week/day. The `v-model:date` binding target. |
-| `defaultDate` | `Temporal.ZonedDateTime`                  | no       | —                                     | The initial focused instant when uncontrolled. Defaults to now.                                                         |
-| `weekStart`   | `0 \| 1`                                  | no       | `0`                                   | Declared by the source contract.                                                                                        |
-| `hourRange`   | `[number, number]`                        | no       | `() => [0, 24]`                       | Declared by the source contract.                                                                                        |
-| `views`       | `ReadonlyArray<EventCalendarViewerView>`  | no       | `() => [...EventCalendarViewerViews]` | The views the switcher offers, shown in canonical order whatever order is passed. Defaults to all five.                 |
+| Prop          | Type                                      | Required | Default                        | Meaning                                                          |
+| ------------- | ----------------------------------------- | -------- | ------------------------------ | ---------------------------------------------------------------- |
+| `events`      | `ReadonlyArray<EventCalendarViewerEvent>` | yes      | `() => []`                     | The events to show, as absolute instants.                        |
+| `view`        | `EventCalendarViewerView`                 | no       | —                              | The visible range mode, controlled. The `v-model:view` target.   |
+| `defaultView` | `EventCalendarViewerView`                 | no       | `EventCalendarViewerView.Month` | The initial view when uncontrolled.                             |
+| `date`        | `Temporal.ZonedDateTime`                  | no       | —                              | The focused instant, controlled. The `v-model:date` target.      |
+| `defaultDate` | `Temporal.ZonedDateTime`                  | no       | now                            | The initial focused instant when uncontrolled.                   |
+| `weekStartsOn` | `Weekday`                                 | no       | the locale's                   | The first weekday of a week, any of the seven.                   |
+| `hourRange`   | `readonly [number, number]`               | no       | `() => [0, 24]`                | The first and last hour of the week and day grids.               |
+| `views`       | `ReadonlyArray<EventCalendarViewerView>`  | no       | `() => [...every view]`        | The views the switcher offers, always shown in canonical order.  |
+
+`EventCalendarViewerEvent` is `{ id, label?, start, end, color?, isAllDay? }`.
 
 ## Views
 
@@ -50,14 +52,25 @@ views in that canonical order, whatever order `views` is passed in; `month` is t
   reach 44 x 44px under a coarse pointer at any width: Today, Previous and Next keep their box and take the tap across an invisible 44px square (`CoarseHitArea`), so the title stays put.
 - The views serve their phone layout (dots instead of pills, a day list instead of a time grid) when the device class
   an app root provided with `provideDeviceTargets` is phone, whatever the viewport; without a provider, below `sm`.
+  So a landscape phone, or a product that declares no tablet, gets it at a width the viewport alone would call wide.
+  Rotating the device or resizing the window re-reads it without a reload.
   The reading is `false` — the wide layout — on the server. With a provider the first client render matches it and
   corrects on mount; without one that render already follows the viewport.
 - Today is disabled in the current day, week, month or year in the display zone. In Agenda it is disabled when the list starts today.
+- Today is the date in the focused instant's zone, never the browser's: the views highlight that day with
+  `aria-current="date"`, and the highlight moves at that zone's midnight. The server renders the date at render time.
+- One timer moves today and the time grid's now line, each minute from mount on; it is shared by every calendar, Gantt
+  chart and activity grid of the page ([UseMinuteClock.spec.md](../../../foundation/datetime/hooks/UseMinuteClock.spec.md)). A hidden page runs no timer, and
+  catches up when it shows.
+- A week starts on `weekStartsOn`, else on the locale's first day through `weekStartOf`: Sunday for `en`, Monday for
+  `ru` and `uz` ([WeekStart.spec.md](../../../foundation/datetime/WeekStart.spec.md)). The month grid's headers and
+  rows, the week view's columns and title and the year view's mini months follow it.
+- Today and the period steps keep the focused instant's calendar as well as its zone.
 
 ### Year view
 
-The focused date's year renders as twelve mini months ([YearView.spec.md](YearView.spec.md)) in a grid of one
-column, two from `sm`, three from `md` and four from `lg`. The header title is the year as a locale-formatted number;
+The focused date's year renders as twelve mini months ([YearView.spec.md](YearView.spec.md)) in a grid of two
+columns, three from `md` and four from `lg`. The header title is the year as a locale-formatted number;
 Prev and Next move the focused date by one year, and Today returns to the current day.
 
 - A month name opens the month view on that month: emits `update:date` with the first of that month, then
@@ -69,9 +82,10 @@ Prev and Next move the focused date by one year, and Today returns to the curren
 
 ## Event projection
 
-The focused ZonedDateTime supplies the display zone. Events intersect displayed calendar days by
+The focused ZonedDateTime supplies the display zone, and with it the calendar's today. Events may come from any zone
+or calendar: they are placed and labelled by the display zone's clocks. Events intersect displayed calendar days by
 absolute time, with exclusive end instants; an event ending at midnight is absent the following day.
-Zero-duration events appear on their start day; reversed intervals are ignored. Multi-day events
+An event that takes no time (`end` equal to `start`) appears on its start day; reversed intervals are ignored. Multi-day events
 continue through each visible day of the week, day and year views; the month view draws one continuous bar
 per week row instead ([MonthView.spec.md](MonthView.spec.md)). Agenda rows are chronological and use the same
 boundary rule.
@@ -79,7 +93,8 @@ boundary rule.
 `[0,24]`. Grid events clip to the visible interval and overlapping groups receive separate columns.
 The grid uses wall-clock hours, with a minimum visual duration: DST repeated hours share the same
 axis position. When a fold reverses the end clock, the block uses clipped elapsed duration; its end
-position is an approximation on this 24-hour axis. Event labels/values retain their exact instants.
+position is an approximation on this 24-hour axis. A block is labelled with the event's own start, also where it is
+drawn from midnight or from the first hour. The axis is shared with the schedule ([DayAxis.ts](../DayAxis.ts)).
 Day/hour slots are keyboard buttons; the view selector uses pressed buttons. LocaleProvider supplies
 period/date labels, control labels and complete count messages.
 Month and weekday names come from the SDK's date names (`monthName`, `weekdayName`, `formatMonthYear` from
@@ -87,11 +102,20 @@ Month and weekday names come from the SDK's date names (`monthName`, `weekdayNam
 time grid's weekday headers, the year view's month names and weekday initials, and the agenda's headings. A runtime
 with no data for the locale — Chrome has none for Uzbek — still reads Uzbek words (`noyabr 2026`, `Ya`, `Du`)
 instead of `M11` or English. The date's pattern, its numbers and a year-only title stay `Intl`'s, and a locale the
-runtime does have is written as `Intl` writes it, genitive months included. The shared helper is
-[EventCalendarViewerDates.ts](EventCalendarViewerDates.ts).
+runtime does have is written as `Intl` writes it, genitive months included. The shared helper is `formatDay`
+([DayFormatters.spec.md](../../../foundation/i18n/DayFormatters.spec.md)).
 The year view marks every day an event spans, clipped to the displayed year, with the same boundary rule.
-Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts` and
-`tests/unit/presentation/display/EventCalendarViewerViews.dom.test.ts`.
+Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts`,
+`tests/unit/presentation/display/EventCalendarViewerViews.dom.test.ts` and
+`tests/unit/presentation/display/EventCalendarViewerDays.dom.test.ts` (today per zone, the now line, blocks across
+midnight, clock changes and week and year ends, cell names, event rows, the `toolbarExtra` slot).
+
+## Event rows and labels
+
+The agenda, the phone's week list and the month's day sheet draw one row
+([EventCalendarEventRow.spec.md](EventCalendarEventRow.spec.md)): a dot in the event's color, else the primary color;
+its label, else `(no title)`; and when it runs — its days when it spans several, `All day`, its start when it takes no
+time, else start and end.
 
 ## Emits
 
@@ -104,9 +128,9 @@ Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts` and
 
 ## Slots
 
-| Slot            | Meaning                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `toolbar-extra` | Extra controls shown in the header between the title and the view switcher. Renders only when the consumer fills it. At `lg` (1024px) and up it shares the row and control height with Today and the switcher; below `lg` it is its own full-width row, between the title row and the switcher row. Unfilled, the header is byte-for-byte unchanged (the wrap breakpoint stays `sm`). |
+| Slot           | Meaning                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toolbarExtra` | Extra controls shown in the header between the title and the view switcher. Renders only when the consumer fills it. At `lg` (1024px) and up it shares the row and control height with Today and the switcher; below `lg` it is its own full-width row, between the title row and the switcher row. Unfilled, the header is byte-for-byte unchanged (the wrap breakpoint stays `sm`). |
 
 ## Exposed handle
 
@@ -116,4 +140,5 @@ Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts` and
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts), [EventCalendarViewerViews.dom.test.ts](../../../../tests/unit/presentation/display/EventCalendarViewerViews.dom.test.ts) (the year view, the `views` prop and each view's navigation). Consult the named test assertions for the behavior actually covered.
+- Week start: [WeekStartsOn.dom.test.ts](../../../../tests/unit/presentation/display/WeekStartsOn.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

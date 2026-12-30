@@ -1,31 +1,24 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
 
+/** Defines props for a `QuoteText`: the attributes of a `<blockquote>`. */
 export type QuoteTextProps = HTMLAttributes;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/** Renders a block quote with a subtle left border and italic body text. */
+/** Renders a block quote with a subtle start border and italic body text. */
 defineOptions({ name: 'QuoteText', inheritAttrs: false });
 
-/** The quoted copy — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The quoted copy. */
+  default(): unknown;
+}>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'border-s-4 border-border ps-4 italic text-muted-foreground');
 const el = useTemplateRef<HTMLQuoteElement>('el');
-
-const classes = computed(() =>
-  cn('border-l-4 border-border pl-4 italic text-muted-foreground', attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

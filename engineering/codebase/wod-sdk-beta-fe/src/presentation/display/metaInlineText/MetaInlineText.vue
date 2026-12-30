@@ -1,45 +1,36 @@
 <script lang="ts">
+import { Gap } from '../../../foundation/styles';
+
+/** Defines props for a `MetaInlineText`. */
 export interface MetaInlineTextProps {
-  /** The gap between left-side meta items. Default `2`. */
-  readonly gap?: '1' | '2' | '3';
+  /** The gap between the meta items. Default `Gap.Step2`. */
+  readonly gap?: Gap;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import InlineLayout from '../../layout/inlineLayout/InlineLayout.vue';
 
-/**
- * Renders an inline row of meta items with an optional trailing actions slot.
- *
- * The recurring drawer / card "meta row": badges, metric pills and status left, action buttons right.
- */
+/** Renders an inline row of meta items with an optional trailing actions slot. */
 defineOptions({ name: 'MetaInlineText', inheritAttrs: false });
 
 defineSlots<{
-  /** The left-side meta items — React's `children`. */
+  /** The meta items at the start. */
   default(): unknown;
 
-  /** The right-aligned slot — typically small action buttons. */
+  /** The actions at the end, typically small buttons. */
   actions?(): unknown;
 }>();
 
-const props = withDefaults(defineProps<MetaInlineTextProps>(), { gap: '2' });
+const props = withDefaults(defineProps<MetaInlineTextProps>(), { gap: Gap.Step2 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'w-full');
 const inner = useTemplateRef<InstanceType<typeof InlineLayout>>('inner');
 
-/** The inner `InlineLayout`'s root element — the React original's forwarded ref. */
+/** The inner `InlineLayout`'s root element. */
 const el = computed(() => inner.value?.el ?? null);
-
-const classes = computed(() => cn('w-full', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -47,7 +38,7 @@ defineExpose({ el });
 <template>
   <InlineLayout ref="inner" :gap="props.gap" v-bind="rest" :class="classes">
     <slot />
-    <div v-if="$slots.actions" class="ml-auto flex items-center gap-1">
+    <div v-if="$slots.actions" class="ms-auto flex items-center gap-1">
       <slot name="actions" />
     </div>
   </InlineLayout>

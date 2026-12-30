@@ -1,49 +1,42 @@
 <script lang="ts">
+/** Defines props for the disclosure pane. */
 export interface CollapsibleGroupContentProps {
-  /** The force-mounted mode — renders hidden content but keeps it in the DOM (for animations). */
+  /** Whether the closed pane stays mounted. */
   readonly isForceMounted?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { computed, useTemplateRef } from 'vue';
+import { openState, resolveElement } from '../../../foundation/dom';
 import { Presence } from '../../../foundation/primitives';
 import { useCollapsibleContext } from './CollapsibleGroupContext';
 import CollapsibleGroupContentInner from './CollapsibleGroupContentInner.vue';
 
-/**
- * Renders the disclosure pane, kept mounted by `Presence` until its close animation ends.
- *
- * Force-mounted it renders straight through with an explicit `data-state`; otherwise `Presence` supplies `data-state`
- * itself.
- */
+/** Renders the disclosure pane, which stays mounted until its close animation ends. */
 defineOptions({ name: 'CollapsibleGroupContent', inheritAttrs: false });
 
-/** The pane content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The pane content. */
+  default(): unknown;
+}>();
 
-/* Not bound to a `props` const: with every reference now in the template — where the bare
-   name compiles to `$props`, which survives a setup throw — the binding would be unused. */
 withDefaults(defineProps<CollapsibleGroupContentProps>(), {
   isForceMounted: undefined,
 });
 
 const context = useCollapsibleContext();
-const inner = useTemplateRef<ComponentPublicInstance>('inner');
+const inner = useTemplateRef<InstanceType<typeof CollapsibleGroupContentInner>>('inner');
 
-/** The rendered pane — the Vue stand-in for the React original's forwarded ref. */
-const el = computed<HTMLElement | null>(() => (inner.value?.$el instanceof HTMLElement ? inner.value.$el : null));
+/** The rendered pane. */
+const el = computed(() => resolveElement(inner.value));
 
+/* In the template a force-mounted pane states its own `data-state`; `Presence` supplies it otherwise. */
 defineExpose({ el });
 </script>
 
 <template>
-  <CollapsibleGroupContentInner
-    v-if="isForceMounted"
-    ref="inner"
-    :data-state="context.open ? 'open' : 'closed'"
-    v-bind="$attrs"
-  >
+  <CollapsibleGroupContentInner v-if="isForceMounted" ref="inner" :data-state="openState(context.open)" v-bind="$attrs">
     <slot />
   </CollapsibleGroupContentInner>
   <Presence v-else :is-present="context.open">

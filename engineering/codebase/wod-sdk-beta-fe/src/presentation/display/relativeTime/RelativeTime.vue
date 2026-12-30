@@ -1,4 +1,7 @@
 <script lang="ts">
+import { MillisecondsPerDay, MillisecondsPerHour, MillisecondsPerMinute } from '../../../foundation/datetime/TimeUnits';
+import { DateNameStyle, RelativeNumeric } from '../../../foundation/i18n';
+
 /** Represents the prop surface of `RelativeTime`. */
 export interface RelativeTimeProps {
   /** The instant — a `Date`, epoch milliseconds or an ISO-8601 string. */
@@ -7,20 +10,20 @@ export interface RelativeTimeProps {
   /** Re-renders as time passes, at a pace matched to the distance. Default `false`. */
   readonly isLive?: boolean;
 
-  /** The instant the distance is measured from. Default: now — the clock at render, and on each live tick. */
+  /** The instant the distance is measured from. Default now: the clock at each new value and live tick. */
   readonly now?: Date | number;
 
   /** `auto` words near distances ("yesterday", "now"); `always` keeps numbers. Default `auto`. */
-  readonly numeric?: 'always' | 'auto';
+  readonly numeric?: RelativeNumeric;
 
   /** The unit wording length. Default `long`. */
-  readonly unitDisplay?: 'long' | 'short' | 'narrow';
+  readonly unitDisplay?: DateNameStyle;
 
   /** The tooltip's absolute-time format. Default medium date and short time. */
   readonly absoluteFormat?: Intl.DateTimeFormatOptions;
 
   /** Shows the absolute time in a tooltip on hover. Default `true`. */
-  readonly hasTooltip?: boolean;
+  readonly showTooltip?: boolean;
 }
 
 const DefaultAbsoluteFormat: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
@@ -28,38 +31,36 @@ const DefaultAbsoluteFormat: Intl.DateTimeFormatOptions = { dateStyle: 'medium',
 /** How often a live label re-renders: often while it counts seconds, rarely once it counts days. */
 function tickMs(distanceMs: number): number {
   const distance = Math.abs(distanceMs);
-  if (distance < 60_000) return 5_000;
-  if (distance < 3_600_000) return 30_000;
-  if (distance < 86_400_000) return 300_000;
-  return 3_600_000;
+  if (distance < MillisecondsPerMinute) return 5_000;
+  if (distance < MillisecondsPerHour) return 30_000;
+  if (distance < MillisecondsPerDay) return 300_000;
+  return MillisecondsPerHour;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, useAttrs, watch } from 'vue';
-import { toEpochMs, toRelativeTimeParts, useLocaleFormatters } from '../../../foundation/i18n';
-import { cn } from '../../../foundation/styles';
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
+import { formatRelativeTime, toEpochMs, toRelativeTimeParts, useLocale } from '../../../foundation/i18n';
+import { writeDate } from '../../../foundation/i18n/IntlFormatters';
+import { useRootAttrs } from '../../../foundation/styles';
 import Tooltip from '../../overlays/tooltip/Tooltip.vue';
 
-/**
- * Renders a `<time datetime>` reading as a relative distance ("3 days ago"), with the absolute time in a tooltip
- * and an optional live tick.
- */
+/** Renders a `<time>` reading as a relative distance, its absolute time in a tooltip, optionally ticking. */
 defineOptions({ name: 'RelativeTime', inheritAttrs: false });
 
 const props = withDefaults(defineProps<RelativeTimeProps>(), {
   isLive: false,
   now: undefined,
-  numeric: 'auto',
-  unitDisplay: 'long',
+  numeric: RelativeNumeric.Auto,
+  unitDisplay: DateNameStyle.Long,
   absoluteFormat: undefined,
-  hasTooltip: true,
+  showTooltip: true,
 });
 
-const attrs = useAttrs();
-const formatters = useLocaleFormatters();
+const { classes, rest } = useRootAttrs(() => 'tabular-nums');
+const { locale } = useLocale();
 
-/* The clock: the `now` prop when given, else the time at render, advanced by each live tick. */
+/** The time at the last new value or live tick; the `now` prop replaces it. */
 const clock = shallowRef(Date.now());
 const reference = computed(() => (props.now === undefined ? clock.value : toEpochMs(props.now)));
 
@@ -70,14 +71,14 @@ const iso = computed(() => (isValid.value ? new Date(instant.value).toISOString(
 const relative = computed(() => {
   const parts = toRelativeTimeParts(instant.value, reference.value);
   if (!parts) return '';
-  return formatters.value.relativeTime(parts.value, parts.unit, {
+  return formatRelativeTime(parts.value, parts.unit, locale.value, {
     numeric: props.numeric,
     style: props.unitDisplay,
   });
 });
 
 const absolute = computed(() =>
-  isValid.value ? formatters.value.date(instant.value, props.absoluteFormat ?? DefaultAbsoluteFormat) : '',
+  isValid.value ? writeDate(instant.value, locale.value, props.absoluteFormat ?? DefaultAbsoluteFormat) : '',
 );
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,33 +92,22 @@ function stop(): void {
 function schedule(): void {
   stop();
   if (!props.isLive || props.now !== undefined || !isValid.value) return;
-  timer = setTimeout(
-    () => {
-      clock.value = Date.now();
-      schedule();
-    },
-    tickMs(instant.value - clock.value),
-  );
+  timer = setTimeout(refresh, tickMs(instant.value - clock.value));
 }
 
-onMounted(() => {
+/** Reads the clock and plans the next live tick. */
+function refresh(): void {
   clock.value = Date.now();
   schedule();
-});
-watch(() => [props.isLive, props.now, props.value], schedule);
+}
+
+onMounted(refresh);
+watch(() => [props.isLive, props.now, props.value], refresh);
 onBeforeUnmount(stop);
-
-const classes = computed(() => cn('tabular-nums', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 </script>
 
 <template>
-  <Tooltip v-if="props.hasTooltip && isValid" :content="absolute">
+  <Tooltip v-if="props.showTooltip && isValid" :content="absolute">
     <time v-bind="rest" :datetime="iso" :class="classes">{{ relative }}</time>
   </Tooltip>
   <time v-else v-bind="rest" :datetime="iso" :class="classes">{{ relative }}</time>

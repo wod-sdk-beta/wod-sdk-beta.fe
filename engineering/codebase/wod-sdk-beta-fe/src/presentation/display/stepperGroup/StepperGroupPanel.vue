@@ -1,54 +1,49 @@
 <script lang="ts">
+/** Defines props for one step's panel. */
 export interface StepperGroupPanelProps {
-  /** The value this panel belongs to — pairs it with the `StepperGroupStep` of the same value. */
+  /** The value this panel belongs to, which pairs it with the step of the same value. */
   readonly value: string;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { computed, provide, useTemplateRef } from 'vue';
+import { TabsGroupActivationMode, TabsGroupKey, type TabsGroupContextValue } from '../tabsGroup/TabsGroupContext';
+import TabsGroupPanel from '../tabsGroup/TabsGroupPanel.vue';
 import { useStepperContext } from './StepperGroupContext';
 
-/** Renders one step's panel, and only while that step is the active one — the rest stay unmounted. */
+/** Renders one step's panel, mounted only while that step is the active one. */
 defineOptions({ name: 'StepperGroupPanel', inheritAttrs: false });
 
-/** The panel content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The panel content. */
+  default(): unknown;
+}>();
 
-const props = defineProps<StepperGroupPanelProps>();
+defineProps<StepperGroupPanelProps>();
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
 const stepper = useStepperContext();
 
-const isActive = computed(() => stepper.value === props.value);
+// A step panel is a tab panel. Its tabs context is the stepper, provided here so tabs in between do not take it.
+provide<TabsGroupContextValue>(TabsGroupKey, {
+  get value() {
+    return stepper.value;
+  },
+  setValue: stepper.setValue,
+  get orientation() {
+    return stepper.orientation;
+  },
+  activationMode: TabsGroupActivationMode.Manual,
+  baseId: stepper.baseId,
+});
 
-const stepId = computed(() => `${stepper.baseId}-step-${props.value}`);
-const panelId = computed(() => `${stepper.baseId}-panel-${props.value}`);
+const panel = useTemplateRef<InstanceType<typeof TabsGroupPanel>>('panel');
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const panelClass = computed(() => cn('flex-1 outline-hidden', attrs.class as ClassValue));
-
-defineExpose({ el });
+defineExpose({ el: computed(() => panel.value?.el ?? null) });
 </script>
 
 <template>
-  <div
-    v-if="isActive"
-    ref="el"
-    :id="panelId"
-    role="tabpanel"
-    :aria-labelledby="stepId"
-    :tabindex="0"
-    :class="panelClass"
-    v-bind="passthroughAttrs"
-  >
+  <TabsGroupPanel ref="panel" :value="value" v-bind="$attrs">
     <slot />
-  </div>
+  </TabsGroupPanel>
 </template>

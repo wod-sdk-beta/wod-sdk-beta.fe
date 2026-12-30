@@ -27,7 +27,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The pane content. |
 
 ## Exposed handle
 

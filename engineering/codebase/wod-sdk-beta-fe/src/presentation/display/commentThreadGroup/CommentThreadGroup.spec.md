@@ -1,6 +1,6 @@
 # CommentThreadGroup
 
-Renders the root of a nested comment tree, owning the ARIA `tree` role and nothing else.
+Renders the root list of a comment thread; replies nest as lists through each item's `replies` slot.
 
 Source: [CommentThreadGroup.vue](CommentThreadGroup.vue).
 
@@ -10,6 +10,8 @@ Public import: `import { CommentThreadGroup } from '@wod-sdk-beta/fe/presentatio
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The root is a `list` named "Comments" (`CommentThreadGroup.comments`); each comment is a `listitem`. It is no
+  `tree`: comments hold buttons and links, and no arrow-key navigation is offered.
 
 ## Props
 
@@ -23,7 +25,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `CommentThreadGroupItem` rows. |
 
 ## Exposed handle
 

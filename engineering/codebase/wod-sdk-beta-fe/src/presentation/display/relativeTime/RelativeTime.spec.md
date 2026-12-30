@@ -16,10 +16,12 @@ Public import: `import { RelativeTime } from '@wod-sdk-beta/fe/presentation/disp
   comes from the SDK's own wording, "4 soat oldin", "kecha", in Latin for `uz` and `uz-Latn` and Cyrillic for
   `uz-Cyrl`; `unitDisplay` does not change those words. The rule lives in
   [`formatRelativeTime`](../../../foundation/i18n/RelativeTimeFormatter.spec.md).
-- The tooltip shows the absolute time in the active locale on hover; the element takes no tab stop.
+- The tooltip shows the absolute time in the active locale on hover; the element takes no tab stop. Where the runtime
+  has no Uzbek month words it uses the SDK's, in the runtime's order: `2026 noy 3 14:05` in Chrome.
 - `isLive` re-renders on a timer that slows as the distance grows (5 s under a minute, 30 s under an hour, 5 min
   under a day, hourly beyond); a fixed `now` or an unreadable value stops it. Unmounting clears the timer.
-- The server and the first client render use the clock at render; pass `now` for a deterministic label.
+- The server and the first client render use the clock at render; pass `now` for a deterministic label. Each new
+  `value`, live or not, is measured from the clock at that moment.
 - An unreadable value renders an empty `<time>` without `datetime` or tooltip.
 - Automatic attribute inheritance is disabled; attributes and `class` reach the `<time>` element.
 
@@ -30,10 +32,10 @@ Public import: `import { RelativeTime } from '@wod-sdk-beta/fe/presentation/disp
 | `value`          | `Date \| number \| string`      | yes      | —                       | The instant.                               |
 | `isLive`         | `boolean`                       | no       | `false`                 | Re-renders as time passes.                 |
 | `now`            | `Date \| number`                | no       | the clock               | The instant the distance is measured from. |
-| `numeric`        | `'always' \| 'auto'`            | no       | `auto`                  | Words near distances, or keeps numbers.    |
-| `unitDisplay`    | `'long' \| 'short' \| 'narrow'` | no       | `long`                  | The unit wording length.                   |
+| `numeric`        | `RelativeNumeric`               | no       | `auto`                  | Words near distances, or keeps numbers.    |
+| `unitDisplay`    | `DateNameStyle`                 | no       | `long`                  | The unit wording length.                   |
 | `absoluteFormat` | `Intl.DateTimeFormatOptions`    | no       | medium date, short time | The tooltip format.                        |
-| `hasTooltip`     | `boolean`                       | no       | `true`                  | Shows the absolute time on hover.          |
+| `showTooltip`    | `boolean`                       | no       | `true`                  | Shows the absolute time on hover.          |
 
 ## Emits
 

@@ -1,45 +1,41 @@
 import { inject, type InjectionKey } from 'vue';
 
-/** Defines the AccordionGroup selection mode. */
-export const AccordionGroupType = {
-  /** Refers to allowing one open panel at a time. */
-  Single: 'single',
-  /** Refers to allowing multiple open panels. */
-  Multiple: 'multiple',
-} as const;
-
-export type AccordionGroupType = (typeof AccordionGroupType)[keyof typeof AccordionGroupType];
-
-/** The open-set state an `AccordionGroup` root shares with its items. */
+/** Defines the open set a disclosure group shares with its items. */
 export interface AccordionGroupContextValue {
-  isOpen: (value: string) => boolean;
-  toggle: (value: string) => void;
-  disabled: boolean;
+  /** Checks whether the item of this `value` is open. */
+  readonly isOpen: (value: string) => boolean;
+
+  /** Opens or closes the item of this `value`. */
+  readonly toggle: (value: string) => void;
+
+  /** Whether the whole group is disabled; a live getter. */
+  readonly disabled: boolean;
 }
 
 export const AccordionGroupKey: InjectionKey<AccordionGroupContextValue> = Symbol('wod.accordion');
 
-/** Reads the enclosing `AccordionGroup` state. */
+/** Reads the surrounding group and throws outside one. */
 export function useAccordionContext(): AccordionGroupContextValue {
   const context = inject(AccordionGroupKey, null);
   if (!context) throw new Error('AccordionGroup.* must be used inside <AccordionGroup>');
   return context;
 }
 
-/** The per-item state an `AccordionGroupItem` shares with its trigger and content. */
+/** Defines the state an accordion item shares with its header and panel; every member is a live read. */
 export interface AccordionGroupItemContextValue {
-  value: string;
-  open: boolean;
-  contentId: string;
-  triggerId: string;
-  disabled: boolean;
+  readonly value: string;
+  readonly open: boolean;
+  readonly contentId: string;
+  readonly triggerId: string;
+  readonly disabled: boolean;
 }
 
 export const AccordionGroupItemKey: InjectionKey<AccordionGroupItemContextValue> = Symbol('wod.accordionItem');
 
-/** Reads the enclosing `AccordionGroupItem` state. */
+/** Reads the surrounding item and throws outside one. */
 export function useAccordionItemContext(): AccordionGroupItemContextValue {
   const context = inject(AccordionGroupItemKey, null);
-  if (!context) throw new Error('AccordionGroup.Trigger / Content must be used inside <AccordionGroup.Item>');
+  if (!context)
+    throw new Error('AccordionGroupTrigger / AccordionGroupContent must be used inside <AccordionGroupItem>');
   return context;
 }

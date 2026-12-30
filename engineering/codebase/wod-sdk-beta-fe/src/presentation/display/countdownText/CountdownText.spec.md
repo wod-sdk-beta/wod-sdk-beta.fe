@@ -12,7 +12,9 @@ Public import: `import { CountdownText } from '@wod-sdk-beta/fe/presentation/dis
 - The text reads the real clock on every tick, scheduled on whole-second boundaries, so a throttled background tab shows the right value when it wakes.
 - Seconds round up, so the text shows `00:00` exactly when the target passes.
 - `complete` fires once per target — at zero, or on mount when the target already passed. A new target restarts ticking.
-- `isPaused` stops ticking and holds the text; resuming recomputes from the clock.
+- A tab that slept past the target shows zero and fires `complete` once, at its next tick; a browser may hold a hidden
+  tab's timers for up to a minute.
+- `isPaused` stops ticking and holds the text; resuming recomputes from the clock, and so does a new target.
 - Ticking starts on mount; server rendering shows the value at render time and never schedules a timer.
 - Attributes and `class` reach the `<time>` root.
 

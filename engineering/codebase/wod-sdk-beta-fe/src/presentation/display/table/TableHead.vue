@@ -1,72 +1,48 @@
 <script lang="ts">
-/** Defines the Table header typography treatment. */
-export const TableHeadVariant = {
-  /** Refers to the uppercase, tracked default. */
-  Uppercase: 'uppercase',
-  /** Refers to normal-case `text-sm` heads. */
-  Plain: 'plain',
-} as const;
+import { TableRole, TableSection } from './TableContext';
+import { TableHeadVariant } from './Table.variants';
 
-export type TableHeadVariant = (typeof TableHeadVariant)[keyof typeof TableHeadVariant];
-
-const HeadVariant: Record<TableHeadVariant, string> = {
-  uppercase: 'text-xs font-semibold uppercase tracking-wide text-muted-foreground',
-  plain: 'text-sm font-semibold text-foreground',
-};
-
+/** Defines props for the header section. */
 export interface TableHeadProps {
-  /** The typography treatment for the header row. Defaults to `uppercase` (current look). */
+  /** The typography treatment for the header row. Default `uppercase`. */
   readonly headVariant?: TableHeadVariant;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { provide, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { TableSectionKey, stackAttribute, stackRole, useTableContext } from './TableContext';
 import {
+  HeadClass,
+  HeadVariantClass,
+  StackedHeadClass,
   StackedPassiveHeaderClass,
-  TableSection,
-  TableSectionKey,
-  stackAttribute,
-  stackRole,
-  useTableContext,
-} from './TableContext';
+  StickyHeadClass,
+} from './Table.variants';
 
 /** Renders the `thead` section of a `Table`, holding its header row. */
 defineOptions({ name: 'TableHead', inheritAttrs: false });
 
-/** The header rows — React's `children`. */
+/** The header rows. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<TableHeadProps>(), {
   headVariant: TableHeadVariant.Uppercase,
 });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLTableSectionElement>('el');
 
 const table = useTableContext();
 provide(TableSectionKey, TableSection.Head);
 
-/* A pinned head paints opaque so rows never show through, and draws its rule as an inset shadow: a collapsed
-   table's borders belong to the table and scroll away with the body. Stacked, the head becomes a bar of its
-   controls — sort buttons, select-all — above the cards, and leaves only assistive text when it holds none. */
-const classes = computed(() =>
-  cn(
-    'border-b border-border bg-muted/50',
-    table.hasStickyHeader && 'sticky top-0 z-raised bg-muted shadow-[inset_0_-1px_0_var(--color-border)]',
-    'table-stacked:mb-2 table-stacked:block table-stacked:rounded-lg table-stacked:border',
-    StackedPassiveHeaderClass,
-    HeadVariant[props.headVariant],
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => [
+  HeadClass,
+  table.hasStickyHeader && StickyHeadClass,
+  StackedHeadClass,
+  StackedPassiveHeaderClass,
+  HeadVariantClass[props.headVariant],
+]);
 
 defineExpose({ el });
 </script>
@@ -74,7 +50,7 @@ defineExpose({ el });
 <template>
   <thead
     ref="el"
-    :role="stackRole(table, 'rowgroup')"
+    :role="stackRole(table, TableRole.RowGroup)"
     :data-stack="stackAttribute(table)"
     v-bind="rest"
     :class="classes"

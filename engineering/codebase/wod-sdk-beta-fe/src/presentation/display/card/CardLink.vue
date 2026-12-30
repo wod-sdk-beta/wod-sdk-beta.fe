@@ -4,41 +4,33 @@ export interface CardLinkProps {
   /** The address the card opens. Omit it with `asChild` to merge onto a router link instead. */
   readonly href?: string;
 
-  /** Renders the single slot child — a `RouterLink` or `AppLink` — with the stretched-link behaviour merged in. */
+  /** Renders the single slot child, such as a `RouterLink` or `AppLink`, with the stretched-link behaviour. */
   readonly asChild?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import { HtmlElement } from '../../../foundation/dom';
+import { computed } from 'vue';
+import { HtmlElement, UrlExtensions } from '../../../foundation/dom';
 import { Primitive } from '../../../foundation/primitives';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import { CardStretchedLinkClass } from './Card.variants';
 
-/**
- * Renders the card's one link — usually its title — stretched over the whole `Card`, so a click anywhere on the card
- * opens it while the reading order keeps a single, named link. The card draws the focus ring when the link is
- * focused. Controls that must stay clickable inside the card sit above it with `relative z-10`.
- */
+/** Renders the card's one link, stretched over the whole `Card`; controls above it take `relative z-10`. */
 defineOptions({ name: 'CardLink', inheritAttrs: false });
 
-/** The link text — the card's title. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The link text, the card's title. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<CardLinkProps>(), { href: undefined, asChild: false });
 
-const attrs = useAttrs();
-
 /* The pseudo-element covers the nearest positioned ancestor: the `Card`, which turns `relative` when it holds one. */
-const classes = computed(() =>
-  cn("outline-none after:absolute after:inset-0 after:content-['']", attrs.class as string | undefined),
-);
+const { classes, rest } = useRootAttrs(() => CardStretchedLinkClass);
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/** The link target, kept only for a navigation scheme: a `javascript:` address renders no `href`. */
+const safeHref = computed(() => UrlExtensions.safeNavigation(props.href));
 </script>
 
 <template>
@@ -46,7 +38,7 @@ const rest = computed(() => {
     :as="HtmlElement.Anchor"
     :as-child="props.asChild"
     data-card-link
-    v-bind="props.asChild ? rest : { ...rest, href: props.href }"
+    v-bind="props.asChild ? rest : { ...rest, href: safeHref }"
     :class="classes"
     ><slot
   /></Primitive>

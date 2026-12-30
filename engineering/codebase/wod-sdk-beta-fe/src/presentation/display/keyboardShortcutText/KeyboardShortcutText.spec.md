@@ -1,6 +1,6 @@
 # KeyboardShortcutText
 
-Renders a `keys` sequence as `KbdText` pills joined by connectors.
+Renders a `keys` sequence as `KbdText` keys joined by connectors.
 
 Source: [KeyboardShortcutText.vue](KeyboardShortcutText.vue).
 
@@ -10,6 +10,7 @@ Public import: `import { KeyboardShortcutText } from '@wod-sdk-beta/fe/presentat
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The keys keep their order left to right in any page (`dir="ltr"`); the connectors are hidden from assistive technology.
 
 ## Props
 
@@ -32,5 +33,7 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
+- Right-to-left test: [SmallDisplayRightToLeft.browser.test.ts](../../../../tests/unit/presentation/display/SmallDisplayRightToLeft.browser.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

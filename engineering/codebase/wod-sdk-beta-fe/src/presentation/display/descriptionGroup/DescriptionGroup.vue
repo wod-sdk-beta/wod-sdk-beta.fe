@@ -1,107 +1,79 @@
 <script lang="ts">
+import { Density } from '../../../foundation/styles';
+import { DescriptionGroupLayout, DescriptionLayoutClass, DescriptionRowGapClass } from './DescriptionGroup.variants';
+
+/** Defines one label and value pair. */
 export interface DescriptionGroupItem {
-  /** Scalar only — what an array item can carry; the `label` slot is the rich override. */
+  /** The term; the `label` slot replaces it. */
   readonly label: string | number;
+
+  /** The value; the `value` slot replaces it. */
   readonly value: string | number;
 }
 
-/** Defines the DescriptionGroup row layout. */
-export const DescriptionGroupLayout = {
-  /** Refers to label/value on the same line. */
-  Inline: 'inline',
-  /** Refers to label stacked above its value. */
-  Stacked: 'stacked',
-} as const;
-
-export type DescriptionGroupLayout = (typeof DescriptionGroupLayout)[keyof typeof DescriptionGroupLayout];
-
-/** Defines the DescriptionGroup inter-row density. */
-export const DescriptionGroupDensity = {
-  /** Refers to tight row spacing. */
-  Sm: 'sm',
-  /** Refers to medium row spacing. */
-  Md: 'md',
-  /** Refers to loose row spacing. */
-  Lg: 'lg',
-} as const;
-
-export type DescriptionGroupDensity = (typeof DescriptionGroupDensity)[keyof typeof DescriptionGroupDensity];
-
+/** Defines props for a list of label and value pairs. */
 export interface DescriptionGroupProps {
+  /** The rows, in order. */
   readonly items: ReadonlyArray<DescriptionGroupItem>;
 
-  /** The layout direction. `inline` renders label/value on the same line; `stacked` puts label above. */
+  /** Whether the value sits beside its label or under it. Default `inline`. */
   readonly layout?: DescriptionGroupLayout;
 
-  /** The density between rows. Default `md`. */
-  readonly density?: DescriptionGroupDensity;
+  /** The space between rows. Default `comfortable`. */
+  readonly density?: Density;
 
   /** Keeps every row and draws its term and value as bars; defaults to the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
-
-const RowGap: Record<NonNullable<DescriptionGroupProps['density']>, string> = {
-  sm: 'gap-y-1',
-  md: 'gap-y-2',
-  lg: 'gap-y-3',
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
 
-/**
- * Renders label-value pairs as a semantic `<dl>` for settings and property lists.
- *
- * InlineLayout layout uses a 2-column grid; stacked puts each value below its label.
- */
+/** Renders label and value pairs as a `<dl>`, for settings and property lists. */
 defineOptions({ name: 'DescriptionGroup', inheritAttrs: false });
 
-/**
- * An array prop can only carry scalars, so each cell gets a scoped slot as the
- * rich override. Omitting the slot renders `item.label` / `item.value`.
- */
 defineSlots<{
-  /** The rich override for a row's label cell. */
+  /** A row's term, in place of `item.label`. */
   label?(props: { item: DescriptionGroupItem; index: number }): unknown;
 
-  /** The rich override for a row's value cell. */
+  /** A row's value, in place of `item.value`. */
   value?(props: { item: DescriptionGroupItem; index: number }): unknown;
 }>();
 
 const props = withDefaults(defineProps<DescriptionGroupProps>(), {
   layout: DescriptionGroupLayout.Inline,
-  density: DescriptionGroupDensity.Md,
+  density: Density.Comfortable,
   isSkeleton: undefined,
 });
 
-/* Terms and plain values turn into bars in place; a value slot holding components lets them draw their own shapes. */
+// Terms and plain values turn into bars in place; a value slot holding components draws its own shapes.
 const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => [
+  'text-sm',
+  DescriptionLayoutClass[props.layout],
+  DescriptionRowGapClass[props.density],
+]);
 const el = useTemplateRef<HTMLDListElement>('el');
-
-const classes = computed(() =>
-  cn(
-    'text-sm',
-    props.layout === DescriptionGroupLayout.Inline ? 'grid grid-cols-[max-content_1fr] gap-x-4' : 'flex flex-col gap-1',
-    RowGap[props.density],
-    attrs.class as string | undefined,
-  ),
-);
 
 const rowClasses = computed(() =>
   cn('contents', props.layout === DescriptionGroupLayout.Stacked && 'flex flex-col gap-0.5'),
 );
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+/** The rows with their keys: the label and which of its repeats this is, so two equal labels stay apart. */
+const rows = computed(() => {
+  const seen = new Map<string, number>();
+  return props.items.map((item) => {
+    const label = String(item.label);
+    const repeat = (seen.get(label) ?? 0) + 1;
+    seen.set(label, repeat);
+    return { item, key: `${label}:${repeat}` };
+  });
 });
 
 defineExpose({ el });
@@ -109,7 +81,7 @@ defineExpose({ el });
 
 <template>
   <dl ref="el" :data-skeleton="skeleton.isSkeleton.value || undefined" v-bind="rest" :class="classes">
-    <div v-for="(item, i) in props.items" :key="item.label" :class="rowClasses">
+    <div v-for="({ item, key }, i) in rows" :key="key" :class="rowClasses">
       <dt class="text-muted-foreground">
         <SkeletonStateLine :is-skeleton="skeleton.isSkeleton.value"
           ><slot name="label" :item="item" :index="i">{{ item.label }}</slot></SkeletonStateLine

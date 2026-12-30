@@ -1,5 +1,12 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
+import {
+  MillisecondsPerSecond,
+  SecondsPerDay,
+  SecondsPerHour,
+  SecondsPerMinute,
+  TimeFieldWidth,
+} from '../../../foundation/datetime/TimeUnits';
 
 /** Defines the time left until a countdown's target, split into whole units. */
 export interface CountdownParts {
@@ -24,31 +31,28 @@ export interface CountdownTextProps {
   /** The moment the countdown reaches zero — a `Temporal.Instant` or epoch milliseconds. */
   readonly to: Temporal.Instant | number;
 
-  /** Pauses ticking; the text holds the last shown value until resumed. */
+  /** Pauses ticking; the text holds until resumed, or until a new target. */
   readonly isPaused?: boolean;
 
   /** The text for the time left. Default a clock — `1:02:03`, `02:03`, or `2d 01:02:03` with days. */
   readonly format?: (parts: CountdownParts) => string;
 }
 
-/** @internal Milliseconds per unit. */
-const MsPer = { day: 86_400_000, hour: 3_600_000, minute: 60_000, second: 1000 } as const;
-
 /** @internal Splits a remaining duration into display units, rounding seconds up. */
 function toParts(totalMs: number): CountdownParts {
   const clamped = Math.max(0, totalMs);
-  let rest = Math.ceil(clamped / MsPer.second);
-  const days = Math.floor(rest / (MsPer.day / MsPer.second));
-  rest -= days * (MsPer.day / MsPer.second);
-  const hours = Math.floor(rest / 3600);
-  rest -= hours * 3600;
-  const minutes = Math.floor(rest / 60);
-  return { days, hours, minutes, seconds: rest - minutes * 60, totalMs: clamped };
+  let rest = Math.ceil(clamped / MillisecondsPerSecond);
+  const days = Math.floor(rest / SecondsPerDay);
+  rest -= days * SecondsPerDay;
+  const hours = Math.floor(rest / SecondsPerHour);
+  rest -= hours * SecondsPerHour;
+  const minutes = Math.floor(rest / SecondsPerMinute);
+  return { days, hours, minutes, seconds: rest - minutes * SecondsPerMinute, totalMs: clamped };
 }
 
 /** @internal Pads a unit to two digits. */
 function pad(value: number): string {
-  return String(value).padStart(2, '0');
+  return String(value).padStart(TimeFieldWidth, '0');
 }
 
 /** @internal The ISO 8601 duration a `<time>` element carries. */
@@ -59,9 +63,10 @@ function isoDuration(parts: CountdownParts): string {
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, shallowRef, useAttrs, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders the time left until a target instant as ticking text, and reports when it reaches zero. */
 defineOptions({ name: 'CountdownText', inheritAttrs: false });
@@ -81,7 +86,7 @@ const emit = defineEmits<{
   complete: [];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'tabular-nums');
 const locale = useLocale();
 
 /** The clock reading the text is computed from; it advances only while ticking. */
@@ -111,13 +116,11 @@ const text = computed(() => {
   return days > 0 ? `${locale.t('CountdownText.days', { days }, '{days}d')} ${clock}` : clock;
 });
 
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+/** Restarts ticking when the target or the pause state changes; a new target reads the clock even while paused. */
+watch([targetMs, () => props.isPaused], ([target], [previousTarget]) => {
+  if (target !== previousTarget) now.value = Date.now();
+  restart();
 });
-
-/** Restarts ticking when the target or the pause state changes. */
-watch([targetMs, () => props.isPaused], restart);
 
 onMounted(restart);
 onScopeDispose(stop);
@@ -142,7 +145,7 @@ function tick(): void {
     return;
   }
   if (props.isPaused) return;
-  timer = setTimeout(tick, remaining % MsPer.second || MsPer.second);
+  timer = setTimeout(tick, remaining % MillisecondsPerSecond || MillisecondsPerSecond);
 }
 
 /** Starts ticking from the current clock, unless paused. */
@@ -159,8 +162,8 @@ function restart(): void {
     aria-atomic="true"
     :datetime="isoDuration(parts)"
     v-bind="rest"
-    :class="cn('tabular-nums', attrs.class as string | undefined)"
-    :data-complete="parts.totalMs === 0 ? '' : undefined"
+    :class="classes"
+    :data-complete="dataAttr(parts.totalMs === 0)"
   >
     <slot :parts="parts" :text="text">{{ text }}</slot>
   </time>

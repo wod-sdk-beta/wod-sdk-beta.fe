@@ -1,5 +1,4 @@
-/* Order mirrors the React package's `presentation/display/index.ts` line for line, so the
-   two barrels stay diffable. Complete — every display folder is exported. */
+// The barrel of the display group, which exports every display folder.
 export * from './heading';
 export * from './text';
 export * from './codeText';
@@ -21,7 +20,6 @@ export * from './countBadge';
 export * from './status';
 export * from './keyboardShortcutText';
 export * from './descriptionGroup';
-export * from './infoRow';
 export * from './metricBadge';
 export * from './eyebrowText';
 export * from './metaInlineText';
@@ -53,7 +51,6 @@ export * from './ganttTimeline';
 export * from './eventCalendarViewer';
 export * from './photoPreviewGrid';
 export * from './gradientText';
-export * from './countUpText';
 export * from './animatedNumberText';
 export * from './scrollRevealGroup';
 export * from './marqueeGroup';
@@ -65,10 +62,8 @@ export * from './chatBubbleCard';
 export * from './messageGroup';
 export * from './threadView';
 export * from './commentThreadGroup';
-export * from './activityTimeline';
 export * from './featureCard';
 export * from './mediaCard';
-export * from './stepCard';
 export * from './pricingCard';
 export * from './legendText';
 export * from './labelText';
@@ -81,4 +76,4 @@ export * from './truncatedText';
 export * from './countdownText';
 export * from './overflowGroup';
 export * from './kanbanBoard';
-export * from './versionBadge';
+export * from './versionPill';

@@ -9,6 +9,8 @@ Internal implementation: compose through the family’s public exports in [index
 ## Contract
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
+- While the branch collapses the pane is inert and `aria-hidden`, so its rows leave the Tab order and the
+  accessibility tree at once.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -25,7 +27,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The nested `TreeViewerGroup` and `TreeViewerItem` children. |
 
 ## Exposed handle
 

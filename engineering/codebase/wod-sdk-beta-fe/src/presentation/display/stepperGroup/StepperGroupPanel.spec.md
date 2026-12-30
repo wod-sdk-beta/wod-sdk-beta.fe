@@ -9,6 +9,10 @@ Public import: `import { StepperGroupPanel } from '@wod-sdk-beta/fe/presentation
 ## Contract
 
 - Mount within the owner supplying `useStepperContext`; a compound part is not an independent root.
+- The panel is a `TabsGroupPanel`: a `tabpanel` named by its step, a Tab stop with a focus ring, which fades in.
+- The panel provides the stepper as its tabs context, so a `TabsGroup` between it and its `StepperGroup` does not
+  take it.
+- A caller's `tabindex` replaces the `0`. The generated `id` stays, since the step's `aria-controls` names it.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -25,7 +29,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The panel content. |
 
 ## Exposed handle
 
@@ -33,5 +37,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

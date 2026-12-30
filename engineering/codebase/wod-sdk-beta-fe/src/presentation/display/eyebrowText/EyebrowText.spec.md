@@ -15,8 +15,8 @@ Public import: `import { EyebrowText } from '@wod-sdk-beta/fe/presentation/displ
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `level` | `EyebrowTextLevel` | no | `3` | The semantic heading level (1–6). Default 3. |
-| `tone` | `EyebrowTextTone` | no | `EyebrowTextTone.Muted` | The color tone. Default `muted`. |
+| `level` | `HeadingLevel` | no | `3` | The outline level. |
+| `tone` | `EyebrowTextTone` | no | `EyebrowTextTone.Muted` | The color tone: `muted` · `subtle` · `default`. |
 
 ## Emits
 
@@ -26,7 +26,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The eyebrow's copy. |
 
 ## Exposed handle
 
@@ -34,5 +34,6 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -9,6 +9,8 @@ Public import: `import { AccordionGroupContent } from '@wod-sdk-beta/fe/presenta
 ## Contract
 
 - Mount within the owner supplying `useAccordionItemContext`; a compound part is not an independent root.
+- The panel is a `CollapsibleGroupContent`: a `region` named by its header, which grows and fades as it opens and
+  is inert and `aria-hidden` from the moment it closes. It unmounts after the close animation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -23,7 +25,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The panel body; its padding is the caller's, so it collapses to nothing. |
 
 ## Exposed handle
 

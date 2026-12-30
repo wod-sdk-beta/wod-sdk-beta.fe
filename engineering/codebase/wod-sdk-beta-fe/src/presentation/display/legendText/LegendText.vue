@@ -1,47 +1,34 @@
 <script lang="ts">
-/**
- * Defines props for a `LegendText`.
- *
- * React's `HTMLAttributes<HTMLLegendElement>` has no Vue counterpart — every
- * native attribute is a fallthrough attr and lands on the `<legend>` unchanged.
- * The name is kept so consumers importing `LegendTextProps` still resolve.
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface LegendTextProps {}
+import type { HTMLAttributes } from 'vue';
+
+/** Defines props for a `LegendText`: the attributes of a `<legend>`. */
+export type LegendTextProps = HTMLAttributes;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { liftFormLock } from '../../../foundation/primitives/formControlContext/FormLockContext';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/** Renders a `<legend>` styled to match `LabelText`, naming the group of controls a `FieldsetLayout` wraps. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a `<legend>` styled as `LabelText`, naming the group of controls a `FieldsetLayout` wraps. */
 defineOptions({ name: 'LegendText', inheritAttrs: false });
 
 defineSlots<{
-  /** The group's name — React's `children`. */
+  /** The group's name. */
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() => cn('mb-2 text-sm font-medium text-foreground', attrs.class as ClassValue));
-
+const { classes, rest } = useRootAttrs(() => 'mb-2 text-sm font-medium text-foreground');
 const root = useTemplateRef<HTMLLegendElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/* A browser leaves the controls of a `<legend>` enabled in a disabled fieldset, so a switch there can open it. */
+liftFormLock();
+
 defineExpose({ el: root });
 </script>
 
 <template>
-  <legend ref="root" :class="rootClass" v-bind="passthroughAttrs">
+  <legend ref="root" :class="classes" v-bind="rest">
     <slot />
   </legend>
 </template>

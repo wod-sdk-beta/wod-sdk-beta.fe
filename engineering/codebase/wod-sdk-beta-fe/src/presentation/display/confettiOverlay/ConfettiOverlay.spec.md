@@ -8,21 +8,23 @@ Public import: `import { ConfettiOverlay } from '@wod-sdk-beta/fe/presentation/d
 
 ## Contract
 
-- Unmount disposes the subscriptions, listeners or timers registered by this implementation.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The burst is an `aria-hidden` SVG in a portal, over the page and transparent to the pointer; it exists only while particles fly.
+- Reduced motion fires nothing, and turning it on clears a burst in flight.
+- The frame loop ends when the last particle falls out of view or outlives `lifetimeMs`, and on unmount, after which `fire()` does nothing.
+- It renders no element of its own, so fallthrough attributes are dropped.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `particleCount` | `number` | no | `60` | Declared by the source contract. |
-| `colors` | `ReadonlyArray<string>` | no | `() => DefaultColors` | Declared by the source contract. |
-| `gravity` | `number` | no | `1200` | Declared by the source contract. |
-| `spread` | `number` | no | `60` | Declared by the source contract. |
-| `velocity` | `number` | no | `500` | Declared by the source contract. |
-| `lifetime` | `number` | no | `3000` | Declared by the source contract. |
-| `origin` | `ConfettiOverlayOrigin` | no | `undefined` | Declared by the source contract. |
-| `canAutoFire` | `boolean` | no | `undefined` | The auto-fire-on-mount mode. Useful for one-shot confetti on a route landing. |
+| `particleCount` | `number` | no | `60` | The particles of one burst. |
+| `colors` | `ReadonlyArray<string>` | no | six hues | The colours the particles are drawn from. |
+| `gravity` | `number` | no | `1200` | The downward pull, in px per second squared. |
+| `spread` | `number` | no | `60` | The width of the burst cone, in degrees. |
+| `velocity` | `number` | no | `500` | The launch speed, in px per second. |
+| `lifetimeMs` | `number` | no | `3000` | The longest a particle lives, in ms. |
+| `origin` | `ConfettiOverlayOrigin` | no | viewport middle | The point a burst starts from, in viewport px. |
+| `canAutoFire` | `boolean` | no | `undefined` | Fires on mount and whenever it turns on, for one-shot confetti on a route landing. |
 
 ## Emits
 
@@ -34,9 +36,10 @@ None declared.
 
 ## Exposed handle
 
-`{ fire }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
+`{ fire(options?) }` (`ConfettiOverlayHandle`). The options override `particleCount`, `colors`, `spread`, `velocity` and `origin` for that burst.
 
 ## Verification
 
+- Behaviour: [ConfettiOverlay.dom.test.ts](../../../../tests/unit/presentation/display/ConfettiOverlay.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

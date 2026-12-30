@@ -1,32 +1,31 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, shallowRef, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
+import { nextTick, provide, shallowRef, useTemplateRef } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
 import { useId } from '../../../foundation/identifiers';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
 import {
   KanbanBoardKey,
-  type KanbanDirection,
+  KanbanDirection,
   type KanbanDrag,
   type KanbanDropTarget,
   type KanbanMove,
 } from './KanbanBoardContext';
 
-/**
- * Renders a board of `KanbanColumn`s whose `KanbanCard`s move by drag and drop or by Alt with the arrow keys.
- * The board only requests moves; the caller owns the columns and applies each `move`.
- */
+/** Renders a board of columns that requests each card move; the caller owns the cards and applies it. */
 defineOptions({ name: 'KanbanBoard', inheritAttrs: false });
 
-/** The `KanbanColumn` parts. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `KanbanColumn` parts. */
+  default(): unknown;
+}>();
 
 const emit = defineEmits<{
   /** Fires when the reader drops or keyboard-moves a card — apply it to the columns you own. */
   move: [move: KanbanMove];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'flex items-start gap-3 overflow-x-auto pb-2');
 const locale = useLocale();
 const hintId = useId('kanban-hint');
 const board = useTemplateRef<HTMLElement>('board');
@@ -36,7 +35,7 @@ const dropTarget = shallowRef<KanbanDropTarget | null>(null);
 const announcement = shallowRef('');
 
 /** The columns in on-screen order, read from the DOM so late-mounted columns count. */
-function columnElements(): HTMLElement[] {
+function columnElements(): Array<HTMLElement> {
   return [...(board.value?.querySelectorAll<HTMLElement>('[data-column-key]') ?? [])];
 }
 
@@ -91,15 +90,15 @@ function drop(): void {
 
 function moveByKeyboard(drag: KanbanDrag, direction: KanbanDirection): void {
   const move = { itemKey: drag.itemKey, fromColumn: drag.columnKey, fromIndex: drag.index };
-  if (direction === 'up' || direction === 'down') {
-    const toIndex = drag.index + (direction === 'up' ? -1 : 1);
+  if (direction === KanbanDirection.Up || direction === KanbanDirection.Down) {
+    const toIndex = drag.index + (direction === KanbanDirection.Up ? -1 : 1);
     if (toIndex < 0 || toIndex >= cardCount(drag.columnKey)) return;
     request({ ...move, toColumn: drag.columnKey, toIndex }, true);
     return;
   }
   const columns = columnElements();
   const position = columns.findIndex((element) => element.dataset.columnKey === drag.columnKey);
-  const target = columns[position + (direction === 'next' ? 1 : -1)];
+  const target = columns[position + (direction === KanbanDirection.Next ? 1 : -1)];
   const toColumn = target?.dataset.columnKey;
   if (!toColumn) return;
   request({ ...move, toColumn, toIndex: Math.min(drag.index, cardCount(toColumn)) }, true);
@@ -123,14 +122,10 @@ provide(KanbanBoardKey, {
   endDrag,
   moveByKeyboard,
 });
-
-const rest = computed(() => Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== 'class')));
-
-const classes = computed(() => cn('flex items-start gap-3 overflow-x-auto pb-2', attrs.class as ClassValue));
 </script>
 
 <template>
-  <div ref="board" v-bind="rest" :class="classes" :data-dragging="dragging ? '' : undefined">
+  <div ref="board" v-bind="rest" :class="classes" :data-dragging="dataAttr(dragging !== null)">
     <slot />
     <span :id="hintId" class="sr-only">
       {{ locale.t('KanbanBoard.hint', undefined, 'Press Alt with the arrow keys to move this card.') }}

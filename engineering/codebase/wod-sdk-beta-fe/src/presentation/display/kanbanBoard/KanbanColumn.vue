@@ -10,29 +10,28 @@ export interface KanbanColumnProps {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed, provide } from 'vue';
 import { useId } from '../../../foundation/identifiers';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
 import { KanbanColumnKey, useKanbanBoardContext } from './KanbanBoardContext';
 
-/** Renders one column of a `KanbanBoard` — a heading and a drop zone of `KanbanCard`s. */
+/** Renders one column of a `KanbanBoard`: a heading and a drop zone of `KanbanCard`s. */
 defineOptions({ name: 'KanbanColumn', inheritAttrs: false });
 
 defineSlots<{
   /** The column's `KanbanCard`s, in order. */
   default(): unknown;
 
-  /** Extra heading content — a count, a menu. */
+  /** Extra heading content, such as a count or a menu. */
   header?(): unknown;
 
-  /** Content under the cards — an "add card" button. */
+  /** Content under the cards, such as an "add card" button. */
   footer?(): unknown;
 }>();
 
 const props = defineProps<KanbanColumnProps>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-muted/60 p-2');
 const board = useKanbanBoardContext();
 const titleId = useId('kanban-column');
 
@@ -60,15 +59,6 @@ function onDrop(event: DragEvent): void {
   event.preventDefault();
   board.drop();
 }
-
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-const classes = computed(() =>
-  cn('flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-muted/60 p-2', attrs.class as ClassValue),
-);
 </script>
 
 <template>

@@ -10,14 +10,15 @@ Public import: `import { DescriptionGroup } from '@wod-sdk-beta/fe/presentation/
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Labels need not be unique: a repeated one keeps its own row when the rows reorder.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `items` | `ReadonlyArray<DescriptionGroupItem>` | yes | — | Declared by the source contract. |
+| `items` | `ReadonlyArray<DescriptionGroupItem>` | yes | — | The rows, in order, each a `label` and a `value`. |
 | `layout` | `DescriptionGroupLayout` | no | `DescriptionGroupLayout.Inline` | The layout direction. `inline` renders label/value on the same line; `stacked` puts label above. |
-| `density` | `DescriptionGroupDensity` | no | `DescriptionGroupDensity.Md` | The density between rows. Default `md`. |
+| `density` | `Density` | no | `Density.Comfortable` | The space between rows: `compact` · `comfortable` · `spacious`. Default `comfortable`. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps every row and draws terms and plain values as bars; a value slot holding components lets them draw their own shapes. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits

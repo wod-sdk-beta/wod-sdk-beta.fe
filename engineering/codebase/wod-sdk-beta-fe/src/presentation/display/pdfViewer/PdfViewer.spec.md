@@ -12,7 +12,8 @@ Public import: `import { PdfViewer } from '@wod-sdk-beta/fe/presentation/display
 - Resource and download URLs accept HTTP(S), blob and relative sources; executable/data URLs do not reach the iframe.
 - URL bindings select an allowed scheme through UrlExtensions before rendering. Custom slots remain caller-owned content.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The page and the zoom reach the browser's viewer in the URL fragment, which replaces a fragment `src` has. Each step loads a new frame: Chrome's viewer ignores a source that changes only its fragment. The address itself stays as given, so a relative one renders the same on the server.
+- `class` merges onto the box around the toolbar and the document; every other attribute goes to it too.
 
 ## Props
 
@@ -26,7 +27,7 @@ Public import: `import { PdfViewer } from '@wod-sdk-beta/fe/presentation/display
 | `pageCount` | `number` | no | `undefined` | The total page count, when known — enables `n / total` and clamps `next`. |
 | `title` | `string` | no | `'PDF document'` | The iframe title. Default `PDF document`. |
 | `canDownload` | `boolean` | no | `true` | The download-link state. Default `true`. |
-| `height` | `string` | no | `'70vh'` | The CSS height of the document area. Default `70vh`. |
+| `height` | `SizeValue` | no | `'70vh'` | The height of the document area: pixels or a CSS length. |
 
 ## Emits
 
@@ -46,5 +47,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [PreviewTrust.dom.test.ts](../../../../tests/unit/presentation/forms/PreviewTrust.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [PdfViewer.dom.test.ts](../../../../tests/unit/presentation/display/PdfViewer.dom.test.ts), [PdfViewer.ssr.test.ts](../../../../tests/unit/presentation/display/PdfViewer.ssr.test.ts), [PreviewTrust.dom.test.ts](../../../../tests/unit/presentation/forms/PreviewTrust.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

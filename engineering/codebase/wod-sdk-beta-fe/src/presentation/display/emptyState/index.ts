@@ -1,1 +1,1 @@
-export { default as EmptyState, EmptyStateSize, type EmptyStateProps } from './EmptyState.vue';
+export { default as EmptyState, type EmptyStateProps } from './EmptyState.vue';

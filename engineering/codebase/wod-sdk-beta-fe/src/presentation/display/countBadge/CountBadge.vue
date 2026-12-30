@@ -1,62 +1,47 @@
 <script lang="ts">
-import type { InertPillVariant } from '../inertPill/InertPill.variants';
+import { InertPillVariant } from '../inertPill/InertPill.variants';
 
+/** Defines props for a `CountBadge`. */
 export interface CountBadgeProps {
-  /** The numeric count. */
+  /** The count. */
   readonly value: number;
 
-  /** The cap value — shows "max+" when exceeded. Default 99. */
+  /** The cap: a higher count shows as `{max}+`. Default 99. */
   readonly max?: number;
 
-  /** The hide-when-zero mode — hides entirely when count is 0. Default true. */
-  readonly canHideZero?: boolean;
+  /** Shows the badge while the count is zero. Default false. */
+  readonly showZero?: boolean;
 
-  /**
-   * The color treatment. React spelled this `InertPillProps['variant']`; the named
-   * `InertPillVariant` union it resolves to is used directly, because the SFC
-   * compiler cannot follow an indexed access into an imported interface.
-   */
+  /** The color treatment. Default `danger`. */
   readonly variant?: InertPillVariant;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn, Size } from '../../../foundation/styles';
-import { InertPillVariant as InertPillVariantValue } from '../inertPill/InertPill.variants';
+import { computed, useTemplateRef } from 'vue';
+import { Size, useRootAttrs } from '../../../foundation/styles';
 import InertPill from '../inertPill/InertPill.vue';
 
-/**
- * Renders a numeric count badge showing `value` or `{max}+` past the cap, hidden at zero by default.
- *
- * Pass `:can-hide-zero="false"` to keep it visible at zero.
- */
+/** Renders a numeric count, capped at `{max}+` and hidden at zero by default. */
 defineOptions({ name: 'CountBadge', inheritAttrs: false });
 
+// The required `value` defaults to 0, so a missing one never draws the word `undefined`.
 const props = withDefaults(defineProps<CountBadgeProps>(), {
+  value: 0,
   max: 99,
-  canHideZero: true,
-  variant: InertPillVariantValue.Danger,
+  showZero: false,
+  variant: InertPillVariant.Danger,
 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'min-w-5 justify-center px-1.5');
 const inner = useTemplateRef<InstanceType<typeof InertPill>>('inner');
 
-/** The inner `InertPill`'s root element — the React original's forwarded ref. */
+/** The inner `InertPill`'s root element. */
 const el = computed(() => inner.value?.el ?? null);
 
-/** React returned `null` at zero; Vue renders nothing through `v-if`. */
-const isVisible = computed(() => !(props.value === 0 && props.canHideZero));
+const isVisible = computed(() => props.value !== 0 || props.showZero);
 
 const display = computed(() => (props.value > props.max ? `${props.max}+` : `${props.value}`));
-
-const classes = computed(() => cn('min-w-5 justify-center px-1.5', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

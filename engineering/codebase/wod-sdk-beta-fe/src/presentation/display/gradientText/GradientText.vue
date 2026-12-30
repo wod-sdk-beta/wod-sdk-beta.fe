@@ -1,28 +1,29 @@
 <script lang="ts">
-import type { ElementTag } from '../../../foundation/dom';
+import { HtmlElement } from '../../../foundation/dom';
 
-/** Defines the gradient sweep direction (compass shorthand). */
+/** Defines the gradient sweep direction. */
 export const GradientTextDirection = {
   /** Refers to a left-to-right sweep. */
-  Right: 'r',
+  Right: 'right',
   /** Refers to a right-to-left sweep. */
-  Left: 'l',
+  Left: 'left',
   /** Refers to a bottom-to-top sweep. */
-  Top: 't',
+  Top: 'top',
   /** Refers to a top-to-bottom sweep. */
-  Bottom: 'b',
+  Bottom: 'bottom',
   /** Refers to a bottom-left-to-top-right sweep. */
-  TopRight: 'tr',
+  TopRight: 'topRight',
   /** Refers to a top-left-to-bottom-right sweep. */
-  BottomRight: 'br',
+  BottomRight: 'bottomRight',
   /** Refers to a top-right-to-bottom-left sweep. */
-  TopLeft: 'tl',
+  TopLeft: 'topLeft',
   /** Refers to a bottom-right-to-top-left sweep. */
-  BottomLeft: 'bl',
+  BottomLeft: 'bottomLeft',
 } as const;
 
 export type GradientTextDirection = (typeof GradientTextDirection)[keyof typeof GradientTextDirection];
 
+/** Defines props for the gradient text. */
 export interface GradientTextProps {
   /** The first color stop. Default `var(--color-primary)`. */
   readonly from?: string;
@@ -33,7 +34,7 @@ export interface GradientTextProps {
   /** The last color stop. Default `var(--color-accent, var(--color-primary))`. */
   readonly to?: string;
 
-  /** The sweep direction. Default `r`. */
+  /** The sweep direction. Default `right`. */
   readonly direction?: GradientTextDirection;
 
   /** The gradient-pan animation, skipped under `prefers-reduced-motion`. */
@@ -43,80 +44,78 @@ export interface GradientTextProps {
   readonly pauseLabel?: string;
 
   /** The rendered tag. Default `span`. */
-  readonly as?: ElementTag;
+  readonly as?: HtmlElement;
 }
 
-const DirToDeg: Record<GradientTextDirection, number> = {
-  r: 90,
-  l: 270,
-  t: 0,
-  b: 180,
-  tr: 45,
-  br: 135,
-  bl: 225,
-  tl: 315,
+/** @internal The CSS angle of each sweep direction. */
+const DirectionDegrees: Readonly<Record<GradientTextDirection, number>> = {
+  [GradientTextDirection.Right]: 90,
+  [GradientTextDirection.Left]: 270,
+  [GradientTextDirection.Top]: 0,
+  [GradientTextDirection.Bottom]: 180,
+  [GradientTextDirection.TopRight]: 45,
+  [GradientTextDirection.BottomRight]: 135,
+  [GradientTextDirection.BottomLeft]: 225,
+  [GradientTextDirection.TopLeft]: 315,
 };
 </script>
 
 <script setup lang="ts">
+import { computed, normalizeStyle, ref, useAttrs, useTemplateRef } from 'vue';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { computed, ref, normalizeStyle, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import MotionPauseButton from '../MotionPauseButton.vue';
 
-/**
- * Renders text filled with a gradient through `background-clip: text`.
- *
- * Optional `isAnimated` pans the gradient on a 4s loop, skipped under `prefers-reduced-motion` via the global
- * `motion-reduce:` CSS guard.
- */
+/** Renders text filled with a gradient, which `isAnimated` pans; reduced motion holds it still. */
 defineOptions({ name: 'GradientText', inheritAttrs: false });
 
-/** The gradient-filled copy — React's `children`. */
+/** The gradient-filled copy. */
 defineSlots<{ default(): unknown }>();
 
 const componentProps = withDefaults(defineProps<GradientTextProps>(), {
   from: 'var(--color-primary)',
   via: undefined,
   to: 'var(--color-accent, var(--color-primary))',
-  direction: 'r',
+  direction: GradientTextDirection.Right,
   isAnimated: undefined,
-  as: 'span',
+  as: HtmlElement.Span,
 });
 const props = useLocaleDefaults(componentProps, 'GradientText', {
   pauseLabel: 'Pause animation',
 });
 
-const paused = ref(false);
+const isPaused = ref(false);
 const attrs = useAttrs();
 const el = useTemplateRef<HTMLElement>('el');
 
 const stops = computed(() => (props.via ? `${props.from}, ${props.via}, ${props.to}` : `${props.from}, ${props.to}`));
 
-const classes = computed(() =>
-  cn(
-    'inline-block bg-clip-text text-transparent',
-    props.isAnimated && 'motion-safe:animate-[gradient-shift_4s_ease-in-out_infinite]',
-    attrs.class as string | undefined,
-  ),
+/** Twice the box along the sweep, which is the room the pan moves in. */
+const panSize = computed(() =>
+  props.direction === GradientTextDirection.Top || props.direction === GradientTextDirection.Bottom
+    ? '100% 200%'
+    : '200% 100%',
 );
 
-/** `normalizeStyle` merges left → right, so a caller's `style` lands last and wins. */
+const { classes, rest } = useRootAttrs(
+  () => [
+    'inline-block bg-clip-text text-transparent',
+    props.isAnimated && 'motion-safe:animate-[gradient-shift_4s_ease-in-out_infinite]',
+  ],
+  ['style'],
+);
+
+/** The gradient, then the caller's `style`, which wins; the reader's pause outranks both. */
 const styles = computed(() =>
   normalizeStyle([
     {
-      backgroundImage: `linear-gradient(${DirToDeg[props.direction]}deg, ${stops.value})`,
-      backgroundSize: props.isAnimated ? '200% 100%' : undefined,
+      backgroundImage: `linear-gradient(${DirectionDegrees[props.direction]}deg, ${stops.value})`,
+      backgroundSize: props.isAnimated ? panSize.value : undefined,
     },
     attrs.style,
-    { animationPlayState: paused.value ? 'paused' : undefined },
+    { animationPlayState: isPaused.value ? 'paused' : undefined },
   ]),
 );
-
-/** Everything but `class` / `style`, both re-applied above. */
-const rest = computed(() => {
-  const { class: _class, style: _style, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -125,13 +124,5 @@ defineExpose({ el });
   <component :is="props.as" ref="el" v-bind="rest" :class="classes" :style="styles">
     <slot />
   </component>
-  <button
-    v-if="isAnimated"
-    type="button"
-    :aria-pressed="paused"
-    class="ml-2 rounded border px-2 py-1 text-sm motion-reduce:hidden"
-    @click="paused = !paused"
-  >
-    {{ props.pauseLabel }}
-  </button>
+  <MotionPauseButton v-if="isAnimated" v-model="isPaused" :label="props.pauseLabel" class="ms-2 motion-reduce:hidden" />
 </template>

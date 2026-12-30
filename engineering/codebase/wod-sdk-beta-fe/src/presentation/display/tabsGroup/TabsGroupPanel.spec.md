@@ -9,6 +9,8 @@ Public import: `import { TabsGroupPanel } from '@wod-sdk-beta/fe/presentation/di
 ## Contract
 
 - Mount within the owner supplying `useTabsContext`; a compound part is not an independent root.
+- The panel is a Tab stop, unless the caller's `tabindex` says otherwise. Its `id`, `role` and `aria-labelledby` are
+  its own.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -25,7 +27,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The panel content. |
 
 ## Exposed handle
 

@@ -1,61 +1,38 @@
 <script lang="ts">
-/* `CornerPosition` is imported here (not in `<script setup>`) so the one binding serves
-   as both the type below and the runtime value used in `withDefaults`. */
 import { CornerPosition } from '../../../foundation/styles';
 
+/** Defines props for a `BadgeOverlay`. */
 export interface BadgeOverlayProps {
-  /** The position of the badge relative to the wrapper. Default `top-right`. */
+  /** The corner the badge sits on, mirrored in right-to-left. Default `top-end`. */
   readonly position?: CornerPosition;
 
-  /** The hidden state — hides the badge when truthy (e.g. when count is 0). */
+  /** Hides the badge, such as while a count is zero. */
   readonly isHidden?: boolean;
 }
-
-const PositionClass: Record<NonNullable<BadgeOverlayProps['position']>, string> = {
-  'top-right': 'top-0 right-0 -translate-y-1/2 translate-x-1/2',
-  'top-left': 'top-0 left-0 -translate-y-1/2 -translate-x-1/2',
-  'bottom-right': 'bottom-0 right-0 translate-y-1/2 translate-x-1/2',
-  'bottom-left': 'bottom-0 left-0 translate-y-1/2 -translate-x-1/2',
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { BadgeOverlayPositionClass } from './BadgeOverlay.variants';
 
-/**
- * Renders a badge, dot, or icon pinned to a corner of whatever child it wraps.
- *
- * Attaches `CountBadge`, `NotificationIndicator`, or an `InertPill` to an `Avatar`, an icon, or a square / circle
- * `Button`.
- */
+/** Renders a badge, dot or icon pinned to a corner of the child it wraps. */
 defineOptions({ name: 'BadgeOverlay', inheritAttrs: false });
 
-/** Both of React's required `ReactNode` props are structural, so both become slots. */
 defineSlots<{
-  /** The element to overlay on (avatar, button, image). */
+  /** The element to overlay on, such as an avatar, a button or an image. */
   default(): unknown;
 
-  /** The badge content (count, dot, icon). */
+  /** The badge content, such as a count, a dot or an icon. */
   badge(): unknown;
 }>();
 
-const props = withDefaults(defineProps<BadgeOverlayProps>(), {
-  position: CornerPosition.TopRight,
-});
+const props = withDefaults(defineProps<BadgeOverlayProps>(), { position: CornerPosition.TopEnd });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'relative inline-flex');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const classes = computed(() => cn('relative inline-flex', attrs.class as string | undefined));
-
-const badgeClasses = computed(() => cn('absolute z-raised', PositionClass[props.position]));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const badgeClasses = computed(() => cn('absolute z-raised', BadgeOverlayPositionClass[props.position]));
 
 defineExpose({ el });
 </script>

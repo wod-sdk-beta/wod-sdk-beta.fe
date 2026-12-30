@@ -1,29 +1,17 @@
-<script lang="ts">
-/* No props of its own — every attribute falls through. The block itself is load-bearing:
-   in a `<script setup>`-only SFC, `vue-eslint-parser` loses `ignoreRestSiblings` and the
-   `const { class: _class, ...others }` omission below trips `no-unused-vars`. */
-</script>
-
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 
 /** Renders the main content region of a `Card`, padded to match its header and footer. */
 defineOptions({ name: 'CardBody', inheritAttrs: false });
 
-/** The body content — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The body content. */
+  default(): unknown;
+}>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'p-4 pt-2');
 const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() => cn('p-4 pt-2', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

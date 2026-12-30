@@ -1,11 +1,11 @@
 <script lang="ts">
 /** Defines props for a row that shows the first items and counts the rest. */
 export interface OverflowGroupProps<T> {
-  /** Every item; the first `max` render and the rest collapse into the overflow marker. */
+  /** Every item; the first `maxVisible` render and the rest collapse into the overflow marker. */
   readonly items: ReadonlyArray<T>;
 
   /** The most items shown before the overflow marker. Default 3; rounded, at least 0. */
-  readonly max?: number;
+  readonly maxVisible?: number;
 
   /** Stable identity per item. Default the index. */
   readonly getKey?: (item: T, index: number) => string | number;
@@ -14,40 +14,39 @@ export interface OverflowGroupProps<T> {
   readonly overflowLabel?: string;
 }
 
-/** @internal The visible count used when `max` is not a finite number. */
-const DefaultMax = 3;
+/** @internal The visible count by default, and when `maxVisible` is not a finite number. */
+const DefaultMaxVisible = 3;
 </script>
 
 <script setup lang="ts" generic="T">
-import { computed, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
+import { computed } from 'vue';
 import { useLocale } from '../../../foundation/i18n';
-import { cn } from '../../../foundation/styles';
+import { useRootAttrs } from '../../../foundation/styles';
+import { OverflowMarkerClass } from './OverflowGroup.variants';
 
-/**
- * Renders the first items of a list in one row and a single marker counting the rest — tag lists, assignee
- * rows and pill filters that must not wrap.
- */
+/** Renders the first items of a list in one row, then a marker that counts the rest. */
 defineOptions({ name: 'OverflowGroup', inheritAttrs: false });
 
 defineSlots<{
   /** One visible item. */
   default(props: { item: T; index: number }): unknown;
 
-  /** Replaces the overflow marker; receives the hidden items and their count. */
+  /** The overflow marker, given the hidden items and their count. */
   overflow?(props: { hidden: ReadonlyArray<T>; count: number }): unknown;
 }>();
 
 const props = withDefaults(defineProps<OverflowGroupProps<T>>(), {
-  max: DefaultMax,
+  maxVisible: DefaultMaxVisible,
   getKey: undefined,
   overflowLabel: undefined,
 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'flex flex-nowrap items-center gap-1.5 overflow-hidden');
 const locale = useLocale();
 
-const visibleCount = computed(() => Math.max(0, Math.round(Number.isFinite(props.max) ? props.max : DefaultMax)));
+const visibleCount = computed(() =>
+  Math.max(0, Math.round(Number.isFinite(props.maxVisible) ? props.maxVisible : DefaultMaxVisible)),
+);
 const visible = computed(() => props.items.slice(0, visibleCount.value));
 const hidden = computed(() => props.items.slice(visibleCount.value));
 
@@ -63,13 +62,6 @@ const markerName = computed(() =>
   locale.t('OverflowGroup.hiddenItems', { count: hidden.value.length }, '{count} more'),
 );
 
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-const classes = computed(() => cn('flex flex-nowrap items-center gap-1.5 overflow-hidden', attrs.class as ClassValue));
-
 /** Resolves an item's key. */
 function keyOf(item: T, index: number): string | number {
   return props.getKey ? props.getKey(item, index) : index;
@@ -83,11 +75,8 @@ function keyOf(item: T, index: number): string | number {
     </template>
     <template v-if="hidden.length > 0">
       <slot name="overflow" :hidden="hidden" :count="hidden.length">
-        <span
-          class="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-          :aria-label="markerName"
-          data-overflow-marker
-        >
+        <!-- A name is prohibited on a generic span; the image role carries it. -->
+        <span role="img" :class="OverflowMarkerClass" :aria-label="markerName" data-overflow-marker>
           {{ markerText }}
         </span>
       </slot>

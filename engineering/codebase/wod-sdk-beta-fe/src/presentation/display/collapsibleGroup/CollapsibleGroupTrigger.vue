@@ -1,47 +1,46 @@
 <script lang="ts">
+/** Defines props for the disclosure toggle. */
 export interface CollapsibleGroupTriggerProps {
-  /** The as-child flag — renders the slot child instead of a `<button>`, with the trigger's props merged in. */
+  /** Whether the slot child renders as the trigger in place of a `<button>`, with its attributes merged in. */
   readonly asChild?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { shallowRef } from 'vue';
-import { ButtonType, dataAttr, HtmlElement, resolveElement } from '../../../foundation/dom';
+import { ButtonType, dataAttr, HtmlElement, openState, resolveElement } from '../../../foundation/dom';
 import { Primitive } from '../../../foundation/primitives';
 import { useCollapsibleContext } from './CollapsibleGroupContext';
 
 /** Renders the disclosure toggle, owning `aria-expanded` and `aria-controls` for its pane. */
 defineOptions({ name: 'CollapsibleGroupTrigger', inheritAttrs: false });
 
-/** The trigger content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The trigger content. */
+  default(): unknown;
+}>();
 
-/* Not bound to a `props` const: with every reference now in the template — where the bare
-   name compiles to `$props`, which survives a setup throw — the binding would be unused. */
 withDefaults(defineProps<CollapsibleGroupTriggerProps>(), { asChild: false });
 
 const context = useCollapsibleContext();
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
+/** The rendered element. */
 const el = shallowRef<HTMLElement | null>(null);
 const setEl = (value: unknown): void => {
   el.value = resolveElement(value);
 };
 
-/* Chained after the consumer's own click (attribute fallthrough puts theirs first) and skipped
-   when they called `preventDefault()` — the original's `onClick?.(e); if (e.defaultPrevented) return`. */
+/** Toggles the pane, unless the caller's own click handler, which runs first, prevented the default. */
 function handleClick(event: MouseEvent): void {
   if (event.defaultPrevented || context.disabled) return;
   context.setOpen(!context.open);
 }
 
+/* In the template `$attrs` follows the own attributes, so a caller's wins; the own click runs after theirs. */
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- Own attrs first, `v-bind="$attrs"` after (consumer wins, as through React's trailing
-       `{...rest}`), own handler last so the consumer's click runs first. -->
   <Primitive
     :ref="setEl"
     :as="HtmlElement.Button"
@@ -50,7 +49,7 @@ defineExpose({ el });
     :type="ButtonType.Button"
     :aria-expanded="context.open"
     :aria-controls="context.contentId"
-    :data-state="context.open ? 'open' : 'closed'"
+    :data-state="openState(context.open)"
     :data-disabled="dataAttr(context.disabled)"
     :disabled="context.disabled"
     v-bind="$attrs"

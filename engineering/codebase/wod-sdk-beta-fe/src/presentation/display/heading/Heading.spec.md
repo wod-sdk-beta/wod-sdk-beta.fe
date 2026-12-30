@@ -17,12 +17,12 @@ Public import: `import { Heading } from '@wod-sdk-beta/fe/presentation/display';
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `level` | `HeadingLevel` | no | `2` | The semantic heading level (1–6). Default 2. Visual size is independent — set via `size`. |
-| `size` | `HeadingSize` | no | — | The visual size step, on the type ramp: `xs` 14px · `sm` 16px · `md` and `lg` 18px · `xl` 24px · `2xl` and `3xl` 30px · `4xl` 48px. |
-| `weight` | `HeadingWeight` | no | — | The font weight. |
-| `align` | `HeadingAlign` | no | — | The text alignment. |
+| `level` | `HeadingLevel` | no | `2` | The outline level, 1 to 6; the visual size is set apart, through `size`. |
+| `size` | `HeadingSize` | no | `HeadingSize.Lg` | The visual size step, on the type ramp: `xs` 14px · `sm` 16px · `md` and `lg` 18px · `xl` 24px · `2xl` and `3xl` 30px · `4xl` 48px. |
+| `weight` | `FontWeight` | no | `FontWeight.Semibold` | The font weight. |
+| `align` | `Align` | no | — | The text alignment, mirrored in right-to-left. |
 | `isSkeleton` | `boolean` | no | `undefined` | Draws the heading as bars; defaults to the nearest `DataRegion` first load. |
-| `skeletonWidth` | `string` | no | — | The skeleton bar's width, any CSS length; defaults to the heading's own width. |
+| `skeletonWidth` | `SizeValue` | no | — | The skeleton bar's width: pixels or a CSS length; defaults to the heading's own width. |
 
 ## Emits
 
@@ -32,7 +32,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The heading's copy. |
 
 ## Exposed handle
 
@@ -40,5 +40,6 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

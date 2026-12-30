@@ -15,10 +15,10 @@ Public import: `import { CountBadge } from '@wod-sdk-beta/fe/presentation/displa
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `value` | `number` | yes | — | The numeric count. |
-| `max` | `number` | no | `99` | The cap value — shows "max+" when exceeded. Default 99. |
-| `canHideZero` | `boolean` | no | `true` | The hide-when-zero mode — hides entirely when count is 0. Default true. |
-| `variant` | `InertPillVariant` | no | `InertPillVariantValue.Danger` | The color treatment. the named `InertPillVariant` union it resolves to is used directly, because the SFC compiler cannot follow an indexed access into an imported interface. |
+| `value` | `number` | yes | — | The count. |
+| `max` | `number` | no | `99` | The cap: a higher count shows as `{max}+`. |
+| `showZero` | `boolean` | no | `false` | Shows the badge while the count is zero. |
+| `variant` | `InertPillVariant` | no | `InertPillVariant.Danger` | The color treatment. |
 
 ## Emits
 
@@ -34,5 +34,6 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

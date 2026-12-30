@@ -1,115 +1,82 @@
 <script lang="ts">
+/** Defines one reaction of a `ReactionBar`. */
 export interface Reaction {
-  /** Stable id (typically the emoji or shortcode). */
+  /** The stable id, typically the emoji or its shortcode. */
   readonly key: string;
 
-  /** Emoji displayed in the pill. Rich content → the `emoji` scoped slot. */
+  /** The emoji in the pill. Rich content goes through the `emoji` slot. */
   readonly emoji: string | number;
 
-  /** Total count of users who reacted. */
+  /** The number of people who reacted. */
   readonly count: number;
 
-  /** Whether the current viewer has reacted with this. */
+  /** Marks the viewer's own reaction. */
   readonly isReactedByMe?: boolean;
 
-  /** Optional list of user names — surfaced in the pill's `title`. */
+  /** The names of the people, shown in the pill's `title`. */
   readonly users?: ReadonlyArray<string>;
 }
 
+/** Defines props for the row of reaction pills. */
 export interface ReactionBarProps {
+  /** The reactions, one pill each. */
   readonly reactions: ReadonlyArray<Reaction>;
 
-  /** The trailing "add reaction" button's visibility. Default true. */
-  readonly hasAddButton?: boolean;
+  /** Shows the add-reaction button while `@add` is bound. Default `true`. */
+  readonly showAddButton?: boolean;
 
-  /** The compact mode — emoji only, no counts. */
+  /** Draws the emoji without the counts. Default `false`. */
   readonly isCompact?: boolean;
 
-  /** The empty-pill visibility — renders pills with `count === 0`. Default false. */
-  readonly hasEmpty?: boolean;
+  /** Shows the pills nobody has used, at a zero count. Default `false`. */
+  readonly showEmpty?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, getCurrentInstance, useAttrs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { SmilePlus } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { dataAttr } from '../../../foundation/dom';
+import { dataAttr, useHasListener } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { ReactionAddClasses, reactionPillVariants } from './ReactionBar.variants';
 
-const locale = useLocale();
-
-/**
- * Renders a row of reaction pills with an optional trailing add-reaction button.
- *
- * Each pill emits `@react` with its key; the trailing `+` emits `@add` to open a picker. Pair with
- * `forms/ReactionPicker` to wire the add flow.
- */
+/** Renders a row of reaction pills with an optional trailing add-reaction button. */
 defineOptions({ name: 'ReactionBar', inheritAttrs: false });
 
-/**
- * React typed `Reaction.emoji` as a `ReactNode`, so a pill could hold a custom
- * glyph. The prop keeps the scalar form and the per-row node becomes a scoped
- * slot whose fallback is the default rendering.
- */
 defineSlots<{
-  /** The pill glyph override, per reaction. */
-  emoji(props: { reaction: Reaction; index: number }): unknown;
+  /** The pill glyph, per reaction. */
+  emoji?(props: { reaction: Reaction; index: number }): unknown;
 }>();
 
+/* A default keeps a missing or not yet loaded `reactions` from taking the page down; Vue still warns. */
 const props = withDefaults(defineProps<ReactionBarProps>(), {
-  /* `reactions` stays declared-required — Vue still warns when it is missing — but a
-     default keeps an absent (or transiently-undefined) value out of the `.filter`
-     below, which took the whole page down. */
   reactions: () => [],
-  hasAddButton: true,
-  isCompact: undefined,
-  hasEmpty: false,
+  showAddButton: true,
+  isCompact: false,
+  showEmpty: false,
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader toggles a reaction pill, with that pill's key. */
+  /** Fires when a reaction pill is activated, with its key. */
   react: [key: string];
-
-  /** Fires when the trailing "add" button is activated (opens a picker). */
+  /** Fires when the add button is activated; the button renders only while `@add` is bound. */
   add: [];
 }>();
 
-const attrs = useAttrs();
-const instance = getCurrentInstance();
+const locale = useLocale();
+const hasAddListener = useHasListener('add');
+const { classes, rest } = useRootAttrs(() => 'inline-flex flex-wrap items-center gap-1');
 const el = useTemplateRef<HTMLDivElement>('el');
 
-/**
- * Mirrors React's `hasAddButton && onAdd && <button/>` guard — the button
- * renders only when the consumer bound `@add`. Read through a call, not a
- * cached computed: `instance.vnode` is replaced on every re-render.
- */
-const hasAdd = () => props.hasAddButton && Boolean(instance?.vnode.props?.onAdd);
-
-const visible = computed(() => (props.hasEmpty ? props.reactions : props.reactions.filter((r) => r.count > 0)));
-
-/** Was React's private `ReactionPill` component — a class map is all it carried. */
-const pillClasses = (reaction: Reaction): string =>
-  cn(
-    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-none transition-colors',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    reaction.isReactedByMe
-      ? 'border-primary bg-primary-soft text-primary-soft-foreground'
-      : 'border-border bg-background hover:bg-muted active:bg-muted',
-  );
-
-const pillTitle = (reaction: Reaction): string | undefined =>
-  reaction.users?.length ? reaction.users.join(', ') : undefined;
-
-const classes = computed(() => cn('inline-flex flex-wrap items-center gap-1', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const visible = computed(() => (props.showEmpty ? props.reactions : props.reactions.filter((r) => r.count > 0)));
 
 defineExpose({ el });
+
+/** Lists the people who reacted, when they are known. */
+function pillTitle(reaction: Reaction): string | undefined {
+  return reaction.users?.length ? reaction.users.join(', ') : undefined;
+}
 </script>
 
 <template>
@@ -124,9 +91,10 @@ defineExpose({ el });
       v-for="(reaction, index) in visible"
       :key="reaction.key"
       type="button"
+      :aria-pressed="reaction.isReactedByMe === true"
       :data-active="dataAttr(reaction.isReactedByMe)"
       :title="pillTitle(reaction)"
-      :class="pillClasses(reaction)"
+      :class="reactionPillVariants({ isReacted: reaction.isReactedByMe === true })"
       @click="emit('react', reaction.key)"
     >
       <span class="text-sm leading-none">
@@ -135,10 +103,10 @@ defineExpose({ el });
       <span v-if="!props.isCompact" class="font-medium tabular-nums">{{ reaction.count }}</span>
     </button>
     <button
-      v-if="hasAdd()"
+      v-if="props.showAddButton && hasAddListener"
       type="button"
       :aria-label="locale.t('ReactionBar.addReaction', undefined, 'Add reaction')"
-      class="inline-flex items-center justify-center rounded-full border border-dashed border-border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      :class="cn(ReactionAddClasses)"
       @click="emit('add')"
     >
       <SmilePlus class="h-3.5 w-3.5" />

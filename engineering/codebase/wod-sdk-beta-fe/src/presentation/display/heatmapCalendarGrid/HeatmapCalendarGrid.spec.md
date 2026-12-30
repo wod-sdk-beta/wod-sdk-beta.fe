@@ -11,8 +11,9 @@ package root, `@wod-sdk-beta/fe`).
 
 - The caller computes every day: its tone, level, mark, split and label. The grid holds no domain rule — no count
   bucketing, no tone choice, no label wording beyond the date of a day the caller left out.
-- `selected` is the chosen day. Supplied at mount (a date or `null`), it is controlled: a click emits `select` and only
-  the prop moves the ring. Omitted, the grid keeps its own choice and still emits `select`.
+- `modelValue` is the chosen day. Supplied at mount (a date or `null`), it is controlled: a click emits
+  `update:modelValue`, and only the prop moves the ring. Omitted, the grid keeps its own choice, seeded by
+  `defaultValue`, and emits it too.
 - Automatic attribute inheritance is disabled. `class` merges onto the root through `cn`; `aria-label` names the day
   group instead of the root; every other attribute lands on the root.
 - It paints for a `card` surface: the sticky weekday column and the chosen ring's offset are `card`.
@@ -26,20 +27,22 @@ package root, `@wod-sdk-beta/fe`).
   │         ├── month labels         row 1, over the first column holding the 1st of a month
   │         ├── weekday labels       column 1, sticky, every other row
   │         └── <button data-date>   one per day: fill, split?, mark?, today ring or dot?
-  └── Portal → tooltip               one, teleported to <body>, anchored to the shown day
+  └── HeatmapCalendarGridTooltip     one, teleported to <body>, anchored to the shown day
 </div>
 ```
 
 ## Layout
 
 - The range runs from `from` to `to`, both included; reversed bounds are swapped. A column is a week starting on
-  `weekStart`; the first and last columns may be partial.
+  `weekStartsOn`; the first and last columns may be partial. Without the prop it is the locale's first day through
+  `weekStartOf`: Sunday for `en`, Monday for `ru` and `uz`
+  ([WeekStart.spec.md](../../../foundation/datetime/WeekStart.spec.md)).
 - Cells are 22px with 3px gaps below `md`, 20px with 4px gaps from `md` (`--heatmap-cell`). The grid takes only the
   width it needs and scrolls sideways inside its root; on mount and whenever the week count changes it scrolls to the
   newest week (the mirrored end under `rtl`).
 - A month label sits over the column holding that month's 1st (the range's first column for the first month) and
   spans up to three columns. A label fewer than three columns before the next gives way to it.
-- Weekday labels show on rows 1, 3, 5 and 7 (Mon, Wed, Fri, Sun under the default Monday start).
+- Weekday labels show on rows 1, 3, 5 and 7 (Sun, Tue, Thu, Sat from Sunday; Mon, Wed, Fri, Sun from Monday).
 
 ## Cells
 
@@ -54,7 +57,8 @@ package root, `@wod-sdk-beta/fe`).
 | `split` | `'success' \| 'warning' \| 'danger'` | The tone of the lower-right half at the same level, for a mixed day. |
 | `label` | `string` | The tooltip text and the day's accessible name. |
 
-- A range day without a cell is empty and named by its date (`Wed, Nov 4, 2026`, in the active locale).
+- A range day without a cell is empty and named by its date (`Wed, Nov 4, 2026`, in the active locale; where the
+  runtime has no Uzbek, with the SDK's month and weekday words).
 - `HeatmapCalendarGridFills[tone][level]` is the fill class; a caller's key reads it so the two never drift.
 
 | Tone | 1 | 2 | 3 | 4 |
@@ -77,19 +81,23 @@ package root, `@wod-sdk-beta/fe`).
 | chosen today | the chosen ring, plus a 7px `foreground` dot on the top end corner (pulsing while live) | both |
 | focused | a 2px `primary` outline, offset 1px (`:focus-visible`) | — |
 
-`today` defaults to the current ISO date in the runtime's time zone; pass it for a fixed clock or another zone.
+`today` defaults to the current ISO date in the runtime's time zone and moves at midnight, on the page's shared clock;
+pass it for a fixed clock or another zone.
 
 ## Interaction
 
-- A click toggles a day: `select` carries that day, or `null` when it was already the chosen one.
+- A click toggles a day: `update:modelValue` carries that day, or `null` when it was already the chosen one.
 - One day holds the tab stop (roving `tabindex`): the day last moved to or clicked, else the chosen day, else today
   when in range, else the last day.
 - ArrowLeft and ArrowRight move a week, ArrowUp and ArrowDown a day, Home and End to the range's first and last day.
-  A move past the range stays put. Under `rtl` (`DirectionProvider`) the sideways arrows are mirrored.
+  A move past the range stays put. Where the grid itself runs right to left the sideways arrows are mirrored.
 - One shared tooltip shows the day's `label`: on hover by a mouse or pen, on keyboard focus, and on a tap. It is
   teleported to `<body>` at `z-tooltip`, placed above the day, flipped below when there is no room and shifted to
   stay 8px inside the viewport; it follows the day through scrolling and resizing.
-- It hides when the pointer leaves, on blur, on Escape (focus stays) and on a press outside the grid.
+- The tooltip is its own component ([HeatmapCalendarGridTooltip.spec.md](HeatmapCalendarGridTooltip.spec.md)), so
+  moving across the days redraws it alone.
+- It hides when the pointer leaves, on blur, on Escape (focus stays) and on a press outside the grid. A shown tooltip
+  is the top dismissable layer: Escape closes it and nothing around it, and an outside press also reaches what is below.
 
 ## Touch
 
@@ -118,9 +126,10 @@ A 44px reach does not fit a 22px cell with a 3px gap without overlapping its nei
 | `from` | `Temporal.PlainDate` | no | the day after the same date a year before `to` | The first day drawn. |
 | `to` | `Temporal.PlainDate` | no | `today` | The last day drawn. |
 | `today` | `Temporal.PlainDate` | no | the current ISO date | The day that wears the today ring. |
-| `selected` | `Temporal.PlainDate \| null` | no | `undefined` (uncontrolled) | The chosen day; `null` chooses none. |
+| `modelValue` | `Temporal.PlainDate \| null` | no | `undefined` (uncontrolled) | The chosen day; `null` chooses none. |
+| `defaultValue` | `Temporal.PlainDate \| null` | no | `null` | The day chosen at first when uncontrolled. |
 | `isLive` | `boolean` | no | `false` | Today's ring or dot pulses. |
-| `weekStart` | `0 \| 1` | no | `1` | The first weekday of a column — `0` Sunday, `1` Monday. |
+| `weekStartsOn` | `Weekday` | no | the locale's | The first weekday of a column, any of the seven. |
 | `monthLabels` | `ReadonlyArray<string>` | no | the locale's short month names | The 12 month labels, January first. |
 | `weekdayLabels` | `ReadonlyArray<string>` | no | the locale's short weekday names | The 7 weekday labels, Sunday first. |
 
@@ -128,7 +137,7 @@ A 44px reach does not fit a 22px cell with a 3px gap without overlapping its nei
 
 | Event | Signature | Meaning |
 |---|---|---|
-| `select` | `select: [date: Temporal.PlainDate \| null]` | Fires when the reader toggles a day. |
+| `update:modelValue` | `'update:modelValue': [date: Temporal.PlainDate \| null]` | Fires when the reader toggles a day. |
 
 ## Slots
 
@@ -141,8 +150,8 @@ unmounted.
 
 ## Exports
 
-`HeatmapCalendarGrid`, `HeatmapCalendarGridTone`, `HeatmapCalendarGridMark`, `HeatmapCalendarGridLevels`,
-`HeatmapCalendarGridFills`, and the types `HeatmapCalendarGridProps`, `HeatmapCalendarGridCell`,
+`HeatmapCalendarGrid`, `HeatmapCalendarGridMark`, `HeatmapCalendarGridLevels`
+(`HeatmapCalendarGridTypes.ts`), `HeatmapCalendarGridFills` (`HeatmapCalendarGrid.variants.ts`), and the types `HeatmapCalendarGridProps`, `HeatmapCalendarGridCell`,
 `HeatmapCalendarGridLevel`.
 
 ## Non-goals
@@ -158,5 +167,6 @@ unmounted.
   (layout, cells, today and chosen rings, selection, keyboard, tooltip, tap),
   [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts)
   and [Localization.dom.test.ts](../../../../tests/unit/presentation/display/Localization.dom.test.ts).
+- Week start: [WeekStartsOn.dom.test.ts](../../../../tests/unit/presentation/display/WeekStartsOn.dom.test.ts).
 - Not yet browser-verified: real tooltip placement at the viewport edge, the coarse-pointer hit area, the md cell
   sizes, the newest-week scroll and forced colors.

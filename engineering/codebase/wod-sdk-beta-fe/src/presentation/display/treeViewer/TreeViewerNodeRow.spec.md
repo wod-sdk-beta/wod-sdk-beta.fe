@@ -10,6 +10,9 @@ Internal implementation: compose through the family’s public exports in [index
 
 - Mount within the owner supplying `useRovingFocusItem`; a compound part is not an independent root.
 - Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
+- Handles only the keys pressed on the row itself; a control inside the label keeps its own.
+- The inline arrows, the indent and the chevron mirror in right-to-left.
+- The selected leaf is the Tab stop of the tree.
 
 ## Props
 
@@ -31,7 +34,7 @@ Internal implementation: compose through the family’s public exports in [index
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The row label. |
 
 ## Exposed handle
 

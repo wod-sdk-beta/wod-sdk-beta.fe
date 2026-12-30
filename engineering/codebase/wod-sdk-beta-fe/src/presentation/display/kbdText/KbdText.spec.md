@@ -23,7 +23,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The key's glyph. |
 
 ## Exposed handle
 
@@ -31,5 +31,6 @@ None declared.
 
 ## Verification
 
+- Focused test: [KbdText.dom.test.ts](../../../../tests/unit/presentation/display/KbdText.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

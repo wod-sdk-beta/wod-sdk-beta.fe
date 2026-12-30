@@ -1,15 +1,8 @@
-/**
- * Shared vocabulary for the EventCalendarViewer folder.
- *
- * React kept these next to the component in `EventCalendarViewer.tsx`, where the private
- * `MonthView` / `TimeGridView` / `AgendaView` closed over them. Here each view is its
- * own SFC, so the enum, the event shape and the two date helpers live in a sibling
- * module all four files import — the same split `dataGrid/` uses for `DataGridEditorTypes.ts`.
- * `startOfWeek` / `startOfCellInstant` stay out of the folder barrel, exactly as they
- * were module-private in React.
- */
+// The vocabulary the EventCalendarViewer root and its views share.
+
 import type { Temporal } from 'temporal-polyfill';
-import { zonedAtHour } from '../../../foundation/datetime/TemporalExtensions';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
+import { weekColumnOf } from '../../../foundation/datetime/WeekStart';
 
 /** Defines the EventCalendarViewer visible range mode. */
 export const EventCalendarViewerView = {
@@ -27,27 +20,30 @@ export const EventCalendarViewerView = {
 
 export type EventCalendarViewerView = (typeof EventCalendarViewerView)[keyof typeof EventCalendarViewerView];
 
+/** Defines one event of the calendar. */
 export interface EventCalendarViewerEvent {
+  /** The event's identity. */
   readonly id: string;
-  /** The event title. React took a `ReactNode`; it is narrowed to a scalar for the port. */
-  readonly title?: string | number;
+
+  /** The words the event is drawn and named by. */
+  readonly label?: string | number;
+
+  /** The instant the event starts. */
   readonly start: Temporal.ZonedDateTime;
+
+  /** The instant the event ends, exclusive; `start` again for an event that takes no time. */
   readonly end: Temporal.ZonedDateTime;
+
+  /** The CSS color of its block or dot; the theme's primary when omitted. */
   readonly color?: string;
+
+  /** Whether the event takes whole days. */
   readonly isAllDay?: boolean;
 }
 
-/** First visible day of the week that contains `d`, honoring `weekStart`. */
-export function startOfWeek(d: Temporal.PlainDate, weekStart: 0 | 1): Temporal.PlainDate {
-  // Temporal `dayOfWeek`: 1 (Mon) … 7 (Sun). Map to a Sunday=0 index, then shift.
-  const sundayIdx = d.dayOfWeek % 7;
-  const diff = (sundayIdx - weekStart + 7) % 7;
-  return d.subtract({ days: diff });
-}
-
-/** Midnight instant for a calendar day in `timeZone` — the range-anchor for all-day/multi-day spans. */
-export function startOfCellInstant(day: Temporal.PlainDate, timeZone: string): Temporal.ZonedDateTime {
-  return zonedAtHour(day, 0, timeZone);
+/** Returns the first day of the week that contains `d`. */
+export function startOfWeek(d: Temporal.PlainDate, weekStartsOn: Weekday): Temporal.PlainDate {
+  return d.subtract({ days: weekColumnOf(d.dayOfWeek, weekStartsOn) });
 }
 
 /** The canonical order the header's view switcher renders its buttons in. */
@@ -59,10 +55,7 @@ export const EventCalendarViewerViews: ReadonlyArray<EventCalendarViewerView> = 
   EventCalendarViewerView.Agenda,
 ];
 
-/**
- * The views a switcher offers: `requested` filtered into the canonical order, whatever order it came in.
- * An empty or unrecognized request offers every view, so the viewer always has something to show.
- */
+/** Returns the offered views in canonical order; an empty or unknown request offers every view. */
 export function offeredViews(
   requested: ReadonlyArray<EventCalendarViewerView>,
 ): ReadonlyArray<EventCalendarViewerView> {

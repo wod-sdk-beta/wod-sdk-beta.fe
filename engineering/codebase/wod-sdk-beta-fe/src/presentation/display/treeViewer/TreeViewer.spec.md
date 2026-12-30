@@ -11,6 +11,11 @@ Public import: `import { TreeViewer } from '@wod-sdk-beta/fe/presentation/displa
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Keyboard: ArrowUp / ArrowDown, Home and End move between the visible enabled rows; Enter and Space activate a row.
+  ArrowRight opens a branch, then moves to its first enabled child; ArrowLeft closes it, or climbs to the parent branch.
+  The two mirror in right-to-left, as do the indent and the chevron.
+- The selected leaf is the Tab stop; without one it is the first enabled row.
+- A control inside a row label keeps its own keys.
 
 ## Props
 
@@ -32,7 +37,7 @@ Public import: `import { TreeViewer } from '@wod-sdk-beta/fe/presentation/displa
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `TreeViewerGroup` and `TreeViewerItem` children. |
 
 ## Exposed handle
 

@@ -1,31 +1,24 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
 
+/** Defines props for a `MarkText`: the attributes of a `<mark>`. */
 export type MarkTextProps = HTMLAttributes;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/** Renders a semantic `<mark>` tint over text — search matches, "you mentioned this" affordances. */
+/** Renders a semantic `<mark>` tint over text, such as a search match or a mention. */
 defineOptions({ name: 'MarkText', inheritAttrs: false });
 
-/** The highlighted text — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The highlighted text. */
+  default(): unknown;
+}>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'rounded-sm bg-warning-soft px-0.5 text-warning-soft-foreground');
 const el = useTemplateRef<HTMLElement>('el');
-
-const classes = computed(() =>
-  cn('rounded-sm bg-warning-soft px-0.5 text-warning-soft-foreground', attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

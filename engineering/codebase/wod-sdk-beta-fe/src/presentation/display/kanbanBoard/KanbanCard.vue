@@ -16,20 +16,21 @@ export interface KanbanCardProps {
 </script>
 
 <script setup lang="ts">
-import { computed, inject, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { KanbanColumnKey, useKanbanBoardContext, type KanbanDirection } from './KanbanBoardContext';
+import { computed, inject, onBeforeUnmount } from 'vue';
+import { dataAttr, isRightToLeft, Key, KeyExtensions } from '../../../foundation/dom';
+import { FocusRing, useRootAttrs } from '../../../foundation/styles';
+import { KanbanColumnKey, KanbanDirection, useKanbanBoardContext } from './KanbanBoardContext';
 
-/** Renders one card of a `KanbanColumn` — draggable, and movable with Alt and the arrow keys. */
+/** Renders one card of a `KanbanColumn`, draggable and movable with Alt and the arrow keys. */
 defineOptions({ name: 'KanbanCard', inheritAttrs: false });
 
-/** The card's content. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The card's content. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<KanbanCardProps>(), { label: undefined, isLocked: false });
 
-const attrs = useAttrs();
 const board = useKanbanBoardContext();
 const column = inject(KanbanColumnKey, null);
 
@@ -42,6 +43,18 @@ const isBeforeTarget = computed(
     !board.dropTarget.isEnd &&
     board.dropTarget.index === props.index,
 );
+
+const { classes, rest } = useRootAttrs(() => [
+  'relative rounded-md border border-border bg-background p-3 text-sm shadow-xs transition-opacity',
+  FocusRing.Ring,
+  props.isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+  isDragging.value && 'opacity-50',
+]);
+
+/* A removed card gets no `dragend`, which would leave the board in its dragging state. */
+onBeforeUnmount(() => {
+  if (isDragging.value) board.endDrag();
+});
 
 function onDragStart(event: DragEvent): void {
   if (props.isLocked) {
@@ -76,33 +89,18 @@ function onDrop(event: DragEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
   if (!event.altKey || props.isLocked) return;
-  const isRtl = getComputedStyle(event.currentTarget as Element).direction === 'rtl';
-  const directions: Readonly<Record<string, KanbanDirection>> = {
-    ArrowUp: 'up',
-    ArrowDown: 'down',
-    ArrowLeft: isRtl ? 'next' : 'previous',
-    ArrowRight: isRtl ? 'previous' : 'next',
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(event.currentTarget as Element));
+  const directions: Readonly<Partial<Record<string, KanbanDirection>>> = {
+    [Key.ArrowUp]: KanbanDirection.Up,
+    [Key.ArrowDown]: KanbanDirection.Down,
+    [previous]: KanbanDirection.Previous,
+    [next]: KanbanDirection.Next,
   };
   const direction = directions[event.key];
   if (!direction) return;
   event.preventDefault();
   board.moveByKeyboard({ itemKey: props.itemKey, columnKey: columnKey.value, index: props.index }, direction);
 }
-
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-const classes = computed(() =>
-  cn(
-    'relative rounded-md border border-border bg-background p-3 text-sm shadow-xs transition-opacity',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    props.isLocked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
-    isDragging.value && 'opacity-50',
-    attrs.class as ClassValue,
-  ),
-);
 </script>
 
 <template>
@@ -113,7 +111,7 @@ const classes = computed(() =>
     :aria-describedby="props.isLocked ? undefined : board.hintId"
     :data-item-key="props.itemKey"
     :data-label="props.label"
-    :data-dragging="isDragging ? '' : undefined"
+    :data-dragging="dataAttr(isDragging)"
     :class="classes"
     @dragstart="onDragStart"
     @dragover="onDragOver"

@@ -1,123 +1,149 @@
 <script lang="ts">
+/** Defines props for one tab. */
 export interface TabsGroupTabProps {
-  /** The value this tab selects — pairs it with the `TabsGroupPanel` of the same value. */
+  /** The value this tab selects, which pairs it with the panel of the same value. */
   readonly value: string;
-  /** The disabled state. Default `false`. */
+
+  /** Whether the tab is disabled. Default `false`. */
   readonly isDisabled?: boolean;
+
+  /** Whether the slot child, such as a router link, renders as the tab in place of a `<button>`. */
+  readonly asChild?: boolean;
+}
+
+/** @internal The `target` of a link that opens a new tab. */
+const BlankTarget = '_blank';
+
+/** Checks whether the tab is a link, which activates on its own and never on focus. */
+function isLink(node: Element): boolean {
+  return node.matches('a[href]');
+}
+
+/** Checks whether a click on the link opens it elsewhere, which leaves this page's selection alone. */
+function opensElsewhere(node: Element, event: MouseEvent): boolean {
+  const hasModifier = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  return event.button !== 0 || hasModifier || node.getAttribute('target') === BlankTarget;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, mergeProps, shallowRef, useAttrs } from 'vue';
-import { CoarseHitArea, cn, Orientation } from '../../../foundation/styles';
-import { dataAttr } from '../../../foundation/dom';
-import { useRovingFocusItem } from '../../../foundation/primitives';
+import type { ClassValue } from 'clsx';
+import { ButtonType, dataAttr, HtmlElement, Key, resolveElement } from '../../../foundation/dom';
+import { Primitive, useRovingFocusItem } from '../../../foundation/primitives';
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
-import { TabsGroupActivationMode, useTabsContext } from './TabsGroupContext';
+import { tabVariants } from './TabsGroup.variants';
+import { panelIdOf, TabsGroupActivationMode, tabIdOf, useTabsContext } from './TabsGroupContext';
 
-/** Renders one tab button; the selected tab is the roving tab stop, per APG. */
+/** Renders one tab, a button or a link; the selected tab is the list's Tab stop, per APG. */
 defineOptions({ name: 'TabsGroupTab', inheritAttrs: false });
 
-/** The tab label — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The tab label; under `asChild`, the one element that becomes the tab. */
+  default(): unknown;
+}>();
 
-const props = withDefaults(defineProps<TabsGroupTabProps>(), { isDisabled: false });
+const props = withDefaults(defineProps<TabsGroupTabProps>(), { isDisabled: false, asChild: false });
 
 const attrs = useAttrs();
+const { rest } = useRootAttrs();
 const tabs = useTabsContext();
-
-const selected = computed(() => tabs.value === props.value);
-
-/* Follows the nearest `TabsGroup` or `DataRegion` skeleton: the tab keeps its box, its label turns into a bar and the
-   active underline hides. */
+// Follows the nearest `TabsGroup` or `DataRegion`: the tab keeps its box and hides its active underline.
 const skeleton = useSkeletonState();
 
-// Selected tab is the Tab stop (per APG) — seeds/syncs roving focusedId when focus is outside the tablist.
-// Reactive object: bound with `v-bind`, never destructured.
+const selected = computed(() => tabs.value === props.value);
+// Bound through `bindings`, never destructured, so `tabindex` follows the list's Tab stop.
 const item = useRovingFocusItem({ isActive: () => selected.value });
 
-/* One element, two consumers of `ref` — the roving group needs the node and
-   `defineExpose` publishes it. React composed them with a callback ref; this is
-   the same composition, and it wins over `item.ref` by sitting after `v-bind`. */
-const el = shallowRef<HTMLButtonElement | null>(null);
-function setRef(node: unknown): void {
-  el.value = (node ?? null) as HTMLButtonElement | null;
-  item.ref(node);
-}
+const el = shallowRef<HTMLElement | null>(null);
 
-const tabId = computed(() => `${tabs.baseId}-tab-${props.value}`);
-const panelId = computed(() => `${tabs.baseId}-panel-${props.value}`);
+const tabId = computed(() => tabIdOf(tabs.baseId, props.value));
+const panelId = computed(() => panelIdOf(tabs.baseId, props.value));
 
-function onClick(event: MouseEvent): void {
-  if (event.defaultPrevented || props.isDisabled) return;
-  tabs.setValue(props.value);
-}
-
-function onFocus(): void {
-  if (tabs.activationMode === TabsGroupActivationMode.Automatic && !props.isDisabled) {
-    tabs.setValue(props.value);
-  }
-}
-
+// The caller's `class` wins over the look, and the skeleton wins over the caller's `class`.
 const classes = computed(() =>
   cn(
-    /* Under a coarse pointer a tab keeps its box; an invisible hit area of at least 44 x 44px (`CoarseHitArea`)
-       takes the tap, so its label keeps its place. */
-    'inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-muted-foreground transition-colors pointer-coarse:relative',
-    CoarseHitArea.After,
-    'hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    'data-[state=active]:text-foreground data-[state=active]:border-primary',
-    tabs.orientation === Orientation.Vertical
-      ? 'border-r-2 border-transparent data-[state=active]:border-primary'
-      : 'border-b-2 border-transparent data-[state=active]:border-primary',
-    'data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-    attrs.class as string | undefined,
+    tabVariants({ orientation: tabs.orientation }),
+    attrs.class as ClassValue,
     skeleton.isSkeleton.value && 'border-transparent data-[state=active]:border-transparent',
+    // A link owns its label, so its whole box is the placeholder.
+    props.asChild && skeleton.boxClass.value,
   ),
 );
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+// `mergeProps`, not a spread: both sides may carry `onFocus`, and each must run.
+const bindings = computed(() => mergeProps(rest.value, { ...item }));
 
-/**
- * The fallthrough attrs merged with the roving-focus item's bindings.
- *
- * `mergeProps` rather than an object spread: both sides can carry `onFocus`, and
- * a spread would drop the consumer's. Reading `item`'s members inside a computed
- * keeps them tracked, so `tabindex` still follows the group's tab stop.
- * `item.ref` is overridden by the explicit `:ref` below, which composes it.
- */
-const bindings = computed(() => mergeProps(rest.value, item as unknown as Record<string, unknown>));
+// Whether focus already asked for this tab since the last press began; a plain `let`, since nothing renders from it.
+let hasFocusAsked = false;
 
+/** Feeds the tab element to the roving group and to the exposed handle. */
+function setRef(node: unknown): void {
+  el.value = resolveElement(node);
+  item.ref(node);
+}
+
+/** Starts a press, which focuses the tab before it clicks it. */
+function onMousedown(): void {
+  hasFocusAsked = false;
+}
+
+/** Selects the tab; a link may prevent its own default to navigate in place, so only a plain click counts. */
+function onClick(event: MouseEvent): void {
+  if (props.isDisabled) return;
+  const node = event.currentTarget as Element;
+  if (isLink(node) ? opensElsewhere(node, event) : event.defaultPrevented) return;
+  // The focus of the same press asked already; asking again would repeat an answer the owner declined.
+  const isPointerPress = event.detail > 0;
+  if (!(isPointerPress && hasFocusAsked)) tabs.setValue(props.value);
+}
+
+/** Selects a focused button tab under automatic activation. */
+function onFocus(event: FocusEvent): void {
+  if (tabs.activationMode !== TabsGroupActivationMode.Automatic || props.isDisabled) return;
+  if (isLink(event.currentTarget as Element)) return;
+  hasFocusAsked = true;
+  tabs.setValue(props.value);
+}
+
+/** Clicks a link tab on Space, which a link alone does not answer. */
+function onKeydown(event: KeyboardEvent): void {
+  const node = event.currentTarget as HTMLElement;
+  if (event.defaultPrevented || event.key !== Key.Space || !isLink(node)) return;
+  event.preventDefault();
+  node.click();
+}
+
+/* In the template `bindings` follows the own attributes, and the own handlers run after the caller's. */
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- Own attrs, then `bindings` (fallthrough attrs + the roving item), then own
-       handlers last — a consumer's `click` / `focus` handler therefore runs before
-       ours, the order React got from calling `onClick?.(e)` ahead of its own logic,
-       which is what makes the `defaultPrevented` check below meaningful. -->
-  <button
+  <Primitive
     :id="tabId"
+    :as="HtmlElement.Button"
+    :as-child="asChild"
     role="tab"
-    type="button"
+    :type="asChild ? undefined : ButtonType.Button"
     :aria-selected="selected"
     :aria-controls="panelId"
+    :aria-disabled="asChild && isDisabled ? true : undefined"
     :data-state="selected ? 'active' : 'inactive'"
     :data-disabled="dataAttr(isDisabled)"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
     :inert="skeleton.isSkeleton.value || undefined"
-    :disabled="isDisabled"
+    :disabled="asChild ? undefined : isDisabled"
     v-bind="bindings"
     :ref="setRef"
     :class="classes"
+    @mousedown="onMousedown"
     @click="onClick"
     @focus="onFocus"
+    @keydown="onKeydown"
   >
-    <SkeletonStateLine :is-skeleton="skeleton.isSkeleton.value"><slot /></SkeletonStateLine>
-  </button>
+    <slot v-if="asChild" />
+    <SkeletonStateLine v-else :is-skeleton="skeleton.isSkeleton.value"><slot /></SkeletonStateLine>
+  </Primitive>
 </template>

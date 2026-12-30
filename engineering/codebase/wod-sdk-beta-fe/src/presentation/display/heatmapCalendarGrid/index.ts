@@ -1,10 +1,8 @@
+export { default as HeatmapCalendarGrid, type HeatmapCalendarGridProps } from './HeatmapCalendarGrid.vue';
+export { HeatmapCalendarGridFills } from './HeatmapCalendarGrid.variants';
 export {
-  default as HeatmapCalendarGrid,
-  HeatmapCalendarGridFills,
   HeatmapCalendarGridLevels,
   HeatmapCalendarGridMark,
-  HeatmapCalendarGridTone,
   type HeatmapCalendarGridCell,
   type HeatmapCalendarGridLevel,
-  type HeatmapCalendarGridProps,
-} from './HeatmapCalendarGrid.vue';
+} from './HeatmapCalendarGridTypes';

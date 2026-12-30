@@ -15,21 +15,26 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
   within the real columns: one text bar per cell at the cell's line height and alignment, a skeleton checkbox in the
   selection column and the expand control's box. The heading stays as it is. `DataTableColumn.skeletonWidth` sets a
   column's bar width; the default varies per row and column.
+- `DataTableColumn.width` and `.skeletonWidth` are a `SizeValue`: a number is pixels, a string any CSS length.
+- Focus stays where it was when a sort, a filter or replaced data moves its row (`UseKeptFocus.ts`). With a
+  `getKey` it follows the record through a data swap, without one the place in `data`; a removed row takes it along.
+- The `expanded` slot may arrive or leave at any render; the toggle column and the detail rows follow it.
+- Header and cell text starts at the inline start, so it mirrors in right-to-left; `align` sets another side.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `columns` | `ReadonlyArray<DataTableColumn<T>>` | yes | — | Declared by the source contract. |
-| `data` | `ReadonlyArray<T>` | yes | — | Declared by the source contract. |
-| `rowKey` | `(row: T, index: number) => string \| number` | no | `undefined` | Declared by the source contract. |
-| `sortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
-| `defaultSortBy` | `DataTableSort \| null` | no | `undefined` | Declared by the source contract. |
-| `isStriped` | `boolean` | no | `undefined` | Declared by the source contract. |
-| `isHoverable` | `boolean` | no | `undefined` | Declared by the source contract. |
-| `density` | `TableDensity` | no | `undefined` | Declared by the source contract. |
-| `isBare` | `boolean` | no | `undefined` | Declared by the source contract. |
-| `emptyContent` | `string \| number` | no | `'No results.'` | The empty-state text. Default `No results.`; override richly via the `emptyContent` slot. |
+| `columns` | `ReadonlyArray<DataTableColumn<T>>` | yes | — | The columns, in order. |
+| `data` | `ReadonlyArray<T>` | yes | — | The rows, in their unsorted order. |
+| `getKey` | `(row: T, index: number) => string \| number` | no | `undefined` | A row's stable key; the data index without one. |
+| `sortBy` | `DataTableSort \| null` | no | `undefined` | The sort, controlled. The `v-model:sort-by` binding target. |
+| `defaultSortBy` | `DataTableSort \| null` | no | `null` | The first sort while uncontrolled. |
+| `isStriped` | `boolean` | no | `undefined` | Stripes every second row; `Table` defaults to `false`. |
+| `isHoverable` | `boolean` | no | `undefined` | Highlights the hovered row; on by itself when `@row-click` is bound. |
+| `density` | `Density` | no | `undefined` | `compact` · `comfortable` · `spacious`; `Table` defaults to `comfortable`. |
+| `isBare` | `boolean` | no | `undefined` | Drops the scroll wrapper; `Table` defaults to `false`. |
+| `emptyContent` | `string \| number` | no | `'No results.'` | The empty-state text; the `emptyContent` slot overrides it. |
 | `selectionMode` | `SelectionMode` | no | `'none'` | `single` or `multiple` adds a checkbox column; `multiple` adds select-all. |
 | `selection` | `ReadonlyArray<SelectionKey>` | no | `undefined` | The selected row keys, controlled. The `v-model:selection` binding target. |
 | `defaultSelection` | `ReadonlyArray<SelectionKey>` | no | `[]` | The initially selected row keys when uncontrolled. |
@@ -40,8 +45,7 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
 | `hasStickyHeader` | `boolean` | no | `false` | Pins the header while the body scrolls inside the container. |
 | `isLoading` | `boolean` | no | `false` | Marks the table busy; an empty table draws skeleton rows instead of the empty state. |
 | `skeletonRows` | `number` | no | `5` | The skeleton rows drawn while an empty table loads or its `DataRegion` first-loads. |
-| `loadingRowCount` | `number` | no | `undefined` | Deprecated alias of `skeletonRows`; removed next release. |
-| `containerClassName` | `string` | no | `undefined` | Classes for the scroll container; a height such as `max-h-96` lets the sticky header pin. |
+| `containerClass` | `HTMLAttributes['class']` | no | `undefined` | Classes for the scroll container; a height such as `max-h-96` lets the sticky header pin. |
 | `phoneLayout` | `TablePhoneLayout` | no | `stack` | Below `stackBreakpoint`: `stack` (a card per row) or `scroll` (the table, scrolling sideways). |
 | `stackBreakpoint` | `Breakpoint` | no | `md` | Rows stack into cards below this breakpoint. |
 
@@ -51,7 +55,7 @@ Public import: `import { DataTable } from '@wod-sdk-beta/fe/presentation/display
 works without an accessor. Otherwise each accessor runs once per row per sort; ExactNumber and bigint
 values compare numerically without conversion to native number. Strings use the active locale.
 Rows with a bound `@row-click` are keyboard focusable and activate through Enter/Space. Nested controls retain
-their own keyboard behavior. Supply a stable `rowKey` for rows that reorder.
+their own keyboard behavior. Supply a stable `getKey` for rows that reorder.
 Regression: `tests/unit/presentation/display/CalendarAndTable.dom.test.ts`.
 
 ## Column renderers
@@ -63,18 +67,30 @@ Regression: `tests/unit/presentation/display/DataTableDepth.dom.test.ts`.
 
 ## Selection, expansion and loading
 
-- Row keys come from `rowKey(row, dataIndex)`, or the data index without one; sorting never changes a key.
+- Row keys come from `getKey(row, dataIndex)`, or the data index without one; sorting never changes a key.
 - Selection uses `foundation/selection`: select-all and Shift ranges cover the selectable rows in display order.
 - A declined controlled selection or expansion leaves the rendered state unchanged.
 - The checkbox and expand cells are row controls: they never trigger `row-click`.
 - Selected rows carry `aria-selected` and `data-selected`; expand toggles carry `aria-expanded` and `aria-controls`.
-- The sticky header pins inside the table's own scroll container, so give it a height through `containerClassName`.
+- The sticky header pins inside the table's own scroll container, so give it a height through `containerClass`.
 - Loading sets `aria-busy` on the table; rows already present stay visible while it refreshes.
 - An empty loading table draws `SkeletonState` cells shaped like its columns: square controls, then text lines of
   varied length aligned as each column aligns. A surrounding `SkeletonStateGroup` sets their animation.
 - Control labels are localized: `DataTable.selectAll`, `.selectRow`, `.selectColumn`, `.expandRow`, `.collapseRow`,
   `.expandColumn`.
 Regression: `tests/unit/presentation/display/DataTableDepth.dom.test.ts`.
+
+## Rendering
+
+- A row redraws only when its own data or state changes: selecting or expanding one row leaves the others alone.
+- A row object changed in place redraws when it is reactive; a plain object redraws once it is replaced.
+- A `shallowRef` list assigns a new array holding a new object per changed row; `triggerRef` alone is not enough.
+- Regression: `tests/unit/presentation/display/DataTableRender.dom.test.ts`.
+
+## Internal parts
+
+Not exported: `DataTableRow.vue` (a row and its detail row), `DataTableHeaderCell.vue` (a column header and its sort
+button), `UseDataTableSelection.ts` (selection, the Shift range, select-all) and `DataTable.variants.ts`.
 
 ## Phones
 

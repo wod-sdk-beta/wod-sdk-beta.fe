@@ -1,29 +1,20 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
-
-/** Defines the Avatar silhouette. */
-export const AvatarShape = {
-  /** Refers to a circular avatar. */
-  Circle: 'circle',
-  /** Refers to a rounded-square avatar. */
-  Square: 'square',
-} as const;
-
-export type AvatarShape = (typeof AvatarShape)[keyof typeof AvatarShape];
+import { tv, Size, Tone, type Shape, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the Avatar tone palette (`none` cedes color to autoColor). */
 export const AvatarTone = {
   /** Refers to no tone — autoColor takes over the cascade. */
   None: 'none',
   /** Refers to the neutral / default palette. */
-  Neutral: 'neutral',
+  Neutral: Tone.Neutral,
   /** Refers to the primary brand palette. */
-  Primary: 'primary',
+  Primary: Tone.Primary,
   /** Refers to the destructive / error palette. */
-  Danger: 'danger',
+  Danger: Tone.Danger,
   /** Refers to the positive / confirmation palette. */
-  Success: 'success',
+  Success: Tone.Success,
   /** Refers to the caution palette. */
-  Warning: 'warning',
+  Warning: Tone.Warning,
 } as const;
 
 export type AvatarTone = (typeof AvatarTone)[keyof typeof AvatarTone];
@@ -38,41 +29,24 @@ export const AvatarBackground = {
 
 export type AvatarBackground = (typeof AvatarBackground)[keyof typeof AvatarBackground];
 
-/** Defines the Avatar focus/emphasis ring tone. */
-export const AvatarRing = {
-  /** Refers to no ring. */
-  None: 'none',
-  /** Refers to a neutral border ring. */
-  Neutral: 'neutral',
-  /** Refers to a primary-toned ring. */
-  Primary: 'primary',
-  /** Refers to a destructive-toned ring. */
-  Danger: 'danger',
-  /** Refers to a success-toned ring. */
-  Success: 'success',
-  /** Refers to a caution-toned ring. */
-  Warning: 'warning',
-} as const;
-
-export type AvatarRing = (typeof AvatarRing)[keyof typeof AvatarRing];
-
-/** Defines the Avatar size steps; each sets the box and the type size together. */
+/** Defines the Avatar size steps: `Size` and one larger; each sets the box and the type size together. */
 export const AvatarSize = {
-  /** Refers to the extra-small step (24px). */
-  Xs: 'xs',
-  /** Refers to the small step (32px). */
-  Sm: 'sm',
-  /** Refers to the medium step (40px, the default). */
-  Md: 'md',
-  /** Refers to the large step (48px). */
-  Lg: 'lg',
-  /** Refers to the extra-large step (64px). */
-  Xl: 'xl',
+  ...Size,
   /** Refers to the 2x extra-large step (80px). */
   Xxl: '2xl',
 } as const;
 
 export type AvatarSize = (typeof AvatarSize)[keyof typeof AvatarSize];
+
+/** Contains the hue of each auto colour in OKLCH degrees, from red round to rose. */
+export const AvatarHues: ReadonlyArray<number> = [
+  25, 47, 70, 90, 128, 149, 163, 182, 213, 237, 260, 277, 293, 305, 322, 354, 12,
+];
+
+/** Contains the auto colour's classes over `--avatar-hue`; `AvatarContrast.test.ts` holds every hue to 4.5:1. */
+export const AvatarAutoColorClass =
+  'bg-[oklch(0.94_0.05_var(--avatar-hue))] text-[oklch(0.42_0.12_var(--avatar-hue))] ' +
+  'dark:bg-[oklch(0.38_0.09_var(--avatar-hue))] dark:text-[oklch(0.95_0.04_var(--avatar-hue))]';
 
 export const avatarVariants = tv({
   base: 'inline-flex shrink-0 select-none items-center justify-center overflow-hidden font-medium',
@@ -98,12 +72,12 @@ export const avatarVariants = tv({
       success: 'bg-success-soft text-success-soft-foreground',
       warning: 'bg-warning-soft text-warning-soft-foreground',
     },
-    bgStyle: {
+    background: {
       solid: '',
       // Gradient class composed in compoundVariants × tone.
       gradient: '',
     },
-    ring: {
+    ringTone: {
       none: '',
       neutral: 'ring-2 ring-offset-2 ring-border ring-offset-background',
       primary: 'ring-2 ring-offset-2 ring-primary ring-offset-background',
@@ -122,24 +96,24 @@ export const avatarVariants = tv({
   },
   compoundVariants: [
     // gradient × tone
-    { bgStyle: 'gradient', tone: 'neutral', class: 'bg-gradient-to-br from-muted to-muted/40' },
+    { background: 'gradient', tone: 'neutral', class: 'bg-gradient-to-br from-muted to-muted/40' },
     {
-      bgStyle: 'gradient',
+      background: 'gradient',
       tone: 'primary',
       class: 'bg-gradient-to-br from-primary-soft to-primary text-primary-foreground',
     },
     {
-      bgStyle: 'gradient',
+      background: 'gradient',
       tone: 'danger',
       class: 'bg-gradient-to-br from-destructive-soft to-destructive text-destructive-foreground',
     },
     {
-      bgStyle: 'gradient',
+      background: 'gradient',
       tone: 'success',
       class: 'bg-gradient-to-br from-success-soft to-success text-success-foreground',
     },
     {
-      bgStyle: 'gradient',
+      background: 'gradient',
       tone: 'warning',
       class: 'bg-gradient-to-br from-warning-soft to-warning text-warning-foreground',
     },
@@ -148,24 +122,26 @@ export const avatarVariants = tv({
     size: 'md',
     shape: 'circle',
     tone: 'neutral',
-    bgStyle: 'solid',
-    ring: 'none',
+    background: 'solid',
+    ringTone: 'none',
     isLoading: false,
   },
 });
 
 export type AvatarVariants = VariantProps<typeof avatarVariants>;
 
-/* Compile-time lock: enum values ≡ tv size/shape/tone/bgStyle/ring value-sets (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: enum values ≡ tv size/shape/tone/background/ringTone value-sets (drift = type error). */
 const _assertAvatarSize: AssertExact<AvatarSize, NonNullable<VariantProps<typeof avatarVariants>['size']>> = true;
-const _assertAvatarShape: AssertExact<AvatarShape, NonNullable<VariantProps<typeof avatarVariants>['shape']>> = true;
+const _assertAvatarShape: AssertExact<
+  Extract<Shape, typeof Shape.Circle | typeof Shape.Square>,
+  NonNullable<VariantProps<typeof avatarVariants>['shape']>
+> = true;
 const _assertAvatarTone: AssertExact<AvatarTone, NonNullable<VariantProps<typeof avatarVariants>['tone']>> = true;
 const _assertAvatarBackground: AssertExact<
   AvatarBackground,
-  NonNullable<VariantProps<typeof avatarVariants>['bgStyle']>
+  NonNullable<VariantProps<typeof avatarVariants>['background']>
 > = true;
-const _assertAvatarRing: AssertExact<AvatarRing, NonNullable<VariantProps<typeof avatarVariants>['ring']>> = true;
+const _assertAvatarRing: AssertExact<AvatarTone, NonNullable<VariantProps<typeof avatarVariants>['ringTone']>> = true;
 void _assertAvatarSize;
 void _assertAvatarShape;
 void _assertAvatarTone;

@@ -1,83 +1,77 @@
 <script lang="ts">
-export interface ListGroupItemProps {
-  /**
-   * The check-marker override.
-   *
-   * Omitted, it follows the parent `ListGroup`'s `marker` — a check appears under
-   * `marker="check"` and nowhere else. Set it explicitly to force the marker on or
-   * off for one row.
-   */
-  readonly hasCheckMarker?: boolean;
+import type { IconAdapter } from '../../../foundation/icons';
 
-  /**
-   * The quieter second line under the row's content — a name under a slug, a count under a title. An empty string
-   * keeps the line, so a placeholder row draws both bars.
-   */
+/** Defines props for a list row. */
+export interface ListGroupItemProps {
+  /** Forces the check marker on or off for this row; omitted, the list's `marker="check"` decides. */
+  readonly showCheckMarker?: boolean;
+
+  /** The quieter line under the content; an empty string keeps the line, so a placeholder row draws both bars. */
   readonly description?: string;
 
-  /** Marks the row as the current one — `aria-current="true"` and the brand's soft fill. */
+  /** Marks the current row with `aria-current="true"` and the brand's soft fill. */
   readonly isSelected?: boolean;
+
+  /** The glyph before the content; the `leading` slot replaces it. */
+  readonly icon?: IconAdapter;
 }
+
+/** @internal The size of the leading glyph, that of the check marker (px). */
+const IconSize = 16;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { Check } from 'lucide-vue-next';
-import { ButtonType, useHasListener } from '../../../foundation/dom';
-import { cn } from '../../../foundation/styles';
-import { listItemVariants } from './ListGroup.variants';
+import { AttributeValue, ButtonType, HtmlElement, useHasListener } from '../../../foundation/dom';
+import { Icon } from '../../../foundation/icons';
+import { cn, FocusRing, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
+import { ListGroupMarker, listItemVariants } from './ListGroup.variants';
 import { useListContext } from './ListGroupContext';
 
-/**
- * Renders a `ListGroup` row with an optional check marker, leading / trailing adornments and a second line — or, with
- * `onSelect`, a selectable row that marks the current one.
- */
+/** Renders a list row with adornments and a second line; with `@select`, a row that selects itself. */
 defineOptions({ name: 'ListGroupItem', inheritAttrs: false });
 
 defineSlots<{
-  /** The leading slot — icon, avatar, marker. React's `leading` node prop. */
+  /** The adornment before the content, such as an avatar; replaces the `icon` glyph. */
   leading?(): unknown;
-  /** The trailing slot — badge, chevron, status. React's `trailing` node prop. */
+
+  /** The adornment after the content, such as a badge or a chevron. */
   trailing?(): unknown;
-  /** The row content — React's required `children`. */
+
+  /** The row content. */
   default(): unknown;
 }>();
 
 const props = withDefaults(defineProps<ListGroupItemProps>(), {
-  hasCheckMarker: undefined,
+  showCheckMarker: undefined,
   description: undefined,
   isSelected: false,
+  icon: undefined,
 });
 
-/** A bound `@select` makes the whole row a button that selects it — a list that navigates a detail pane. */
 const emit = defineEmits<{
-  /** Fires when the row is selected. */
+  /** Fires when the row is selected; binding it makes the whole row a button. */
   select: [];
 }>();
 
-const attrs = useAttrs();
+const isAction = useHasListener('select');
+// A selectable row moves the layout onto its button, so the whole row is the hit area; the item keeps the class.
+const { classes, rest } = useRootAttrs(() => !isAction.value && listItemVariants());
 const el = useTemplateRef<HTMLLIElement>('el');
 const list = useListContext();
-
-/* The prop is an override; with it omitted the parent's `marker` decides. */
-const showCheck = computed(() => props.hasCheckMarker ?? list.marker === 'check');
-
-/* Follows the nearest `ListGroup` or `DataRegion` skeleton: the row keeps its box and padding, plain text turns
-   into bars, components in it draw their own shapes, and the check marker keeps its space but hides. */
+// Follows the nearest `ListGroup` or `DataRegion`: the row keeps its box, its text turns into bars.
 const skeleton = useSkeletonState();
 
-const isAction = useHasListener('select');
-
-/* A selectable row moves the layout onto its button, so the whole row is the hit area; the item keeps the class. */
-const classes = computed(() => cn(!isAction.value && listItemVariants(), attrs.class as string | undefined));
+const showCheck = computed(() => props.showCheckMarker ?? list.marker === ListGroupMarker.Check);
 
 const actionClasses = computed(() =>
   cn(
     listItemVariants(),
-    'w-full rounded-lg px-3 py-2 text-left transition-colors motion-reduce:transition-none',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    'w-full rounded-lg px-3 py-2 text-start transition-colors motion-reduce:transition-none',
+    FocusRing.Default,
     props.isSelected ? 'bg-primary-soft text-primary-soft-foreground' : 'hover:bg-muted active:bg-muted',
   ),
 );
@@ -85,12 +79,6 @@ const actionClasses = computed(() =>
 const descriptionClasses = computed(() =>
   cn('truncate text-xs', props.isSelected ? 'text-primary-soft-foreground' : 'text-muted-foreground'),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 /** Selects the row unless it is still a placeholder. */
 function select(): void {
@@ -105,18 +93,18 @@ defineExpose({ el });
   <li
     ref="el"
     :data-skeleton="skeleton.isSkeleton.value || undefined"
-    :aria-current="!isAction && props.isSelected ? 'true' : undefined"
+    :aria-current="!isAction && props.isSelected ? AttributeValue.True : undefined"
     v-bind="rest"
     :class="classes"
   >
     <component
-      :is="isAction ? 'button' : 'div'"
+      :is="isAction ? HtmlElement.Button : HtmlElement.Div"
       v-bind="
         isAction
           ? {
               type: ButtonType.Button,
               class: actionClasses,
-              'aria-current': props.isSelected ? 'true' : undefined,
+              'aria-current': props.isSelected ? AttributeValue.True : undefined,
               onClick: select,
             }
           : { class: 'contents' }
@@ -129,10 +117,15 @@ defineExpose({ el });
       >
         <Check class="h-4 w-4" />
       </span>
-      <span v-if="$slots.leading" aria-hidden="true" class="mt-0.5 shrink-0 text-muted-foreground">
+      <span v-if="$slots.leading || props.icon" aria-hidden="true" class="mt-0.5 shrink-0 text-muted-foreground">
         <SkeletonStateLine :is-skeleton="skeleton.isSkeleton.value" :is-text="false"
           ><slot name="leading"
-        /></SkeletonStateLine>
+            ><Icon
+              v-if="props.icon"
+              :icon="props.icon"
+              :size="IconSize"
+              :class="skeleton.isSkeleton.value && 'invisible'" /></slot
+        ></SkeletonStateLine>
       </span>
       <span v-if="props.description !== undefined" class="flex min-w-0 flex-1 flex-col"
         ><span class="truncate"

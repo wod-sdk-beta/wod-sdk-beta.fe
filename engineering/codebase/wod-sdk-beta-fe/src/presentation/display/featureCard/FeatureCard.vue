@@ -1,88 +1,84 @@
 <script lang="ts">
+import type { IconAdapter } from '../../../foundation/icons';
+
+/** Defines props for the marketing feature tile. */
 export interface FeatureCardProps {
-  /**
-   * The feature title. React typed this `ReactNode`; a scalar stays a prop so it
-   * remains the discriminator, and the same-named slot is the rich override.
-   */
+  /** The feature title. Rich content goes through the `title` slot. */
   readonly title: string | number;
 
-  /** The optional supporting copy below the title. Falls back to the default slot when omitted. */
+  /** The copy under the title; without it the default slot is the body. */
   readonly description?: string | number;
+
+  /** The icon in the tinted badge. Rich content goes through the `icon` slot. */
+  readonly icon?: IconAdapter;
+
+  /** The step number of a "how it works" row, drawn large and faint in the top corner. */
+  readonly step?: number;
 }
 </script>
 
 <script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+import { resolveElement } from '../../../foundation/dom';
+import { Icon } from '../../../foundation/icons';
 import type { ComponentElement } from '../../../foundation/primitives';
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { cn, Radius, Size, SurfaceVariant, useRootAttrs } from '../../../foundation/styles';
 import Card from '../card/Card.vue';
 import Heading from '../heading/Heading.vue';
+import { HeadingSize } from '../heading/Heading.variants';
 import Text from '../text/Text.vue';
+import { TextTone } from '../text/Text.variants';
+import { FeatureCardIconClass, FeatureCardStepClass } from './FeatureCard.variants';
 
-/**
- * Renders a marketing feature tile — tinted icon badge, title, description — in an outlined card.
- *
- * Content-only: no baked routing. Compose the icon slot with any node.
- */
+/** Renders a feature tile in an outlined card: step number, icon badge, title and description. */
 defineOptions({ name: 'FeatureCard', inheritAttrs: false });
 
-/**
- * React's `icon` was a structural `ReactNode` prop — a region with no prop
- * equivalent in Vue, so it becomes a slot. `title` / `description` stay props
- * (scalars) with a same-named slot as the rich override; the default slot is
- * the body fallback React spelled `description ?? children`.
- */
-defineSlots<{
-  /** The icon node, rendered in a tinted badge (`bg-primary-soft text-primary-soft-foreground`). Size it yourself. */
-  icon(): unknown;
-  /** The feature title — overrides the `title` prop's rendering. */
-  title(): unknown;
-  /** The supporting copy — overrides the `description` prop's rendering. */
-  description(): unknown;
-  /** The body content — used when neither `description` nor its slot is provided. */
-  default(): unknown;
+const slots = defineSlots<{
+  /** The icon in the tinted badge, sized by the caller; wins over the `icon` prop. */
+  icon?(): unknown;
+  /** The rich override for the `title` prop. */
+  title?(): unknown;
+  /** The rich override for the `description` prop. */
+  description?(): unknown;
+  /** The body, used with neither `description` nor its slot. */
+  default?(): unknown;
 }>();
 
-const props = withDefaults(defineProps<FeatureCardProps>(), { description: undefined });
+const props = withDefaults(defineProps<FeatureCardProps>(), {
+  description: undefined,
+  icon: undefined,
+  step: undefined,
+});
 
-const attrs = useAttrs();
-const slots = useSlots();
+const { classes, rest } = useRootAttrs(() => ['bg-card p-6', props.step !== undefined && 'relative overflow-hidden']);
 const el = useTemplateRef<ComponentElement>('el');
 
-const hasBody = computed(() => props.description !== undefined || !!slots.description || !!slots.default);
-
-const classes = computed(() => cn('bg-card p-6', attrs.class as string | undefined));
-
-const headingClasses = computed(() => cn('tracking-normal', !!slots.icon && 'mt-4'));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** Exposes the child's documented DOM handle, never its component instance. */
-const rootElement = computed<HTMLElement | null>(() => {
-  const node = el.value?.el;
-  const elementType = node?.ownerDocument.defaultView?.HTMLElement;
-  return elementType && node instanceof elementType ? node : null;
-});
+/** The inner card's root element, never its component instance. */
+const rootElement = computed(() => resolveElement(el.value));
 
 defineExpose({ el: rootElement });
+
+/** Checks for a body; read during render, since slot presence is not reactive. */
+function hasBody(): boolean {
+  return props.description !== undefined || Boolean(slots.description) || Boolean(slots.default);
+}
 </script>
 
 <template>
-  <Card ref="el" variant="outline" radius="xl" :elevation="0" v-bind="rest" :class="classes">
-    <span
-      v-if="$slots.icon"
-      class="grid size-11 place-items-center rounded-lg bg-primary-soft text-primary-soft-foreground"
-    >
-      <slot name="icon" />
+  <Card ref="el" :variant="SurfaceVariant.Outline" :radius="Radius.Xl" :elevation="0" v-bind="rest" :class="classes">
+    <span v-if="props.step !== undefined" data-step :class="FeatureCardStepClass">{{ props.step }}</span>
+    <span v-if="$slots.icon || props.icon" :class="FeatureCardIconClass">
+      <slot name="icon"><Icon v-if="props.icon" :icon="props.icon" :size="20" /></slot>
     </span>
-    <Heading :level="3" size="md" :class="headingClasses">
+    <Heading :level="3" :size="HeadingSize.Md" :class="cn('tracking-normal', ($slots.icon || props.icon) && 'mt-4')">
       <slot name="title">{{ props.title }}</slot>
     </Heading>
-    <Text v-if="hasBody" size="sm" color="muted" class="mt-2 leading-relaxed">
+    <Text
+      v-if="hasBody()"
+      :size="Size.Sm"
+      :tone="TextTone.Muted"
+      :class="cn('mt-2', props.step === undefined && 'leading-relaxed')"
+    >
       <slot name="description">
         <template v-if="props.description !== undefined">{{ props.description }}</template>
         <slot v-else />

@@ -1,52 +1,54 @@
 <script lang="ts">
 import { CarouselControls } from './Carousel.variants';
 
+/** Defines props for the carousel. */
 export interface CarouselProps {
   /** The controlled active slide index. */
   readonly index?: number;
+
   /** The uncontrolled initial slide index. Default `0`. */
   readonly defaultIndex?: number;
+
   /** The wrap-around state. Default `false`. */
   readonly canLoop?: boolean;
+
   /** The auto-advance interval in ms. Omit to disable. */
-  readonly autoPlay?: number;
+  readonly autoPlayMs?: number;
+
   /** The localized name of the pause button. It stays the same while paused; `aria-pressed` carries the state. */
   readonly pauseLabel?: string;
-  /** The explicit slide count — overrides the automatic count (use for virtualised slides). */
-  readonly slidesCount?: number;
-  /**
-   * When `CarouselPrev` / `CarouselNext` show — `hover` reveals them while the carousel is hovered or holds focus, and
-   * always on a device that cannot hover. Default `always`.
-   */
+
+  /** The slide count, which outranks the number of rendered slides. */
+  readonly slideCount?: number;
+
+  /** When `CarouselPrev` / `CarouselNext` show: always, or on hover and focus within. Default `always`. */
   readonly controls?: CarouselControls;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { computed, onMounted, provide, ref, useAttrs, useTemplateRef, watch, watchEffect } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
+import { computed, onMounted, provide, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { useReducedMotion } from '../../../foundation/device';
+import { useIsDocumentVisible } from '../../../foundation/dom';
+import { useLocaleDefaults } from '../../../foundation/i18n';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import { useControlled } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
+import MotionPauseButton from '../MotionPauseButton.vue';
 import { CarouselKey, type CarouselContextValue } from './CarouselContext';
 
-/**
- * Renders the carousel root that owns the index, the slide count, and the auto-play pause flag.
- *
- * The parts read them through injection — `CarouselViewport` / `CarouselSlides` / `CarouselPrev` / `CarouselNext` /
- * `CarouselDots` / `CarouselDot` — because an SFC's default export cannot carry React's statics.
- */
+/** Renders the carousel root, which owns the index, the slide count and the auto-play pause. */
 defineOptions({ name: 'Carousel', inheritAttrs: false });
 
-/** The viewport, nav buttons and dots — React's required `children`. */
+/** The viewport, nav buttons and dots. */
 defineSlots<{ default(): unknown }>();
 
 const componentProps = withDefaults(defineProps<CarouselProps>(), {
   index: undefined,
   defaultIndex: 0,
   canLoop: false,
-  autoPlay: undefined,
-  slidesCount: undefined,
+  autoPlayMs: undefined,
+  slideCount: undefined,
   controls: CarouselControls.Always,
 });
 const props = useLocaleDefaults(componentProps, 'Carousel', {
@@ -54,160 +56,146 @@ const props = useLocaleDefaults(componentProps, 'Carousel', {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader moves to a different slide, with the new index. */
+  /** Fires when another slide comes on screen: the reader, auto-play or a removed slide moved it. */
   'update:index': [index: number];
 }>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const { value: activeIndex, setValue: setIndexState } = useControlled<number>({
+const controlledIndex = useControlled<number>({
   controlled: () => props.index,
   default: props.defaultIndex,
   onChange: (next) => emit('update:index', next),
 });
+const { value: activeIndex, setValue: setIndexState } = controlledIndex;
 
-const count = ref(props.slidesCount ?? 0);
-const paused = ref(false);
-const pointerPaused = ref(false);
-const focusPaused = ref(false);
-const mounted = ref(false);
+/** The number of slides `CarouselSlides` rendered. */
+const renderedCount = ref(0);
+const count = computed(() => props.slideCount ?? renderedCount.value);
+
+/** The slide on screen: the index, or the nearest slide while it points past the ones there are. */
+const shownIndex = computed(() =>
+  count.value > 0 ? NumberExtensions.clamp(activeIndex.value, 0, count.value - 1) : activeIndex.value,
+);
+const isPaused = ref(false);
+const isPointerPaused = ref(false);
+const isFocusPaused = ref(false);
+const isMounted = ref(false);
 const reducedMotion = useReducedMotion();
+const isDocumentVisible = useIsDocumentVisible();
 onMounted(() => {
-  mounted.value = true;
+  isMounted.value = true;
 });
 
-// External override.
-watch(
-  () => props.slidesCount,
-  (value) => {
-    if (value != null) count.value = value;
-  },
+/** Whether anything holds the auto-play. */
+const isHeld = computed(() => isPaused.value || isPointerPaused.value || isFocusPaused.value);
+
+/** Whether a step forward reaches another slide. */
+const canAdvance = computed(() => count.value > 1 && (props.canLoop || shownIndex.value < count.value - 1));
+
+/** Whether auto-play moves the slides now. */
+const isRotating = computed(
+  () =>
+    (props.autoPlayMs ?? 0) > 0 && !reducedMotion.value && isDocumentVisible.value && !isHeld.value && canAdvance.value,
 );
 
+// The last count above zero, so slides cleared and refilled shorter still count as removed.
+let slidesBefore = count.value;
+
+/* A removed slide takes an uncontrolled carousel to the last one left; the owner moves a controlled one. */
+watch(count, (total) => {
+  if (total === 0) return;
+  // An index no slide has reached yet was not removed; it stays and waits for its slide.
+  const isRemoved = activeIndex.value >= total && activeIndex.value < slidesBefore;
+  slidesBefore = total;
+  if (isRemoved && !controlledIndex.isControlled) setIndexState(total - 1);
+});
+
 function setCount(next: number): void {
-  count.value = next;
+  renderedCount.value = next;
 }
 
 function setIndex(target: number): void {
-  if (count.value === 0) {
-    setIndexState(0);
-    return;
-  }
-  const next = props.canLoop
-    ? ((target % count.value) + count.value) % count.value
-    : Math.max(0, Math.min(count.value - 1, target));
-  setIndexState(next);
+  const total = count.value;
+  if (total === 0) return;
+  const slide = props.canLoop ? ((target % total) + total) % total : NumberExtensions.clamp(target, 0, total - 1);
+  // A choice of the slide on screen leaves an index that points past the slides as it is.
+  if (slide !== shownIndex.value) setIndexState(slide);
 }
 
 function prev(): void {
-  setIndex(activeIndex.value - 1);
+  setIndex(shownIndex.value - 1);
 }
 
 function next(): void {
-  setIndex(activeIndex.value + 1);
+  setIndex(shownIndex.value + 1);
 }
 
 function setPaused(value: boolean): void {
-  paused.value = value;
+  isPaused.value = value;
 }
 
-// Auto-play. `watchEffect` rather than `watch` so the tracked set matches React's
-// dependency array exactly — every value below is read up front, which is what
-// makes the interval restart on an index change the way React's effect did.
+/* The index is read up front, so a step by the reader gives the next slide its whole time. */
 watchEffect((onCleanup) => {
-  const interval = props.autoPlay;
-  const loop = props.canLoop;
-  const total = count.value;
-  const current = activeIndex.value;
-  if (
-    !mounted.value ||
-    !interval ||
-    interval <= 0 ||
-    paused.value ||
-    pointerPaused.value ||
-    focusPaused.value ||
-    reducedMotion.value ||
-    total === 0
-  )
-    return;
-  const handle = window.setInterval(() => {
-    setIndex(loop ? current + 1 : Math.min(total - 1, current + 1));
-  }, interval);
+  void shownIndex.value;
+  if (!isMounted.value || !isRotating.value) return;
+  const handle = window.setInterval(next, props.autoPlayMs);
   onCleanup(() => window.clearInterval(handle));
 });
 
-/* Live getters, not a snapshot — index, count and pause state have to reach
-   every already-mounted child. */
+/* Live getters, so index, count and pause reach every mounted part. */
 provide<CarouselContextValue>(CarouselKey, {
   get index() {
-    return activeIndex.value;
+    return shownIndex.value;
   },
   setIndex,
   get count() {
     return count.value;
   },
   setCount,
-  get loop() {
+  get canLoop() {
     return props.canLoop;
   },
   prev,
   next,
-  get paused() {
-    return paused.value || pointerPaused.value || focusPaused.value;
+  get isPaused() {
+    return isHeld.value;
   },
   setPaused,
-  get autoPlay() {
-    return props.autoPlay;
+  get autoPlayMs() {
+    return props.autoPlayMs;
   },
-  get rotating() {
-    return (
-      !!props.autoPlay &&
-      props.autoPlay > 0 &&
-      !reducedMotion.value &&
-      !paused.value &&
-      !pointerPaused.value &&
-      !focusPaused.value
-    );
+  get isRotating() {
+    return isRotating.value;
   },
   get controls() {
     return props.controls;
   },
 });
 
-/* `group/carousel` is what a hover-revealed arrow listens to — named, so a consumer's own `group` stays theirs. */
-const classes = computed(() => cn('group/carousel relative', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/* `group/carousel` is what a hover-revealed arrow listens to; a caller's own `group` stays theirs. */
+const { classes, rest } = useRootAttrs(() => 'group/carousel relative');
 
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- `focusin` / `focusout`, not `focus` / `blur`: React's `onFocus` / `onBlur`
-       on a container bubble from descendants, and the native pair does not. -->
   <div
     ref="el"
     v-bind="rest"
     :class="classes"
-    @mouseenter="pointerPaused = true"
-    @mouseleave="pointerPaused = false"
-    @focusin="focusPaused = true"
-    @focusout="focusPaused = el?.contains($event.relatedTarget as Node) ?? false"
+    @mouseenter="isPointerPaused = true"
+    @mouseleave="isPointerPaused = false"
+    @focusin="isFocusPaused = true"
+    @focusout="isFocusPaused = el?.contains($event.relatedTarget as Node) ?? false"
   >
-    <button
-      v-if="props.autoPlay && !reducedMotion"
-      type="button"
-      :aria-pressed="paused"
-      class="mb-2 rounded border px-2 py-1 text-sm"
-      @click="setPaused(!paused)"
-    >
-      {{ props.pauseLabel }}
-    </button>
+    <MotionPauseButton
+      v-if="props.autoPlayMs && !reducedMotion"
+      :model-value="isPaused"
+      :label="props.pauseLabel"
+      class="mb-2"
+      @update:model-value="setPaused"
+    />
     <slot />
   </div>
 </template>

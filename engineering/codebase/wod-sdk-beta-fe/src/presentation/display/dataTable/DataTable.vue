@@ -1,69 +1,78 @@
 <script lang="ts">
-import type { SelectionKey, SelectionMode } from '../../../foundation/selection';
-import type { Breakpoint } from '../../layout/appShell/AppShell.vue';
-import type { TableDensity, TablePhoneLayout } from '../table';
+import type { HTMLAttributes } from 'vue';
+import { SelectionMode, SelectionStatus, SortDirection, type SelectionKey } from '../../../foundation/selection';
+import { Align, CssExtensions, Size, type Density, type SizeValue } from '../../../foundation/styles';
+import type { Breakpoint } from '../../../foundation/device';
+import type { TablePhoneLayout } from '../table';
 
-/** Defines the sort order of a DataTable column. */
-export const SortDirection = {
-  /** Refers to ascending order. */
-  Asc: 'asc',
-  /** Refers to descending order. */
-  Desc: 'desc',
-} as const;
-
-export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
-
-/** Defines the horizontal text alignment of a DataTable column. */
-export const DataTableColumnAlign = {
-  /** Refers to left alignment. */
-  Left: 'left',
-  /** Refers to centered alignment. */
-  Center: 'center',
-  /** Refers to right alignment. */
-  Right: 'right',
-} as const;
-
-export type DataTableColumnAlign = (typeof DataTableColumnAlign)[keyof typeof DataTableColumnAlign];
-
+/** Defines the column a table is sorted by, and which way. */
 export interface DataTableSort {
+  /** The `key` of the sorted column. */
   readonly columnKey: string;
+
+  /** The sort direction. */
   readonly direction: SortDirection;
 }
 
+/** Defines one column of a `DataTable`. */
 export interface DataTableColumn<T> {
+  /** The column's identity, which `sortBy` names. */
   readonly key: string;
-  /**
-   * The header label. React took a `ReactNode`; a column is an array entry and
-   * cannot become its own slot, so the scalar stays here and the `header`
-   * scoped slot is the rich override.
-   */
+
+  /** The header label; the `header` slot is the rich override. */
   readonly header: string | number;
+
+  /** Reads the cell's value from its row; the column sorts by it too. */
   readonly accessor?: (row: T) => unknown;
-  /**
-   * The per-cell renderer — this column's rich override. Returns text, a number, a VNode (`h(InertPill, …)`) or an
-   * array of VNodes; any other value renders as its display string. The `cell` scoped slot overrides every
-   * column at once.
-   */
+
+  /** This column's renderer, returning text, a number or VNodes; the `cell` slot overrides every column. */
   readonly cell?: (row: T, index: number) => unknown;
+
+  /** Whether the header is a sort button. Default `false`. */
   readonly isSortable?: boolean;
+
   /** Custom row comparison; takes precedence over accessor-based sorting. */
   readonly compare?: (left: T, right: T) => number;
-  readonly align?: DataTableColumnAlign;
-  readonly width?: string;
-  /** The skeleton bar's width in this column, any CSS length; defaults to a varied share of the cell. */
-  readonly skeletonWidth?: string;
+
+  /** The side its text sits on. Default `start`. */
+  readonly align?: Align;
+
+  /** The column's width: pixels or a CSS length. */
+  readonly width?: SizeValue;
+
+  /** The skeleton bar's width in this column: pixels or a CSS length; defaults to a varied share of the cell. */
+  readonly skeletonWidth?: SizeValue;
 }
 
+/** Defines props for a table drawn from column descriptions. */
 export interface DataTableProps<T> {
+  /** The columns, in order. */
   readonly columns: ReadonlyArray<DataTableColumn<T>>;
+
+  /** The rows, in their unsorted order. */
   readonly data: ReadonlyArray<T>;
-  readonly rowKey?: (row: T, index: number) => string | number;
+
+  /** Returns a row's stable key. Default its index in `data`. */
+  readonly getKey?: (row: T, index: number) => string | number;
+
+  /** The sort, controlled. The `v-model:sort-by` binding target. */
   readonly sortBy?: DataTableSort | null;
+
+  /** The first sort when uncontrolled. Default none. */
   readonly defaultSortBy?: DataTableSort | null;
+
+  /** Whether every second row is shaded. Default `false`. */
   readonly isStriped?: boolean;
+
+  /** Whether the hovered row lights up. Default while `@row-click` is bound. */
   readonly isHoverable?: boolean;
-  readonly density?: TableDensity;
+
+  /** The row spacing. Default `comfortable`. */
+  readonly density?: Density;
+
+  /** Whether the table drops its scroll wrapper and frame. Default `false`. */
   readonly isBare?: boolean;
+
   /** The empty-state text. Default `No results.`; override richly via the `emptyContent` slot. */
   readonly emptyContent?: string | number;
 
@@ -88,7 +97,7 @@ export interface DataTableProps<T> {
   /** Whether a row can expand when the `expanded` slot is set, given its data index. Default every row. */
   readonly isRowExpandable?: (row: T, index: number) => boolean;
 
-  /** Whether the header row stays pinned while the body scrolls inside `containerClassName`'s height. */
+  /** Whether the header row stays pinned while the body scrolls inside `containerClass`'s height. */
   readonly hasStickyHeader?: boolean;
 
   /** Whether data is loading — marks the table busy and draws skeleton rows while it is empty. */
@@ -97,88 +106,57 @@ export interface DataTableProps<T> {
   /** The skeleton rows drawn while an empty table loads or its `DataRegion` first-loads. Default 5. */
   readonly skeletonRows?: number;
 
-  /** @deprecated Use `skeletonRows`; this alias is removed next release. */
-  readonly loadingRowCount?: number;
-
   /** Classes for the scroll container — a height such as `max-h-96` lets a sticky header pin. */
-  readonly containerClassName?: string;
+  readonly containerClass?: HTMLAttributes['class'];
 
-  /**
-   * The layout below `stackBreakpoint`. Default `stack`: one card per row, each value beside its column's `header`,
-   * with the sort and select-all controls in a bar above. `scroll` keeps the table and scrolls it sideways.
-   */
+  /** The layout below `stackBreakpoint`: `stack`, a card per row, or `scroll`, sideways. Default `stack`. */
   readonly phoneLayout?: TablePhoneLayout;
 
   /** Rows stack into cards below this breakpoint. Default `md`. */
   readonly stackBreakpoint?: Breakpoint;
 }
 
-/** @internal A row-control cell when stacked: inline at the head of its card, with no label. */
-const StackedControlClass = 'w-10 table-stacked:inline-flex table-stacked:w-auto';
-
 /** @internal The skeleton rows drawn while an empty table loads, when `skeletonRows` is not set. */
 const DefaultSkeletonRows = 5;
 
 /** @internal Bar widths a loading cell cycles through, so placeholder rows read as varied text, not a grid of bars. */
 const SkeletonLineWidths = ['min(75%, 12rem)', 'min(50%, 8rem)', 'min(83%, 14rem)', 'min(66%, 10rem)'] as const;
-
-/** @internal Whether two key lists hold the same members. */
-function sameKeys(a: ReadonlyArray<SelectionKey>, b: ReadonlyArray<SelectionKey>): boolean {
-  if (a.length !== b.length) return false;
-  const lookup = new Set(b);
-  return a.every((key) => lookup.has(key));
-}
 </script>
 
 <script setup lang="ts" generic="T">
-import { computed, isVNode, toDisplayString, type FunctionalComponent, type VNodeChild } from 'vue';
-import { useLocale } from '../../../foundation/i18n';
+import { computed, useTemplateRef } from 'vue';
 import { useHasListener } from '../../../foundation/dom';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-vue-next';
+import { useLocale } from '../../../foundation/i18n';
 import { useId } from '../../../foundation/identifiers';
-import {
-  compareValues,
-  createSelection,
-  deselect,
-  extendSelection,
-  isNullish,
-  isSelected,
-  select,
-  selectionStatus,
-  toggle,
-  toggleAll,
-  SelectionMode as SelectionModeToken,
-  SelectionStatus,
-  type SelectionState,
-} from '../../../foundation/selection';
-import { cn } from '../../../foundation/styles';
+import type { ComponentElement } from '../../../foundation/primitives';
+import { compareValues, isNullish } from '../../../foundation/selection';
 import { useControlled } from '../../../foundation/state';
+import { cn } from '../../../foundation/styles';
 import CheckboxInput from '../../forms/checkboxInput/CheckboxInput.vue';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
 import { skeletonBoxClass } from '../../feedback/skeletonState/SkeletonState.variants';
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../table';
+import { useKeptFocus } from '../UseKeptFocus';
+import DataTableHeaderCell from './DataTableHeaderCell.vue';
+import DataTableRow from './DataTableRow.vue';
+import { ColumnAlignClass, RowControlCellClass } from './DataTable.variants';
+import { useDataTableSelection } from './UseDataTableSelection';
 
-/**
- * Renders a sortable table from a `columns` descriptor, wrapping the `Table` primitives, with optional row
- * selection, expandable detail rows, a pinned header and a loading state.
- *
- * `class` and `aria-label` reach the inner `<table>` by fallthrough, which is why this component keeps `inheritAttrs`
- * on.
- */
+/* `class` and `aria-label` reach the inner `<table>` by fallthrough, so `inheritAttrs` stays on. */
+/** Renders a sortable table from `columns`, with row selection, detail rows, a pinned header and a loading state. */
 defineOptions({ name: 'DataTable' });
 
 const props = withDefaults(defineProps<DataTableProps<T>>(), {
-  rowKey: undefined,
+  getKey: undefined,
   sortBy: undefined,
   defaultSortBy: undefined,
-  // Explicit `undefined` so an absent Boolean prop is not cast to `false` and
-  // each one keeps deferring to `Table`'s own default.
+  // Explicit `undefined`, so an absent Boolean prop is not cast to `false` over `Table`'s own default.
   isStriped: undefined,
   isHoverable: undefined,
   density: undefined,
   isBare: undefined,
-  selectionMode: SelectionModeToken.None,
+  selectionMode: SelectionMode.None,
   selection: undefined,
   defaultSelection: undefined,
   isRowSelectable: undefined,
@@ -188,8 +166,7 @@ const props = withDefaults(defineProps<DataTableProps<T>>(), {
   hasStickyHeader: false,
   isLoading: false,
   skeletonRows: undefined,
-  loadingRowCount: undefined,
-  containerClassName: undefined,
+  containerClass: undefined,
   phoneLayout: undefined,
   stackBreakpoint: undefined,
 });
@@ -202,10 +179,10 @@ const emit = defineEmits<{
   'update:sortBy': [sort: DataTableSort | null];
 
   /** Fires when the reader selects or deselects rows, with every selected row key. */
-  'update:selection': [keys: SelectionKey[]];
+  'update:selection': [keys: Array<SelectionKey>];
 
   /** Fires when the reader expands or collapses a row, with every expanded row key. */
-  'update:expanded': [keys: SelectionKey[]];
+  'update:expanded': [keys: Array<SelectionKey>];
 }>();
 
 const slots = defineSlots<{
@@ -223,6 +200,7 @@ const slots = defineSlots<{
 
 const locale = useLocale();
 const tableId = useId();
+const table = useTemplateRef<ComponentElement>('table');
 
 const emptyText = computed(() => props.emptyContent ?? locale.t('DataTable.emptyContent', undefined, 'No results.'));
 
@@ -232,35 +210,26 @@ const { value: sort, setValue: setSort } = useControlled<DataTableSort | null>({
   onChange: (next) => emit('update:sortBy', next),
 });
 
-const { value: selectedKeys, setValue: setSelectedKeys } = useControlled<ReadonlyArray<SelectionKey>>({
-  controlled: () => props.selection,
-  default: props.defaultSelection ?? [],
-  onChange: (next) => emit('update:selection', [...next]),
-});
-
 const { value: expandedKeys, setValue: setExpandedKeys } = useControlled<ReadonlyArray<SelectionKey>>({
   controlled: () => props.expanded,
   default: props.defaultExpanded ?? [],
   onChange: (next) => emit('update:expanded', [...next]),
 });
 
-/** @internal The fixed end of a shift-click range — interaction state, never part of the model. */
-let selectionAnchor: SelectionKey | null = null;
-
-/** @internal Whether the pointer press that toggles a row checkbox held Shift. */
-let isRangeGesture = false;
+const { selectedLookup, headerStatus, toggleRow, toggleAllRows } = useDataTableSelection({
+  mode: () => props.selectionMode,
+  selection: () => props.selection,
+  defaultSelection: props.defaultSelection ?? [],
+  selectableKeys: () => selectableKeys.value,
+  onChange: (keys) => emit('update:selection', keys),
+});
 
 /** Whether `@row-click` is bound: it makes the rows clickable, focusable and hoverable. */
 const hasRowClick = useHasListener('rowClick');
 const resolvedHoverable = computed(() => props.isHoverable ?? hasRowClick.value);
 
-const hasSelection = computed(() => props.selectionMode !== SelectionModeToken.None);
-const hasExpansion = computed(() => slots.expanded !== undefined);
+const hasSelection = computed(() => props.selectionMode !== SelectionMode.None);
 
-/** Every body column, including the selection and expansion control columns. */
-const columnCount = computed(() => props.columns.length + (hasSelection.value ? 1 : 0) + (hasExpansion.value ? 1 : 0));
-
-const selectedLookup = computed(() => new Set(selectedKeys.value));
 const expandedLookup = computed(() => new Set(expandedKeys.value));
 
 /** The rows with their stable keys, which come from the data order so sorting never changes them. */
@@ -268,7 +237,7 @@ const keyedRows = computed(() =>
   props.data.map((row, dataIndex) => ({
     row,
     dataIndex,
-    key: props.rowKey ? props.rowKey(row, dataIndex) : dataIndex,
+    key: props.getKey ? props.getKey(row, dataIndex) : dataIndex,
   })),
 );
 
@@ -296,71 +265,45 @@ const sortedRows = computed(() => {
 });
 
 const rows = computed(() =>
-  sortedRows.value.map(({ row, key, dataIndex }) => {
-    const isRowSelected = selectedLookup.value.has(key);
-    return {
-      key,
-      row,
-      /* The row's index in `data`, never its position after sorting. */
-      index: dataIndex,
-      isSelected: isRowSelected,
-      isSelectable: hasSelection.value && (props.isRowSelectable?.(row, dataIndex) ?? true),
-      isExpandable: hasExpansion.value && (props.isRowExpandable?.(row, dataIndex) ?? true),
-      isExpanded: expandedLookup.value.has(key),
-      detailId: `${tableId}-detail-${dataIndex}`,
-      /* `onClick` only exists when `@row-click` is bound. */
-      attrs: {
-        ...(hasSelection.value
-          ? { 'aria-selected': isRowSelected, 'data-selected': isRowSelected ? '' : undefined }
-          : {}),
-        ...(hasRowClick.value
-          ? {
-              tabindex: 0,
-              onClick: (event: MouseEvent): void => {
-                if (event.defaultPrevented || (event.target as Element | null)?.closest('[data-row-control]')) return;
-                emit('row-click', row, dataIndex);
-              },
-              onKeydown: (event: KeyboardEvent): void => {
-                if (
-                  event.target !== event.currentTarget ||
-                  event.defaultPrevented ||
-                  !['Enter', ' '].includes(event.key)
-                )
-                  return;
-                event.preventDefault();
-                emit('row-click', row, dataIndex);
-              },
-            }
-          : {}),
-      },
-      class: cn(
-        hasRowClick.value &&
-          'cursor-pointer focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2',
-        isRowSelected && 'bg-primary-soft/40 hover:bg-primary-soft/60 active:bg-primary-soft/60',
-      ),
-    };
-  }),
+  sortedRows.value.map(({ row, key, dataIndex }) => ({
+    key,
+    row,
+    /* The row's index in `data`, never its position after sorting. */
+    index: dataIndex,
+    isSelected: selectedLookup.value.has(key),
+    isSelectable: hasSelection.value && (props.isRowSelectable?.(row, dataIndex) ?? true),
+    isExpandable: props.isRowExpandable?.(row, dataIndex) ?? true,
+    isExpanded: expandedLookup.value.has(key),
+    detailId: `${tableId}-detail-${dataIndex}`,
+  })),
 );
+
+/* A re-sort moves rows in the DOM, which would drop the focus held inside one. */
+useKeptFocus({ rows, root: () => table.value?.el });
 
 /** The keys of every selectable row, in display order — the scope of select-all and shift ranges. */
 const selectableKeys = computed(() => rows.value.filter((entry) => entry.isSelectable).map((entry) => entry.key));
 
-/** The header checkbox's tri-state over the selectable rows. */
-const headerStatus = computed(() =>
-  selectionStatus(createSelection(SelectionModeToken.Multiple, selectedKeys.value), selectableKeys.value),
-);
-
 const skeletonRowKeys = computed(() => {
-  const count = Math.round(props.skeletonRows ?? props.loadingRowCount ?? DefaultSkeletonRows);
+  const count = Math.round(props.skeletonRows ?? DefaultSkeletonRows);
   return Array.from({ length: Math.max(1, count || DefaultSkeletonRows) }, (_, index) => index);
 });
 
-/* A `DataRegion` first load draws placeholder rows whatever the data holds; on its own the table draws them while an
-   empty table loads. */
+/* A `DataRegion` first load draws placeholder rows over any data; alone, the table draws them while empty. */
 const regionSkeleton = useSkeletonState();
 const isShowingSkeleton = computed(
   () => regionSkeleton.isSkeleton.value || (props.isLoading && rows.value.length === 0),
 );
+
+/** Checks for the detail slot; read during render, since slot presence is not reactive. */
+function hasExpansion(): boolean {
+  return slots.expanded !== undefined;
+}
+
+/** Counts every body column, including the selection and expansion control columns. */
+function columnCount(): number {
+  return props.columns.length + (hasSelection.value ? 1 : 0) + (hasExpansion() ? 1 : 0);
+}
 
 function cycleSort(columnKey: string): void {
   const active = sort.value;
@@ -373,94 +316,20 @@ function cycleSort(columnKey: string): void {
   }
 }
 
-function alignClass(align: DataTableColumn<T>['align']): string {
-  if (align === DataTableColumnAlign.Right) return 'text-end';
-  if (align === DataTableColumnAlign.Center) return 'text-center';
-  return 'text-start';
+function sortDirectionOf(columnKey: string): SortDirection | null {
+  return sort.value?.columnKey === columnKey ? sort.value.direction : null;
 }
 
 /** A loading cell's bar width: the column's own, else a varied share of the cell. The cell's alignment places it. */
 function skeletonLineWidth(column: DataTableColumn<T>, row: number, position: number): string {
-  return column.skeletonWidth ?? SkeletonLineWidths[(row + position) % SkeletonLineWidths.length]!;
+  if (column.skeletonWidth !== undefined) return CssExtensions.toCss(column.skeletonWidth);
+  return SkeletonLineWidths[(row + position) % SkeletonLineWidths.length]!;
 }
 
 /** The expand control's own box, drawn as its placeholder. */
 const skeletonControlClass = computed(() =>
   cn('inline-flex size-6 rounded-sm align-middle', skeletonBoxClass(regionSkeleton.animation.value)),
 );
-
-const headerCells = computed(() =>
-  props.columns.map((column) => {
-    const active = sort.value;
-    const isSorted = active?.columnKey === column.key;
-    return {
-      key: column.key,
-      column,
-      isSorted,
-      isAscending: isSorted && active?.direction === SortDirection.Asc,
-      ariaSort: isSorted
-        ? active?.direction === SortDirection.Asc
-          ? 'ascending'
-          : 'descending'
-        : column.isSortable
-          ? 'none'
-          : undefined,
-      style: column.width ? { width: column.width } : undefined,
-      class: alignClass(column.align),
-    };
-  }),
-);
-
-/** The column's own renderer, then its accessor — the fallback under the `cell` slot. */
-function renderCell(column: DataTableColumn<T>, row: T, index: number): unknown {
-  if (column.cell) return column.cell(row, index);
-  if (column.accessor) return column.accessor(row);
-  return null;
-}
-
-/*
- * Renders a cell value: VNodes (and arrays of them) mount as markup, everything else as its display string.
- * Interpolating a VNode instead would JSON-stringify it — which throws on the VNode's circular component link.
- */
-const CellContent: FunctionalComponent<{ value: unknown }> = ({ value }): VNodeChild => {
-  if (isVNode(value)) return value;
-  if (Array.isArray(value) && value.length > 0 && value.every((item) => isVNode(item))) return value as VNodeChild;
-  return toDisplayString(value);
-};
-CellContent.props = ['value'];
-
-/** The current selection as a model state, carrying the range anchor. */
-function selectionState(): SelectionState<SelectionKey> {
-  return createSelection(props.selectionMode, selectedKeys.value, selectionAnchor);
-}
-
-/** Requests the next selection, keeping its anchor and emitting only a real change. */
-function commitSelection(next: SelectionState<SelectionKey>): void {
-  selectionAnchor = next.anchor;
-  const keys = [...next.keys];
-  if (!sameKeys(keys, selectedKeys.value)) setSelectedKeys(keys);
-}
-
-/** Records whether the press about to toggle a row checkbox held Shift. */
-function rememberGesture(event: MouseEvent): void {
-  isRangeGesture = event.shiftKey;
-}
-
-/** Toggles one row — a Shift press in multiple mode selects the range from the anchor. */
-function toggleRow(key: SelectionKey): void {
-  const state = selectionState();
-  const isRange = isRangeGesture && props.selectionMode === SelectionModeToken.Multiple;
-  isRangeGesture = false;
-  if (isRange) commitSelection(extendSelection(state, key, selectableKeys.value));
-  else if (props.selectionMode === SelectionModeToken.Single)
-    commitSelection(isSelected(state, key) ? deselect(state, key) : select(state, key));
-  else commitSelection(toggle(state, key));
-}
-
-/** Selects every selectable row, or clears them when all are selected. */
-function toggleAllRows(): void {
-  commitSelection(toggleAll(selectionState(), selectableKeys.value));
-}
 
 /** Expands a collapsed row or collapses an expanded one. */
 function toggleExpanded(key: SelectionKey): void {
@@ -469,26 +338,16 @@ function toggleExpanded(key: SelectionKey): void {
   else next.add(key);
   setExpandedKeys([...next]);
 }
-
-/** The expand chevron's classes — it points down once its row is expanded, and mirrors right to left. */
-function expandIconClass(isExpanded: boolean): string {
-  return cn('size-4 transition-transform rtl:-scale-x-100', isExpanded && 'rotate-90 rtl:scale-x-100');
-}
-
-const SortButtonClass =
-  'inline-flex items-center gap-1 rounded-sm transition-colors hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
-
-const ExpandButtonClass =
-  'inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 </script>
 
 <template>
   <Table
+    ref="table"
     :is-striped="isStriped"
     :is-hoverable="resolvedHoverable"
     :density="density"
     :is-bare="isBare"
-    :container-class-name="containerClassName"
+    :container-class="containerClass"
     :has-sticky-header="hasStickyHeader"
     :phone-layout="phoneLayout"
     :stack-breakpoint="stackBreakpoint"
@@ -497,13 +356,13 @@ const ExpandButtonClass =
     <!-- The heading stays as it is through a first load; only the body draws placeholder rows. -->
     <TableHead>
       <TableRow>
-        <TableHeaderCell v-if="hasExpansion" class="w-10">
+        <TableHeaderCell v-if="hasExpansion()" class="w-10">
           <span class="sr-only">{{ locale.t('DataTable.expandColumn', undefined, 'Details') }}</span>
         </TableHeaderCell>
         <TableHeaderCell v-if="hasSelection" class="w-10" data-row-control>
           <CheckboxInput
-            v-if="selectionMode === SelectionModeToken.Multiple"
-            size="sm"
+            v-if="selectionMode === SelectionMode.Multiple"
+            :size="Size.Sm"
             :model-value="headerStatus === SelectionStatus.All"
             :is-indeterminate="headerStatus === SelectionStatus.Some"
             :is-disabled="selectableKeys.length === 0"
@@ -513,40 +372,32 @@ const ExpandButtonClass =
           />
           <span v-else class="sr-only">{{ locale.t('DataTable.selectColumn', undefined, 'Select') }}</span>
         </TableHeaderCell>
-        <TableHeaderCell
-          v-for="cell in headerCells"
-          :key="cell.key"
-          :aria-sort="cell.ariaSort"
-          :style="cell.style"
-          :class="cell.class"
+        <DataTableHeaderCell
+          v-for="column in columns"
+          :key="column.key"
+          :column="column"
+          :sort-direction="sortDirectionOf(column.key)"
+          @sort="cycleSort(column.key)"
         >
-          <button v-if="cell.column.isSortable" type="button" :class="SortButtonClass" @click="cycleSort(cell.key)">
-            <span>
-              <slot name="header" :column="cell.column">{{ cell.column.header }}</slot>
-            </span>
-            <ArrowUp v-if="cell.isSorted && cell.isAscending" class="h-3.5 w-3.5" />
-            <ArrowDown v-else-if="cell.isSorted" class="h-3.5 w-3.5" />
-            <ArrowUpDown v-else class="h-3.5 w-3.5 opacity-50" />
-          </button>
-          <slot v-else name="header" :column="cell.column">{{ cell.column.header }}</slot>
-        </TableHeaderCell>
+          <slot name="header" :column="column">{{ column.header }}</slot>
+        </DataTableHeaderCell>
       </TableRow>
     </TableHead>
     <TableBody>
       <template v-if="isShowingSkeleton">
         <slot name="loading">
           <TableRow v-for="index in skeletonRowKeys" :key="`skeleton-${index}`" data-skeleton-row>
-            <TableCell v-if="hasExpansion" :class="StackedControlClass" label="" data-row-control>
+            <TableCell v-if="hasExpansion()" :class="RowControlCellClass" label="" data-row-control>
               <span aria-hidden="true" :class="skeletonControlClass" />
             </TableCell>
-            <TableCell v-if="hasSelection" :class="StackedControlClass" label="" data-row-control>
-              <CheckboxInput size="sm" is-skeleton />
+            <TableCell v-if="hasSelection" :class="RowControlCellClass" label="" data-row-control>
+              <CheckboxInput :size="Size.Sm" is-skeleton />
             </TableCell>
             <TableCell
               v-for="(column, position) in columns"
               :key="column.key"
               :label="String(column.header)"
-              :class="alignClass(column.align)"
+              :class="ColumnAlignClass[column.align ?? Align.Start]"
             >
               <SkeletonStateLine is-skeleton :width="skeletonLineWidth(column, index, position)" />
             </TableCell>
@@ -555,63 +406,34 @@ const ExpandButtonClass =
       </template>
       <template v-else-if="rows.length === 0">
         <TableRow>
-          <TableCell :colspan="columnCount" label="" class="py-8 text-center text-muted-foreground">
+          <TableCell :colspan="columnCount()" label="" class="py-8 text-center text-muted-foreground">
             <slot name="emptyContent">{{ emptyText }}</slot>
           </TableCell>
         </TableRow>
       </template>
       <template v-else>
-        <template v-for="row in rows" :key="row.key">
-          <TableRow v-bind="row.attrs" :class="row.class">
-            <TableCell v-if="hasExpansion" :class="StackedControlClass" label="" data-row-control>
-              <button
-                v-if="row.isExpandable"
-                type="button"
-                :class="ExpandButtonClass"
-                :aria-expanded="row.isExpanded"
-                :aria-controls="row.isExpanded ? row.detailId : undefined"
-                :aria-label="
-                  row.isExpanded
-                    ? locale.t('DataTable.collapseRow', undefined, 'Hide details')
-                    : locale.t('DataTable.expandRow', undefined, 'Show details')
-                "
-                @click="toggleExpanded(row.key)"
-              >
-                <ChevronRight :class="expandIconClass(row.isExpanded)" />
-              </button>
-            </TableCell>
-            <TableCell
-              v-if="hasSelection"
-              :class="StackedControlClass"
-              label=""
-              data-row-control
-              @click.capture="rememberGesture"
-            >
-              <CheckboxInput
-                size="sm"
-                :model-value="row.isSelected"
-                :is-disabled="!row.isSelectable"
-                :aria-label="locale.t('DataTable.selectRow', undefined, 'Select row')"
-                @update:model-value="toggleRow(row.key)"
-              />
-            </TableCell>
-            <TableCell
-              v-for="column in columns"
-              :key="column.key"
-              :label="String(column.header)"
-              :class="alignClass(column.align)"
-            >
-              <slot name="cell" :row="row.row" :column="column" :index="row.index"
-                ><CellContent :value="renderCell(column, row.row, row.index)"
-              /></slot>
-            </TableCell>
-          </TableRow>
-          <TableRow v-if="row.isExpandable && row.isExpanded" :id="row.detailId" data-detail-row>
-            <TableCell :colspan="columnCount" label="" class="bg-muted/30">
-              <slot name="expanded" :row="row.row" :index="row.index" />
-            </TableCell>
-          </TableRow>
-        </template>
+        <!-- Props only, no slot children: a child would redraw every row on each update of the table. -->
+        <DataTableRow
+          v-for="entry in rows"
+          :key="entry.key"
+          :row="entry.row"
+          :index="entry.index"
+          :columns="columns"
+          :column-count="columnCount()"
+          :detail-id="entry.detailId"
+          :is-selected="entry.isSelected"
+          :is-selectable="entry.isSelectable"
+          :is-expandable="hasExpansion() && entry.isExpandable"
+          :is-expanded="entry.isExpanded"
+          :has-selection="hasSelection"
+          :has-expansion="hasExpansion()"
+          :is-clickable="hasRowClick"
+          :cell-slot="slots.cell"
+          :expanded-slot="slots.expanded"
+          @activate="emit('row-click', entry.row, entry.index)"
+          @toggle-selected="toggleRow(entry.key, $event)"
+          @toggle-expanded="toggleExpanded(entry.key)"
+        />
       </template>
     </TableBody>
   </Table>

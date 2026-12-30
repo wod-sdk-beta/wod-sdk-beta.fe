@@ -1,45 +1,32 @@
 <script lang="ts">
+/** Defines props for a `KeyboardShortcutText`. */
 export interface KeyboardShortcutTextProps {
-  /** The keys in order — e.g. `['⌘', 'K']` or `['Ctrl', 'Shift', 'P']`. */
+  /** The keys in order, such as `['Ctrl', 'K']`. */
   readonly keys: ReadonlyArray<string>;
 
-  /** The connector between keys. Default `'+'`; pass `' '` for spaced keys. */
+  /** The connector between keys; `' '` spaces them. Default `+`. */
   readonly separator?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import KbdText from '../kbdText/KbdText.vue';
 
-/**
- * Renders a `keys` sequence as `KbdText` pills joined by connectors.
- *
- * For example `<KeyboardShortcutText :keys="['⌘', 'K']" />` reads ⌘ + K.
- */
+/** Renders a `keys` sequence as `KbdText` keys joined by connectors, left to right in any language. */
 defineOptions({ name: 'KeyboardShortcutText', inheritAttrs: false });
 
 const props = withDefaults(defineProps<KeyboardShortcutTextProps>(), { separator: '+' });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'inline-flex items-center gap-1 text-muted-foreground');
 const el = useTemplateRef<HTMLSpanElement>('el');
-
-const classes = computed(() =>
-  cn('inline-flex items-center gap-1 text-muted-foreground', attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
 
 <template>
-  <span ref="el" v-bind="rest" :class="classes">
+  <span ref="el" dir="ltr" v-bind="rest" :class="classes">
     <template v-for="(keyLabel, i) in props.keys" :key="i">
       <span v-if="i > 0" aria-hidden="true">{{ props.separator }}</span>
       <KbdText>{{ keyLabel }}</KbdText>

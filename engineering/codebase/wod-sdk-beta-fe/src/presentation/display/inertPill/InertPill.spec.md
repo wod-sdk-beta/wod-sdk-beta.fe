@@ -12,7 +12,8 @@ Public import: `import { InertPill } from '@wod-sdk-beta/fe/presentation/display
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 - The label is semibold, and the `md` leading icon is 14 px, matching the SCFD console pills.
-- Skeleton mode keeps the pill's size, padding and radius and masks its fill and copy; the pill is `aria-hidden`.
+- Skeleton mode keeps the pill's size, padding and radius and masks its fill and copy; the pill is `aria-hidden` and,
+  with `isFocusable`, no tab stop.
 - A status pill pairs a leading icon with the label, so the state reads by shape as well as colour; the icon is
   decorative (`aria-hidden`) and the label carries the meaning.
 - The inline padding is the same on both sides at every size (`px-2` · `px-2.5` · `px-3`), with or without a leading
@@ -57,21 +58,22 @@ Public import: `import { InertPill } from '@wod-sdk-beta/fe/presentation/display
 - `isShrinkable` lets the pill shrink below its copy in a flex row (`min-w-0 shrink`): the label (`data-pill-label`)
   keeps one line and cuts with an ellipsis, and the leading icon stays at its full size. A row of pills that never
   wraps is `flex flex-nowrap` with the long pills shrinkable. Without it a plain pill keeps its content width.
-- The glyph table stays in the app: the app picks each pill's icon and passes it through `Icon` in the `leading` slot.
+- The glyph table stays in the app: the app picks each pill's icon and passes it as `icon`.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `variant` | `InertPillVariant` | no | — | The color treatment: `neutral` · `brand` · `success` · `warning` · `danger` · `info` · `outline` · `surface` · `quiet` · `tint` · `frost` · `glassSuccess` · `dashed`. |
-| `size` | `Size` | no | — | The size step. |
+| `variant` | `InertPillVariant` | no | `'neutral'` | The color treatment: `neutral` · `primary` · `success` · `warning` · `danger` · `info` · `outline` · `surface` · `quiet` · `tint` · `frost` · `glassSuccess` · `dashed`. |
+| `size` | `Size` | no | `'md'` | The size step (`xs` `sm` `md` `lg` `xl`). |
 | `isOutlined` | `boolean` | no | `false` | Draws the border in the tint's colour; `tint`, `frost` and `glassSuccess` always draw theirs. |
 | `borderStyle` | `InertPillBorderStyle` | no | `'solid'` | The border's line style: `solid` · `dashed` · `dotted`. |
-| `detail` | `string` | no | `undefined` | The quieter text after the label; the `detail` slot is the rich override. |
+| `detail` | `string \| number` | no | `undefined` | The quieter text after the label, a `0` included; the `detail` slot is the rich override. |
+| `icon` | `IconAdapter` | no | `undefined` | The leading glyph, 10 · 12 · 14 · 16 · 16px by size; the `leading` slot wins. |
 | `isSpinning` | `boolean` | no | `false` | Turns the leading icon slowly; still under reduced motion. |
 | `isSkeleton` | `boolean` | no | `undefined` | Draws the pill as its placeholder; defaults to the nearest `DataRegion` first load. |
 | `isShrinkable` | `boolean` | no | `false` | Lets the pill shrink in a flex row; the label cuts with an ellipsis, the leading icon stays. |
-| `shape` | `InertPillShape` | no | `'default'` | The silhouette: `default` · `square` · `circle`. The two icon-only shapes are as wide as the size step is tall, with no padding or gap; the icon goes in the default slot. |
+| `shape` | `Extract<Shape, 'default' \| 'square' \| 'circle'>` | no | `'default'` | The silhouette: `default` · `square` · `circle`. The two icon-only shapes are as wide as the size step is tall, with no padding or gap; the icon goes in the default slot. |
 | `blur` | `SurfaceBlur` | no | `undefined` | The backdrop blur behind the pill: `surface-blur` (the theme's) or `surface-blur-{xs,sm,md,lg,xl,2xl,3xl}`, read by member (`SurfaceBlur.Md`). Absent draws none. |
 | `isWrapping` | `boolean` | no | `false` | Wraps long copy onto more lines (`h-auto`, `whitespace-normal`); the size step is the minimum height, and `isShrinkable` has no effect. |
 | `isFocusable` | `boolean` | no | `false` | Makes the pill a tab stop (`tabindex="0"`) with the `FocusRing.Default` outline — a pill that is a tooltip's trigger. A `tabindex` the caller passes wins. |
@@ -89,22 +91,15 @@ None declared.
 | `detail` | `detail?(): unknown` | The rich override for `detail`. |
 
 ```vue
-<InertPill variant="warning" is-outlined detail="v1.4.2">
-  <template #leading><Icon :icon="TriangleAlert" /></template>
-  prod
-</InertPill>
+<InertPill :variant="InertPillVariant.Warning" :icon="TriangleAlert" is-outlined detail="v1.4.2">prod</InertPill>
 ```
 
 Tint pills over imagery; the second shrinks in a row that never wraps:
 
 ```vue
 <div class="flex min-w-0 flex-nowrap items-center gap-1.5">
-  <InertPill variant="tint">
-    <template #leading><Icon :icon="Calendar" /></template>
-    event
-  </InertPill>
-  <InertPill variant="glassSuccess" is-shrinkable>
-    <template #leading><Icon :icon="Shapes" /></template>
+  <InertPill :variant="InertPillVariant.Tint" :icon="Calendar">event</InertPill>
+  <InertPill :variant="InertPillVariant.GlassSuccess" :icon="Shapes" is-shrinkable>
     contemporary exhibitions and installations
   </InertPill>
 </div>

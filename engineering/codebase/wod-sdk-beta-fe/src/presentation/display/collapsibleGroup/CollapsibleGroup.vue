@@ -1,38 +1,34 @@
 <script lang="ts">
-/** Controlled axes use their canonical Vue model names; each update event requests caller state. */
+/** Defines props for the disclosure root. */
 export interface CollapsibleGroupProps {
-  /** The open state, controlled. The `v-model:open` binding target. */
+  /** The open state, controlled; the `v-model:open` binding target. */
   readonly open?: boolean;
 
-  /** The uncontrolled initial state. Default `false`. */
+  /** The initial open state when uncontrolled. Default `false`. */
   readonly defaultOpen?: boolean;
 
-  /** The disabled mode — the trigger stops toggling. Default `false`. */
+  /** Whether the trigger stops toggling. Default `false`. */
   readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { dataAttr } from '../../../foundation/dom';
-import { useControlled } from '../../../foundation/state';
+import { provide, useTemplateRef } from 'vue';
+import { dataAttr, openState } from '../../../foundation/dom';
 import { useId } from '../../../foundation/identifiers';
+import { useOpenState } from '../../../foundation/state';
+import { useRootAttrs } from '../../../foundation/styles';
 import { CollapsibleGroupKey } from './CollapsibleGroupContext';
 
-/**
- * Renders the disclosure root that owns the open state and the trigger / content id pair.
- *
- * Both reach `CollapsibleGroupTrigger` and `CollapsibleGroupContent` through injection.
- */
+/** Renders the disclosure root that owns the open state and the trigger and content id pair. */
 defineOptions({ name: 'CollapsibleGroup', inheritAttrs: false });
 
-/** The trigger + content — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `CollapsibleGroupTrigger` and the `CollapsibleGroupContent`. */
+  default(): unknown;
+}>();
 
-/* `open: undefined` / `open: undefined` are load-bearing: Vue coerces an absent
-   `Boolean` prop to `false` unless the declaration owns a `default` key, which would
-   read as explicitly-closed-and-controlled and strand the uncontrolled path. */
+/* `open: undefined` keeps an absent prop apart from `false`, which would select the controlled mode. */
 const props = withDefaults(defineProps<CollapsibleGroupProps>(), {
   open: undefined,
   defaultOpen: false,
@@ -40,19 +36,13 @@ const props = withDefaults(defineProps<CollapsibleGroupProps>(), {
 });
 
 const emit = defineEmits<{
-  /** Fires when the pane opens or closes — the `v-model:open` half. */
+  /** Fires when the pane opens or closes. */
   'update:open': [open: boolean];
 }>();
 
-/* `useControlled` returns a handle, not React's tuple, and takes `controlled` as a getter so the
-   controlled branch tracks the prop. */
-const { value: open, setValue: setOpen } = useControlled<boolean>({
-  controlled: () => props.open,
-  default: props.defaultOpen,
-  onChange: (next) => {
-    emit('update:open', next);
-  },
-});
+const { open, setOpen } = useOpenState(props, emit);
+const { classes, rest } = useRootAttrs();
+const el = useTemplateRef<HTMLDivElement>('el');
 
 const contentId = useId();
 const triggerId = useId();
@@ -69,30 +59,12 @@ provide(CollapsibleGroupKey, {
   },
 });
 
-const attrs = useAttrs();
-const el = useTemplateRef<HTMLDivElement>('el');
-
-const classes = computed(() => cn(attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
+/* In the template `rest` follows the component's own attributes, so a caller's `data-state` wins. */
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- Own attrs first, `v-bind="rest"` after — a consumer-supplied `data-state` still wins, as it
-       did through React's trailing `{...rest}` spread. -->
-  <div
-    ref="el"
-    :data-state="open ? 'open' : 'closed'"
-    :data-disabled="dataAttr(props.isDisabled)"
-    v-bind="rest"
-    :class="classes"
-  >
+  <div ref="el" :data-state="openState(open)" :data-disabled="dataAttr(isDisabled)" v-bind="rest" :class="classes">
     <slot />
   </div>
 </template>

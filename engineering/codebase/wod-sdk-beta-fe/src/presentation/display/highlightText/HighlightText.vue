@@ -1,90 +1,71 @@
 <script lang="ts">
+/** Defines props for a `HighlightText`. */
 export interface HighlightTextProps {
-  /**
-   * The source text to render.
-   *
-   * React took this as `children: string` and split it. A Vue slot renders
-   * opaque vnodes that cannot be tokenised, so the text has to arrive as a
-   * prop — named `text`, matching the sibling `SnippetText`, which faced the same
-   * "string consumed by logic, not rendered as a node" case.
-   */
+  /** The text to render; a prop, since a slot's vnodes cannot be split into runs. */
   readonly text: string;
 
-  /** The substring(s) to highlight. Match is case-insensitive. */
+  /** The substring or substrings to highlight, matched without regard to case. */
   readonly query: string | ReadonlyArray<string>;
 
-  /** The whole-word-only matching mode. Default `false`. */
+  /** Matches whole words only. Default false. */
   readonly isWholeWord?: boolean;
 }
 
-/** One run of the source text, flagged for `MarkText` wrapping. */
+/** @internal One run of the source text, flagged for `MarkText` wrapping. */
 interface HighlightTextSegment {
-  text: string;
-  isMatch: boolean;
+  readonly text: string;
+  readonly isMatch: boolean;
 }
 
-function escapeRegExp(re: string): string {
-  return re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** @internal Matches the characters a regular expression reads as syntax. */
+const RegexSyntaxRegex = /[.*+?^${}()|[\]\\]/g;
+
+/** @internal Returns a term as a pattern that matches it literally. */
+function escapeRegExp(term: string): string {
+  return term.replace(RegexSyntaxRegex, '\\$&');
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
 import MarkText from '../markText/MarkText.vue';
 
-/**
- * Renders `text` with every occurrence of `query` wrapped in a `<MarkText>`.
- *
- * Case-insensitive, and `query` may be an array. Pass `isWholeWord` to skip partial matches.
- */
+/** Renders `text` with every occurrence of `query` wrapped in a `<MarkText>`. */
 defineOptions({ name: 'HighlightText', inheritAttrs: false });
 
-const props = defineProps<HighlightTextProps>();
+// The required `text` and `query` default to empty, so a missing one draws unmarked text instead of throwing.
+const props = withDefaults(defineProps<HighlightTextProps>(), { text: '', query: '', isWholeWord: false });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs();
 const el = useTemplateRef<HTMLSpanElement>('el');
 
-/* `typeof` rather than `Array.isArray` — the latter does not narrow a
-   `ReadonlyArray` cleanly, and the two branches are equivalent here. */
+// `typeof`, since `Array.isArray` does not narrow a `ReadonlyArray`.
 const queries = computed<Array<string>>(() =>
   (typeof props.query === 'string' ? [props.query] : [...props.query]).filter(Boolean),
 );
 
-/**
- * With no usable query React returned the raw text in a bare span; that is the
- * single non-matching segment below, so both paths share one root element.
- */
+/** The text split into runs; without a usable query it is one run that matches nothing. */
 const segments = computed<Array<HighlightTextSegment>>(() => {
   const list = queries.value;
   if (list.length === 0) return [{ text: props.text, isMatch: false }];
 
-  /* Longest first: regex alternation takes the first branch that matches, so `java|javascript` would split
-     "javascript" into a highlighted "java" and a plain "script". */
+  // Longest first: alternation takes the first branch that matches, which would split "javascript" after "java".
   const pattern = [...list]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)
     .join('|');
-  /* `\b` only knows ASCII word characters — "кофе" or "café" never sit between two of them — so whole words are
-     fenced with Unicode letter / number lookarounds instead. */
+  // `\b` knows ASCII word characters only, so whole words are fenced with Unicode letter and number lookarounds.
   const regex = new RegExp(
     props.isWholeWord ? `(?<![\\p{L}\\p{N}_])(${pattern})(?![\\p{L}\\p{N}_])` : `(${pattern})`,
     'giu',
   );
 
-  /* With one capture group, `split` puts every match at an odd index — read that, not a re-comparison. */
+  // With one capture group, `split` puts every match at an odd index.
   return props.text
     .split(regex)
     .map((part, index) => ({ text: part, isMatch: index % 2 === 1 }))
     .filter((segment) => segment.text !== '');
-});
-
-const classes = computed(() => cn(attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
 });
 
 defineExpose({ el });

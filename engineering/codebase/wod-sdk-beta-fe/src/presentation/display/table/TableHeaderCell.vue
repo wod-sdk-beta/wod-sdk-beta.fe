@@ -1,31 +1,27 @@
 <script lang="ts">
+import { TableRole, TableSection } from './TableContext';
+
+/** Defines props for a header cell. */
 export interface TableHeaderCellProps {
-  /**
-   * The label shown beside a row header's value when the table stacks. Omit it and the column's header text is
-   * used; an empty string shows none. Ignored in the head row.
-   */
+  /** A row header's stacked label; omit it for the column's header text, `''` for none. Ignored in the head. */
   readonly label?: string;
 }
+
+/** @internal The `scope` value that makes a header cell a row header. */
+const RowScope = 'row';
 </script>
 
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import {
-  DensityCell,
-  StackedCellClass,
-  StackedPassiveHeaderClass,
-  TableSection,
-  stackAttribute,
-  stackRole,
-  useTableContext,
-  useTableSection,
-} from './TableContext';
+import { dataAttr } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { stackAttribute, stackRole, useTableContext, useTableSection } from './TableContext';
+import { DensityCell, HeaderCellClass, StackedCellClass, StackedColumnHeaderClass } from './Table.variants';
 
 /** Renders a `th` column header in a `Table`, padded to the root density. */
 defineOptions({ name: 'TableHeaderCell', inheritAttrs: false });
 
-/** The header cell content — React's `children`. */
+/** The header cell content. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<TableHeaderCellProps>(), { label: undefined });
@@ -35,35 +31,18 @@ const el = useTemplateRef<HTMLTableCellElement>('el');
 const table = useTableContext();
 const isInHead = useTableSection() === TableSection.Head;
 
-/* Stacked, a column header is an item in the head's control bar — at its own width, hidden when it holds no
-   control — and a row header lays out like any body cell. */
-const StackedColumnHeaderClass = cn(
-  'table-stacked:block table-stacked:w-auto! table-stacked:px-2 table-stacked:py-1',
-  StackedPassiveHeaderClass,
-);
+/* A stacked row header lays out like any body cell. */
+const { classes, rest } = useRootAttrs(() => [
+  DensityCell[table.density],
+  HeaderCellClass,
+  isInHead ? StackedColumnHeaderClass : StackedCellClass,
+]);
 
-const classes = computed(() =>
-  cn(
-    DensityCell[table.density],
-    'font-semibold text-foreground',
-    isInHead ? StackedColumnHeaderClass : StackedCellClass,
-    attrs.class as string | undefined,
-  ),
-);
-
-/* The restated role follows the scope a caller may set: `row` makes a row header. */
-const role = computed(() =>
-  stackRole(table, (attrs.scope as string | undefined) === 'row' ? 'rowheader' : 'columnheader'),
-);
+/* The restated role follows the scope a caller may set. */
+const role = computed(() => stackRole(table, attrs.scope === RowScope ? TableRole.RowHeader : TableRole.ColumnHeader));
 
 const label = computed(() => (isInHead ? undefined : props.label || undefined));
 const isLabelFixed = computed(() => !isInHead && props.label !== undefined);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -75,7 +54,7 @@ defineExpose({ el });
     :role="role"
     :data-stack="stackAttribute(table)"
     :data-label="label"
-    :data-fixed-label="isLabelFixed ? '' : undefined"
+    :data-fixed-label="dataAttr(isLabelFixed)"
     v-bind="rest"
     :class="classes"
   >

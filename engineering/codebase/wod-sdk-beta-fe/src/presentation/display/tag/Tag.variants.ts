@@ -1,39 +1,13 @@
-import { tv, type Size, type VariantProps } from '../../../foundation/styles';
+import { Shape, Size, tv, Tone, type ControlSize, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
-/** Defines the Tag color treatment. */
-export const TagVariant = {
-  /** Refers to the neutral bordered pill. */
-  Neutral: 'neutral',
-  /** Refers to the primary brand tint. */
-  Brand: 'brand',
-  /** Refers to the positive / confirmation tint. */
-  Success: 'success',
-  /** Refers to the caution tint. */
-  Warning: 'warning',
-  /** Refers to the destructive / error tint. */
-  Danger: 'danger',
-  /** Refers to the informational tint. */
-  Info: 'info',
-} as const;
-
-export type TagVariant = (typeof TagVariant)[keyof typeof TagVariant];
-
-/** Defines the Tag silhouette. */
-export const TagShape = {
-  /** Refers to the default softly rounded rectangle. */
-  Default: 'default',
-  /** Refers to fully rounded ends — a pill-shaped tag. */
-  Pill: 'pill',
-} as const;
-
-export type TagShape = (typeof TagShape)[keyof typeof TagShape];
-
+/** Defines the classes of a tag per tone, size and shape. */
 export const tagVariants = tv({
   base: 'inline-flex items-center rounded-md border border-border bg-card font-medium text-card-foreground',
   variants: {
     variant: {
       neutral: '',
-      brand: 'border-transparent bg-primary-soft text-primary-soft-foreground',
+      primary: 'border-transparent bg-primary-soft text-primary-soft-foreground',
       success: 'border-transparent bg-success-soft text-success-soft-foreground',
       warning: 'border-transparent bg-warning-soft text-warning-soft-foreground',
       danger: 'border-transparent bg-destructive-soft text-destructive-soft-foreground',
@@ -50,20 +24,28 @@ export const tagVariants = tv({
     },
   },
   defaultVariants: {
-    variant: 'neutral',
-    size: 'sm',
-    shape: 'default',
+    variant: Tone.Neutral,
+    size: Size.Sm,
+    shape: Shape.Default,
   },
 });
 
-export type TagVariants = VariantProps<typeof tagVariants>;
+/** Contains the classes of the 16px close button, whose invisible 44px square takes a coarse pointer's tap. */
+export const TagCloseClass = [
+  '-me-1 inline-flex h-4 w-4 items-center justify-center rounded-sm text-muted-foreground',
+  'hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground',
+  'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring',
+  'pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:top-1/2',
+  'pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 pointer-coarse:after:-translate-1/2',
+];
 
-/* Compile-time lock: enum values ≡ tv variant value-set (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-const _assertTagVariant: AssertExact<TagVariant, NonNullable<VariantProps<typeof tagVariants>['variant']>> = true;
-const _assertTagShape: AssertExact<TagShape, NonNullable<VariantProps<typeof tagVariants>['shape']>> = true;
-/* `size` prop adopts the shared 5-member `Size`; the tv axis styles sm/md/lg, and `xs` and `xl` fall to `sm`. */
-const _assertTagSize: [NonNullable<VariantProps<typeof tagVariants>['size']>] extends [Size] ? true : never = true;
+// Fails the typecheck when a value set and the recipe's keys drift apart.
+const _assertTagVariant: AssertExact<Tone, NonNullable<VariantProps<typeof tagVariants>['variant']>> = true;
+const _assertTagShape: AssertExact<
+  Extract<Shape, typeof Shape.Default | typeof Shape.Pill>,
+  NonNullable<VariantProps<typeof tagVariants>['shape']>
+> = true;
+const _assertTagSize: AssertExact<ControlSize, NonNullable<VariantProps<typeof tagVariants>['size']>> = true;
 void _assertTagVariant;
 void _assertTagShape;
 void _assertTagSize;

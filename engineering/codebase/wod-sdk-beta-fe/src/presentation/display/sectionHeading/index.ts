@@ -1,1 +1,1 @@
-export { default as SectionHeading, SectionHeadingSize, type SectionHeadingProps } from './SectionHeading.vue';
+export { default as SectionHeading, type SectionHeadingProps } from './SectionHeading.vue';

@@ -15,6 +15,7 @@ Public import: `import { KanbanBoard, KanbanColumn, KanbanCard, type KanbanMove 
 - Columns are `section`s named by their heading; cards are list items. Column order and card counts are read from the DOM, so they always match what is on screen.
 - `isLocked` keeps a card in place: not draggable, no keyboard moves and no hint.
 - Attributes and `class` reach each part's root. `KanbanColumn` and `KanbanCard` throw outside a `KanbanBoard`.
+- A card removed while it is dragged ends the drag, and the landing line goes with it.
 
 ## Props
 

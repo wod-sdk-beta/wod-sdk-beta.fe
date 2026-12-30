@@ -15,7 +15,7 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
         └── <div column>*            ← 1 to 3; `display: contents` in the strip, a flex column in the grid
               └── <button photo>+
                     ├── <img>        ← a resolved `src`
-                    ├── <span>       ← "Photo unavailable", with no `src` and `unavailable`
+                    ├── <span>       ← "Photo unavailable", with no `src` and `isUnavailable`
                     └── <span +N>    ← the last photo only, while photos are left out (aria-hidden)
 ```
 
@@ -37,7 +37,7 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
   stacked photos share the column's height in proportion to their height per width.
 - Photos are drawn whole (`object-contain`) on a muted tile; nothing is cropped. The image is decorative (`alt=""`),
   loads `eager` for the lead and `lazy` for the rest, decodes `async`, and sends no referrer. Hover dims it.
-- A photo with a `src` shows its image, whatever `unavailable` says. Without a `src`, `unavailable` shows the
+- A photo with a `src` shows its image, whatever `isUnavailable` says. Without a `src`, `isUnavailable` shows the
   "Photo unavailable" text; with neither the tile stays empty, so a caller can resolve each `src` later under the same
   `key` and keep the layout.
 - `total` is the number of photos the post has when the caller resolves only the visible ones. The count of photos left
@@ -45,8 +45,8 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
   carries `+N` over a dark wash and is named "View all N photos". It opens like the others, with the index of the last
   preview; opening the whole set from there is the caller's.
 - `isMuted` draws the images in grayscale. It leaves the "unavailable" text and the `+N` count alone.
-- The caller's attributes, `class` and `style` fall through to the root element and are appended to its classes, not
-  merged with them. With no photos the root is an empty comment and they have nothing to land on.
+- `class` merges with the root's classes; every other attribute goes to the root too. With no photos the root is an
+  empty comment and they have nothing to land on.
 - The server renders the same markup. The layout is CSS alone; only the aspect reading waits for the client, on the
   image's `load` event.
 
@@ -54,7 +54,7 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
 
 | Prop            | Type                          | Required | Default | Meaning                                                                             |
 | --------------- | ----------------------------- | -------- | ------- | ----------------------------------------------------------------------------------- |
-| `images`        | `readonly PhotoPreviewItem[]` | yes      | —       | The photos to preview, in reading order. Only the first `PhotoPreviewLimit` render. |
+| `images`        | `ReadonlyArray<PhotoPreviewItem>` | yes      | —       | The photos to preview, in reading order. Only the first `PhotoPreviewLimit` render. |
 | `total`         | `number`                      | no       | —       | The post's photo count when `images` holds only the visible previews.               |
 | `isHeightFixed` | `boolean`                     | no       | `false` | Caps the collage at `24rem` instead of `30rem` from `36rem` of container width.     |
 | `isMuted`       | `boolean`                     | no       | `false` | Draws the photos in grayscale: a subject that is gone or inactive.                  |
@@ -65,7 +65,7 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
 | ------------- | --------- | -------- | ---------------------------------------------------------------------------------------- |
 | `key`         | `string`  | yes      | The photo's stable identity, kept when a protected preview URL arrives after the render. |
 | `src`         | `string`  | no       | The preview image address. Absent while it resolves.                                     |
-| `unavailable` | `boolean` | no       | The preview could not be resolved: shows "Photo unavailable" while `src` is absent.      |
+| `isUnavailable` | `boolean` | no     | The preview could not be resolved: shows "Photo unavailable" while `src` is absent.      |
 
 `PhotoPreviewLimit` is `5`, the most previews that render.
 
@@ -73,7 +73,7 @@ Public import: `import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-be
 
 | Event  | Payload         | Meaning                                                                                    |
 | ------ | --------------- | ------------------------------------------------------------------------------------------ |
-| `open` | `index: number` | A photo was activated: its position in `images`, from `0`. Unavailable photos emit it too. |
+| `select` | `index: number` | A photo was activated: its position in `images`, from `0`. Unavailable photos emit it too. |
 
 ## Slots
 
@@ -105,7 +105,7 @@ None declared.
 - Focused tests: [PhotoPreviewGrid.dom.test.ts](../../../../tests/unit/presentation/display/PhotoPreviewGrid.dom.test.ts)
   covers the empty list, the column arrangement of one to five photos and the limit, the sizing variables with and
   without `isHeightFixed`, attribute fall-through, the image attributes, `isMuted`, the unavailable and pending states,
-  the count and label on the last photo for `total` above, equal to and below the previews, the `open` index (the
+  the count and label on the last photo for `total` above, equal to and below the previews, the `select` index (the
   last photo, an unavailable one, a listener prop), the native button semantics and focus, the aspect read on load (the
   clamps, a zero size, a reorder, a new `src`) and provider messages;
   [PhotoPreviewGrid.ssr.test.ts](../../../../tests/unit/presentation/display/PhotoPreviewGrid.ssr.test.ts) renders

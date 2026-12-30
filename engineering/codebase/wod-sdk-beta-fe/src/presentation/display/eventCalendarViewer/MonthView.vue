@@ -1,92 +1,106 @@
 <script lang="ts">
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
+import { DaysPerWeek } from '../../../foundation/datetime/TimeUnits';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
 import type { EventCalendarViewerEvent } from './EventCalendarViewerTypes';
 
+/** Defines props for the month grid. */
 export interface MonthViewProps {
+  /** A day of the month to draw. */
   readonly focusDay: Temporal.PlainDate;
+
+  /** Today in `timeZone`. */
+  readonly today: Temporal.PlainDate;
+
+  /** The zone events project into. */
   readonly timeZone: string;
+
+  /** The events to draw, start ascending. */
   readonly events: ReadonlyArray<EventCalendarViewerEvent>;
-  readonly weekStart: 0 | 1;
+
+  /** The first weekday of a row. */
+  readonly weekStartsOn: Weekday;
 }
 
+/** @internal One day cell. */
 interface MonthCell {
-  day: Temporal.PlainDate;
-  outOfMonth: boolean;
+  readonly day: Temporal.PlainDate;
+  readonly outOfMonth: boolean;
 }
 
-/** One multi-day event's slice of one week row. */
+/** @internal One multi-day event's slice of one week row. */
 interface BarSegment {
-  event: EventCalendarViewerEvent;
-  key: string;
+  readonly event: EventCalendarViewerEvent;
+  readonly key: string;
   /** Zero-based column of the segment's first day. */
-  column: number;
+  readonly column: number;
   /** The days the segment covers in this row. */
-  span: number;
+  readonly span: number;
   /** Zero-based lane, stacked from the top of the row. */
-  lane: number;
+  readonly lane: number;
   /** The event's own first day sits in this row, so the bar starts rounded. */
-  isStart: boolean;
+  readonly isStart: boolean;
   /** The event's own last day sits in this row, so the bar ends rounded. */
-  isEnd: boolean;
-  label: string;
+  readonly isEnd: boolean;
+  readonly label: string;
 }
 
+/** @internal What one day of a week row holds under the bars. */
 interface DayColumn {
-  day: Temporal.PlainDate;
+  readonly day: Temporal.PlainDate;
   /** The single-day events that fit under the bars. */
-  events: ReadonlyArray<EventCalendarViewerEvent>;
-  /** What the day holds beyond what is drawn: hidden bars and single-day events together. */
-  moreCount: number;
-  /** Every single-day event for the day, unsliced — the phone dot view's own, smaller cap. */
-  allEvents: ReadonlyArray<EventCalendarViewerEvent>;
-  /** All events touching this day, including multi-day bars. */
-  eventCount: number;
+  readonly events: ReadonlyArray<EventCalendarViewerEvent>;
+  /** The hidden bars and single-day events of the day together. */
+  readonly moreCount: number;
+  /** Every single-day event of the day, which the phone dots count. */
+  readonly allEvents: ReadonlyArray<EventCalendarViewerEvent>;
+  /** All events touching the day, multi-day bars included. */
+  readonly eventCount: number;
+}
+
+/** @internal One week of the grid. */
+interface WeekRow {
+  readonly key: string;
+  readonly cells: ReadonlyArray<MonthCell>;
+  /** The bars that fit; each sits in its own lane of the row. */
+  readonly bars: ReadonlyArray<BarSegment>;
+  /** The lane rows drawn above the single-day events. */
+  readonly laneCount: number;
+  readonly columns: ReadonlyArray<DayColumn>;
 }
 
 /** The most dots a phone day cell draws before folding the rest into "+N". */
 const MaxPhoneDots = 3;
 
-interface WeekRow {
-  key: string;
-  cells: ReadonlyArray<MonthCell>;
-  /** The bars that fit; each sits in its own lane of the row. */
-  bars: ReadonlyArray<BarSegment>;
-  /** The lane rows drawn above the single-day events. */
-  laneCount: number;
-  columns: ReadonlyArray<DayColumn>;
-}
-
-/** The most items a day cell draws — bar lanes and single-day events together. Anything past it is "+N more". */
+/** The most items a day cell draws, bar lanes and single-day events together; the rest is "+N more". */
 const MaxSlots = 4;
 
 /** The week rows of a month grid. */
 const WeekCount = 6;
+
+/** The date format of a day in an accessible name. */
+const DayNameFormat: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 </script>
 
 <script setup lang="ts">
-import { useLocale, useLocaleFormatters, weekdayName } from '../../../foundation/i18n';
 import { computed, ref, watch, type StyleValue } from 'vue';
-import { Temporal as TemporalValue } from 'temporal-polyfill';
-import { cn } from '../../../foundation/styles';
-import { readableForeground } from '../../../foundation/themes';
-import { daysBetween, formatZonedTime, isToday } from '../../../foundation/datetime/TemporalExtensions';
-import {
-  Modal,
-  ModalBody,
-  ModalClose,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from '../../overlays/modal';
-import { formatDay, formatDaySpan } from './EventCalendarViewerDates';
+import { daysBetween } from '../../../foundation/datetime/TemporalExtensions';
+import { dataAttr } from '../../../foundation/dom';
+import { DateNameStyle, formatDay, useLocale, weekdayName } from '../../../foundation/i18n';
+import { colorBlockStyle } from '../TimeBlockStyles';
+import MonthDaySheet from './MonthDaySheet.vue';
+import { EventCalendarEventExtensions } from './EventCalendarEventExtensions';
+import { calendarEventDays } from './EventCalendarViewerLayout';
 import { startOfWeek } from './EventCalendarViewerTypes';
-import { calendarEventDays, intersectsCalendarDay } from './EventCalendarViewerLayout';
-import { useIsPhone } from './EventCalendarViewerHelpers';
-
-const locale = useLocale();
-const formatters = useLocaleFormatters();
-const isPhone = useIsPhone();
+import {
+  MonthViewClass,
+  monthBarClass,
+  monthCellClass,
+  monthDateClass,
+  monthPhoneDateClass,
+  monthPillClass,
+} from './MonthView.variants';
+import { useIsPhone } from './UseIsPhone';
 
 /** Renders the month grid of an `EventCalendarViewer`. Internal — never exported from the folder. */
 defineOptions({ name: 'MonthView' });
@@ -100,97 +114,41 @@ const emit = defineEmits<{
   'slot-click': [day: Temporal.PlainDate, hour?: number];
 }>();
 
-/** The date and event list stay mounted during the sheet's closing animation. */
+const locale = useLocale();
+const isPhone = useIsPhone();
+
+/** The day whose sheet was opened; it stays set while the sheet animates out. */
 const selectedDay = ref<Temporal.PlainDate | null>(null);
 const daySheetOpen = ref(false);
-watch([() => props.focusDay, isPhone], () => {
-  daySheetOpen.value = false;
-});
 
-function openDay(event: MouseEvent, day: Temporal.PlainDate): void {
-  // Safari need not focus tapped buttons. Capture this control as the dialog's return target.
-  (event.currentTarget as HTMLButtonElement).focus({ preventScroll: true });
-  selectedDay.value = day;
-  daySheetOpen.value = true;
-}
-
-function onDateClick(event: MouseEvent, day: Temporal.PlainDate): void {
-  if (isPhone.value) openDay(event, day);
-  emit('slot-click', day);
-}
-
-/** Every event touching `selectedDay`, start ascending — the same shape `AgendaView` lists a day in. */
-const selectedDayEvents = computed<ReadonlyArray<EventCalendarViewerEvent>>(() => {
-  const day = selectedDay.value;
-  if (!day) return [];
-  return props.events
-    .filter((event) => intersectsCalendarDay(event, day, props.timeZone))
-    .sort((a, b) => TemporalValue.ZonedDateTime.compare(a.start, b.start));
-});
-
-const selectedDayLabel = computed(() =>
-  selectedDay.value
-    ? formatDay(selectedDay.value, locale.locale.value, { weekday: 'long', month: 'long', day: 'numeric' })
-    : '',
-);
-
-function eventCountLabel(count: number): string {
-  const values = { count: formatters.value.number(count) };
-  return formatters.value.plural(count) === 'one'
-    ? locale.t('MonthView.eventsOne', values, '{count} event')
-    : locale.t('MonthView.events', values, '{count} events');
-}
-
-function selectedDayTimeLabel(e: EventCalendarViewerEvent): string {
-  const span = calendarEventDays(e, props.timeZone);
-  if (span && !span.first.equals(span.last)) return formatDaySpan(span.first, span.last, locale.locale.value);
-  if (e.isAllDay) return locale.t('EventCalendarViewer.allDay', undefined, 'All day');
-  const start = formatZonedTime(e.start.withTimeZone(props.timeZone), locale.locale.value);
-  if (TemporalValue.ZonedDateTime.compare(e.end, e.start) === 0) return start;
-  return `${start} – ${formatZonedTime(e.end.withTimeZone(props.timeZone), locale.locale.value)}`;
-}
-
-/** Reorder weekdays per weekStart. */
+/** Reorders the weekday names by `weekStartsOn`. */
 const weekdayHeaders = computed(() =>
-  Array.from({ length: 7 }, (_, i) =>
-    weekdayName(startOfWeek(props.focusDay, props.weekStart).add({ days: i }).dayOfWeek, locale.locale.value, 'short'),
+  Array.from({ length: DaysPerWeek }, (_, i) =>
+    weekdayName(
+      startOfWeek(props.focusDay, props.weekStartsOn).add({ days: i }).dayOfWeek,
+      locale.locale.value,
+      DateNameStyle.Short,
+    ),
   ),
 );
 
-/* Build a 42-cell grid whose first column matches weekStart so dates land
-   under the right headers (buildMonthGrid is Sunday-anchored, so build here). */
+/** Six weeks of cells whose first column is `weekStartsOn`, so the dates land under the right names. */
 const cells = computed<Array<MonthCell>>(() => {
   const month = props.focusDay.month;
-  const first = props.focusDay.with({ day: 1 });
-  const gridStart = startOfWeek(first, props.weekStart);
-  return Array.from({ length: 42 }, (_, i) => {
+  const gridStart = startOfWeek(props.focusDay.with({ day: 1 }), props.weekStartsOn);
+  return Array.from({ length: WeekCount * DaysPerWeek }, (_, i) => {
     const day = gridStart.add({ days: i });
     return { day, outOfMonth: day.month !== month };
   });
 });
 
-function dateLabel(day: Temporal.PlainDate): string {
-  return formatDay(day, locale.locale.value, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function barLabel(event: EventCalendarViewerEvent, first: Temporal.PlainDate, last: Temporal.PlainDate): string {
-  /* A numeric title falls back to the id, so the accessible name is always a string. */
-  return locale.t(
-    'MonthView.eventRange',
-    { title: String(event.title ?? event.id), start: dateLabel(first), end: dateLabel(last) },
-    '{title}, {start} – {end}',
-  );
-}
-
-/* An event spanning more than one day draws as one bar per week row it touches; the rest draw as pills in their
-   day. Bars take the lowest free lane, in order of first day (longer first), so none overlap in a row. Lanes then
-   pills share the day cell's `MaxSlots`: what does not fit, bars included, counts into "+N more". */
+/* Multi-day events draw as bars in the lowest free lane, longer first; lanes then pills share the `MaxSlots`. */
 const weeks = computed<ReadonlyArray<WeekRow>>(() => {
-  const compare = TemporalValue.PlainDate.compare;
+  const compare = Temporal.PlainDate.compare;
   const bars: Array<{ event: EventCalendarViewerEvent; first: Temporal.PlainDate; last: Temporal.PlainDate }> = [];
   const singles = new Map<string, Array<EventCalendarViewerEvent>>();
   for (const event of props.events) {
-    const span = calendarEventDays(event, props.timeZone);
+    const span = calendarEventDays(event, props.timeZone, props.focusDay.calendarId);
     if (!span) continue;
     if (compare(span.first, span.last) < 0) {
       bars.push({ event, ...span });
@@ -204,9 +162,9 @@ const weeks = computed<ReadonlyArray<WeekRow>>(() => {
   bars.sort((a, b) => compare(a.first, b.first) || compare(b.last, a.last));
 
   return Array.from({ length: WeekCount }, (_, row): WeekRow => {
-    const rowCells = cells.value.slice(row * 7, row * 7 + 7);
+    const rowCells = cells.value.slice(row * DaysPerWeek, (row + 1) * DaysPerWeek);
     const rowStart = rowCells[0]!.day;
-    const rowEnd = rowCells[6]!.day;
+    const rowEnd = rowCells.at(-1)!.day;
     const laneEnds: Array<number> = [];
     const segments: Array<BarSegment> = [];
     for (const { event, first, last } of bars) {
@@ -243,86 +201,42 @@ const weeks = computed<ReadonlyArray<WeekRow>>(() => {
   });
 });
 
-function cellClass(cell: MonthCell): string {
-  return cn(
-    'border-b border-r border-border',
-    cell.outOfMonth && 'bg-muted/20',
-    isToday(cell.day) && 'bg-primary-soft/20',
-  );
+/** Closes the sheet when the grid under it shows another month or layout. */
+watch([() => props.focusDay.toPlainYearMonth().toString(), isPhone], () => {
+  daySheetOpen.value = false;
+});
+
+function isToday(day: Temporal.PlainDate): boolean {
+  return day.equals(props.today);
 }
 
-/* Under a coarse pointer the date grows to 44px tall, its number centred, and an invisible hit area at least 44px wide
-   runs from its start into the empty rest of its cell, so the number keeps its place and the first column's area is not
-   cut at the grid's edge. */
-function dateButtonClass(cell: MonthCell): string {
-  return cn(
-    'mx-1 mb-1 mt-1 self-start justify-self-start rounded-sm px-1 text-xs tabular-nums transition-colors sm:max-lg:min-h-10 sm:max-lg:min-w-10 pointer-coarse:min-h-11',
-    'pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:inset-y-0 pointer-coarse:after:start-0 pointer-coarse:after:w-full pointer-coarse:after:min-w-11',
-    cell.outOfMonth ? 'text-muted-foreground' : 'text-foreground',
-    isToday(cell.day) && 'bg-primary text-primary-foreground',
-    'hover:bg-muted active:bg-muted',
-  );
+function dateLabel(day: Temporal.PlainDate): string {
+  return formatDay(day, locale.locale.value, DayNameFormat);
 }
 
-/* The phone's entire cell opens the sheet for that date. */
-function phoneCellButtonClass(): string {
-  return 'flex min-h-11 w-full flex-col items-center gap-0.5 pt-1 pb-0.5 transition-colors hover:bg-muted active:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+/** Writes a day's accessible name with its event count. */
+function countedDateLabel(day: Temporal.PlainDate, count: number): string {
+  return `${dateLabel(day)}, ${EventCalendarEventExtensions.countLabel(count, locale)}`;
 }
 
-/* The date number keeps its own small today-highlight, now inside the full-cell phone button rather
-   than being the button itself. */
-function phoneDateNumberClass(cell: MonthCell): string {
-  return cn(
-    'flex h-5 w-5 items-center justify-center rounded-sm text-xs tabular-nums',
-    cell.outOfMonth ? 'text-muted-foreground' : 'text-foreground',
-    isToday(cell.day) && 'bg-primary text-primary-foreground',
-  );
-}
-
-function eventClass(e: EventCalendarViewerEvent): string {
-  return cn(
-    'truncate rounded-sm px-1.5 py-0.5 text-left text-xs font-medium transition-colors hover:brightness-95 active:brightness-95 sm:max-lg:min-h-10 pointer-coarse:min-h-11',
-    !e.color && 'bg-primary-soft text-primary-soft-foreground',
-  );
-}
-
-/* A consumer-colored pill gets the text pole that reads on its color; a theme-colored one keeps the soft tokens. */
-function eventStyle(e: EventCalendarViewerEvent): StyleValue {
-  return { background: e.color, color: readableForeground(e.color) ?? undefined };
-}
-
-/* Logical corners, so a right-to-left grid rounds the bar's real first and last day. A segment that runs past the
-   row's edge stays square and flush with the cell border — the continuation edge. Below `sm` the bar carries no
-   text — a thin color line is enough to read as "an event spans these days" in a cell too small for a label. */
-function barClass(bar: BarSegment): string {
-  if (isPhone.value) {
-    return cn(
-      'pointer-events-none mb-0.5 h-1 min-w-0 rounded-full',
-      !bar.event.color && 'bg-primary-soft',
-      bar.isStart ? 'ms-0.5 rounded-s-full' : 'rounded-s-none',
-      bar.isEnd ? 'me-0.5 rounded-e-full' : 'rounded-e-none',
-    );
-  }
-  return cn(
-    'mb-0.5 min-w-0 truncate py-0.5 text-left text-xs font-medium transition-colors hover:brightness-95 active:brightness-95 sm:max-lg:min-h-10 pointer-coarse:min-h-11',
-    'px-1.5',
-    !bar.event.color && 'bg-primary-soft text-primary-soft-foreground',
-    bar.isStart ? 'ms-0.5 rounded-s-sm' : 'rounded-s-none',
-    bar.isEnd ? 'me-0.5 rounded-e-sm' : 'rounded-e-none',
+function barLabel(event: EventCalendarViewerEvent, first: Temporal.PlainDate, last: Temporal.PlainDate): string {
+  const label = String(EventCalendarEventExtensions.label(event, locale));
+  return locale.t(
+    'MonthView.eventRange',
+    { title: label, start: dateLabel(first), end: dateLabel(last) },
+    '{title}, {start} – {end}',
   );
 }
 
 function barStyle(bar: BarSegment): StyleValue {
   return {
-    background: bar.event.color,
-    color: readableForeground(bar.event.color) ?? undefined,
+    ...colorBlockStyle(bar.event.color),
     gridColumn: `${bar.column + 1} / span ${bar.span}`,
     gridRow: String(bar.lane + 2),
   };
 }
 
-/* One explicit row for the date numbers, one per lane, and a last one that takes the rest for the pills — so the
-   bars line up across the week and the cell backgrounds can span every row. */
+/* One explicit row for the dates, one per lane and a last one for the pills, so bars line up across the week. */
 function rowStyle(week: WeekRow): StyleValue {
   // On a phone the button spans every track, so reserve room for its date and dots above the bars.
   const dateTrack = isPhone.value ? '2.5rem' : 'auto';
@@ -332,38 +246,33 @@ function rowStyle(week: WeekRow): StyleValue {
   };
 }
 
-function eventLabel(e: EventCalendarViewerEvent): string {
-  /* A numeric title falls back to the id, so the accessible name is always a string. */
-  return locale.t(
-    'EventCalendarViewer.eventAt',
-    {
-      title: String(e.title ?? e.id),
-      time: formatZonedTime(e.start.withTimeZone(props.timeZone), locale.locale.value),
-    },
-    '{title} at {time}',
-  );
+function openDay(press: MouseEvent, day: Temporal.PlainDate): void {
+  // Safari need not focus a tapped button; this control is the dialog's return target.
+  (press.currentTarget as HTMLButtonElement).focus({ preventScroll: true });
+  selectedDay.value = day;
+  daySheetOpen.value = true;
 }
 
-function onEvent(ev: MouseEvent, e: EventCalendarViewerEvent): void {
-  ev.stopPropagation();
+function onDateClick(press: MouseEvent, day: Temporal.PlainDate): void {
+  if (isPhone.value) openDay(press, day);
+  emit('slot-click', day);
+}
+
+function onSheetEvent(event: EventCalendarViewerEvent): void {
   daySheetOpen.value = false;
-  emit('event-click', e);
+  emit('event-click', event);
 }
 
-/** The phone dot's color, or the primary token for an event with none — same rule as `AgendaView`'s dot. */
-function dotStyle(e: EventCalendarViewerEvent): StyleValue {
-  return { background: e.color || 'var(--color-primary)' };
+function onEvent(press: MouseEvent, event: EventCalendarViewerEvent): void {
+  press.stopPropagation();
+  onSheetEvent(event);
 }
 </script>
 
 <template>
-  <div class="flex h-full flex-col border-l border-t border-border">
+  <div class="flex h-full flex-col border-s border-t border-border">
     <div class="grid grid-cols-7">
-      <div
-        v-for="wd in weekdayHeaders"
-        :key="wd"
-        class="border-b border-r border-border bg-muted/40 py-1.5 text-center text-xs font-medium uppercase text-muted-foreground sm:px-2 sm:py-1 sm:text-start"
-      >
+      <div v-for="wd in weekdayHeaders" :key="wd" :class="MonthViewClass.Weekday">
         {{ wd }}
       </div>
     </div>
@@ -373,32 +282,30 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
         v-for="(cell, index) in week.cells"
         :key="`bg-${cell.day.toString()}`"
         aria-hidden="true"
-        :class="cellClass(cell)"
+        :class="monthCellClass(cell.outOfMonth, isToday(cell.day))"
         :style="{ gridColumn: String(index + 1), gridRow: '1 / -1' }"
       />
-      <!-- Below `sm` this button grows to the whole cell (fix: the cell body did nothing on tap) and carries
-           the dot row too; `sm` and up keep the small date-only button at grid row 1 unchanged. -->
+      <!-- Below `sm` this button is the whole cell and carries the dots; from `sm` it is the date alone. -->
       <button
         v-for="(cell, index) in week.cells"
         :key="`d-${cell.day.toString()}`"
         type="button"
-        :class="isPhone ? phoneCellButtonClass() : dateButtonClass(cell)"
+        :class="isPhone ? MonthViewClass.PhoneCell : monthDateClass(cell.outOfMonth, isToday(cell.day))"
         :style="{ gridColumn: String(index + 1), gridRow: isPhone ? '1 / -1' : '1' }"
-        :aria-label="
-          isPhone ? `${dateLabel(cell.day)}, ${eventCountLabel(week.columns[index]!.eventCount)}` : undefined
-        "
+        :aria-label="isPhone ? countedDateLabel(cell.day, week.columns[index]!.eventCount) : dateLabel(cell.day)"
+        :aria-current="isToday(cell.day) ? 'date' : undefined"
         :aria-haspopup="isPhone ? 'dialog' : undefined"
         @click="onDateClick($event, cell.day)"
       >
         <template v-if="isPhone">
-          <span :class="phoneDateNumberClass(cell)">{{ cell.day.day }}</span>
+          <span :class="monthPhoneDateClass(cell.outOfMonth, isToday(cell.day))">{{ cell.day.day }}</span>
           <span class="flex flex-wrap items-center justify-center gap-0.5">
             <span
               v-for="e in week.columns[index]!.allEvents.slice(0, MaxPhoneDots)"
               :key="e.id"
               aria-hidden="true"
               class="h-1.5 w-1.5 shrink-0 rounded-full"
-              :style="dotStyle(e)"
+              :style="{ background: EventCalendarEventExtensions.dotColor(e) }"
             />
             <span
               v-if="week.columns[index]!.allEvents.length > MaxPhoneDots"
@@ -411,7 +318,7 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
         </template>
         <template v-else>{{ cell.day.day }}</template>
       </button>
-      <!-- Multi-day bars: one per row, in lanes under the dates. Below `sm` the bar carries no label text. -->
+      <!-- Multi-day bars, in lanes under the dates; below `sm` a bar carries no text. -->
       <component
         :is="isPhone ? 'span' : 'button'"
         v-for="bar in week.bars"
@@ -421,21 +328,18 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
         :data-bar-lane="bar.lane"
         :data-bar-column="bar.column + 1"
         :data-bar-span="bar.span"
-        :data-bar-start="bar.isStart ? '' : undefined"
-        :data-bar-end="bar.isEnd ? '' : undefined"
+        :data-bar-start="dataAttr(bar.isStart)"
+        :data-bar-end="dataAttr(bar.isEnd)"
         :style="barStyle(bar)"
-        :class="barClass(bar)"
+        :class="monthBarClass({ isPhone, hasColor: !!bar.event.color, isStart: bar.isStart, isEnd: bar.isEnd })"
         :aria-label="isPhone ? undefined : bar.label"
         :title="isPhone ? undefined : bar.label"
         :aria-hidden="isPhone || undefined"
         @click="!isPhone && onEvent($event, bar.event)"
       >
-        <template v-if="!isPhone">{{
-          bar.event.title ?? locale.t('EventCalendarViewer.untitled', undefined, '(no title)')
-        }}</template>
+        <template v-if="!isPhone">{{ EventCalendarEventExtensions.label(bar.event, locale) }}</template>
       </component>
-      <!-- Single-day events, under the lanes, `sm` and up only — below `sm` the dots live in the date
-           button above instead, since it is now the whole cell's tap target. -->
+      <!-- Single-day events under the lanes, from `sm`; below it the date button draws them as dots. -->
       <template v-if="!isPhone">
         <div
           v-for="(column, index) in week.columns"
@@ -448,21 +352,20 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
             v-for="e in column.events"
             :key="e.id"
             type="button"
-            :style="eventStyle(e)"
-            :class="eventClass(e)"
-            :aria-label="eventLabel(e)"
-            :title="eventLabel(e)"
+            :style="colorBlockStyle(e.color)"
+            :class="monthPillClass(!!e.color)"
+            :aria-label="EventCalendarEventExtensions.name(e, timeZone, locale)"
+            :title="EventCalendarEventExtensions.name(e, timeZone, locale)"
             @click="onEvent($event, e)"
           >
-            {{ e.isAllDay ? '• ' : ''
-            }}{{ e.title ?? locale.t('EventCalendarViewer.untitled', undefined, '(no title)') }}
+            {{ e.isAllDay ? '• ' : '' }}{{ EventCalendarEventExtensions.label(e, locale) }}
           </button>
           <button
             v-if="column.moreCount > 0"
             type="button"
             aria-haspopup="dialog"
-            :aria-label="`${dateLabel(column.day)}, ${eventCountLabel(column.eventCount)}`"
-            class="min-h-6 rounded-sm px-1 text-start text-xs text-muted-foreground hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:max-lg:min-h-10 pointer-coarse:min-h-11"
+            :aria-label="countedDateLabel(column.day, column.eventCount)"
+            :class="MonthViewClass.More"
             @click="openDay($event, column.day)"
           >
             {{ locale.t('MonthView.more', { count: column.moreCount }, '+{count} more') }}
@@ -470,36 +373,13 @@ function dotStyle(e: EventCalendarViewerEvent): StyleValue {
         </div>
       </template>
     </div>
-    <Modal v-if="selectedDay" v-model:open="daySheetOpen">
-      <ModalContent phone-layout="sheet" can-drag-to-dismiss data-month-day-panel="">
-        <ModalClose class="h-11 w-11" />
-        <ModalHeader class="pr-11">
-          <ModalTitle>{{ selectedDayLabel }}</ModalTitle>
-          <ModalDescription>{{ eventCountLabel(selectedDayEvents.length) }}</ModalDescription>
-        </ModalHeader>
-        <ModalBody>
-          <p v-if="selectedDayEvents.length === 0" class="py-3 text-muted-foreground">
-            {{ locale.t('MonthView.noEvents', undefined, 'No events on this day.') }}
-          </p>
-          <ul v-else class="divide-y divide-border">
-            <li v-for="e in selectedDayEvents" :key="e.id">
-              <button
-                type="button"
-                class="flex min-h-11 w-full items-start gap-2.5 rounded-md px-2 py-3 text-start transition-colors hover:bg-muted active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                @click="onEvent($event, e)"
-              >
-                <span aria-hidden="true" class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :style="dotStyle(e)" />
-                <span class="min-w-0 flex-1">
-                  <span class="block font-medium">{{
-                    e.title ?? locale.t('EventCalendarViewer.untitled', undefined, '(no title)')
-                  }}</span>
-                  <span class="block text-xs tabular-nums text-muted-foreground">{{ selectedDayTimeLabel(e) }}</span>
-                </span>
-              </button>
-            </li>
-          </ul>
-        </ModalBody>
-      </ModalContent>
-    </Modal>
+    <MonthDaySheet
+      v-if="selectedDay"
+      v-model:open="daySheetOpen"
+      :day="selectedDay"
+      :events="events"
+      :time-zone="timeZone"
+      @event-click="onSheetEvent"
+    />
   </div>
 </template>

@@ -9,6 +9,7 @@ Public import: `import { AccordionGroupItem } from '@wod-sdk-beta/fe/presentatio
 ## Contract
 
 - Mount within the owner supplying `useAccordionContext`; a compound part is not an independent root.
+- It supplies the item context and the disclosure context that `AccordionGroupContent` follows.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -26,7 +27,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The header and the panel. |
 
 ## Exposed handle
 

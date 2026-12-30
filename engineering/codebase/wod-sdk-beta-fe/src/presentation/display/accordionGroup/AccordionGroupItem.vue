@@ -1,17 +1,20 @@
 <script lang="ts">
+/** Defines props for one disclosure panel. */
 export interface AccordionGroupItemProps {
   /** The identity of this panel within the group's open set. */
   readonly value: string;
-  /** The disabled state for this item alone. Default `false`. */
+
+  /** Whether this item alone is disabled. Default `false`. */
   readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { dataAttr } from '../../../foundation/dom';
+import { computed, provide, useTemplateRef } from 'vue';
+import { dataAttr, openState } from '../../../foundation/dom';
 import { useId } from '../../../foundation/identifiers';
+import { useRootAttrs } from '../../../foundation/styles';
+import { CollapsibleGroupKey } from '../collapsibleGroup/CollapsibleGroupContext';
 import {
   AccordionGroupItemKey,
   useAccordionContext,
@@ -21,12 +24,14 @@ import {
 /** Renders one disclosure panel, pairing an `AccordionGroupTrigger` with its `AccordionGroupContent`. */
 defineOptions({ name: 'AccordionGroupItem', inheritAttrs: false });
 
-/** The trigger + content — React's required `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The header and the panel. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<AccordionGroupItemProps>(), { isDisabled: false });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'border-b border-border');
 const el = useTemplateRef<HTMLDivElement>('el');
 const accordion = useAccordionContext();
 
@@ -34,9 +39,8 @@ const contentId = useId();
 const triggerId = useId();
 
 const open = computed(() => accordion.isOpen(props.value));
-const itemDisabled = computed(() => props.isDisabled || accordion.disabled);
+const isItemDisabled = computed(() => props.isDisabled || accordion.disabled);
 
-/* Live getters — `open` and `disabled` both change after mount. */
 provide<AccordionGroupItemContextValue>(AccordionGroupItemKey, {
   get value() {
     return props.value;
@@ -47,29 +51,30 @@ provide<AccordionGroupItemContextValue>(AccordionGroupItemKey, {
   contentId,
   triggerId,
   get disabled() {
-    return itemDisabled.value;
+    return isItemDisabled.value;
   },
 });
 
-const classes = computed(() => cn('border-b border-border', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
+// The panel is a `CollapsibleGroupContent`, which reads its state from the disclosure context.
+provide(CollapsibleGroupKey, {
+  get open() {
+    return open.value;
+  },
+  setOpen: (next: boolean) => {
+    if (next !== open.value) accordion.toggle(props.value);
+  },
+  contentId,
+  triggerId,
+  get disabled() {
+    return isItemDisabled.value;
+  },
 });
 
 defineExpose({ el });
 </script>
 
 <template>
-  <div
-    ref="el"
-    :data-state="open ? 'open' : 'closed'"
-    :data-disabled="dataAttr(itemDisabled)"
-    v-bind="rest"
-    :class="classes"
-  >
+  <div ref="el" :data-state="openState(open)" :data-disabled="dataAttr(isItemDisabled)" v-bind="rest" :class="classes">
     <slot />
   </div>
 </template>

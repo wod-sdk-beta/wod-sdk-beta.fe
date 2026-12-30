@@ -8,18 +8,19 @@ Public import: `import { OverflowGroup } from '@wod-sdk-beta/fe/presentation/dis
 
 ## Contract
 
-- The first `max` items render through the default slot; the rest collapse into one marker. No marker renders when everything fits.
+- The first `maxVisible` items render through the default slot; the rest collapse into one marker. No marker renders when everything fits.
 - The default marker reads `+{count}` and is named `{count} more` for assistive tech, both localized (`OverflowGroup.overflowLabel`, `OverflowGroup.hiddenItems`). A caller `overflowLabel` also fills `{count}`.
 - The `overflow` slot replaces the marker and receives the hidden items — put a tooltip or popover listing them there.
-- The row never wraps; the count is by items, not measured width. A `max` that is not finite falls back to 3; others round, at least 0.
+- The row never wraps; the count is by items, not measured width. A `maxVisible` that is not finite falls back to 3; others round, at least 0.
 - Attributes and `class` reach the row.
+- The default marker is a `role="img"`, since a plain `span` cannot carry a name.
 
 ## Props
 
 | Prop            | Type                                           | Required | Default      | Meaning                                              |
 | --------------- | ---------------------------------------------- | -------- | ------------ | ---------------------------------------------------- |
 | `items`         | `ReadonlyArray<T>`                             | yes      | —            | Every item.                                          |
-| `max`           | `number`                                       | no       | `3`          | The most items shown before the marker.              |
+| `maxVisible`    | `number`                                       | no       | `3`          | The most items shown before the marker.              |
 | `getKey`        | `(item: T, index: number) => string \| number` | no       | index        | Stable identity per item.                            |
 | `overflowLabel` | `string`                                       | no       | `'+{count}'` | The marker text; `{count}` becomes the hidden count. |
 

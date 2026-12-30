@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { GlyphProps } from './ModuleGlyphs';
 
-/** Defines props for the cells glyph. */
+/** Defines props for a `CellsGlyph`. */
 export interface CellsGlyphProps extends GlyphProps {
   /** The cells' corner radius. */
   readonly cornerRx: number;
@@ -15,9 +15,7 @@ import { CellPositions, CellSize } from './ModuleGlyphs';
 /** Renders a three-cell glyph with the given corner radius. */
 defineOptions({ name: 'CellsGlyph' });
 
-/* `cornerRx` stays declared-required — Vue still warns when it is missing — but a
-   default keeps `undefined` out of the `rx` attribute, which rendered as
-   `rx="NaN"` and made the browser reject the whole `<rect>`. `0` = square. */
+// The required `cornerRx` defaults to square, so a missing one never draws `rx="NaN"`.
 const props = withDefaults(defineProps<CellsGlyphProps>(), { cornerRx: 0, size: 20 });
 
 const el = useTemplateRef<SVGSVGElement>('el');

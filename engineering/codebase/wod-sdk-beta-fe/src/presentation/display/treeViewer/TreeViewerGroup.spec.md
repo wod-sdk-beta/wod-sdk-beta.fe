@@ -10,13 +10,14 @@ Public import: `import { TreeViewerGroup } from '@wod-sdk-beta/fe/presentation/d
 
 - Mount within the owner supplying `useTreeContext`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Supply `label` or the `label` slot; the slot wins.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `value` | `string` | yes | — | The branch value — the key expansion is tracked under. |
-| `label` | `string \| number` | yes | — | The branch label. the scalar stays a prop and the same-named `label` slot is the rich override. |
+| `label` | `string \| number` | no | — | The branch label; the `label` slot replaces it. |
 | `isDisabled` | `boolean` | no | `false` | The disabled state. Default `false`. |
 
 ## Emits
@@ -28,7 +29,7 @@ None declared.
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default(): unknown;` | The nested `TreeViewerGroup` / `TreeViewerItem` children — the default slot. |
-| `label` | `label(): unknown;` | Overrides the branch label. Falls back to the `label` prop. |
+| `label` | `label?(): unknown;` | Overrides the branch label. Falls back to the `label` prop. |
 
 ## Exposed handle
 

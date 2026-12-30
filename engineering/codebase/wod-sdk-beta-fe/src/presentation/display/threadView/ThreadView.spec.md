@@ -10,6 +10,10 @@ Public import: `import { ThreadView } from '@wod-sdk-beta/fe/presentation/displa
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The counted reply label reads `ThreadView.noReplies` for none, else `ThreadView.reply`, `ThreadView.replies` or
+  `ThreadView.repliesFew` by the number's [plural form](../../../foundation/i18n/Languages.spec.md) (`{count}` is the
+  locale-formatted number).
+- The close button renders while `showCloseButton` holds and `@close` is bound, `.once` included.
 
 ## Props
 
@@ -18,7 +22,7 @@ Public import: `import { ThreadView } from '@wod-sdk-beta/fe/presentation/displa
 | `title` | `string \| number` | no | `'Thread'` | The title for the thread panel header. Default `"Thread"`. Rich content → the `title` slot. |
 | `subtitle` | `string \| number` | no | `undefined` | The subtitle shown under the title (e.g. "in #engineering"). Rich content → the `subtitle` slot. |
 | `replyCount` | `string \| number \| null` | no | `undefined` | The reply count label. Left unset it falls back to a count derived from the reply slot; pass `null` to hide the separator row entirely. Rich content → the `replyCount` slot. |
-| `hasCloseButton` | `boolean` | no | `true` | The close button's visibility. Default true. |
+| `showCloseButton` | `boolean` | no | `true` | The close button's visibility. Default true. |
 
 ## Emits
 
@@ -43,5 +47,6 @@ Public import: `import { ThreadView } from '@wod-sdk-beta/fe/presentation/displa
 
 ## Verification
 
+- Focused tests: [Conversation.dom.test.ts](../../../../tests/unit/presentation/display/Conversation.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

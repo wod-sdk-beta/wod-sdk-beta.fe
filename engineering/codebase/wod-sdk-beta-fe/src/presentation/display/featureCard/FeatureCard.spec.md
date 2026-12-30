@@ -1,6 +1,6 @@
 # FeatureCard
 
-Renders a marketing feature tile — tinted icon badge, title, description — in an outlined card.
+Renders a feature tile in an outlined card: optional step number, tinted icon badge, title and description.
 
 Source: [FeatureCard.vue](FeatureCard.vue).
 
@@ -15,8 +15,10 @@ Public import: `import { FeatureCard } from '@wod-sdk-beta/fe/presentation/displ
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `title` | `string \| number` | yes | — | The feature title. a scalar stays a prop so it remains the discriminator, and the same-named slot is the rich override. |
-| `description` | `string \| number` | no | `undefined` | The optional supporting copy below the title. Falls back to the default slot when omitted. |
+| `title` | `string \| number` | yes | — | The feature title. Rich content goes through the `title` slot. |
+| `description` | `string \| number` | no | `undefined` | The copy under the title; without it the default slot is the body. |
+| `icon` | `IconAdapter` | no | `undefined` | The icon in the tinted badge, drawn at 20px. |
+| `step` | `number` | no | `undefined` | The step number of a "how it works" row, large and faint in the top corner; the body then keeps the default line height. |
 
 ## Emits
 
@@ -26,16 +28,17 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `icon` | `icon(): unknown;` | The icon node rendered inside a tinted badge (`bg-primary-soft text-primary-soft-foreground`). Size it yourself. |
-| `title` | `title(): unknown;` | The feature title — overrides the `title` prop's rendering. |
-| `description` | `description(): unknown;` | The supporting copy — overrides the `description` prop's rendering. |
-| `default` | `default(): unknown;` | The body content — used when neither `description` nor its slot is provided. |
+| `icon` | `icon?(): unknown` | The icon in the tinted badge, sized by the caller; wins over the `icon` prop. |
+| `title` | `title?(): unknown` | The rich override for the `title` prop. |
+| `description` | `description?(): unknown` | The rich override for the `description` prop. |
+| `default` | `default?(): unknown` | The body, used with neither `description` nor its slot. |
 
 ## Exposed handle
 
-`{ el: HTMLElement | null }` targets the inner Card or RovingFocusGroup DOM root, not its component instance. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
+`{ el: HTMLElement | null }` targets the inner Card root, not its component instance. Read after mount; the handle is null before mount and after the child unmounts. It is suitable for native focus, measurement and scrolling; it does not expose child implementation methods.
 
 ## Verification
 
+- Focused tests: [TimelineAndTiles.dom.test.ts](../../../../tests/unit/presentation/display/TimelineAndTiles.dom.test.ts), [RootHandles.dom.test.ts](../../../../tests/unit/presentation/display/RootHandles.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

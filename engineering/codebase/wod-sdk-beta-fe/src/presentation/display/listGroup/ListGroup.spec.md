@@ -10,14 +10,15 @@ Public import: `import { ListGroup } from '@wod-sdk-beta/fe/presentation/display
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The root carries `role="list"`: a list styled without markers loses its native role in some engines.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `isOrdered` | `boolean` | no | `undefined` | The ordered mode — renders `<ol>` instead of `<ul>`. |
-| `marker` | `ListGroupMarker` | no | — | The item marker style. |
-| `spacing` | `ListGroupSpacing` | no | — | The vertical spacing between items. |
+| `marker` | `ListGroupMarker` | no | `ListGroupMarker.None` | The item marker style. |
+| `density` | `Density` | no | `Density.Comfortable` | The vertical spacing between items. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps every row; each `ListGroupItem` masks its own content. An explicit `true` sets `aria-busy`. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
@@ -28,7 +29,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The list items. |
 
 ## Exposed handle
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { MarkTone } from '../../../foundation/styles';
+
 /** Defines the Sparkline render style. */
 export const SparklineVariant = {
   /** Refers to a connected line. */
@@ -13,24 +15,6 @@ export const SparklineVariant = {
 
 export type SparklineVariant = (typeof SparklineVariant)[keyof typeof SparklineVariant];
 
-/** Defines the Sparkline color tone. */
-export const SparklineTone = {
-  /** Refers to the primary brand color. */
-  Brand: 'brand',
-  /** Refers to the positive / confirmation color. */
-  Success: 'success',
-  /** Refers to the caution color. */
-  Warning: 'warning',
-  /** Refers to the destructive / error color. */
-  Danger: 'danger',
-  /** Refers to the muted color. */
-  Muted: 'muted',
-  /** Refers to the inherited `currentColor`. */
-  Current: 'current',
-} as const;
-
-export type SparklineTone = (typeof SparklineTone)[keyof typeof SparklineTone];
-
 /** Defines one reading of a time-based series. */
 export interface SparklinePoint {
   /** The reading's instant, in epoch milliseconds. */
@@ -40,23 +24,21 @@ export interface SparklinePoint {
   readonly value: number;
 }
 
-/** Defines a horizontal reference line — a warning or danger level. */
+/** Defines a horizontal reference line, such as a warning or danger level. */
 export interface SparklineThreshold {
   /** The level, on the same scale as the series. */
   readonly value: number;
 
-  /** The line's color tone. Default `muted`. */
-  readonly tone?: SparklineTone;
+  /** The line's color tone. Default `neutral`. */
+  readonly tone?: MarkTone;
 }
 
+/** Defines props for the sparkline. */
 export interface SparklineProps {
   /** The series to plot, evenly spaced in order. Ignored when `points` is set. */
   readonly data?: ReadonlyArray<number>;
 
-  /**
-   * The time-based series, oldest first — each reading placed by its instant inside `since`…`until`, so a short history
-   * sits at the right end instead of stretching across the chart.
-   */
+  /** The time-based series, oldest first, each reading placed by its instant inside `since`…`until`. */
   readonly points?: ReadonlyArray<SparklinePoint>;
 
   /** The time window's start, in epoch milliseconds. Defaults to the first point's instant. */
@@ -65,7 +47,7 @@ export interface SparklineProps {
   /** The time window's end, in epoch milliseconds. Defaults to the last point's instant. */
   readonly until?: number;
 
-  /** The reference lines drawn dashed across the chart — levels on the series' scale. */
+  /** The reference levels drawn dashed across the chart, on the series' scale. */
   readonly thresholds?: ReadonlyArray<SparklineThreshold>;
 
   /** The render style. Default `line`. */
@@ -77,8 +59,8 @@ export interface SparklineProps {
   /** The px height of the viewBox. Default `32`. */
   readonly height?: number;
 
-  /** The color tone. Default `brand`. */
-  readonly tone?: SparklineTone;
+  /** The color tone. Default `primary`. */
+  readonly tone?: MarkTone;
 
   /** The lower bound of the value scale. Defaults to the series minimum. */
   readonly min?: number;
@@ -87,25 +69,22 @@ export interface SparklineProps {
   readonly max?: number;
 
   /** The emphasized dot on the final point. */
-  readonly hasLast?: boolean;
-
-  /** The accessible label summarizing the trend. */
-  readonly ariaLabel?: string;
+  readonly showLast?: boolean;
 
   /** Keeps the chart's size and draws it as one placeholder; defaults to the nearest `DataRegion` first load. */
   readonly isSkeleton?: boolean;
 }
 
-/** The derived plot geometry — React's `useMemo` payload. */
+/** Represents the derived plot geometry. */
 interface SparklineGeometry {
-  points: ReadonlyArray<readonly [number, number]>;
-  levels: ReadonlyArray<{ readonly y: number; readonly tone: SparklineTone }>;
-  barWidth: number;
-  barRenderWidth: number;
-  lastX: number;
-  lastY: number;
-  areaPath: string;
-  linePath: string;
+  readonly points: ReadonlyArray<readonly [number, number]>;
+  readonly levels: ReadonlyArray<{ readonly y: number; readonly tone: MarkTone }>;
+  readonly barWidth: number;
+  readonly barRenderWidth: number;
+  readonly lastX: number;
+  readonly lastY: number;
+  readonly areaPath: string;
+  readonly linePath: string;
 }
 
 const EmptyGeometry: SparklineGeometry = {
@@ -118,58 +97,50 @@ const EmptyGeometry: SparklineGeometry = {
   areaPath: '',
   linePath: '',
 };
-
-const ToneClass: Record<SparklineTone, string> = {
-  brand: 'text-primary',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-destructive',
-  muted: 'text-muted-foreground',
-  current: '',
-};
 </script>
 
 <script setup lang="ts">
-import { useLocaleDefaults } from '../../../foundation/i18n';
 import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { useId } from '../../../foundation/identifiers';
+import { AriaAttribute } from '../../../foundation/dom';
+import { useLocale } from '../../../foundation/i18n';
+import { cn, MarkToneClass, useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 
-/**
- * Renders an inline trend chart — line, area, bar, or dot — as bare SVG with no scales or axes; evenly spaced from
- * `data`, or placed by time from `points`, with optional dashed threshold lines.
- *
- * Colour comes from Tailwind `text-*` tokens; pair with `currentColor` for parent inheritance.
- */
+/** Renders an inline line, area, bar or dot chart as bare SVG, with optional dashed threshold lines. */
 defineOptions({ name: 'Sparkline', inheritAttrs: false });
 
-const componentProps = withDefaults(defineProps<SparklineProps>(), {
+const props = withDefaults(defineProps<SparklineProps>(), {
   data: () => [],
   points: undefined,
   since: undefined,
   until: undefined,
   thresholds: () => [],
-  variant: 'line',
+  variant: SparklineVariant.Line,
   width: 120,
   height: 32,
-  tone: 'brand',
+  tone: MarkTone.Primary,
   min: undefined,
   max: undefined,
-  hasLast: undefined,
+  showLast: undefined,
   isSkeleton: undefined,
 });
-const props = useLocaleDefaults(componentProps, 'Sparkline', { ariaLabel: 'Trend' });
 
 /* The chart keeps its width and height; the series hides and the box itself becomes the placeholder. */
-const skeleton = useSkeletonState(() => componentProps.isSkeleton);
+const skeleton = useSkeletonState(() => props.isSkeleton);
 
+const locale = useLocale();
 const attrs = useAttrs();
+/* The classes are built below, after the caller's `class`, since the skeleton paint must win. */
+const { rest } = useRootAttrs(undefined, [AriaAttribute.Label]);
 const el = useTemplateRef<SVGSVGElement>('el');
-const titleId = useId();
 
-/** The values in order, with each one's x: evenly spaced for `data`, by instant inside the window for `points`. */
-const series = computed<ReadonlyArray<readonly [number, number]>>(() => {
+/** The chart's name: the caller's `aria-label`, else `Trend`. */
+const ariaLabel = computed(
+  () => (attrs[AriaAttribute.Label] as string | undefined) ?? locale.t('Sparkline.label', undefined, 'Trend'),
+);
+
+/** Each value with its x: evenly spaced for `data`, by instant inside the window for `points`. */
+const placed = computed<ReadonlyArray<readonly [number, number]>>(() => {
   const { width } = props;
   const timed = props.points;
   if (timed) {
@@ -183,6 +154,9 @@ const series = computed<ReadonlyArray<readonly [number, number]>>(() => {
   const stepX = data.length === 1 ? 0 : width / (data.length - 1);
   return data.map((value, index) => [index * stepX, value] as const);
 });
+
+/** The readings the chart can draw; one that is not a number would break the whole path. */
+const series = computed(() => placed.value.filter((reading) => reading.every(Number.isFinite)));
 
 const geometry = computed<SparklineGeometry>(() => {
   const { width, height } = props;
@@ -204,7 +178,9 @@ const geometry = computed<SparklineGeometry>(() => {
   const toY = (value: number): number => height - ((value - min) / range) * (height - pad * 2) - pad;
 
   const points = values.map(([x, value]) => [x, toY(value)] as const);
-  const levels = props.thresholds.map((level) => ({ y: toY(level.value), tone: level.tone ?? 'muted' }));
+  const levels = props.thresholds
+    .filter((level) => Number.isFinite(level.value))
+    .map((level) => ({ y: toY(level.value), tone: level.tone ?? MarkTone.Neutral }));
 
   const first = points[0];
   const last = points[points.length - 1];
@@ -212,7 +188,7 @@ const geometry = computed<SparklineGeometry>(() => {
 
   const linePath = points.map(([x, y], i) => (i === 0 ? `M${x},${y}` : `L${x},${y}`)).join(' ');
   const areaPath = `${linePath} L${last[0]},${height} L${first[0]},${height} Z`;
-  const barWidth = width / values.length - 1;
+  const barWidth = width / placed.value.length - 1;
 
   return {
     points,
@@ -226,22 +202,19 @@ const geometry = computed<SparklineGeometry>(() => {
   };
 });
 
-const showLast = computed(() => Boolean(props.hasLast) && series.value.length > 0 && props.variant !== 'dot');
+/** Whether the final point is drawn emphasized; a dot chart already draws every point. */
+const isLastDotShown = computed(
+  () => Boolean(props.showLast) && series.value.length > 0 && props.variant !== SparklineVariant.Dot,
+);
 
 const classes = computed(() =>
   cn(
     'inline-block overflow-visible',
-    ToneClass[props.tone],
+    MarkToneClass[props.tone],
     attrs.class as string | undefined,
     skeleton.paintClass.value,
   ),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
@@ -250,7 +223,7 @@ defineExpose({ el });
   <svg
     ref="el"
     role="img"
-    :aria-labelledby="titleId"
+    :aria-label="ariaLabel"
     :width="props.width"
     :height="props.height"
     :viewBox="`0 0 ${props.width} ${props.height}`"
@@ -261,9 +234,9 @@ defineExpose({ el });
     :class="classes"
   >
     <template v-if="!skeleton.isSkeleton.value">
-      <title :id="titleId">{{ props.ariaLabel }}</title>
+      <title>{{ ariaLabel }}</title>
 
-      <template v-if="props.variant === 'area'">
+      <template v-if="props.variant === SparklineVariant.Area">
         <path :d="geometry.areaPath" fill="currentColor" fill-opacity="0.15" />
         <path
           :d="geometry.linePath"
@@ -284,7 +257,7 @@ defineExpose({ el });
         :x2="props.width"
         :y1="level.y"
         :y2="level.y"
-        :class="ToneClass[level.tone]"
+        :class="MarkToneClass[level.tone]"
         stroke="currentColor"
         stroke-dasharray="3 3"
         stroke-width="0.75"
@@ -293,7 +266,7 @@ defineExpose({ el });
       />
 
       <path
-        v-if="props.variant === 'line'"
+        v-if="props.variant === SparklineVariant.Line"
         :d="geometry.linePath"
         fill="none"
         stroke="currentColor"
@@ -303,7 +276,7 @@ defineExpose({ el });
         vector-effect="non-scaling-stroke"
       />
 
-      <g v-if="props.variant === 'bar'">
+      <g v-if="props.variant === SparklineVariant.Bar">
         <rect
           v-for="(point, i) in geometry.points"
           :key="i"
@@ -316,7 +289,7 @@ defineExpose({ el });
         />
       </g>
 
-      <g v-if="props.variant === 'dot'">
+      <g v-if="props.variant === SparklineVariant.Dot">
         <circle
           v-for="(point, i) in geometry.points"
           :key="i"
@@ -327,7 +300,7 @@ defineExpose({ el });
         />
       </g>
 
-      <circle v-if="showLast" :cx="geometry.lastX" :cy="geometry.lastY" r="2.5" fill="currentColor" />
+      <circle v-if="isLastDotShown" :cx="geometry.lastX" :cy="geometry.lastY" r="2.5" fill="currentColor" />
     </template>
   </svg>
 </template>

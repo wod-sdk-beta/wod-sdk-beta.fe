@@ -13,8 +13,9 @@ Public import: `import { Table } from '@wod-sdk-beta/fe/presentation/display';`.
   label then value; the wrapper drops its frame and nothing scrolls sideways. From `stackBreakpoint` up it is the
   plain table. `phoneLayout: 'scroll'` keeps the plain table everywhere, scrolling sideways inside the wrapper.
 - A cell's label is its column's header text (the last header row; a header spanning columns labels each), kept in
-  step as rows or header text change. A cell's own `label` wins; a cell spanning columns gets none. Labels are
+  step as rows, cells or header text change. A cell's own `label` wins; a cell spanning columns gets none. Labels are
   written after mount, so a server render carries only the explicit ones.
+- A change inside a body or footer cell reads no labels, so a live cell costs the table nothing.
 - Stacked, `TableHead` becomes a bar of the header's controls (sort buttons, select-all) above the cards; a header
   cell holding no control, or a head holding none, is visually hidden and stays for assistive technology.
   `hasStickyHeader` pins that bar.
@@ -24,18 +25,20 @@ Public import: `import { Table } from '@wod-sdk-beta/fe/presentation/display';`.
   plain table.
 - Assistive technology reads the stacked label with its value, so a swipe through the cards names each value.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Header and body text starts at the inline start and mirrors in right-to-left; a header cell takes the alignment its
+  row or caller sets.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `isStriped` | `boolean` | no | `false` | Declared by the source contract. |
-| `isHoverable` | `boolean` | no | `false` | Declared by the source contract. |
-| `density` | `TableDensity` | no | `TableDensity.Cozy` | Declared by the source contract. |
-| `isBare` | `boolean` | no | `false` | Declared by the source contract. |
-| `radius` | `TableRadius` | no | `TableRadius.Md` | The corner radius of the scroll wrapper (ignored when `isBare`). |
-| `containerClassName` | `string` | no | `undefined` | Classes for the scroll wrapper (ignored when `isBare`). A fallthrough `class` lands on the inner `<table>`. |
-| `hasStickyHeader` | `boolean` | no | `false` | Pins `TableHead` on an opaque fill while the body scrolls — inside the wrapper (give it a height through `containerClassName`), or the nearest scrolling ancestor when `isBare`. |
+| `isStriped` | `boolean` | no | `false` | Stripes every second body row. |
+| `isHoverable` | `boolean` | no | `false` | Highlights the hovered body row. |
+| `density` | `Density` | no | `Density.Comfortable` | The cell padding and type size: `compact` · `comfortable` · `spacious`. |
+| `isBare` | `boolean` | no | `false` | Renders the `<table>` without its scroll wrapper. |
+| `radius` | `Exclude<Radius, 'full'>` | no | `Radius.Md` | The corner radius of the scroll wrapper (ignored when `isBare`). |
+| `containerClass` | `HTMLAttributes['class']` | no | `undefined` | Classes for the scroll wrapper (ignored when `isBare`). A fallthrough `class` lands on the inner `<table>`. |
+| `hasStickyHeader` | `boolean` | no | `false` | Pins `TableHead` on an opaque fill while the body scrolls — inside the wrapper (give it a height through `containerClass`), or the nearest scrolling ancestor when `isBare`. |
 | `phoneLayout` | `TablePhoneLayout` | no | `stack` | Below `stackBreakpoint`: `stack` (a card per row) or `scroll` (the table, scrolling sideways). |
 | `stackBreakpoint` | `Breakpoint` | no | `md` | Rows stack into cards below this breakpoint. |
 
@@ -47,7 +50,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The table sections. |
 
 ## Exposed handle
 

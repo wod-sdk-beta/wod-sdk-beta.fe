@@ -1,50 +1,67 @@
 <script lang="ts">
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
+import { DaysPerWeek, MonthsPerYear } from '../../../foundation/datetime/TimeUnits';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
 import type { EventCalendarViewerEvent } from './EventCalendarViewerTypes';
 
+/** Defines props for the year of mini months. */
 export interface YearViewProps {
+  /** A day of the year to draw. */
   readonly focusDay: Temporal.PlainDate;
+
+  /** Today in `timeZone`. */
+  readonly today: Temporal.PlainDate;
+
+  /** The zone events project into. */
   readonly timeZone: string;
+
+  /** The events to mark; their order decides which color tints a day. */
   readonly events: ReadonlyArray<EventCalendarViewerEvent>;
-  readonly weekStart: 0 | 1;
+
+  /** The first weekday of a mini month's rows. */
+  readonly weekStartsOn: Weekday;
 }
 
+/** @internal One day of a mini month. */
 interface YearDay {
-  day: Temporal.PlainDate;
-  key: string;
-  events: ReadonlyArray<EventCalendarViewerEvent>;
-  isToday: boolean;
-  label: string;
-  title: string | undefined;
+  readonly day: Temporal.PlainDate;
+  readonly key: string;
+  readonly events: ReadonlyArray<EventCalendarViewerEvent>;
+  readonly isToday: boolean;
+  readonly label: string;
+  readonly title: string | undefined;
 }
 
+/** @internal One mini month. */
 interface YearMonth {
-  first: Temporal.PlainDate;
-  key: string;
-  name: string;
-  groupLabel: string;
-  eventCount: number;
-  countText: string;
-  countLabel: string;
+  readonly first: Temporal.PlainDate;
+  readonly key: string;
+  readonly name: string;
+  readonly groupLabel: string;
+  readonly eventCount: number;
+  readonly countText: string;
+  readonly countLabel: string;
   /** Always 42 entries, so every mini month is six rows tall; `null` pads days outside the month. */
-  cells: ReadonlyArray<YearDay | null>;
+  readonly cells: ReadonlyArray<YearDay | null>;
 }
+
+/** The cells of a mini month, six week rows, so the months line up in the grid. */
+const CellCount = 6 * DaysPerWeek;
+
+/** The date format of a day's accessible name. */
+const DayNameFormat: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };
 </script>
 
 <script setup lang="ts">
-import { formatMonthYear, monthName, useLocale, useLocaleFormatters, weekdayName } from '../../../foundation/i18n';
 import { computed, type StyleValue } from 'vue';
-import { Temporal as TemporalValue } from 'temporal-polyfill';
-import { cn } from '../../../foundation/styles';
-import { isToday } from '../../../foundation/datetime/TemporalExtensions';
-import { formatDay } from './EventCalendarViewerDates';
+import { dataAttr } from '../../../foundation/dom';
+import { DateNameStyle, formatDay, formatMonthYear, monthName, useLocale, weekdayName } from '../../../foundation/i18n';
+import { writeNumber } from '../../../foundation/i18n/IntlFormatters';
+import { translateCount } from '../../../foundation/i18n/TranslateCount';
+import { calendarEventDays } from './EventCalendarViewerLayout';
 import { startOfWeek } from './EventCalendarViewerTypes';
-import { intersectsCalendarDay } from './EventCalendarViewerLayout';
-import { useIsPhone } from './EventCalendarViewerHelpers';
-
-const locale = useLocale();
-const formatters = useLocaleFormatters();
-const isPhone = useIsPhone();
+import { useIsPhone } from './UseIsPhone';
+import { YearDayTintProperty, YearViewClass, yearDayClass } from './YearView.variants';
 
 /** Renders the year of twelve mini months of an `EventCalendarViewer`. Internal — never exported from the folder. */
 defineOptions({ name: 'YearView' });
@@ -58,45 +75,38 @@ const emit = defineEmits<{
   'day-click': [day: Temporal.PlainDate];
 }>();
 
-const TintProperty = '--year-day-tint';
-const TintClass = 'bg-[color-mix(in_srgb,var(--year-day-tint,var(--color-primary))_35%,transparent)]';
-
-/** The cell count of a mini month — six week rows of seven, so months line up in the grid. */
-const CellCount = 42;
-
-function eventsLabel(count: number): string {
-  return formatters.value.plural(count) === 'one'
-    ? locale.t('YearView.eventsOne', { count }, '{count} event')
-    : locale.t('YearView.events', { count }, '{count} events');
-}
+const locale = useLocale();
+const isPhone = useIsPhone();
 
 const weekdayInitials = computed(() =>
-  Array.from({ length: 7 }, (_, i) =>
-    weekdayName(startOfWeek(props.focusDay, props.weekStart).add({ days: i }).dayOfWeek, locale.locale.value, 'narrow'),
+  Array.from({ length: DaysPerWeek }, (_, i) =>
+    weekdayName(
+      startOfWeek(props.focusDay, props.weekStartsOn).add({ days: i }).dayOfWeek,
+      locale.locale.value,
+      DateNameStyle.Narrow,
+    ),
   ),
 );
 
-/* Index the year's events by day once. Each event walks only the days it spans, clipped to the year, and the
-   shared boundary rule keeps the exclusive end instant: an event ending at midnight leaves the next day empty. */
+/* The year's events indexed by day, each walking only its own days inside the year. */
 const eventIndex = computed(() => {
-  const year = props.focusDay.year;
+  const compare = Temporal.PlainDate.compare;
   const yearStart = props.focusDay.with({ month: 1, day: 1 });
   const yearEnd = props.focusDay.with({ month: 12, day: 31 });
   const byDay = new Map<string, Array<EventCalendarViewerEvent>>();
-  const byMonth = Array.from({ length: 12 }, () => new Set<EventCalendarViewerEvent>());
+  const byMonth = Array.from({ length: MonthsPerYear }, () => new Set<EventCalendarViewerEvent>());
   for (const event of props.events) {
-    if (TemporalValue.ZonedDateTime.compare(event.end, event.start) < 0) continue;
-    const firstDay = event.start.withTimeZone(props.timeZone).toPlainDate();
-    const lastDay = event.end.withTimeZone(props.timeZone).toPlainDate();
-    let day = TemporalValue.PlainDate.compare(firstDay, yearStart) < 0 ? yearStart : firstDay;
-    const stop = TemporalValue.PlainDate.compare(lastDay, yearEnd) > 0 ? yearEnd : lastDay;
-    for (; TemporalValue.PlainDate.compare(day, stop) <= 0; day = day.add({ days: 1 })) {
-      if (day.year !== year || !intersectsCalendarDay(event, day, props.timeZone)) continue;
+    const span = calendarEventDays(event, props.timeZone, props.focusDay.calendarId);
+    if (!span) continue;
+    const stop = compare(span.last, yearEnd) > 0 ? yearEnd : span.last;
+    let day = compare(span.first, yearStart) < 0 ? yearStart : span.first;
+    while (compare(day, stop) <= 0) {
       const key = day.toString();
       const list = byDay.get(key);
       if (list) list.push(event);
       else byDay.set(key, [event]);
       byMonth[day.month - 1]!.add(event);
+      day = day.add({ days: 1 });
     }
   }
   return { byDay, byMonth };
@@ -104,9 +114,9 @@ const eventIndex = computed(() => {
 
 const months = computed<ReadonlyArray<YearMonth>>(() => {
   const { byDay, byMonth } = eventIndex.value;
-  return Array.from({ length: 12 }, (_, i): YearMonth => {
+  return Array.from({ length: MonthsPerYear }, (_, i): YearMonth => {
     const first = props.focusDay.with({ month: i + 1, day: 1 });
-    const gridStart = startOfWeek(first, props.weekStart);
+    const gridStart = startOfWeek(first, props.weekStartsOn);
     const eventCount = byMonth[i]!.size;
     const countLabel = eventCount > 0 ? eventsLabel(eventCount) : '';
     const cells = Array.from({ length: CellCount }, (_, cellIndex): YearDay | null => {
@@ -114,18 +124,13 @@ const months = computed<ReadonlyArray<YearMonth>>(() => {
       if (day.month !== first.month) return null;
       const key = day.toString();
       const events = byDay.get(key) ?? [];
-      const date = formatDay(day, locale.locale.value, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-      });
+      const date = formatDay(day, locale.locale.value, DayNameFormat);
       const count = events.length > 0 ? eventsLabel(events.length) : undefined;
       return {
         day,
         key,
         events,
-        isToday: isToday(day),
+        isToday: day.equals(props.today),
         label: count === undefined ? date : locale.t('YearView.dayLabel', { date, events: count }, '{date}, {events}'),
         title: count,
       };
@@ -133,37 +138,34 @@ const months = computed<ReadonlyArray<YearMonth>>(() => {
     return {
       first,
       key: first.toString(),
-      name: monthName(first.month, locale.locale.value, 'long'),
+      name: monthName(first.month, locale.locale.value, DateNameStyle.Long),
       groupLabel: formatMonthYear(first, locale.locale.value),
       eventCount,
-      countText: formatters.value.number(eventCount),
+      countText: writeNumber(eventCount, locale.locale.value),
       countLabel,
       cells,
     };
   });
 });
 
-function dayClass(cell: YearDay): string {
-  return cn(
-    'flex h-6 w-full items-center justify-center rounded-sm text-xs tabular-nums text-foreground transition-colors',
-    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    cell.events.length > 0
-      ? `${TintClass} font-semibold hover:brightness-95 active:brightness-95 forced-colors:border forced-colors:border-[Highlight]`
-      : 'hover:bg-muted active:bg-muted',
-    cell.isToday && 'ring-2 ring-primary',
+function eventsLabel(count: number): string {
+  return translateCount(
+    locale,
+    count,
+    { count },
+    { one: ['YearView.eventsOne', '{count} event'], many: ['YearView.events', '{count} events'] },
   );
 }
 
-/* A marked day mixes its tint into a translucent wash, so the number keeps the theme's text color. The first
-   event's color rides in a custom property; without one the wash falls back to the primary token. */
+/* The first event's color rides in a custom property; without one the wash falls back to the primary token. */
 function dayStyle(cell: YearDay): StyleValue | undefined {
   const color = cell.events[0]?.color;
-  return color ? { [TintProperty]: color } : undefined;
+  return color ? { [YearDayTintProperty]: color } : undefined;
 }
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-4 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+  <div class="grid grid-cols-2 gap-4 p-4 md:grid-cols-3 lg:grid-cols-4">
     <section
       v-for="month in months"
       :key="month.key"
@@ -172,11 +174,7 @@ function dayStyle(cell: YearDay): StyleValue | undefined {
       class="rounded-md border border-border bg-card p-2"
     >
       <div class="mb-1 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="max-sm:flex max-sm:min-h-10 max-sm:w-full max-sm:items-center rounded-sm px-1 text-sm font-semibold text-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-          @click="emit('month-click', month.first)"
-        >
+        <button type="button" :class="YearViewClass.Month" @click="emit('month-click', month.first)">
           {{ month.name }}
         </button>
         <span
@@ -184,7 +182,7 @@ function dayStyle(cell: YearDay): StyleValue | undefined {
           role="img"
           :aria-label="month.countLabel"
           :title="month.countLabel"
-          class="rounded-full bg-muted px-1.5 text-[10px] font-medium tabular-nums text-muted-foreground"
+          :class="YearViewClass.Count"
           >{{ month.countText }}</span
         >
       </div>
@@ -198,34 +196,23 @@ function dayStyle(cell: YearDay): StyleValue | undefined {
         >
         <template v-for="(cell, index) in month.cells" :key="cell ? cell.key : `blank-${index}`">
           <span v-if="!cell" aria-hidden="true" />
-          <!-- Below `sm` a day is display-only — a cramped mini-month grid makes an accidental tap too easy;
-               `sm` and up keep the tappable button unchanged. -->
-          <span
-            v-else-if="isPhone"
-            :class="dayClass(cell)"
-            :style="dayStyle(cell)"
-            :aria-label="cell.label"
-            :aria-current="cell.isToday ? 'date' : undefined"
-            :title="cell.title"
-            :data-today="cell.isToday ? '' : undefined"
-            :data-event-count="cell.events.length > 0 ? cell.events.length : undefined"
-          >
-            {{ cell.day.day }}
-          </span>
-          <button
+          <!-- Below `sm` a day only reads: a mini month is too cramped to tap. -->
+          <component
+            :is="isPhone ? 'span' : 'button'"
             v-else
-            type="button"
-            :class="dayClass(cell)"
+            :type="isPhone ? undefined : 'button'"
+            :role="isPhone ? 'img' : undefined"
+            :class="yearDayClass(cell.events.length > 0, cell.isToday)"
             :style="dayStyle(cell)"
             :aria-label="cell.label"
             :aria-current="cell.isToday ? 'date' : undefined"
             :title="cell.title"
-            :data-today="cell.isToday ? '' : undefined"
+            :data-today="dataAttr(cell.isToday)"
             :data-event-count="cell.events.length > 0 ? cell.events.length : undefined"
-            @click="emit('day-click', cell.day)"
+            @click="!isPhone && emit('day-click', cell.day)"
           >
             {{ cell.day.day }}
-          </button>
+          </component>
         </template>
       </div>
     </section>

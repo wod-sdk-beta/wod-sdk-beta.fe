@@ -18,15 +18,15 @@ Public import: `import { Text } from '@wod-sdk-beta/fe/presentation/display';`.
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `as` | `ElementType` | no | `'p'` | Declared by the source contract. |
-| `size` | `Size` | no | — | The font size step. |
-| `weight` | `TextWeight` | no | — | The font weight. |
-| `color` | `TextColor` | no | — | The color role. |
-| `align` | `TextAlign` | no | — | The text alignment. |
+| `as` | `ElementType` | no | `HtmlElement.P` | The element to render. |
+| `size` | `Size` | no | `Size.Md` | The font size step. |
+| `weight` | `FontWeight` | no | `FontWeight.Normal` | The font weight. |
+| `tone` | `TextTone` | no | `TextTone.Default` | The color role. |
+| `align` | `TextAlign` | no | — | The text alignment (`start` · `center` · `end` · `justify`), mirrored in right-to-left. |
 | `isTruncated` | `boolean` | no | `undefined` | The single-line truncation with an ellipsis. |
 | `isTabular` | `boolean` | no | `undefined` | The tabular (fixed-width) figures treatment. |
 | `isSkeleton` | `boolean` | no | `undefined` | Draws the text as bars; defaults to the nearest `DataRegion` first load. |
-| `skeletonWidth` | `string` | no | — | The skeleton bar's width, any CSS length; defaults to the text's own width. |
+| `skeletonWidth` | `SizeValue` | no | — | The skeleton bar's width: pixels or a CSS length; defaults to the text's own width. |
 
 ## Emits
 
@@ -36,7 +36,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The text content. |
 
 ## Exposed handle
 

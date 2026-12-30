@@ -22,9 +22,10 @@ Public import: `import { ListGroupItem } from '@wod-sdk-beta/fe/presentation/dis
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `hasCheckMarker` | `boolean` | no | `undefined` | The check-marker override. Omitted, it follows the parent `ListGroup`'s `marker` — a check appears under `marker="check"` and nowhere else. Set it explicitly to force the marker on or off for one row. |
+| `showCheckMarker` | `boolean` | no | `undefined` | The check-marker override. Omitted, it follows the parent `ListGroup`'s `marker` — a check appears under `marker="check"` and nowhere else. Set it explicitly to force the marker on or off for one row. |
 | `description` | `string` | no | `undefined` | The quieter second line under the content. |
 | `isSelected` | `boolean` | no | `false` | Marks the current row: `aria-current` and the soft brand fill. |
+| `icon` | `IconAdapter` | no | `undefined` | The decorative glyph before the content; the `leading` slot replaces it. |
 
 Inside a skeleton `ListGroup` or a `DataRegion` first load, the row keeps its box and padding: plain text turns into
 bars, an empty row draws a default bar, components in it draw their own shapes, and the check marker keeps its space
@@ -40,9 +41,9 @@ but hides.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `leading` | `leading?(): unknown;` | The leading slot — icon, avatar, marker. the legacy `leading` node prop. |
-| `trailing` | `trailing?(): unknown;` | The trailing slot — badge, chevron, status. the legacy `trailing` node prop. |
-| `default` | `default(): unknown;` | The row content — the default slot. |
+| `leading` | `leading?(): unknown;` | The adornment before the content, such as an avatar; replaces the `icon` glyph. |
+| `trailing` | `trailing?(): unknown;` | The adornment after the content, such as a badge or a chevron. |
+| `default` | `default(): unknown;` | The row content. |
 
 ## Exposed handle
 

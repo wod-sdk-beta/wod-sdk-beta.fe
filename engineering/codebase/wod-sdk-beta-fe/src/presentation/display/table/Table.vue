@@ -1,31 +1,33 @@
 <script lang="ts">
-/* `TableDensity` / `TableRadius` / `TablePhoneLayout` are imported here (not in `<script setup>`) so
-   the one binding serves as both the type below and the runtime value used in
-   `withDefaults`. */
-import type { Breakpoint } from '../../layout/appShell/AppShell.vue';
-import { TableDensity, TablePhoneLayout, TableRadius } from './TableContext';
+import type { HTMLAttributes } from 'vue';
+import { Density, Radius } from '../../../foundation/styles';
+import { Breakpoint } from '../../../foundation/device';
+import { TablePhoneLayout, TableRole } from './TableContext';
 
+/** Defines props for the table root. */
 export interface TableProps {
+  /** Whether every second body row is shaded. Default `false`. */
   readonly isStriped?: boolean;
+
+  /** Whether the hovered body row lights up. Default `false`. */
   readonly isHoverable?: boolean;
-  readonly density?: TableDensity;
+
+  /** The cell spacing. Default `comfortable`. */
+  readonly density?: Density;
+
+  /** Whether the table drops its scroll wrapper and frame. Default `false`. */
   readonly isBare?: boolean;
-  /** The corner radius of the scroll wrapper (ignored when `isBare`). */
-  readonly radius?: TableRadius;
 
-  /** Classes for the scroll wrapper (ignored when `isBare`). A fallthrough `class` lands on the inner `<table>`. */
-  readonly containerClassName?: string;
+  /** The corner radius of the scroll wrapper, ignored when `isBare`. Default `md`. */
+  readonly radius?: Exclude<Radius, typeof Radius.Full>;
 
-  /**
-   * Pins the header row on an opaque fill while the body scrolls under it — inside the wrapper (give it a height
-   * through `containerClassName`), or inside the nearest scrolling ancestor when `isBare`.
-   */
+  /** Classes for the scroll wrapper, ignored when `isBare`; a fallthrough `class` lands on the `<table>`. */
+  readonly containerClass?: HTMLAttributes['class'];
+
+  /** Pins the header while the body scrolls in the wrapper, or in a scrolling ancestor when `isBare`. */
   readonly hasStickyHeader?: boolean;
 
-  /**
-   * The layout below `stackBreakpoint`. Default `stack`: one card per row, each cell beside its column label (read
-   * from the header). `scroll` keeps the table and scrolls it sideways inside the wrapper.
-   */
+  /** The layout below `stackBreakpoint`: `stack`, a card per row, or `scroll`, sideways. Default `stack`. */
   readonly phoneLayout?: TablePhoneLayout;
 
   /** Rows stack into cards below this breakpoint. Default `md`. */
@@ -33,7 +35,7 @@ export interface TableProps {
 }
 
 /** The direct children of `parent` with one of `tags` — never a nested table's parts. */
-function childrenOf(parent: Element, tags: ReadonlyArray<string>): Element[] {
+function childrenOf(parent: Element, tags: ReadonlyArray<string>): Array<Element> {
   return [...parent.children].filter((child) => tags.includes(child.tagName));
 }
 
@@ -42,7 +44,7 @@ function spanOf(cell: Element): number {
 }
 
 /** The header text a body cell's label repeats: the last header row, one entry per spanned column. */
-function headerLabels(table: Element): string[] {
+function headerLabels(table: Element): Array<string> {
   const row = childrenOf(table, ['THEAD'])
     .flatMap((head) => childrenOf(head, ['TR']))
     .at(-1);
@@ -53,10 +55,7 @@ function headerLabels(table: Element): string[] {
   });
 }
 
-/**
- * Writes each body and footer cell's `data-label` from its column header. A cell given its own `label` carries
- * `data-fixed-label` and is left alone; a cell spanning columns gets none. Only changed attributes are written.
- */
+/** Writes each body and footer cell's `data-label` from its header, leaving fixed and spanning cells without one. */
 function syncCellLabels(table: Element): void {
   const labels = headerLabels(table);
   const rows = childrenOf(table, ['TBODY', 'TFOOT']).flatMap((section) => childrenOf(section, ['TR']));
@@ -73,44 +72,46 @@ function syncCellLabels(table: Element): void {
     }
   }
 }
+
+/** @internal The table parts whose child list decides which header a cell sits under. */
+const StructureTags: ReadonlySet<string> = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR']);
+
+/** Whether a mutation can change a cell's label: a change of rows or cells, or any change inside a head. */
+function canChangeLabels({ type, target }: MutationRecord): boolean {
+  const element = target.nodeType === Node.ELEMENT_NODE ? (target as Element) : target.parentElement;
+  if (!element) return false;
+  return (type === 'childList' && StructureTags.has(element.tagName)) || element.closest('thead') !== null;
+}
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { TableKey, WrapperRadius, stackAttribute, stackRole, type TableContextValue } from './TableContext';
+import { computed, onMounted, provide, useTemplateRef, watch } from 'vue';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { useMutationObserver } from '../../../foundation/observers';
+import { TableKey, stackAttribute, stackRole, type TableContextValue } from './TableContext';
+import { StackedWrapperClass, TableRootClass, WrapperClass, WrapperRadius } from './Table.variants';
 
-/**
- * Renders the table root and its scroll wrapper, sharing density and striping with its sections.
- *
- * `TableBody`, `TableCell` and `TableHeaderCell` therefore need no props of their own; `isBare` drops the wrapper.
- *
- * React attached the sections as `Table.Body` / `.Row` / … via `Object.assign`. An SFC's generated default export
- * cannot carry statics cleanly, so they ship as siblings: `TableHead`, `TableBody`, `TableFooter`, `TableRow`,
- * `TableHeaderCell`, `TableCell`, `TableCaption`.
- */
+/** Renders the table root and its scroll wrapper, sharing density and striping with its parts. */
 defineOptions({ name: 'Table', inheritAttrs: false });
 
-/** The table sections — React's required `children`. */
+/** The table sections. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<TableProps>(), {
   isStriped: false,
   isHoverable: false,
-  density: TableDensity.Cozy,
+  density: Density.Comfortable,
   isBare: false,
-  radius: TableRadius.Md,
-  containerClassName: undefined,
+  radius: Radius.Md,
+  containerClass: undefined,
   hasStickyHeader: false,
   phoneLayout: TablePhoneLayout.Stack,
-  stackBreakpoint: 'md',
+  stackBreakpoint: Breakpoint.Md,
 });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLTableElement>('el');
 
-/* Live getters, not a snapshot — a density change on the root has to reach
-   every already-mounted cell, which a plain object literal would not do. */
+/* Live getters, so a density change on the root reaches every mounted cell. */
 const context: TableContextValue = {
   get isStriped() {
     return props.isStriped;
@@ -135,47 +136,27 @@ provide<TableContextValue>(TableKey, context);
 
 const stack = computed(() => stackAttribute(context));
 
-const classes = computed(() =>
-  cn('w-full caption-bottom border-collapse text-left table-stacked:block', attrs.class as string | undefined),
-);
+const { classes, rest } = useRootAttrs(() => TableRootClass);
 
-/* Stacked rows are cards of their own, so the wrapper drops its frame. */
 const containerClasses = computed(() =>
-  cn(
-    'relative w-full overflow-x-auto border border-border',
-    WrapperRadius[props.radius],
-    'table-stacked:rounded-none table-stacked:border-0',
-    props.containerClassName,
-  ),
+  cn(WrapperClass, WrapperRadius[props.radius], StackedWrapperClass, props.containerClass),
 );
 
-/* Cell labels follow the header: re-read after any change to the rows or the header text. The observer already
-   batches one render's mutations into a single call, and the attributes it writes are not observed. */
-let observer: MutationObserver | null = null;
-
-function stopSync(): void {
-  observer?.disconnect();
-  observer = null;
+function syncLabels(): void {
+  if (el.value && stack.value !== undefined) syncCellLabels(el.value);
 }
 
-function startSync(): void {
-  stopSync();
-  const table = el.value;
-  if (!table || stack.value === undefined || typeof MutationObserver === 'undefined') return;
-  syncCellLabels(table);
-  observer = new MutationObserver(() => syncCellLabels(table));
-  observer.observe(table, { childList: true, subtree: true, characterData: true });
-}
+/* Cell labels follow the header. A cell's own content changes no label, so it walks nothing. */
+useMutationObserver(
+  () => (stack.value === undefined ? null : el.value),
+  (records) => {
+    if (records.some(canChangeLabels)) syncLabels();
+  },
+  { childList: true, subtree: true, characterData: true },
+);
 
-onMounted(startSync);
-watch([stack, () => props.isBare], startSync, { flush: 'post' });
-onBeforeUnmount(stopSync);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+onMounted(syncLabels);
+watch([stack, () => props.isBare], syncLabels, { flush: 'post' });
 
 defineExpose({ el });
 </script>
@@ -184,7 +165,7 @@ defineExpose({ el });
   <table
     v-if="props.isBare"
     ref="el"
-    :role="stackRole(context, 'table')"
+    :role="stackRole(context, TableRole.Table)"
     :data-stack="stack"
     v-bind="rest"
     :class="classes"
@@ -192,7 +173,7 @@ defineExpose({ el });
     <slot />
   </table>
   <div v-else :data-stack="stack" :class="containerClasses">
-    <table ref="el" :role="stackRole(context, 'table')" :data-stack="stack" v-bind="rest" :class="classes">
+    <table ref="el" :role="stackRole(context, TableRole.Table)" :data-stack="stack" v-bind="rest" :class="classes">
       <slot />
     </table>
   </div>

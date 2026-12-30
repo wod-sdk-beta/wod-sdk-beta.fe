@@ -1,31 +1,15 @@
 <script lang="ts">
-import {
-  computed,
-  defineComponent,
-  nextTick,
-  onBeforeUpdate,
-  onUpdated,
-  shallowRef,
-  useAttrs,
-  useId,
-  useSlots,
-  useTemplateRef,
-  watch,
-  type PropType,
-} from 'vue';
-
-import type { FeedbackBus, NoticeNode, NoticeProgress, PublishedNotice, ToastPauseUntil } from '../../../feedback';
-import { CoarseHitArea, cn, surfaceVariants } from '../../../foundation/styles';
+import type { FeedbackBus, NoticeProgress, ToastPauseUntil } from '../../../feedback';
 
 /** Defines props for the notification center panel. */
 export interface NotificationCenterGroupProps {
   /** Explicit bus to browse; omitted keeps the slot-only presentation contract. */
   readonly bus?: FeedbackBus;
 
-  /** The header title. Default `"Notifications"`. Rich content → the `title` slot. */
+  /** The header title. Default `"Notifications"`. Rich content goes through the `title` slot. */
   readonly title?: string;
 
-  /** The badge / count rendered next to the title. Rich content → the `count` slot. */
+  /** The count beside the title; a number is capped at `99+`. Rich content goes through the `count` slot. */
   readonly count?: string | number;
 
   /** Shows pause and resume controls for the supplied bus. */
@@ -35,53 +19,60 @@ export interface NotificationCenterGroupProps {
   readonly canClear?: boolean;
 }
 
-/** @internal The progress a history row's bar renders — `max` repaired, `value` clamped. */
+/** @internal The progress a history row's bar renders: `max` repaired, `value` clamped. */
 interface NoticeBarProgress {
-  value?: number;
-  max: number;
-  label?: string;
+  readonly value?: number;
+  readonly max: number;
+  readonly label?: string;
 }
 
-/**
- * @internal The classes shared by the header's icon buttons: 28px under either pointer, with an invisible 44px hit
- * area centred on each under a coarse one, so the icons keep their place.
- */
-const HeaderActionClasses = [
-  'relative inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-muted',
-  'hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-  CoarseHitArea.After,
-];
+/** @internal The choices of the pop-up pause select. */
+const PauseChoice = {
+  /** Refers to pop-ups on. */
+  On: 'on',
+  /** Refers to a timed pause already running, shown with its resume time. */
+  Timed: 'timed',
+  /** Refers to a pause of fifteen minutes. */
+  Quarter: '15m',
+  /** Refers to a pause of one hour. */
+  Hour: '1h',
+  /** Refers to pop-ups off until resumed. */
+  Manual: 'manual',
+} as const;
 
-/** @internal The classes of the title's count badge. */
-const CountBadgeClasses = [
-  'inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-5',
-  'text-primary-foreground',
-];
+/** @internal The length of each timed pause in milliseconds. */
+const PauseMs = { Quarter: 15 * 60_000, Hour: 60 * 60_000 } as const;
 
-/** @internal The classes of the pop-up pause select. */
-const PauseSelectClasses = [
-  'min-w-0 max-w-full rounded-md border border-border bg-background px-2 py-1',
-  'focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:text-base',
-];
+/** @internal The longest delay a timer takes. */
+const MaxTimerDelayMs = 2_147_483_647;
 
-/** @internal Renders a `NoticeNode` — either a plain string or a caller-built VNode. */
-const NoticeNodeView = defineComponent({
-  name: 'NoticeNodeView',
-  props: { node: { type: [String, Object] as PropType<NoticeNode>, required: true } },
-  setup: (nodeProps) => () => nodeProps.node,
-});
+/** @internal Matches a row the bus history draws. */
+const HistoryRowSelector = '[data-notification-history-row]';
 </script>
 
 <script setup lang="ts">
+import { computed, nextTick, shallowRef, useId, useSlots, useTemplateRef, watch } from 'vue';
 import { Bell, CheckCheck, ListX, X } from 'lucide-vue-next';
 
+import type { PublishedNotice } from '../../../feedback';
 import { useHasListener } from '../../../foundation/dom';
 import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
-import { renderableChildren } from '../../../foundation/primitives';
+import { NumberExtensions } from '../../../foundation/numbers';
+import { NodeContent, renderableChildren } from '../../../foundation/primitives';
+import { cn, Radius, Size, surfaceVariants, SurfaceVariant, useRootAttrs } from '../../../foundation/styles';
+import CountBadge from '../countBadge/CountBadge.vue';
+import InertPill from '../inertPill/InertPill.vue';
+import { InertPillVariant } from '../inertPill/InertPill.variants';
 import ProgressBar from '../../feedback/progressBar/ProgressBar.vue';
-import ReportAction from '../../feedback/reportAction/ReportAction.vue';
+import ReportButton from '../../actions/reportButton/ReportButton.vue';
 import RelativeTime from '../relativeTime/RelativeTime.vue';
+import { useKeptFocus } from '../UseKeptFocus';
+import {
+  CenterHeaderActionClasses,
+  CenterPauseSelectClasses,
+  CenterTitleCountClass,
+} from './NotificationCenterGroup.variants';
 import NotificationCenterGroupItem from './NotificationCenterGroupItem.vue';
 
 /** Renders a notification panel — title and count header, a scrolling item list, optional footer. */
@@ -98,9 +89,9 @@ defineSlots<{
   /** The header badge. Falls back to the `count` prop. */
   count?(): unknown;
   /** The controls at the right of the header. */
-  headerActions?(): unknown;
+  actions?(): unknown;
   /** Replaces the built-in "all caught up" placeholder shown with no items. */
-  emptyState?(): unknown;
+  emptyContent?(): unknown;
   /** The footer band under the list. Omitting it drops the band. */
   footer?(): unknown;
 }>();
@@ -111,10 +102,14 @@ const emit = defineEmits<{
 }>();
 
 const hasClose = useHasListener('close');
-const locale = useLocale();
-const attrs = useAttrs();
 const slots = useSlots();
+const locale = useLocale();
+const { classes, rest } = useRootAttrs(() => [
+  'flex w-80 flex-col',
+  surfaceVariants({ variant: SurfaceVariant.Surface, radius: Radius.Md }),
+]);
 const el = useTemplateRef<HTMLDivElement>('el');
+const list = useTemplateRef<HTMLDivElement>('list');
 const pauseLabelId = useId();
 const rowId = useId();
 
@@ -123,13 +118,14 @@ const unreadIds = shallowRef<ReadonlySet<string>>(new Set());
 /** The retained notices of the bus, newest first. */
 const notices = shallowRef<ReadonlyArray<PublishedNotice>>([]);
 const now = shallowRef(Date.now());
-let focusedRow: HTMLElement | undefined;
 
 const resolvedCount = computed(() => props.count ?? (props.bus ? notices.value.length : undefined));
 const canMarkRead = computed(() => Boolean(props.bus) && unreadIds.value.size > 0);
 const canClearAll = computed(() => Boolean(props.bus) && props.canClear && notices.value.length > 0);
 
-const pauseChoice = computed(() => (typeof pausedUntil.value === 'number' ? 'timed' : (pausedUntil.value ?? 'on')));
+const pauseChoice = computed(() =>
+  typeof pausedUntil.value === 'number' ? PauseChoice.Timed : (pausedUntil.value ?? PauseChoice.On),
+);
 const resumeTime = computed(() => {
   if (typeof pausedUntil.value !== 'number') return '';
   return new Intl.DateTimeFormat(locale.locale.value, { hour: 'numeric', minute: '2-digit' }).format(pausedUntil.value);
@@ -149,16 +145,6 @@ const rows = computed(() =>
 
 const markAllReadLabel = computed(() => locale.t('NotificationCenterGroup.markAllRead', undefined, 'Mark all read'));
 const clearAllLabel = computed(() => locale.t('NotificationCenterGroup.clearAll', undefined, 'Clear all'));
-
-const classes = computed(() =>
-  cn('flex w-80 flex-col', surfaceVariants({ variant: 'surface', radius: 'md' }), attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 
@@ -199,7 +185,7 @@ watch(
         const deadline = entry.expiresAtMs;
         if (deadline !== undefined && deadline > now.value) next = Math.min(next, deadline);
       }
-      if (Number.isFinite(next)) timer = setTimeout(updateDeadlines, Math.min(next - now.value, 2_147_483_647));
+      if (Number.isFinite(next)) timer = setTimeout(updateDeadlines, Math.min(next - now.value, MaxTimerDelayMs));
     }
     updateDeadlines();
     onCleanup(() => clearTimeout(timer));
@@ -207,17 +193,11 @@ watch(
   { immediate: true },
 );
 
-onBeforeUpdate(() => {
-  const active = document.activeElement;
-  if (active && el.value?.contains(active))
-    focusedRow = active.closest<HTMLElement>('[data-notification-history-row]') ?? undefined;
-});
-
-onUpdated(() => {
-  if (focusedRow && document.activeElement === document.body) {
-    (focusedRow.isConnected ? focusedRow : el.value)?.focus({ preventScroll: true });
-  }
-  focusedRow = undefined;
+/* A deleted row or an expired action takes the focus it holds along: its row takes it over, else the panel. */
+useKeptFocus({
+  rows,
+  root: () => list.value,
+  fallbacks: (focused) => [focused.closest<HTMLElement>(HistoryRowSelector), el.value],
 });
 
 /** Names a running row's progress bar after its title. */
@@ -234,10 +214,12 @@ function isEmpty(): boolean {
 function changePause(event: Event): void {
   const select = event.currentTarget as HTMLSelectElement;
   const choice = select.value;
-  if (choice === '15m') props.bus?.setToastPause(Date.now() + 15 * 60_000);
-  else if (choice === '1h') props.bus?.setToastPause(Date.now() + 60 * 60_000);
-  else if (choice === 'manual') props.bus?.setToastPause('manual');
-  else if (choice === 'on') props.bus?.setToastPause(null);
+  let until: ToastPauseUntil | undefined;
+  if (choice === PauseChoice.Quarter) until = Date.now() + PauseMs.Quarter;
+  else if (choice === PauseChoice.Hour) until = Date.now() + PauseMs.Hour;
+  else if (choice === PauseChoice.Manual) until = PauseChoice.Manual;
+  else if (choice === PauseChoice.On) until = null;
+  if (until !== undefined) props.bus?.setToastPause(until);
   // A timed selection inserts a new option that shows the actual resume time.
   void nextTick(() => {
     select.value = pauseChoice.value;
@@ -249,7 +231,7 @@ function barProgress(progress: NoticeProgress): NoticeBarProgress {
   const max = progress.max !== undefined && Number.isFinite(progress.max) && progress.max > 0 ? progress.max : 1;
   const value =
     typeof progress.value === 'number' && Number.isFinite(progress.value)
-      ? Math.min(Math.max(progress.value, 0), max)
+      ? NumberExtensions.clamp(progress.value, 0, max)
       : undefined;
   return { value, max, label: progress.label };
 }
@@ -279,21 +261,30 @@ function runHeaderAction(event: Event, action: () => void): void {
         <span class="truncate text-sm font-semibold">
           <slot name="title">{{ props.title }}</slot>
         </span>
-        <span v-if="resolvedCount != null || $slots.count" :class="CountBadgeClasses">
+        <CountBadge
+          v-if="typeof resolvedCount === 'number' && !$slots.count"
+          :value="resolvedCount"
+          show-zero
+          :variant="InertPillVariant.Primary"
+          :class="CenterTitleCountClass"
+        />
+        <InertPill
+          v-else-if="resolvedCount != null || $slots.count"
+          :variant="InertPillVariant.Primary"
+          :size="Size.Sm"
+          :class="CenterTitleCountClass"
+        >
           <slot name="count">{{ resolvedCount }}</slot>
-        </span>
+        </InertPill>
       </div>
-      <div
-        v-if="$slots.headerActions || canMarkRead || canClearAll || hasClose"
-        class="flex shrink-0 items-center gap-1"
-      >
-        <slot name="headerActions" />
+      <div v-if="$slots.actions || canMarkRead || canClearAll || hasClose" class="flex shrink-0 items-center gap-1">
+        <slot name="actions" />
         <button
           v-if="canMarkRead"
           type="button"
           :aria-label="markAllReadLabel"
           :title="markAllReadLabel"
-          :class="HeaderActionClasses"
+          :class="cn(CenterHeaderActionClasses)"
           @click="runHeaderAction($event, () => props.bus?.markNotificationsRead())"
         >
           <Icon :icon="CheckCheck" :size="14" />
@@ -303,7 +294,7 @@ function runHeaderAction(event: Event, action: () => void): void {
           type="button"
           :aria-label="clearAllLabel"
           :title="clearAllLabel"
-          :class="HeaderActionClasses"
+          :class="cn(CenterHeaderActionClasses)"
           @click="runHeaderAction($event, () => props.bus?.clearRetained())"
         >
           <Icon :icon="ListX" :size="14" />
@@ -312,7 +303,7 @@ function runHeaderAction(event: Event, action: () => void): void {
           v-if="hasClose"
           type="button"
           :aria-label="locale.t('NotificationCenterGroup.closeNotifications', undefined, 'Close notifications')"
-          :class="HeaderActionClasses"
+          :class="cn(CenterHeaderActionClasses)"
           @click="emit('close')"
         >
           <Icon :icon="X" :size="14" />
@@ -324,23 +315,25 @@ function runHeaderAction(event: Event, action: () => void): void {
       class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 text-sm"
     >
       <label :for="pauseLabelId">{{ locale.t('NotificationCenterGroup.popups', undefined, 'Toast pop-ups') }}</label>
-      <select :id="pauseLabelId" :value="pauseChoice" :class="PauseSelectClasses" @change="changePause">
-        <option value="on">{{ locale.t('NotificationCenterGroup.popupsOn', undefined, 'On') }}</option>
-        <option v-if="pauseChoice === 'timed'" value="timed" disabled>
+      <select :id="pauseLabelId" :value="pauseChoice" :class="cn(CenterPauseSelectClasses)" @change="changePause">
+        <option :value="PauseChoice.On">{{ locale.t('NotificationCenterGroup.popupsOn', undefined, 'On') }}</option>
+        <option v-if="pauseChoice === PauseChoice.Timed" :value="PauseChoice.Timed" disabled>
           {{ locale.t('NotificationCenterGroup.pausedUntil', { time: resumeTime }, 'Paused until {time}') }}
         </option>
-        <option value="15m">
+        <option :value="PauseChoice.Quarter">
           {{ locale.t('NotificationCenterGroup.pause15', undefined, 'Pause for 15 minutes') }}
         </option>
-        <option value="1h">{{ locale.t('NotificationCenterGroup.pause60', undefined, 'Pause for 1 hour') }}</option>
-        <option value="manual">
+        <option :value="PauseChoice.Hour">
+          {{ locale.t('NotificationCenterGroup.pause60', undefined, 'Pause for 1 hour') }}
+        </option>
+        <option :value="PauseChoice.Manual">
           {{ locale.t('NotificationCenterGroup.pauseManual', undefined, 'Off until resumed') }}
         </option>
       </select>
     </div>
-    <div class="max-h-96 overflow-y-auto py-1">
+    <div ref="list" class="max-h-96 overflow-y-auto py-1">
       <template v-if="isEmpty()">
-        <slot name="emptyState">
+        <slot name="emptyContent">
           <div class="flex flex-col items-center gap-2 px-4 py-10 text-center text-muted-foreground">
             <Bell class="h-6 w-6" />
             <p class="text-sm">
@@ -361,17 +354,22 @@ function runHeaderAction(event: Event, action: () => void): void {
             @delete="props.bus?.remove(notice.id)"
           >
             <template #title>
-              <span :id="progress ? titleId(index) : undefined"><NoticeNodeView :node="notice.title" /></span>
+              <span :id="progress ? titleId(index) : undefined"><NodeContent :node="notice.title" /></span>
             </template>
             <template #timestamp><RelativeTime is-live :value="notice.publishedAtMs" /></template>
-            <template v-if="notice.description" #description><NoticeNodeView :node="notice.description" /></template>
+            <template v-if="notice.description" #description><NodeContent :node="notice.description" /></template>
             <template v-if="progress" #progress>
-              <ProgressBar size="sm" :value="progress.value" :max="progress.max" :aria-labelledby="titleId(index)" />
+              <ProgressBar
+                :size="Size.Sm"
+                :value="progress.value"
+                :max="progress.max"
+                :aria-labelledby="titleId(index)"
+              />
               <p v-if="progress.label" class="mt-1 text-xs text-muted-foreground">{{ progress.label }}</p>
             </template>
             <template v-if="action || notice.report" #actions>
-              <NoticeNodeView v-if="action" :node="action" />
-              <ReportAction v-if="notice.report" :send="notice.report" />
+              <NodeContent v-if="action" :node="action" />
+              <ReportButton v-if="notice.report" :send="notice.report" />
             </template>
           </NotificationCenterGroupItem>
         </slot>

@@ -1,1 +1,1 @@
-export { default as MetricBadge, MetricBadgeTone, MetricBadgeSize, type MetricBadgeProps } from './MetricBadge.vue';
+export { default as MetricBadge, type MetricBadgeProps } from './MetricBadge.vue';

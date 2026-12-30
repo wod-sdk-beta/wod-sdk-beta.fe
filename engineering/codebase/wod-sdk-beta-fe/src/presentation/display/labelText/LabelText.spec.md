@@ -1,6 +1,6 @@
 # LabelText
 
-Renders a `<label>` that takes `htmlFor` and `id` from `FormControl`, plus the required-field asterisk.
+Renders a `<label>` that takes `for` and `id` from `FormControl`, plus the required-field asterisk.
 
 Source: [LabelText.vue](LabelText.vue).
 
@@ -17,11 +17,10 @@ Public import: `import { LabelText } from '@wod-sdk-beta/fe/presentation/display
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `isRequired` | `boolean` | no | `undefined` | The required state, showing a `*` indicator. Auto-derived from `FormControl.isRequired` when present. |
-| `size` | `Size` | no | `SizeValue.Md` | The visual size. Default `md`. |
-| `htmlFor` | `string` | no | — | The id of the labelled control — the legacy `htmlFor`. Auto-filled from `FormControl` context when omitted. |
-| `for` | `string` | no | — | The DOM spelling of {@link LabelTextProps.htmlFor}, which wins when both are set. |
-| `id` | `string` | no | — | The label's own id. An explicit id detaches the node from the context's `labelId`, so the label stops registering as the context's naming chrome. |
+| `isRequired` | `boolean` | no | `undefined` | Shows the `*` indicator; defaults to the surrounding `FormControl`'s `isRequired`. |
+| `size` | `CompactSize` | no | `Size.Md` | The visual size. |
+| `for` | `string` | no | — | The id of the labelled control; defaults to the surrounding `FormControl`'s id. |
+| `id` | `string` | no | — | The label's own id; it detaches the label from the context's naming chrome. |
 
 ## Emits
 
@@ -31,7 +30,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | The label copy, rendered before the required asterisk. |
+| `default` | `default(): unknown` | The label's copy, before the required asterisk. |
 
 ## Exposed handle
 
@@ -39,5 +38,7 @@ None declared.
 
 ## Verification
 
+- Focused test: [SmallDisplayContent.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayContent.dom.test.ts).
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Focused test: [SmallDisplayRoots.dom.test.ts](../../../../tests/unit/presentation/display/SmallDisplayRoots.dom.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

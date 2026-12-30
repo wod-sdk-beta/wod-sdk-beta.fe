@@ -1,84 +1,57 @@
 <script lang="ts">
-import type { ColorSwatchPreviewSize, SwatchShape } from './ColorSwatchPreview.variants';
+import type { Shape, Size } from '../../../foundation/styles';
 
-/**
- * Defines props for a `ColorSwatchPreview`.
- *
- * React declared a discriminated union — `onClick` present selected the
- * `<button>` half and its `ButtonHTMLAttributes`, absent selected the `<div>`
- * half. The union collapses here: every native attribute is a fallthrough attr
- * and lands on whichever element renders, so only the styling axes remain
- * declared.
- *
- * `onClick` is deliberately NOT declared — see the note in `<script setup>`.
- */
+/** Defines props for a `ColorSwatchPreview`; native attributes fall through to the rendered element. */
 export interface ColorSwatchPreviewProps {
   /** Any CSS color string. Default `#000000`. */
   readonly color?: string;
-  /** The swatch size step. */
-  readonly size?: ColorSwatchPreviewSize;
-  /** The swatch outline shape. */
-  readonly shape?: SwatchShape;
-  /** The selected state — draws the selection ring. */
+  /** The swatch size step. Default `md`. */
+  readonly size?: Exclude<Size, typeof Size.Xl>;
+  /** The swatch outline shape. Default `square`. */
+  readonly shape?: Extract<Shape, typeof Shape.Square | typeof Shape.Circle>;
+  /** Draws the selection ring; the button form also reports it as pressed. */
   readonly isSelected?: boolean;
-  /** The disabled state. Also sets `disabled` on the interactive (`<button>`) form. */
+  /** Dims the swatch and disables the button form. */
   readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
+import { DomEvent, useHasListener } from '../../../foundation/dom';
+import { VisuallyHidden } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
 import { colorSwatchVariants } from './ColorSwatchPreview.variants';
 
-/** Renders a color pill over a checkerboard backdrop — a `<button>` when given a click listener, else a `<div>`. */
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
+/** Renders a color pill over a checkerboard: a `<button>` when given a click listener, else a `<div>`. */
 defineOptions({ name: 'ColorSwatchPreview', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ColorSwatchPreviewProps>(), {
   color: '#000000',
-  /* Explicit `undefined` defaults: Vue casts an absent `boolean` prop to `false`, which would
-     pin the tv axis to its explicit-false branch instead of letting `defaultVariants` apply. */
+  // An absent boolean prop would cast to `false` and pin the recipe's explicit-false branch.
   isSelected: undefined,
   isDisabled: undefined,
 });
 
 const attrs = useAttrs();
 
-/*
- * React switched the rendered element on `onClick`'s presence. `onClick` stays a FALLTHROUGH
- * ATTR here rather than a declared prop or an emit:
- *   - an emit would be stripped out of `useAttrs()`, erasing the discriminator entirely;
- *   - a declared prop would receive the merge ARRAY that `Primitive`'s `asChild` builds when
- *     `ColorPicker` chains the popover's toggle onto this swatch, and an array is not callable.
- * As an attr it stays detectable AND Vue invokes the whole chained array natively.
- */
-const isInteractive = computed(() => Boolean(attrs.onClick));
+// `click` stays undeclared: a parent that chains its own click onto the swatch passes an array of handlers.
+const isInteractive = useHasListener(DomEvent.Click);
 
-/* `style` is owned so the inset box-shadow can be layered after the caller's declarations,
-   the order React's `{ ...style, boxShadow }` spread gave it. */
-const OwnedAttributes: ReadonlySet<string> = new Set(['class', 'style']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
+// `style` is owned, so the color's inset shadow is layered after the caller's declarations.
+const { classes, rest } = useRootAttrs(
+  () =>
     colorSwatchVariants({
       size: props.size,
       shape: props.shape,
-      interactive: isInteractive.value,
+      isInteractive: isInteractive.value,
       isSelected: props.isSelected,
       isDisabled: props.isDisabled,
     }),
-    attrs.class as ClassValue,
-  ),
+  ['style'],
 );
 
-/* Layers the color on top of the checkerboard via an inset box-shadow — keeps the variant
-   class's `bg-[image:…]` checkerboard visible behind a partial-alpha color. */
+/** The caller's style, then the color as an inset shadow over the checkerboard of a partial-alpha color. */
 const rootStyle = computed<StyleValue>(() => [
   attrs.style as StyleValue,
   { boxShadow: `inset 0 0 0 100px ${props.color}` },
@@ -86,7 +59,6 @@ const rootStyle = computed<StyleValue>(() => [
 
 const root = useTemplateRef<HTMLElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: root });
 </script>
 
@@ -95,10 +67,14 @@ defineExpose({ el: root });
     v-if="isInteractive"
     ref="root"
     type="button"
-    :disabled="isDisabled"
-    :class="rootClass"
+    :disabled="props.isDisabled"
+    :aria-pressed="props.isSelected"
+    :class="classes"
     :style="rootStyle"
-    v-bind="passthroughAttrs"
-  />
-  <div v-else ref="root" :class="rootClass" :style="rootStyle" v-bind="passthroughAttrs" />
+    v-bind="rest"
+  >
+    <!-- Names the button until an `aria-label` or a label element does. -->
+    <VisuallyHidden>{{ attrs.title || props.color }}</VisuallyHidden>
+  </button>
+  <div v-else ref="root" :class="classes" :style="rootStyle" v-bind="rest" />
 </template>

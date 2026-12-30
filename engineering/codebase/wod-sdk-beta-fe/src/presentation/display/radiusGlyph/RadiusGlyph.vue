@@ -1,5 +1,5 @@
 <script lang="ts">
-/** Defines props for the radius glyph. */
+/** Defines props for a `RadiusGlyph`. */
 export interface RadiusGlyphProps {
   /** The filled inner disc's radius as a fraction of the outer track (`0..1`). */
   readonly extent: number;
@@ -21,10 +21,8 @@ import { computed, useTemplateRef } from 'vue';
 /** Renders a concentric-circle glyph whose filled inner disc scales with `extent` (`0..1`). */
 defineOptions({ name: 'RadiusGlyph' });
 
+// The required `extent` defaults to 0, so a missing one never draws `r="NaN"`.
 const props = withDefaults(defineProps<RadiusGlyphProps>(), {
-  /* `extent` stays declared-required — Vue still warns when it is missing — but a
-     default keeps `undefined` out of `discRadius`, which rendered as `r="NaN"` and
-     made the browser reject the `<circle>`. `0` is the low end of its own `0..1`. */
   extent: 0,
   size: 16,
   color: 'currentColor',

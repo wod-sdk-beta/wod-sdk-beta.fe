@@ -9,12 +9,13 @@ Public import: `import { ImagePreview } from '@wod-sdk-beta/fe/presentation/disp
 ## Contract
 
 - URL bindings select an allowed scheme through UrlExtensions before rendering. Custom slots remain caller-owned content.
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- An error swaps the image for the `fallback` slot when one is given; a new `src` or `srcset` tries the image again. A caller's `error` listener still runs.
+- `alt` defaults to empty, which marks the image decorative.
+- `class` merges with `block max-w-full`; every other `<img>` attribute and listener goes to the image.
 
 ## Props
 
-No declared props.
+The `<img>` attributes (`ImagePreviewProps`), passed as fallthrough attributes.
 
 ## Emits
 
@@ -32,5 +33,6 @@ None declared.
 
 ## Verification
 
+- Behaviour: [ImagePreview.dom.test.ts](../../../../tests/unit/presentation/display/ImagePreview.dom.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -30,7 +30,7 @@ Public import: `import { CollapsibleGroup } from '@wod-sdk-beta/fe/presentation/
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `CollapsibleGroupTrigger` and the `CollapsibleGroupContent`. |
 
 ## Exposed handle
 

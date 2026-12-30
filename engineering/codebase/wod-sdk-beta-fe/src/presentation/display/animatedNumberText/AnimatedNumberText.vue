@@ -1,88 +1,108 @@
 <script lang="ts">
-import type { ElementTag } from '../../../foundation/dom';
+import { HtmlElement } from '../../../foundation/dom';
 
+/** Defines props for the animated number. */
 export interface AnimatedNumberTextProps {
-  /** The target value — every change tweens the display from where it currently sits. */
+  /** The target value; every change tweens the display from where it currently sits. */
   readonly value: number;
 
-  /** The tween length in ms. Default `500`. */
-  readonly duration?: number;
+  /** The value the first run counts from; without it the first value shows at once. */
+  readonly from?: number;
+
+  /** The tween length, in ms, read when a run starts. Default `500`. */
+  readonly durationMs?: number;
 
   /** The easing applied to the tween's normalized time. Default `easeOutCubic`. */
   readonly easing?: (t: number) => number;
 
-  /** The value formatter. Rich content → the `value` slot. */
+  /** The value formatter; rich content goes in the `value` slot. */
   readonly format?: (value: number) => string;
 
+  /** Holds `from` until the number first comes into view, then counts; needs `from`. */
+  readonly canTriggerOnView?: boolean;
+
   /** The rendered tag. Default `span`. */
-  readonly as?: ElementTag;
+  readonly as?: HtmlElement;
 }
 
-/* Module scope, not `<script setup>`: `withDefaults` defaults are hoisted into the
-   component options object outside `setup()`, so they cannot reference a setup local. */
-const defaultFormat = (v: number): string => v.toFixed(0);
+/* Module scope: `withDefaults` hoists its defaults out of `setup()`. */
+const defaultFormat = (value: number): string => value.toFixed(0).replace(/^-0$/, '0');
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue';
 import { easeOutCubic, useNumberTween } from '../../../foundation/animation';
-import { cn } from '../../../foundation/styles';
 import { useReducedMotion } from '../../../foundation/device';
+import { observeIntersection, supportsIntersectionObserver, type Disposer } from '../../../foundation/observers';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/**
- * Renders a number that tweens from its previous value to `value` on every change.
- *
- * rAF tween; respects `prefers-reduced-motion`. Assistive technology reads the final value once from a `sr-only` span;
- * the animated frame is `aria-hidden`.
- */
+/** Renders a number that tweens to `value`, announced once as its final value; reduced motion skips the tween. */
 defineOptions({ name: 'AnimatedNumberText', inheritAttrs: false });
 
 defineSlots<{
-  /** The rich override for the formatted number — receives the live tween value. */
+  /** The rich override for the formatted number, given the live tween value. */
   value?(props: { value: number; display: string }): unknown;
 }>();
 
 const props = withDefaults(defineProps<AnimatedNumberTextProps>(), {
-  duration: 500,
+  from: undefined,
+  durationMs: 500,
   easing: easeOutCubic,
   format: defaultFormat,
-  as: 'span',
+  canTriggerOnView: false,
+  as: HtmlElement.Span,
 });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLElement>('el');
 const reducedMotion = useReducedMotion();
-
-const tween = useNumberTween(props.value);
-/** The live tween value driving the render. */
+const tween = useNumberTween(props.from ?? props.value);
 const current = tween.value;
 
-/** Retargets from the displayed value and settles immediately when motion is disabled. */
-watch(
-  [reducedMotion, () => props.value, () => props.duration, () => props.easing],
-  () => {
-    if (reducedMotion.value) {
-      tween.settle(props.value);
-      return;
-    }
-    // A new target starts from the value on screen, so an interrupted tween continues from where the display is.
-    tween.tweenTo(props.value, { duration: props.duration, easing: props.easing });
-  },
-  { immediate: true },
-);
+let hasStarted = false;
+let stopWaiting: Disposer | undefined;
+
+function stopWatching(): void {
+  stopWaiting?.();
+  stopWaiting = undefined;
+}
+
+/** Counts to the current value: from `from` on the first run, from the number on screen after it. */
+function start(): void {
+  stopWatching();
+  const from = hasStarted ? undefined : props.from;
+  hasStarted = true;
+  tween.tweenTo(props.value, { from, durationMs: props.durationMs, easing: props.easing });
+}
+
+/** Settles under reduced motion, waits for the first view when asked to, and otherwise counts. */
+function run(): void {
+  stopWatching();
+  if (reducedMotion.value) {
+    hasStarted = true;
+    tween.settle(props.value);
+    return;
+  }
+
+  const node = el.value;
+  if (!hasStarted && props.canTriggerOnView && props.from !== undefined && node && supportsIntersectionObserver()) {
+    tween.settle(props.from);
+    stopWaiting = observeIntersection(node, (entry) => entry.isIntersecting && start(), { threshold: 0.2 });
+    return;
+  }
+  start();
+}
+
+/* The length and the easing are read by the next run: a new inline function must not restart this one. */
+watch([el, reducedMotion, () => props.value, () => props.from, () => props.canTriggerOnView], run, { flush: 'post' });
+
+onBeforeUnmount(stopWatching);
 
 const display = computed(() => props.format(current.value));
 
 /** The value the tween ends on, which a reader gets once, whatever frame the eye sees. */
 const finalDisplay = computed(() => props.format(props.value));
 
-const classes = computed(() => cn('tabular-nums', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => 'tabular-nums');
 
 defineExpose({ el });
 </script>

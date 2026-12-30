@@ -9,8 +9,9 @@ Public import: `import { MetaInlineItem, MetaInlineItemTone } from '@wod-sdk-bet
 
 ## Contract
 
-- A `span` (`inline-flex`, `gap-1`): the `icon` slot, then the visible text. The icon is decorative and hidden from
-  assistive technology (`aria-hidden`); the item's meaning is in its text or its `label`.
+- A `span` (`inline-flex`, `gap-1`): the icon, then the visible text. The icon is the `icon` slot or the `icon` prop;
+  where there is neither, the `leading` slot takes its place. Both are decorative and hidden from assistive technology
+  (`aria-hidden`); the item's meaning is in its text or its `label`.
 - `label` is the phrase assistive technology reads as the item's text — `posted 3 days ago` behind a visible
   `3 days`. It renders visually hidden, and the visible text turns `aria-hidden`, so the item is read once. Without
   `label` the visible text is read.
@@ -28,7 +29,8 @@ Public import: `import { MetaInlineItem, MetaInlineItemTone } from '@wod-sdk-bet
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `label` | `string` | no | — | The phrase assistive technology reads in place of the visible text. |
-| `tone` | `MetaInlineItemTone` | no | `'default'` | The colour of the icon and text: `default` · `success` · `muted`. |
+| `icon` | `IconAdapter` | no | `undefined` | The leading glyph, drawn at 14px; the `icon` slot wins. |
+| `tone` | `MetaInlineItemTone` | no | `MetaInlineItemTone.Default` | The colour of the icon and text: `default` · `success` · `muted`. |
 
 ## Emits
 
@@ -39,6 +41,7 @@ None declared.
 | Slot | Signature | Meaning |
 |---|---|---|
 | `icon` | `icon?(): unknown` | The leading icon; decorative. |
+| `leading` | `leading?(): unknown` | A leading adornment other than an icon, drawn where there is none; decorative. |
 | `default` | `default?(): unknown` | The visible text, hidden from assistive technology when `label` is set. |
 
 ## Exposed handle
@@ -46,15 +49,11 @@ None declared.
 `{ el }`. Read this through a component template ref after mount; the referenced DOM node may be absent while unmounted.
 
 ```vue
-<MetaInlineText gap="3" class="text-xs text-muted-foreground">
-  <MetaInlineItem :tone="MetaInlineItemTone.Success" label="21 to 23 November, ongoing">
-    <template #icon><Icon :icon="CalendarRange" :size="14" /></template>
+<MetaInlineText :gap="Gap.Step3" class="text-xs text-muted-foreground">
+  <MetaInlineItem :icon="CalendarRange" :tone="MetaInlineItemTone.Success" label="21 to 23 November, ongoing">
     21–23 Nov
   </MetaInlineItem>
-  <MetaInlineItem label="posted 3 days ago" class="shrink-0">
-    <template #icon><Icon :icon="History" :size="14" /></template>
-    3 days
-  </MetaInlineItem>
+  <MetaInlineItem :icon="History" label="posted 3 days ago" class="shrink-0">3 days</MetaInlineItem>
 </MetaInlineText>
 ```
 
@@ -62,5 +61,5 @@ None declared.
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Focused tests: [MetaInlineItem.dom.test.ts](../../../../tests/unit/presentation/display/MetaInlineItem.dom.test.ts)
-  covers the text assistive technology reads, the hidden icon and each tone's class.
+  covers the text assistive technology reads, the hidden icon, the `icon` prop, the `leading` slot and each tone's class.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

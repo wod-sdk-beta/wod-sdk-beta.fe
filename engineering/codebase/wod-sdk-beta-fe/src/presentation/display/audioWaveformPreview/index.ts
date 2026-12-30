@@ -1,5 +1,1 @@
-export {
-  default as AudioWaveformPreview,
-  AudioWaveformPreviewTone,
-  type AudioWaveformPreviewProps,
-} from './AudioWaveformPreview.vue';
+export { default as AudioWaveformPreview, type AudioWaveformPreviewProps } from './AudioWaveformPreview.vue';

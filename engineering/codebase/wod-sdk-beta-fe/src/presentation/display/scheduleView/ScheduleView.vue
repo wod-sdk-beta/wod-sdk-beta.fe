@@ -1,65 +1,95 @@
 <script lang="ts">
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
+import { MinutesPerDay, MinutesPerHour } from '../../../foundation/datetime/TimeUnits';
 
-// ScheduleView models bookings as absolute instants (a wall-clock time in a
-// specific zone) — `Temporal.ZonedDateTime`, the peer of .NET `DateTimeOffset`.
-// The single-day header projects down to the day's calendar date; the
-// intra-day slot geometry does its math on `ZonedDateTime` (`.hour`, `.add`,
-// `until`) via the shared, Temporal-based `foundation/datetime/TemporalExtensions`.
-
+/** Defines one row of the schedule. */
 export interface ScheduleResource {
+  /** The resource's identity, which bookings name. */
   readonly id: string;
-  /** The row label. React took a `ReactNode`; richer content goes through the `resource` slot. */
+
+  /** The row label; the `resource` slot takes rich content. */
   readonly label: string | number;
+
+  /** The CSS color its bookings take unless they set their own. */
   readonly color?: string;
 }
 
+/** Defines one booking of a resource. */
 export interface ScheduleBooking {
+  /** The booking's identity. */
   readonly id: string;
+
+  /** The id of the resource it books. */
   readonly resourceId: string;
+
+  /** The instant it starts. */
   readonly start: Temporal.ZonedDateTime;
+
+  /** The instant it ends. */
   readonly end: Temporal.ZonedDateTime;
-  /** The booking label. React took a `ReactNode`; richer content goes through the `booking` slot. */
+
+  /** The booking label; the `booking` slot takes rich content. */
   readonly label?: string | number;
+
+  /** The CSS color of the block; else the resource's, else the theme's soft primary. */
   readonly color?: string;
 }
 
+/** Defines props for the one-day schedule. */
 export interface ScheduleViewProps {
+  /** The rows of the schedule. */
   readonly resources: ReadonlyArray<ScheduleResource>;
+
+  /** The bookings to place in the rows. */
   readonly bookings: ReadonlyArray<ScheduleBooking>;
-  /** The day to render; its calendar date + time zone anchor the grid. */
+
+  /** The day to draw, in its own calendar and zone. Default now. */
   readonly date?: Temporal.ZonedDateTime;
-  readonly hourRange?: [number, number];
+
+  /** The first and last hour drawn, the last up to 24 past the first. Default `[8, 20]`. */
+  readonly hourRange?: readonly [number, number];
+
+  /** The length of one empty slot (minutes). Default 30. */
   readonly slotMinutes?: number;
 }
+
+/** @internal One drawn booking of a row. */
+interface BookingBlock {
+  readonly booking: ScheduleBooking;
+  readonly times: string;
+  readonly label: string;
+  readonly hasColor: boolean;
+  readonly style: CSSProperties;
+}
+
+/** The height of one resource row. */
+const RowStyle = { height: '56px' } as const;
+
+/** The shortest block a booking draws (minutes). */
+const MinimumBookingMinutes = 15;
+
+/** The date format of the header's day. */
+const DayFormat: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' };
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, useAttrs, useTemplateRef, type StyleValue } from 'vue';
+import { computed, useTemplateRef, type CSSProperties, type StyleValue } from 'vue';
+import { formatZonedTime, nowZoned } from '../../../foundation/datetime/TemporalExtensions';
 import { useHasListener } from '../../../foundation/dom';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
-import { readableForeground } from '../../../foundation/themes';
-import {
-  formatZonedTime,
-  minutesBetween,
-  nowZoned,
-  zonedAtHour,
-} from '../../../foundation/datetime/TemporalExtensions';
+import { formatDay, useLocale } from '../../../foundation/i18n';
+import { useRootAttrs } from '../../../foundation/styles';
+import { calendarHourRange, placeOnDay } from '../DayAxis';
+import { colorBlockStyle, hourLabel } from '../TimeBlockStyles';
+import { ScheduleViewRootClass, scheduleBookingClass } from './ScheduleView.variants';
 
-const locale = useLocale();
-
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
-/**
- * Renders a single day of a multi-resource schedule — one row per resource across an hours grid.
- *
- * Bookings sit absolutely within each row's timeline, placed by minute offset.
- */
+/** Renders one day of a multi-resource schedule, one row per resource across an hour grid. */
 defineOptions({ name: 'ScheduleView', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ScheduleViewProps>(), {
+  // A default keeps an absent or not yet loaded value out of the reads below.
+  resources: () => [],
+  bookings: () => [],
+  date: undefined,
   hourRange: () => [8, 20],
   slotMinutes: 30,
 });
@@ -68,160 +98,144 @@ const emit = defineEmits<{
   /** Fires when an empty slot is clicked; a bound `@slot-click` renders the slot overlay. */
   'slot-click': [resourceId: string, time: Temporal.ZonedDateTime];
 
-  /** Fires when a booking is clicked. Replaces React's `onBookingClick`. */
+  /** Fires when a booking is clicked. */
   'booking-click': [booking: ScheduleBooking];
 }>();
 
-/** Replaces React's `renderBooking` render prop, and lifts `label` to rich content. */
 defineSlots<{
   /** Overrides a resource row's label. Falls back to `resource.label`. */
   resource?(props: { resource: ScheduleResource }): unknown;
-  /** Overrides a booking's body. Falls back to the label + time range. */
+  /** Overrides a booking's body. Falls back to the label and time range. */
   booking?(props: { booking: ScheduleBooking }): unknown;
 }>();
 
-const attrs = useAttrs();
+const locale = useLocale();
+const { classes, rest } = useRootAttrs(() => ScheduleViewRootClass);
+const root = useTemplateRef<HTMLDivElement>('root');
 
-/* `nowZoned()` reads the host time zone through `Temporal.Now` — universal, not a browser
-   global, so it is safe as a computed default on the server. */
+/** Whether `@slot-click` is bound: the slot overlay renders only then. */
+const hasSlotClick = useHasListener('slotClick');
+
 const day = computed(() => props.date ?? nowZoned());
 
-const startHour = computed(() => props.hourRange[0]);
-const endHour = computed(() => props.hourRange[1]);
-const hourCount = computed(() => endHour.value - startHour.value);
-const totalMinutes = computed(() => hourCount.value * 60);
+const timeZone = computed(() => day.value.timeZoneId);
+const hours = computed(() => calendarHourRange(props.hourRange, true));
+const startHour = computed(() => hours.value[0]);
+const hourCount = computed(() => hours.value[1] - startHour.value);
+const totalMinutes = computed(() => hourCount.value * MinutesPerHour);
 const slotCount = computed(() => Math.ceil(totalMinutes.value / props.slotMinutes));
 
-const dayStart = computed(() => zonedAtHour(day.value.toPlainDate(), startHour.value, day.value.timeZoneId));
-
-const bookingsByResource = computed(() => {
-  const map = new Map<string, Array<ScheduleBooking>>();
-  for (const b of props.bookings) {
-    const list = map.get(b.resourceId);
-    if (list) list.push(b);
-    else map.set(b.resourceId, [b]);
+/** The bookings with a part inside the hours drawn, by the id of their resource. */
+const blocksByResource = computed(() => {
+  const plainDay = day.value.toPlainDate();
+  const resources = new Map(props.resources.map((resource) => [resource.id, resource]));
+  const map = new Map<string, Array<BookingBlock>>();
+  for (const booking of props.bookings) {
+    const resource = resources.get(booking.resourceId);
+    const place = placeOnDay(booking, plainDay, timeZone.value, hours.value, MinimumBookingMinutes);
+    if (!resource || !place) continue;
+    const color = booking.color ?? resource.color;
+    const times = `${timeLabel(booking.start)} – ${timeLabel(booking.end)}`;
+    const block: BookingBlock = {
+      booking,
+      times,
+      label: `${resource.label} ${times}: ${booking.label ?? booking.id}`,
+      hasColor: Boolean(color),
+      style: {
+        insetInlineStart: percentOfDay(place.start - startHour.value * MinutesPerHour),
+        width: percentOfDay(place.end - place.start),
+        ...colorBlockStyle(color),
+      },
+    };
+    const list = map.get(resource.id);
+    if (list) list.push(block);
+    else map.set(resource.id, [block]);
   }
   return map;
 });
 
-function bookingsFor(resourceId: string): Array<ScheduleBooking> {
-  return bookingsByResource.value.get(resourceId) ?? [];
-}
-
-const dayLabel = computed(() =>
-  day.value.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }),
-);
+const dayLabel = computed(() => formatDay(day.value.toPlainDate(), locale.locale.value, DayFormat));
 
 const hourColumns = computed<StyleValue>(() => ({
   gridTemplateColumns: `repeat(${hourCount.value}, 1fr)`,
 }));
 
-const slotColumns = computed<StyleValue>(() => ({
-  gridTemplateColumns: `repeat(${slotCount.value}, 1fr)`,
-}));
+/** The slot tracks, by their minutes; the last one takes what the hours leave. */
+const slotColumns = computed<StyleValue>(() => {
+  const whole = Math.floor(totalMinutes.value / props.slotMinutes);
+  const rest = totalMinutes.value - whole * props.slotMinutes;
+  const tracks = [whole > 0 && `repeat(${whole}, ${props.slotMinutes}fr)`, rest > 0 && `${rest}fr`];
+  return { gridTemplateColumns: tracks.filter(Boolean).join(' ') };
+});
 
-function hourLabel(index: number): string {
-  return `${String((startHour.value + index) % 24).padStart(2, '0')}:00`;
+/** Writes a stretch of the drawn hours as a share of them. */
+function percentOfDay(minutes: number): string {
+  return `${(minutes / totalMinutes.value) * 100}%`;
 }
 
+/** Returns when a slot starts by the zone's clocks, so it stays under its hour on a day with a clock change. */
 function slotTime(index: number): Temporal.ZonedDateTime {
-  return dayStart.value.add({ minutes: index * props.slotMinutes });
+  const minutes = startHour.value * MinutesPerHour + index * props.slotMinutes;
+  const clock = minutes % MinutesPerDay;
+  const plainTime = new Temporal.PlainTime(Math.floor(clock / MinutesPerHour), clock % MinutesPerHour);
+  const date = day.value.toPlainDate().add({ days: Math.floor(minutes / MinutesPerDay) });
+  return date.toZonedDateTime({ timeZone: timeZone.value, plainTime });
+}
+
+/** Writes a time of day by the clocks of the schedule's zone. */
+function timeLabel(instant: Temporal.ZonedDateTime): string {
+  return formatZonedTime(instant.withTimeZone(timeZone.value), locale.locale.value);
 }
 
 function slotLabel(index: number): string {
-  return `Empty slot at ${formatZonedTime(slotTime(index))}`;
+  return locale.t('ScheduleView.emptySlot', { time: timeLabel(slotTime(index)) }, 'Empty slot at {time}');
 }
-
-/** Whether `@slot-click` is bound: the slot overlay renders only then. */
-const hasSlotClick = useHasListener('slotClick');
 
 function onSlot(resourceId: string, index: number): void {
   emit('slot-click', resourceId, slotTime(index));
 }
 
-function onBooking(event: MouseEvent, booking: ScheduleBooking): void {
-  event.stopPropagation();
+function onBooking(press: MouseEvent, booking: ScheduleBooking): void {
+  press.stopPropagation();
   emit('booking-click', booking);
 }
 
-function bookingLabel(resource: ScheduleResource, booking: ScheduleBooking): string {
-  return `${resource.label} ${formatZonedTime(booking.start)} – ${formatZonedTime(booking.end)}: ${booking.label ?? ''}`;
-}
-
-/* Numeric CSS lengths are spelled with their unit — React's style object auto-appended `px`,
-   Vue's does not, so a bare `56` would be dropped as an invalid declaration. */
-function bookingStyle(resource: ScheduleResource, booking: ScheduleBooking): StyleValue {
-  const offsetMin = Math.max(0, minutesBetween(dayStart.value, booking.start));
-  const durMin = Math.max(15, minutesBetween(booking.start, booking.end));
-  return {
-    left: `${(offsetMin / totalMinutes.value) * 100}%`,
-    width: `${(durMin / totalMinutes.value) * 100}%`,
-    top: '4px',
-    bottom: '4px',
-    background: booking.color ?? resource.color,
-    color: readableForeground(booking.color ?? resource.color) ?? undefined,
-  };
-}
-
-function bookingClass(resource: ScheduleResource, booking: ScheduleBooking): string {
-  const color = booking.color ?? resource.color;
-  return cn(
-    'absolute overflow-hidden rounded-md border border-border/60 px-2 py-1 text-left text-xs font-medium transition-colors hover:brightness-95 active:brightness-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    !color && 'bg-primary-soft text-primary-soft-foreground',
-  );
-}
-
-const RowStyle: StyleValue = { height: '56px' };
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn('overflow-auto rounded-md border border-border bg-card text-sm shadow-sm', attrs.class as ClassValue),
-);
-
-const root = useTemplateRef<HTMLDivElement>('root');
-
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <!-- Timeline layout, no 2D keyboard nav — ARIA grid (grid > row > gridcell)
-       would be a lie; group + labeled slot/booking buttons is honest. -->
   <div
     ref="root"
     role="group"
     :aria-label="locale.t('ScheduleView.schedule', undefined, 'Schedule')"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
+    :class="classes"
+    v-bind="rest"
   >
+    <!-- The root is a named group, not a grid: there is no two-dimensional keyboard navigation. -->
     <!-- Hour header -->
     <div class="sticky top-0 z-raised flex border-b border-border bg-muted/40">
-      <div class="w-32 shrink-0 border-r border-border px-3 py-2 text-xs font-medium text-muted-foreground">
+      <div class="w-32 shrink-0 border-e border-border px-3 py-2 text-xs font-medium text-muted-foreground">
         {{ dayLabel }}
       </div>
       <div class="flex-1 grid" :style="hourColumns">
         <div
           v-for="i in hourCount"
           :key="i"
-          class="border-l border-border px-2 py-1 text-xs text-muted-foreground tabular-nums"
+          class="border-s border-border px-2 py-1 text-xs text-muted-foreground tabular-nums"
         >
-          {{ hourLabel(i - 1) }}
+          {{ hourLabel(startHour, i - 1) }}
         </div>
       </div>
     </div>
     <!-- Rows -->
     <div v-for="resource in resources" :key="resource.id" class="flex border-b border-border last:border-b-0">
-      <div class="w-32 shrink-0 border-r border-border bg-muted/20 px-3 py-2 text-xs font-medium">
+      <div class="w-32 shrink-0 border-e border-border bg-muted/20 px-3 py-2 text-xs font-medium">
         <slot name="resource" :resource="resource">{{ resource.label }}</slot>
       </div>
       <div class="relative flex-1" :style="RowStyle">
         <!-- Vertical hour gridlines -->
         <div aria-hidden="true" class="absolute inset-0 grid pointer-events-none" :style="hourColumns">
-          <div v-for="i in hourCount" :key="i" class="border-l border-border" />
+          <div v-for="i in hourCount" :key="i" class="border-s border-border" />
         </div>
         <!-- Slot click overlay -->
         <div v-if="hasSlotClick" class="absolute inset-0 grid" :style="slotColumns">
@@ -236,21 +250,17 @@ defineExpose({ el: root });
         </div>
         <!-- Bookings -->
         <button
-          v-for="booking in bookingsFor(resource.id)"
+          v-for="{ booking, times, label, hasColor, style } in blocksByResource.get(resource.id)"
           :key="booking.id"
           type="button"
-          :aria-label="bookingLabel(resource, booking)"
-          :style="bookingStyle(resource, booking)"
-          :class="bookingClass(resource, booking)"
+          :aria-label="label"
+          :style="style"
+          :class="scheduleBookingClass(hasColor)"
           @click="onBooking($event, booking)"
         >
           <slot name="booking" :booking="booking">
             <div class="truncate">{{ booking.label ?? booking.id }}</div>
-            <div class="text-[10px] opacity-70 tabular-nums">
-              {{ formatZonedTime(booking.start) }}
-              {{ ' – ' }}
-              {{ formatZonedTime(booking.end) }}
-            </div>
+            <div class="text-[10px] opacity-70 tabular-nums">{{ times }}</div>
           </slot>
         </button>
       </div>

@@ -10,7 +10,8 @@ Public import: `import { NotificationCenterButton } from '@wod-sdk-beta/fe/prese
 
 - Give it the same `bus` as the panel, the controlled `isExpanded` state and the panel's id as `aria-controls`.
   Handle `toggle` in the shell. The exposed `el` supports focus return when the panel closes.
-- The bell shows unread retained entries, with `99+` as the visual cap and the full count in its accessible label.
+- The bell shows unread retained entries in a `CountBadge` (`data-notification-unread`), with `99+` as the visual cap
+  and the full count in its accessible label.
   While `isExpanded` is true the badge and the count in the label are hidden, and notices that arrive stay unread.
 - Collapsing the panel, unmounting it while expanded, or swapping `bus` while expanded calls `markNotificationsRead()`
   on the bus that was open; opening marks nothing.

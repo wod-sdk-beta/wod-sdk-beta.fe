@@ -1,4 +1,5 @@
 import { tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the CodeText rendering mode. */
 export const CodeTextVariant = {
@@ -10,6 +11,7 @@ export const CodeTextVariant = {
 
 export type CodeTextVariant = (typeof CodeTextVariant)[keyof typeof CodeTextVariant];
 
+/** Defines the classes of code text per rendering mode. */
 export const codeVariants = tv({
   base: 'font-mono text-sm',
   variants: {
@@ -19,14 +21,11 @@ export const codeVariants = tv({
     },
   },
   defaultVariants: {
-    variant: 'inline',
+    variant: CodeTextVariant.Inline,
   },
 });
 
-export type CodeTextVariants = VariantProps<typeof codeVariants>;
-
-/* Compile-time lock: enum values ≡ tv variant value-set (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+// Fails the typecheck when the enum and the recipe's keys drift apart.
 const _assertCodeVariant: AssertExact<
   CodeTextVariant,
   NonNullable<VariantProps<typeof codeVariants>['variant']>

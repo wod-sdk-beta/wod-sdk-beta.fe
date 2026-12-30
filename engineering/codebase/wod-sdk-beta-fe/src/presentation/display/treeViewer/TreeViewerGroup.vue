@@ -1,38 +1,40 @@
 <script lang="ts">
+/** Defines props for an expandable branch. */
 export interface TreeViewerGroupProps {
-  /** The branch value — the key expansion is tracked under. */
+  /** The branch value, the key its expansion is tracked under. */
   readonly value: string;
-  /**
-   * The branch label. React took a `ReactNode`; the scalar stays a prop and the
-   * same-named `label` slot is the rich override.
-   */
-  readonly label: string | number;
-  /** The disabled state. Default `false`. */
+
+  /** The branch label; the `label` slot replaces it. */
+  readonly label?: string | number;
+
+  /** Whether the branch is disabled. Default `false`. */
   readonly isDisabled?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { openState } from '../../../foundation/dom';
 import { Presence } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
 import { useTreeContext, useTreeLevel } from './TreeViewerContext';
 import TreeViewerGroupContent from './TreeViewerGroupContent.vue';
 import TreeViewerNodeRow from './TreeViewerNodeRow.vue';
 
-/** Renders an expandable branch of a `TreeViewer`; React shipped it as `TreeViewer.Group`. */
+/** Renders an expandable branch of a `TreeViewer`. */
 defineOptions({ name: 'TreeViewerGroup', inheritAttrs: false });
 
 defineSlots<{
-  /** The nested `TreeViewerGroup` / `TreeViewerItem` children — React's required `children`. */
+  /** The nested `TreeViewerGroup` and `TreeViewerItem` children. */
   default(): unknown;
-  /** Overrides the branch label. Falls back to the `label` prop. */
-  label(): unknown;
+
+  /** The branch label, in place of the `label` prop. */
+  label?(): unknown;
 }>();
 
-const props = withDefaults(defineProps<TreeViewerGroupProps>(), { isDisabled: false });
+const props = withDefaults(defineProps<TreeViewerGroupProps>(), { label: undefined, isDisabled: false });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'list-none');
 const el = useTemplateRef<HTMLLIElement>('el');
 const tree = useTreeContext();
 const treeLevel = useTreeLevel();
@@ -43,19 +45,11 @@ function activate(): void {
   tree.toggleExpanded(props.value);
 }
 
-const classes = computed(() => cn('list-none', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
 defineExpose({ el });
 </script>
 
 <template>
-  <li ref="el" role="presentation" :data-state="isExpanded ? 'open' : 'closed'" v-bind="rest" :class="classes">
+  <li ref="el" role="presentation" :data-state="openState(isExpanded)" v-bind="rest" :class="classes">
     <TreeViewerNodeRow
       :level="treeLevel.level"
       :is-selected="false"
@@ -66,10 +60,6 @@ defineExpose({ el });
     >
       <slot name="label">{{ label }}</slot>
     </TreeViewerNodeRow>
-    <!-- Presence keeps the group mounted through the collapse so the exit
-         plays before unmount (a plain `v-if` hard-unmount would kill it).
-         It injects ref + data-state onto TreeViewerGroupContent, which animates height
-         via grid-template-rows 0fr -> 1fr. -->
     <Presence :is-present="isExpanded">
       <TreeViewerGroupContent :level="treeLevel.level + 1">
         <slot />

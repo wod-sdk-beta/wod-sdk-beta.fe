@@ -52,7 +52,7 @@ Public import: `import { MediaCard } from '@wod-sdk-beta/fe/presentation/display
 | `ratio` | `number` | no | `4 / 5` | The card's width divided by its height. |
 | `href` | `string` | no | — | The address the card opens; the panel becomes a link stretched over the card. |
 | `isDimmed` | `boolean` | no | `false` | Draws the media in grayscale (`data-dimmed`) — a subject that is gone or inactive. |
-| `panelHeight` | `string` | no | `'8.5rem'` | The most the text panel may take, any CSS length; text beyond it is cut. |
+| `panelHeight` | `SizeValue` | no | `'8.5rem'` | The most the text panel may take: pixels or a CSS length; text beyond it is cut. |
 
 ## Emits
 

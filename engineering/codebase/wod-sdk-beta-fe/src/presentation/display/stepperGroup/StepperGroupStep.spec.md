@@ -9,8 +9,10 @@ Public import: `import { StepperGroupStep } from '@wod-sdk-beta/fe/presentation/
 ## Contract
 
 - Mount within the owner supplying `useStepperContext`, `useRovingFocusItem`; a compound part is not an independent root.
+- The active step is the strip's Tab stop and carries `aria-current="step"`.
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A completed step says so in visually hidden text, "Completed" (`StepperGroupStep.complete`).
 
 ## Props
 
@@ -28,8 +30,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | See the declared signature. |
-| `description` | `description?(): unknown;` | See the declared signature. |
+| `default` | `default(): unknown;` | The step title. |
+| `description` | `description?(): unknown;` | The line under the title, in place of the `description` prop. |
 
 ## Exposed handle
 
@@ -37,5 +39,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -8,7 +8,7 @@ Public import: `import { TruncatedText } from '@wod-sdk-beta/fe/presentation/dis
 
 ## Contract
 
-- The expanded state uses the shared controlled-state helper: `open` / `update:open`, seeded by `defaultOpen`.
+- The expanded state uses the shared `useOpenState`: `open` / `update:open`, seeded by `defaultOpen`.
 - The clamp is the `line-clamp-(--truncated-lines)` utility with the line count in `--truncated-lines`; the consumer's Tailwind scan must include the package output.
 - Overflow is measured while collapsed — on mount, on resize and on content mutation. The toggle shows while the collapsed copy overflows and stays while expanded.
 - Server rendering shows the clamped copy without a toggle; the client adds it after measuring.
@@ -35,7 +35,7 @@ Public import: `import { TruncatedText } from '@wod-sdk-beta/fe/presentation/dis
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default(): unknown` | The copy. |
-| `toggle` | `toggle?(props: { open: boolean; toggle: () => void; contentId: string }): unknown` | Replaces the built-in toggle button. |
+| `toggle` | `toggle?(props: { isOpen: boolean; toggle: () => void; contentId: string }): unknown` | Replaces the built-in toggle button. |
 
 ## Exposed handle
 

@@ -17,7 +17,7 @@ Public import: `import { MetaInlineText } from '@wod-sdk-beta/fe/presentation/di
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `gap` | `'1' \| '2' \| '3'` | no | `'2'` | The gap between left-side meta items. Default `2`. |
+| `gap` | `Gap` | no | `Gap.Step2` | The gap between the meta items, on the shared layout scale of `foundation/styles`. |
 
 ## Emits
 
@@ -27,8 +27,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | The left-side meta items — the default slot. |
-| `actions` | `actions?(): unknown;` | The right-aligned slot — typically small action buttons. |
+| `default` | `default(): unknown` | The meta items at the start. |
+| `actions` | `actions?(): unknown` | The actions at the end, typically small buttons. |
 
 ## Exposed handle
 
@@ -36,5 +36,6 @@ None declared.
 
 ## Verification
 
+- Right-to-left test: [SmallDisplayRightToLeft.browser.test.ts](../../../../tests/unit/presentation/display/SmallDisplayRightToLeft.browser.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

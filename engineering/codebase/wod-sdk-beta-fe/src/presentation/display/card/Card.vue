@@ -1,35 +1,28 @@
 <script lang="ts">
-import type {
-  SurfaceElevation,
-  SurfaceAmbient,
-  SurfacePadding,
-  SurfaceRadius,
-  SurfaceTone,
+import {
+  Padding,
+  Radius,
   SurfaceVariant,
+  type SurfaceElevation,
+  type SurfaceAmbient,
+  type SurfacePadding,
+  type SurfaceRadius,
+  type Tone,
 } from '../../../foundation/styles';
 
-/**
- * Represents the prop surface of `Card`.
- *
- * React declared these by `extends SurfaceLayoutVariants`; spelled out here because
- * `defineProps<T>()` needs a type the SFC compiler can resolve to a runtime
- * declaration, and `VariantProps<typeof surfaceVariants>` is opaque to it.
- */
+/** Defines props for the card, spelled out because the SFC compiler cannot read the surface variant types. */
 export interface CardProps {
   /** The optional ambient surface treatment. */
   readonly ambient?: SurfaceAmbient;
-  /**
-   * The visual recipe — solid · soft · surface · outline · glass · glass-outline · glass-side · glass-menu ·
-   * elevated · flat · subtle.
-   */
+  /** The visual recipe, such as `surface`, `outline` or `glass`. Default `surface`. */
   readonly variant?: SurfaceVariant;
   /** The color tone the recipe is tinted with. */
-  readonly tone?: SurfaceTone;
-  /** The corner rounding. */
+  readonly tone?: Tone;
+  /** The corner rounding. Default `lg`. */
   readonly radius?: SurfaceRadius;
-  /** The inner spacing step. */
+  /** The inner spacing step. Default `none`. */
   readonly padding?: SurfacePadding;
-  /** The shadow depth. */
+  /** The shadow depth. Default `1`. */
   readonly elevation?: SurfaceElevation;
   /** Keeps the card's chrome and draws everything inside as skeletons; defaults to the nearest `DataRegion`. */
   readonly isSkeleton?: boolean;
@@ -37,55 +30,37 @@ export interface CardProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn, surfaceVariants } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { surfaceVariants, useRootAttrs } from '../../../foundation/styles';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
+import { CardLinkHostClass } from './Card.variants';
 
-/**
- * Renders a raised surface that groups content, padded to frame its header, body, and footer.
- *
- * The sub-components ship as siblings — `CardHeader` / `CardTitle` / `CardDescription` / `CardBody` / `CardFooter` —
- * rather than statics on this component, since an SFC's default export cannot carry them cleanly.
- */
+/** Renders a raised surface that groups content; `CardHeader`, `CardBody` and `CardFooter` frame its parts. */
 defineOptions({ name: 'Card', inheritAttrs: false });
 
-/** The card content — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The card content. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<CardProps>(), { isSkeleton: undefined });
 
-/* A card holding a `CardLink` positions its stretched hit area and draws the link's focus ring around itself. */
-const CardLinkHostClass =
-  'has-[[data-card-link]]:relative has-[[data-card-link]:focus-visible]:outline-2 ' +
-  'has-[[data-card-link]:focus-visible]:outline-offset-2 has-[[data-card-link]:focus-visible]:outline-ring';
-
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => [
+  surfaceVariants({
+    variant: props.variant ?? SurfaceVariant.Surface,
+    tone: props.tone,
+    radius: props.radius ?? Radius.Lg,
+    padding: props.padding ?? Padding.None,
+    elevation: props.elevation ?? 1,
+    ambient: props.ambient,
+  }),
+  CardLinkHostClass,
+]);
 const el = useTemplateRef<HTMLDivElement>('el');
 
 /* The chrome stays; one flag here switches the title, description and every component inside. */
 const skeleton = useSkeletonState(() => props.isSkeleton);
 provideSkeletonState(skeleton);
-
-const classes = computed(() =>
-  cn(
-    surfaceVariants({
-      variant: props.variant ?? 'surface',
-      tone: props.tone,
-      radius: props.radius ?? 'lg',
-      padding: props.padding ?? 'none',
-      elevation: props.elevation ?? 1,
-      ambient: props.ambient,
-    }),
-    CardLinkHostClass,
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

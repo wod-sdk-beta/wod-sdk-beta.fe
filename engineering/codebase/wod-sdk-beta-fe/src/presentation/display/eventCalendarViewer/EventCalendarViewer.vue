@@ -1,277 +1,180 @@
 <script lang="ts">
-import type { Temporal } from 'temporal-polyfill';
-import type { EventCalendarViewerEvent, EventCalendarViewerView } from './EventCalendarViewerTypes';
+import { Temporal } from 'temporal-polyfill';
+import { DaysPerWeek } from '../../../foundation/datetime/TimeUnits';
+import type { Weekday } from '../../../foundation/datetime/Weekday';
+import { EventCalendarViewerView, type EventCalendarViewerEvent } from './EventCalendarViewerTypes';
 
-// EventCalendarViewer models events as absolute instants (a wall-clock time in a
-// specific zone) — `Temporal.ZonedDateTime`, the peer of .NET `DateTimeOffset`.
-// The month/week grid + navigation project down to `Temporal.PlainDate`; the
-// intra-day time-slot geometry does its math on `ZonedDateTime` (`.hour`,
-// `.add`, `until`). Both come from the shared, Temporal-based `foundation/datetime/TemporalExtensions`.
-
+/** Defines props for the calendar viewer. */
 export interface EventCalendarViewerProps {
+  /** The events to show, as absolute instants. */
   readonly events: ReadonlyArray<EventCalendarViewerEvent>;
 
-  /** The visible range mode, controlled. The `v-model:view` binding target. */
+  /** The visible range mode, controlled; the `v-model:view` target. */
   readonly view?: EventCalendarViewerView;
 
-  /** The initial view when uncontrolled. */
+  /** The initial view when uncontrolled. Default `month`. */
   readonly defaultView?: EventCalendarViewerView;
 
-  /**
-   * The focused instant, controlled; its calendar day drives the visible month/week/day.
-   * The `v-model:date` binding target.
-   */
+  /** The focused instant, controlled; its day and zone drive the views. The `v-model:date` target. */
   readonly date?: Temporal.ZonedDateTime;
 
-  /** The initial focused instant when uncontrolled. Defaults to now. */
+  /** The initial focused instant when uncontrolled. Default now. */
   readonly defaultDate?: Temporal.ZonedDateTime;
 
-  readonly weekStart?: 0 | 1;
-  readonly hourRange?: [number, number];
+  /** The first weekday of a week. Default the locale's: Sunday for `en`, Monday for `ru` and `uz`. */
+  readonly weekStartsOn?: Weekday;
 
-  /**
-   * The views the switcher offers, shown in canonical order (day, week, month, year, agenda) whatever order is
-   * passed. Defaults to every view. A current view that is not offered shows the first offered one, and a
-   * single offered view hides the switcher.
-   */
+  /** The first and last hour of the week and day grids. Default `[0, 24]`. */
+  readonly hourRange?: readonly [number, number];
+
+  /** The views the switcher offers, always in canonical order. Default every view. */
   readonly views?: ReadonlyArray<EventCalendarViewerView>;
 }
+
+/** @internal How far Previous and Next move the focused date in each view. */
+const PeriodStep = {
+  [EventCalendarViewerView.Year]: { years: 1 },
+  [EventCalendarViewerView.Month]: { months: 1 },
+  [EventCalendarViewerView.Week]: { days: DaysPerWeek },
+  [EventCalendarViewerView.Day]: { days: 1 },
+  [EventCalendarViewerView.Agenda]: { days: 1 },
+} satisfies Record<EventCalendarViewerView, Temporal.DurationLike>;
+
+/** The date formats of the period title. */
+const TitleFormat = {
+  Year: { year: 'numeric' },
+  Day: { day: 'numeric' },
+  MonthDay: { month: 'short', day: 'numeric' },
+  MonthDayYear: { month: 'short', day: 'numeric', year: 'numeric' },
+  ShortWeekday: { weekday: 'short', month: 'short', day: 'numeric' },
+  LongDay: { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 </script>
 
 <script setup lang="ts">
-import { formatMonthYear, useLocale } from '../../../foundation/i18n';
-import { computed, onMounted, shallowRef, useAttrs, useSlots, useTemplateRef, watch } from 'vue';
-import type { ClassValue } from 'clsx';
-import { Temporal as TemporalValue } from 'temporal-polyfill';
+import { computed, useTemplateRef } from 'vue';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { CoarseHitArea, cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
-import { Icon } from '../../../foundation/icons';
 import { addDays, nowZoned } from '../../../foundation/datetime/TemporalExtensions';
-import ToggleGroup from '../../forms/toggleGroup/ToggleGroup.vue';
-import ToggleInput from '../../forms/toggleInput/ToggleInput.vue';
-import {
-  EventCalendarViewerViews,
-  EventCalendarViewerView as EventCalendarViewerViewValue,
-  offeredViews,
-  startOfWeek,
-} from './EventCalendarViewerTypes';
-import { formatDay } from './EventCalendarViewerDates';
-import { useIsPhone } from './EventCalendarViewerHelpers';
+import { weekStartOf } from '../../../foundation/datetime/WeekStart';
+import { useHasSlot } from '../../../foundation/dom';
+import { formatDay, formatMonthYear, useLocale } from '../../../foundation/i18n';
+import { Icon } from '../../../foundation/icons';
+import { useControlled } from '../../../foundation/state';
+import { Size, Tone, useRootAttrs } from '../../../foundation/styles';
+import { ToggleGroup, ToggleGroupVariant } from '../../forms/toggleGroup';
+import { ToggleInput } from '../../forms/toggleInput';
+import { useToday } from '../../../foundation/datetime/hooks/UseMinuteClock';
+import AgendaView from './AgendaView.vue';
 import MonthView from './MonthView.vue';
 import TimeGridView from './TimeGridView.vue';
 import YearView from './YearView.vue';
-import AgendaView from './AgendaView.vue';
+import { EventCalendarViewerViews, offeredViews, startOfWeek } from './EventCalendarViewerTypes';
+import { useIsPhone } from './UseIsPhone';
+import { EventCalendarViewerClass, calendarHeaderClass, calendarSwitcherClass } from './EventCalendarViewer.variants';
 
-const locale = useLocale();
-const isPhone = useIsPhone();
-
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
-/**
- * Renders a calendar in day, week, month, year, or agenda view, under a header of period controls.
- *
- * First generation: the header carries Today / Prev / Next / Title plus the view switcher, and events
- * are colored blocks. Drag-edit, recurrence, and "+N more" overflow are deferred.
- */
+/** Renders a calendar in day, week, month, year or agenda view under a header of period controls. */
 defineOptions({ name: 'EventCalendarViewer', inheritAttrs: false });
 
 const props = withDefaults(defineProps<EventCalendarViewerProps>(), {
-  /* `events` stays declared-required — Vue still warns when it is missing — but a
-     default keeps an absent (or transiently-undefined) value out of the `[...spread]`
-     below, which threw `props.events is not iterable` and took the whole page down. */
+  // A default keeps an absent or not yet loaded value out of the spread below, which would throw.
   events: () => [],
-  defaultView: EventCalendarViewerViewValue.Month,
-  weekStart: 0,
+  view: undefined,
+  defaultView: EventCalendarViewerView.Month,
+  date: undefined,
+  defaultDate: undefined,
+  weekStartsOn: undefined,
   hourRange: () => [0, 24],
   views: () => [...EventCalendarViewerViews],
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader switches view — the `v-model:view` half. */
+  /** Fires when the reader switches view. */
   'update:view': [view: EventCalendarViewerView];
-  /** Fires when the focused date moves — the `v-model:date` half. */
+  /** Fires when the focused date moves. */
   'update:date': [date: Temporal.ZonedDateTime];
-  /** Fires when the reader clicks an event block, with that event. */
+  /** Fires when the reader clicks an event, with that event. */
   'event-click': [event: EventCalendarViewerEvent];
-  /** Fires when the reader clicks an empty slot — `day` is the calendar day, `hour` the grid hour. */
+  /** Fires when the reader clicks an empty slot, with the day and, in the time grid, the hour. */
   'slot-click': [day: Temporal.PlainDate, hour?: number];
 }>();
 
 defineSlots<{
-  /** Extra controls shown in the header between the title and the view switcher. Renders only when filled. */
-  'toolbar-extra'?(): unknown;
+  /** Extra header controls between the title and the view switcher; renders only when filled. */
+  toolbarExtra?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
+const locale = useLocale();
+const isPhone = useIsPhone();
+const { classes, rest } = useRootAttrs(() => EventCalendarViewerClass.Root);
+const root = useTemplateRef<HTMLDivElement>('root');
 
-/* Static below-`lg` wrapping (unfilled) keeps today's `sm` breakpoint untouched; a filled slot needs a third
-   row, so the header wraps up to `lg` instead — see `headerClass` / `switcherClass`. */
-const hasToolbarExtra = computed(() => !!slots['toolbar-extra']);
-
-const viewControlled = useControlled<EventCalendarViewerView>({
+const { value: currentView, setValue: setCurrentView } = useControlled<EventCalendarViewerView>({
   controlled: () => props.view,
   default: () => props.defaultView,
-  onChange: (next) => {
-    emit('update:view', next);
-  },
+  onChange: (next) => emit('update:view', next),
 });
 
-/* `nowZoned()` reads the host time zone through `Temporal.Now` — universal, not a browser
-   global, so it is safe as the uncontrolled seed on the server. */
-const dateControlled = useControlled<Temporal.ZonedDateTime>({
+const { value: currentDate, setValue: setCurrentDate } = useControlled<Temporal.ZonedDateTime>({
   controlled: () => props.date,
   default: () => props.defaultDate ?? nowZoned(),
-  onChange: (next) => {
-    emit('update:date', next);
-  },
+  onChange: (next) => emit('update:date', next),
 });
 
-/* Named apart from the `view` / `date` props: a setup const sharing a prop name shadows it
-   in the template and trips `vue/no-dupe-keys`. */
-const currentView = viewControlled.value;
-const currentDate = dateControlled.value;
+const hasToolbarExtra = useHasSlot('toolbarExtra');
 
-/* The switcher's views in canonical order, and the view actually shown: a current view the consumer did not offer
-   gives way to the first offered one, without reporting a change the reader never made. */
 const switcherViews = computed(() => offeredViews(props.views));
+
+/** The view shown: an unoffered current view gives way to the first offered one, without reporting a change. */
 const activeView = computed(() =>
   switcherViews.value.includes(currentView.value) ? currentView.value : switcherViews.value[0]!,
 );
 
-/** CalendarPicker day the view is anchored on, in the focus instant's own zone. */
+/** The day the view is anchored on, in the focused instant's zone. */
 const focusDay = computed(() => currentDate.value.toPlainDate());
 
 const timeZone = computed(() => currentDate.value.timeZoneId);
-const weekFirstDay = computed(() => startOfWeek(focusDay.value, props.weekStart));
-const today = shallowRef(TemporalValue.Now.plainDateISO(timeZone.value));
+const firstWeekday = computed(() => props.weekStartsOn ?? weekStartOf(locale.locale.value));
+const weekFirstDay = computed(() => startOfWeek(focusDay.value, firstWeekday.value));
 
-onMounted(() => {
-  watch(
-    timeZone,
-    (zone, _, onCleanup) => {
-      let timer: ReturnType<typeof setTimeout>;
-      function refreshToday(): void {
-        const now = TemporalValue.Now.zonedDateTimeISO(zone);
-        today.value = now.toPlainDate();
-        const nextDay = now.add({ days: 1 }).startOfDay();
-        timer = setTimeout(refreshToday, nextDay.epochMilliseconds - now.epochMilliseconds);
-      }
-      refreshToday();
-      onCleanup(() => clearTimeout(timer));
-    },
-    { immediate: true },
-  );
-});
+/** Today in the calendar's zone. */
+const today = useToday(() => timeZone.value);
+
+/** `today` in the focused day's calendar, which every view compares its days against. */
+const todayDay = computed(() => today.value.withCalendar(focusDay.value.calendarId));
 
 const isShowingCurrentPeriod = computed(() => {
   const day = focusDay.value;
-  const current = today.value.withCalendar(day.calendarId);
+  const current = todayDay.value;
   switch (activeView.value) {
-    case EventCalendarViewerViewValue.Year:
+    case EventCalendarViewerView.Year:
       return day.year === current.year;
-    case EventCalendarViewerViewValue.Month:
+    case EventCalendarViewerView.Month:
       return day.year === current.year && day.monthCode === current.monthCode;
-    case EventCalendarViewerViewValue.Week:
-      return weekFirstDay.value.equals(startOfWeek(current, props.weekStart));
+    case EventCalendarViewerView.Week:
+      return weekFirstDay.value.equals(startOfWeek(current, firstWeekday.value));
     default:
       return day.equals(current);
   }
 });
 
-const sortedEvents = computed(() =>
-  [...props.events].sort((a, b) => TemporalValue.ZonedDateTime.compare(a.start, b.start)),
-);
+const sortedEvents = computed(() => [...props.events].sort((a, b) => Temporal.ZonedDateTime.compare(a.start, b.start)));
 
-function goPrev(): void {
-  switch (activeView.value) {
-    case EventCalendarViewerViewValue.Year:
-      dateControlled.setValue(currentDate.value.add({ years: -1 }));
-      break;
-    case EventCalendarViewerViewValue.Month:
-      dateControlled.setValue(currentDate.value.add({ months: -1 }));
-      break;
-    case EventCalendarViewerViewValue.Week:
-      dateControlled.setValue(currentDate.value.add({ days: -7 }));
-      break;
-    case EventCalendarViewerViewValue.Day:
-    case EventCalendarViewerViewValue.Agenda:
-      dateControlled.setValue(currentDate.value.add({ days: -1 }));
-      break;
-  }
-}
-
-function goNext(): void {
-  switch (activeView.value) {
-    case EventCalendarViewerViewValue.Year:
-      dateControlled.setValue(currentDate.value.add({ years: 1 }));
-      break;
-    case EventCalendarViewerViewValue.Month:
-      dateControlled.setValue(currentDate.value.add({ months: 1 }));
-      break;
-    case EventCalendarViewerViewValue.Week:
-      dateControlled.setValue(currentDate.value.add({ days: 7 }));
-      break;
-    case EventCalendarViewerViewValue.Day:
-    case EventCalendarViewerViewValue.Agenda:
-      dateControlled.setValue(currentDate.value.add({ days: 1 }));
-      break;
-  }
-}
-
-function goToday(): void {
-  dateControlled.setValue(nowZoned().withTimeZone(timeZone.value));
-}
-
-function setView(next: EventCalendarViewerView | readonly string[] | null): void {
-  if (typeof next === 'string') viewControlled.setValue(next);
-}
-
-/* A year-view month opens the month grid on that month; a year-view day opens the day grid on that day. The
-   focused instant keeps its time of day and zone. A target view the consumer did not offer is not entered —
-   the focused date still moves, and the day click still reports `slot-click`. */
-function openMonth(month: Temporal.PlainDate): void {
-  dateControlled.setValue(currentDate.value.with({ year: month.year, month: month.month, day: 1 }));
-  if (switcherViews.value.includes(EventCalendarViewerViewValue.Month)) setView(EventCalendarViewerViewValue.Month);
-}
-
-function openDay(day: Temporal.PlainDate): void {
-  dateControlled.setValue(currentDate.value.with({ year: day.year, month: day.month, day: day.day }));
-  if (switcherViews.value.includes(EventCalendarViewerViewValue.Day)) setView(EventCalendarViewerViewValue.Day);
-  emit('slot-click', day);
-}
-
-/* Below `sm` the title shortens — no year on day/week, "From {date}" instead of "Upcoming from {date}" on
-   agenda — so it fits the two-line phone toolbar without wrapping; `sm` and up keep today's longer forms. */
+/** The period title; below `sm` it shortens so it fits the two-line phone toolbar. */
 const title = computed(() => {
   const day = focusDay.value;
-  const phone = isPhone.value;
+  const name = locale.locale.value;
   switch (activeView.value) {
-    case EventCalendarViewerViewValue.Year:
-      return day.toLocaleString(locale.locale.value, { year: 'numeric' });
-    case EventCalendarViewerViewValue.Month:
-      return formatMonthYear(day, locale.locale.value);
-    case EventCalendarViewerViewValue.Week: {
-      const ws = startOfWeek(day, props.weekStart);
-      const we = addDays(ws, 6);
-      if (phone) {
-        const start = formatDay(ws, locale.locale.value, { month: 'short', day: 'numeric' });
-        const sameMonth = ws.month === we.month && ws.year === we.year;
-        const end = sameMonth
-          ? formatDay(we, locale.locale.value, { day: 'numeric' })
-          : formatDay(we, locale.locale.value, { month: 'short', day: 'numeric' });
-        return `${start} – ${end}`;
-      }
-      return `${formatDay(ws, locale.locale.value, { month: 'short', day: 'numeric' })} – ${formatDay(we, locale.locale.value, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-    }
-    case EventCalendarViewerViewValue.Day:
-      return phone
-        ? formatDay(day, locale.locale.value, { weekday: 'short', month: 'short', day: 'numeric' })
-        : formatDay(day, locale.locale.value, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-    case EventCalendarViewerViewValue.Agenda: {
-      const date = formatDay(day, locale.locale.value, { month: 'short', day: 'numeric' });
-      return phone
+    case EventCalendarViewerView.Year:
+      return day.toLocaleString(name, TitleFormat.Year);
+    case EventCalendarViewerView.Month:
+      return formatMonthYear(day, name);
+    case EventCalendarViewerView.Week:
+      return weekTitle(name);
+    case EventCalendarViewerView.Day:
+      return formatDay(day, name, isPhone.value ? TitleFormat.ShortWeekday : TitleFormat.LongDay);
+    case EventCalendarViewerView.Agenda: {
+      const date = formatDay(day, name, TitleFormat.MonthDay);
+      return isPhone.value
         ? locale.t('EventCalendarViewer.fromDate', { date }, 'From {date}')
         : locale.t('EventCalendarViewer.upcomingFrom', { date }, 'Upcoming from {date}');
     }
@@ -279,59 +182,52 @@ const title = computed(() => {
   return '';
 });
 
-const isMonth = computed(() => activeView.value === EventCalendarViewerViewValue.Month);
-const isWeek = computed(() => activeView.value === EventCalendarViewerViewValue.Week);
-const isDay = computed(() => activeView.value === EventCalendarViewerViewValue.Day);
-const isYear = computed(() => activeView.value === EventCalendarViewerViewValue.Year);
-const isAgenda = computed(() => activeView.value === EventCalendarViewerViewValue.Agenda);
+/** Writes the week's first and last day, with the year from `sm` up. */
+function weekTitle(name: string): string {
+  const first = weekFirstDay.value;
+  const last = addDays(first, DaysPerWeek - 1);
+  if (!isPhone.value) {
+    return `${formatDay(first, name, TitleFormat.MonthDay)} – ${formatDay(last, name, TitleFormat.MonthDayYear)}`;
+  }
+  const isOneMonth = first.month === last.month && first.year === last.year;
+  const end = formatDay(last, name, isOneMonth ? TitleFormat.Day : TitleFormat.MonthDay);
+  return `${formatDay(first, name, TitleFormat.MonthDay)} – ${end}`;
+}
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+/** Moves the focused date one period of the shown view, back or forward. */
+function shift(sign: 1 | -1): void {
+  const step = PeriodStep[activeView.value];
+  setCurrentDate(sign > 0 ? currentDate.value.add(step) : currentDate.value.subtract(step));
+}
 
-const rootClass = computed(() =>
-  cn(
-    'flex flex-col overflow-hidden rounded-md border border-border bg-card text-sm shadow-sm',
-    attrs.class as ClassValue,
-  ),
-);
+function goToday(): void {
+  setCurrentDate(nowZoned().withTimeZone(timeZone.value).withCalendar(focusDay.value.calendarId));
+}
 
-/* Below `sm` the switcher always wraps to its own full-width row (its `w-full` forces the break). A filled
-   `toolbar-extra` slot needs a second wrap point for its own row, so the header stays `flex-wrap` through `lg`
-   instead of `sm`; unfilled, the breakpoint stays `sm` and the header is byte-for-byte what it always rendered. */
-const headerClass = computed(() =>
-  cn(
-    'flex flex-wrap items-center gap-1 border-b border-border bg-muted/30 px-2 py-2 min-[360px]:gap-2 min-[360px]:px-3',
-    hasToolbarExtra.value ? 'lg:flex-nowrap' : 'sm:flex-nowrap',
-  ),
-);
+function setView(next: EventCalendarViewerView | ReadonlyArray<string> | null): void {
+  if (typeof next === 'string') setCurrentView(next);
+}
 
-/* The switcher only needs to push itself to the row's right edge once that same breakpoint stops wrapping. */
-const switcherClass = computed(() =>
-  cn(
-    'flex w-full flex-nowrap items-center gap-0.5 p-0.5',
-    hasToolbarExtra.value ? 'lg:ml-auto lg:w-auto' : 'sm:ml-auto sm:w-auto',
-  ),
-);
+/* A year-view month or day opens that view and keeps the time and zone; an unoffered view is not entered. */
+function openMonth(month: Temporal.PlainDate): void {
+  setCurrentDate(currentDate.value.with({ year: month.year, month: month.month, day: 1 }));
+  if (switcherViews.value.includes(EventCalendarViewerView.Month)) setView(EventCalendarViewerView.Month);
+}
 
-const root = useTemplateRef<HTMLDivElement>('root');
+function openDay(day: Temporal.PlainDate): void {
+  setCurrentDate(currentDate.value.with({ year: day.year, month: day.month, day: day.day }));
+  if (switcherViews.value.includes(EventCalendarViewerView.Day)) setView(EventCalendarViewerView.Day);
+  emit('slot-click', day);
+}
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <div ref="root" :class="rootClass" v-bind="passthroughAttrs">
-    <!-- Header: below `sm` (or `lg` with a filled `toolbar-extra`) the switcher wraps to its own full-width row
-         (the `w-full` it carries forces the break); above that breakpoint keeps today's single row. -->
-    <div :class="headerClass">
-      <button
-        type="button"
-        :disabled="isShowingCurrentPeriod"
-        class="inline-flex h-11 shrink-0 items-center rounded-md border border-border bg-background px-2.5 text-xs font-medium enabled:hover:bg-muted enabled:active:bg-muted disabled:opacity-50 sm:h-7 pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-1/2"
-        @click="goToday"
-      >
+  <div ref="root" v-bind="rest" :class="classes">
+    <!-- Header: below `sm`, or `lg` with a filled `toolbarExtra`, the switcher wraps to its own row. -->
+    <div :class="calendarHeaderClass(hasToolbarExtra)">
+      <button type="button" :disabled="isShowingCurrentPeriod" :class="EventCalendarViewerClass.Today" @click="goToday">
         {{ locale.t('EventCalendarViewer.today', undefined, 'Today') }}
       </button>
       <div
@@ -341,11 +237,10 @@ defineExpose({ el: root });
         <button
           type="button"
           :aria-label="locale.t('EventCalendarViewer.previous', undefined, 'Previous')"
-          class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-muted sm:size-7 pointer-coarse:relative"
-          :class="CoarseHitArea.After"
-          @click="goPrev"
+          :class="EventCalendarViewerClass.Step"
+          @click="shift(-1)"
         >
-          <Icon :icon="ChevronLeft" :size="16" />
+          <Icon :icon="ChevronLeft" :size="16" class="rtl:-scale-x-100" />
         </button>
         <h3 class="min-w-0 flex-1 truncate text-center text-sm font-semibold sm:text-base" :title="title">
           {{ title }}
@@ -353,34 +248,31 @@ defineExpose({ el: root });
         <button
           type="button"
           :aria-label="locale.t('EventCalendarViewer.next', undefined, 'Next')"
-          class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-muted sm:size-7 pointer-coarse:relative"
-          :class="CoarseHitArea.After"
-          @click="goNext"
+          :class="EventCalendarViewerClass.Step"
+          @click="shift(1)"
         >
-          <Icon :icon="ChevronRight" :size="16" />
+          <Icon :icon="ChevronRight" :size="16" class="rtl:-scale-x-100" />
         </button>
       </div>
-      <!-- `lg:contents` drops this wrapper's own box at `lg` and up, so the slotted controls become flex items of
-           the header row itself — sharing its row and control height with Today and the switcher; below `lg` the
-           wrapper is a normal full-width block, its own row between the title row and the switcher. -->
+      <!-- `lg:contents` drops the wrapper's box, so from `lg` the controls share the header row. -->
       <div v-if="hasToolbarExtra" class="flex w-full items-center gap-2 lg:contents">
-        <slot name="toolbar-extra" />
+        <slot name="toolbarExtra" />
       </div>
       <ToggleGroup
         v-if="switcherViews.length > 1"
-        variant="segmented"
+        :variant="ToggleGroupVariant.Segmented"
         :model-value="activeView"
         :aria-label="locale.t('EventCalendarViewer.view', undefined, 'View')"
-        :class="switcherClass"
+        :class="calendarSwitcherClass(hasToolbarExtra)"
         @update:model-value="setView"
       >
         <ToggleInput
           v-for="v in switcherViews"
           :key="v"
           :value="v"
-          size="sm"
-          tone="neutral"
-          class="h-11 min-w-0 flex-1 px-0.5 text-xs min-[360px]:px-1 sm:h-6 sm:flex-none sm:px-2 data-[pressed=false]:hover:text-foreground data-[pressed=false]:active:text-foreground data-[pressed=false]:focus-visible:text-foreground"
+          :size="Size.Sm"
+          :tone="Tone.Neutral"
+          :class="EventCalendarViewerClass.View"
         >
           <span class="truncate">{{ locale.t('EventCalendarViewer.' + v, undefined, v) }}</span>
         </ToggleInput>
@@ -389,26 +281,29 @@ defineExpose({ el: root });
     <!-- Body -->
     <div class="flex-1 overflow-auto" style="min-height: 0">
       <MonthView
-        v-if="isMonth"
+        v-if="activeView === EventCalendarViewerView.Month"
         :focus-day="focusDay"
+        :today="todayDay"
         :time-zone="timeZone"
         :events="sortedEvents"
-        :week-start="weekStart"
+        :week-starts-on="firstWeekday"
         @event-click="emit('event-click', $event)"
         @slot-click="(day, hour) => emit('slot-click', day, hour)"
       />
       <TimeGridView
-        v-else-if="isWeek"
+        v-else-if="activeView === EventCalendarViewerView.Week"
+        :today="todayDay"
         :time-zone="timeZone"
         :events="sortedEvents"
-        :days="7"
+        :days="DaysPerWeek"
         :first-day="weekFirstDay"
         :hour-range="hourRange"
         @event-click="emit('event-click', $event)"
         @slot-click="(day, hour) => emit('slot-click', day, hour)"
       />
       <TimeGridView
-        v-else-if="isDay"
+        v-else-if="activeView === EventCalendarViewerView.Day"
+        :today="todayDay"
         :time-zone="timeZone"
         :events="sortedEvents"
         :days="1"
@@ -418,18 +313,20 @@ defineExpose({ el: root });
         @slot-click="(day, hour) => emit('slot-click', day, hour)"
       />
       <YearView
-        v-else-if="isYear"
+        v-else-if="activeView === EventCalendarViewerView.Year"
         :focus-day="focusDay"
+        :today="todayDay"
         :time-zone="timeZone"
         :events="sortedEvents"
-        :week-start="weekStart"
+        :week-starts-on="firstWeekday"
         @month-click="openMonth"
         @day-click="openDay"
       />
       <AgendaView
-        :time-zone="timeZone"
-        v-else-if="isAgenda"
+        v-else
         :focus-day="focusDay"
+        :today="todayDay"
+        :time-zone="timeZone"
         :events="sortedEvents"
         @event-click="emit('event-click', $event)"
       />

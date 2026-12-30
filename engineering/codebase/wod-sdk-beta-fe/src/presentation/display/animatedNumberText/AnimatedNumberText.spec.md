@@ -1,6 +1,6 @@
 # AnimatedNumberText
 
-Renders a number that tweens from its previous value to `value` on every change.
+Renders a number that tweens to `value`: from its previous value on every change, or from `from` on the first run.
 
 Source: [AnimatedNumberText.vue](AnimatedNumberText.vue).
 
@@ -9,23 +9,26 @@ Public import: `import { AnimatedNumberText } from '@wod-sdk-beta/fe/presentatio
 ## Contract
 
 - Assistive technology reads the final value once: the root holds a `sr-only` span with the formatted target and an `aria-hidden` span with the animated frame (or the `value` slot). A reader never hears the frames; a test that reads the root's text sees the final value twice, so read the `aria-hidden` span for the frame.
-- The frame loop is `useNumberTween` from `foundation/animation`.
-- Non-positive or non-finite durations settle at the target without starting animation frames.
-- Enabling reduced motion cancels the active tween and displays the target.
-- On the server there are no animation frames: the value is the target and no `requestAnimationFrame` or `cancelAnimationFrame` call is made (`useNumberTween` guards both), so the `immediate` watch is safe to run during `renderToString`.
-
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- With `from`, the first run counts from it; without it the first value shows at once. A later `value` continues from the number on screen.
+- `canTriggerOnView` holds `from` until a fifth of the number is in view, then counts once to the value current at that moment. It needs `from`; without `IntersectionObserver` the count starts on mount.
+- Only a new `value` (or `from`, or motion setting) starts a run: a changed `durationMs` or `easing`, such as an inline function, is read by the next one.
+- The frame loop is `useNumberTween` from `foundation/animation`; a duration that is not a positive finite number settles at the target at once.
+- Reduced motion shows the target at once, and turning it on stops a running tween.
+- The server renders `from`, or `value` without it, in the animated span and the target for readers; no frame is requested.
+- Unmount cancels the tween and stops watching the viewport.
+- `class` merges with `tabular-nums`; every other attribute goes to the root element.
 
 ## Props
 
 | Prop       | Type                        | Required | Default         | Meaning                                                                          |
 | ---------- | --------------------------- | -------- | --------------- | -------------------------------------------------------------------------------- |
-| `value`    | `number`                    | yes      | —               | The target value — every change tweens the display from where it currently sits. |
-| `duration` | `number`                    | no       | `500`           | The tween length in ms. Default `500`.                                           |
+| `value`    | `number`                    | yes      | —               | The target value; every change tweens the display from where it currently sits. |
+| `from`     | `number`                    | no       | —               | The value the first run counts from; without it the first value shows at once.  |
+| `durationMs` | `number`                  | no       | `500`           | The tween length in ms, read when a run starts.                                  |
 | `easing`   | `(t: number) => number`     | no       | `easeOutCubic`  | The easing applied to the tween's normalized time. Default `easeOutCubic`.       |
 | `format`   | `(value: number) => string` | no       | `defaultFormat` | The value formatter. Rich content → the `value` slot.                            |
-| `as`       | `ElementTag`                | no       | `'span'`        | The rendered tag. Default `span`.                                                |
+| `canTriggerOnView` | `boolean`           | no       | `false`         | Holds `from` until the number first comes into view, then counts.                |
+| `as`       | `HtmlElement`                | no       | `HtmlElement.Span` | The rendered tag.                                                             |
 
 ## Emits
 

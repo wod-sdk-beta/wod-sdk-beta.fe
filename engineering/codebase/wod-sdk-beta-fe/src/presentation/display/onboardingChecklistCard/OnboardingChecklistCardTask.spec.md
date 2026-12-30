@@ -10,6 +10,7 @@ Public import: `import { OnboardingChecklistCardTask } from '@wod-sdk-beta/fe/pr
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A done task says so in visually hidden text, "Completed" (`OnboardingChecklistCardTask.done`).
 
 ## Props
 
@@ -17,8 +18,7 @@ Public import: `import { OnboardingChecklistCardTask } from '@wod-sdk-beta/fe/pr
 |---|---|---|---|---|
 | `label` | `string` | no | — | The task label. Rich content → the `label` slot. Supply this or the slot. |
 | `description` | `string` | no | — | The secondary line under the label. Rich content → the `description` slot. |
-| `isDone` | `boolean` | no | `false` | Declared by the source contract. |
-| `action` | `string` | no | — | The trailing call-to-action, hidden once done. Rich content → the `action` slot. |
+| `isDone` | `boolean` | no | `false` | Whether the task is done. |
 
 ## Emits
 
@@ -30,7 +30,7 @@ None declared.
 |---|---|---|
 | `label` | `label?(): unknown;` | The task label. Falls back to the `label` prop. |
 | `description` | `description?(): unknown;` | The helper line under the label. Falls back to the `description` prop. |
-| `action` | `action?(): unknown;` | The trailing control, hidden once the task is done. Falls back to the `action` prop. |
+| `actions` | `actions?(): unknown;` | The trailing controls, hidden once the task is done. |
 
 ## Exposed handle
 
@@ -38,5 +38,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [FeedbackExamples.ts](../../../../apps/playground/src/gallery/fixtures/FeedbackExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

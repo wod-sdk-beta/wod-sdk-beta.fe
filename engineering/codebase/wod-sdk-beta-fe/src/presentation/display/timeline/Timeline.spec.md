@@ -1,6 +1,6 @@
 # Timeline
 
-Renders a vertical rail of `TimelineItem` nodes joined by connectors, suppressed on the last.
+Renders a vertical rail of `TimelineItem` rows joined by connectors, none under the last.
 
 Source: [Timeline.vue](Timeline.vue).
 
@@ -10,12 +10,15 @@ Public import: `import { Timeline } from '@wod-sdk-beta/fe/presentation/display'
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The connector of a list's last row is hidden by CSS, so a `Timeline` nested in that row keeps its own lines.
+- The root carries `role="list"`: a list styled without markers loses its native role in some engines.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `align` | `TimelineAlign` | no | `TimelineAlign.Left` | The side the rail sits on. Default `left`. |
+| `side` | `InlineSide` | no | `Align.Start` | The side the rail sits on, mirrored in right-to-left. |
+| `isCompact` | `boolean` | no | `false` | Sets the rows closer together, for a dense activity feed (`data-compact`). |
 
 ## Emits
 
@@ -25,7 +28,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `TimelineItem` rows. |
 
 ## Exposed handle
 
@@ -34,5 +37,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused tests: [TimelineAndTiles.dom.test.ts](../../../../tests/unit/presentation/display/TimelineAndTiles.dom.test.ts) and, for the connectors, [ConversationAndCards.browser.test.ts](../../../../tests/unit/presentation/display/ConversationAndCards.browser.test.ts).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

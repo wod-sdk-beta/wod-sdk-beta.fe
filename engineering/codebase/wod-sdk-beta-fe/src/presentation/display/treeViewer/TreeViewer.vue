@@ -1,34 +1,35 @@
 <script lang="ts">
+/** Defines props for the tree root. */
 export interface TreeViewerProps {
   /** The controlled selected leaf value. */
   readonly modelValue?: string | null;
-  /** The uncontrolled initial selected leaf value. */
+
+  /** The initial selected leaf value when uncontrolled. */
   readonly defaultValue?: string | null;
+
   /** The controlled expanded branch values. */
   readonly expanded?: ReadonlyArray<string>;
-  /** The uncontrolled initial expanded branch values. */
+
+  /** The initial expanded branch values when uncontrolled. */
   readonly defaultExpanded?: ReadonlyArray<string>;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
-import { useControlled } from '../../../foundation/state';
+import { computed, provide, useTemplateRef } from 'vue';
+import { resolveElement } from '../../../foundation/dom';
 import { RovingFocusGroup, type ComponentElement } from '../../../foundation/primitives';
+import { useControlled } from '../../../foundation/state';
+import { Orientation, useRootAttrs } from '../../../foundation/styles';
 import { TreeViewerKey, type TreeViewerContextValue } from './TreeViewerContext';
 
-/**
- * Renders the tree root that owns selection and expansion for its branches and leaves.
- *
- * `TreeViewerGroup` / `TreeViewerItem` read them through injection — React attached those as `TreeViewer.Group`
- * / `.Item` statics,
- * which an SFC's default export cannot carry.
- */
+/** Renders the tree root that owns selection and expansion for its branches and leaves. */
 defineOptions({ name: 'TreeViewer', inheritAttrs: false });
 
-/** The `TreeViewerGroup` / `TreeViewerItem` children — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The `TreeViewerGroup` and `TreeViewerItem` children. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<TreeViewerProps>(), {
   modelValue: undefined,
@@ -40,17 +41,18 @@ const props = withDefaults(defineProps<TreeViewerProps>(), {
 const emit = defineEmits<{
   /** Fires when the reader selects a leaf, with its value. */
   'update:modelValue': [value: string];
+
   /** Fires when the reader expands or collapses a branch, with the full expanded list. */
   'update:expanded': [values: ReadonlyArray<string>];
 }>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => 'flex flex-col text-sm');
 const el = useTemplateRef<ComponentElement>('el');
 
 const { value: selected, setValue: setSelected } = useControlled<string | null>({
   controlled: () => props.modelValue,
   default: props.defaultValue ?? null,
-  /* Only ever called with a string — `setSelectedValue` is the single writer. */
+  // Selecting a leaf is the single writer, so the next value is always a string.
   onChange: (next) => emit('update:modelValue', next as string),
 });
 
@@ -69,8 +71,6 @@ function toggleExpanded(value: string): void {
   setExpandedList(Array.from(next));
 }
 
-/* Live getters, not a snapshot — selection and expansion have to reach every
-   already-mounted row. */
 provide<TreeViewerContextValue>(TreeViewerKey, {
   get selectedValue() {
     return selected.value;
@@ -82,26 +82,11 @@ provide<TreeViewerContextValue>(TreeViewerKey, {
   toggleExpanded,
 });
 
-const classes = computed(() => cn('flex flex-col text-sm', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** Exposes the child's documented DOM handle, never its component instance. */
-const rootElement = computed<HTMLElement | null>(() => {
-  const node = el.value?.el;
-  const elementType = node?.ownerDocument.defaultView?.HTMLElement;
-  return elementType && node instanceof elementType ? node : null;
-});
-
-defineExpose({ el: rootElement });
+defineExpose({ el: computed(() => resolveElement(el.value)) });
 </script>
 
 <template>
-  <RovingFocusGroup ref="el" orientation="vertical" can-loop role="tree" v-bind="rest" :class="classes">
+  <RovingFocusGroup ref="el" :orientation="Orientation.Vertical" can-loop role="tree" v-bind="rest" :class="classes">
     <slot />
   </RovingFocusGroup>
 </template>

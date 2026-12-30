@@ -1,100 +1,71 @@
 <script lang="ts">
-/** The imperative surface exposed on a `MessageGroup` template ref. */
+/** Defines the imperative surface of a `MessageGroup` template ref. */
 export interface MessageGroupHandle {
-  scrollToBottom: (behavior?: ScrollBehavior) => void;
-  isAtBottom: () => boolean;
+  /** Scrolls to the newest content. */
+  readonly scrollToBottom: (behavior?: ScrollBehavior) => void;
+  /** Checks whether the reader is at the newest content. */
+  readonly isAtBottom: () => boolean;
 }
 
+/** Defines props for the scrolling message viewport. */
 export interface MessageGroupProps {
-  /** The sticky auto-scroll — scrolls to bottom when children change *and* the viewer is near it. Default true. */
-  readonly isSticky?: boolean;
+  /** Keeps the newest content in view while the reader is at the bottom. Default `true`. */
+  readonly canStickToBottom?: boolean;
 
-  /** The threshold (px) considered "at bottom" for stickiness. Default 32. */
+  /** The distance in pixels from the end that still counts as the bottom. Default `32`. */
   readonly bottomThreshold?: number;
 
-  /** The floating "jump to bottom" button's visibility when scrolled away. Default true. */
-  readonly hasJumpToBottom?: boolean;
-
-  /** The reversed render order (newest at top). v1 keeps natural top→bottom. */
-  readonly isReversed?: boolean;
+  /** Shows a jump-to-latest button while the reader is scrolled away. Default `true`. */
+  readonly showJumpToBottom?: boolean;
 }
 </script>
 
 <script setup lang="ts">
-import { useLocale } from '../../../foundation/i18n';
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useAttrs, useTemplateRef } from 'vue';
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
+import { useReducedMotion } from '../../../foundation/device';
+import { useLocale } from '../../../foundation/i18n';
+import { useResizeObserver } from '../../../foundation/observers';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { MessageGroupJumpClasses, MessageGroupScrollerClasses } from './MessageGroup.variants';
 
-const locale = useLocale();
-
-/**
- * Renders a scrolling message viewport with sticky auto-scroll and a jump-to-latest affordance.
- *
- * Messages stay in the default slot — `MessageGroup` owns the viewport, not the rows.
- *
- * React's `header` / `footer` were structural `ReactNode` props with no string form worth keeping; they are slots
- * only.
- */
+/** Renders a scrolling message viewport with sticky auto-scroll and a jump-to-latest button. */
 defineOptions({ name: 'MessageGroup', inheritAttrs: false });
 
 defineSlots<{
-  /** The region above the message stream (e.g. "load older"). */
-  header(): unknown;
-
-  /** The message rows — React's required `children`. */
+  /** The region above the message stream, such as "load older". */
+  header?(): unknown;
+  /** The message rows. */
   default(): unknown;
-
-  /** The region below the message stream (e.g. typing indicator). */
-  footer(): unknown;
+  /** The region below the message stream, such as a typing indicator. */
+  footer?(): unknown;
 }>();
 
 const props = withDefaults(defineProps<MessageGroupProps>(), {
-  isSticky: true,
+  canStickToBottom: true,
   bottomThreshold: 32,
-  hasJumpToBottom: true,
-  isReversed: undefined,
+  showJumpToBottom: true,
 });
 
-const attrs = useAttrs();
+const locale = useLocale();
+const reducedMotion = useReducedMotion();
+const { classes, rest } = useRootAttrs(() => 'relative flex h-full min-h-0 flex-col');
 const el = useTemplateRef<HTMLDivElement>('el');
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
+const content = useTemplateRef<HTMLDivElement>('content');
 
-/**
- * Near-bottom state recorded *before* a new message commits (in the scroll
- * handler). Measuring inside the post-update hook would see the just-committed
- * message, so anything taller than `bottomThreshold` would defeat stickiness.
- * Plain `let`, not a `ref` — nothing renders off it, exactly like React's ref.
- */
-let nearBottom = true;
+/* Recorded by the scroll handler, before new content lands; a plain `let`, since nothing renders from it. */
+let isNearBottom = true;
 
-const atBottom = ref(true);
+const isAtBottom = ref(true);
 
-const isNearBottom = (): boolean => {
-  const node = scroller.value;
-  if (!node) return true;
-  return node.scrollHeight - node.clientHeight - node.scrollTop <= props.bottomThreshold;
-};
+/* A new message, a streamed answer or a loaded image grows the content; a footer or a resize shrinks the viewport. */
+useResizeObserver(content, stickToBottom);
+useResizeObserver(scroller, stickToBottom);
 
-const scrollToBottom = (behavior: ScrollBehavior = 'smooth'): void => {
-  const node = scroller.value;
-  if (!node) return;
-  node.scrollTo({ top: node.scrollHeight, behavior });
-};
-
-const onScroll = (): void => {
-  nearBottom = isNearBottom();
-  atBottom.value = nearBottom;
-};
-
-/**
- * React ran the sticky scroll in a layout effect keyed on `children`, *before*
- * the effect that attached the listener — so the first paint lands at the
- * bottom while `nearBottom` is still its initial `true`. The mount order below
- * preserves that: scroll first, then attach and take the first measurement.
- */
+/* Scroll first, then listen and measure, so the first paint lands at the bottom. */
 onMounted(() => {
-  if (props.isSticky && nearBottom) scrollToBottom('auto');
+  stickToBottom();
   const node = scroller.value;
   if (!node) return;
   node.addEventListener('scroll', onScroll, { passive: true });
@@ -105,25 +76,38 @@ onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScroll);
 });
 
-/**
- * Stands in for React's `useLayoutEffect(…, [children])`. A slot's content is
- * not a reactive dependency Vue can watch, but any new message re-renders this
- * component, and `onUpdated` is the hook that fires after that commit.
- */
-onUpdated(() => {
-  if (props.isSticky && nearBottom) scrollToBottom('auto');
-});
+defineExpose({ el, scrollToBottom, isAtBottom: measureAtBottom });
 
-const classes = computed(() => cn('relative flex h-full min-h-0 flex-col', attrs.class as string | undefined));
+/** Checks whether the viewport is within the threshold of its end. */
+function measureAtBottom(): boolean {
+  const node = scroller.value;
+  if (!node) return true;
+  return node.scrollHeight - node.clientHeight - node.scrollTop <= props.bottomThreshold;
+}
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/** Scrolls the viewport to the newest content, at once for a reader who asked for less motion. */
+function scrollToBottom(behavior: ScrollBehavior = 'smooth'): void {
+  const node = scroller.value;
+  if (!node) return;
+  node.scrollTo({ top: node.scrollHeight, behavior: reducedMotion.value ? 'auto' : behavior });
+}
 
-/** React's `useImperativeHandle` surface (`MessageGroupHandle`), plus the root element. */
-defineExpose({ el, scrollToBottom, isAtBottom: isNearBottom });
+/** Jumps to the newest content; the button leaves at the bottom, so the focus it holds goes to the viewport. */
+function jumpToLatest(event: MouseEvent): void {
+  if (document.activeElement === event.currentTarget) scroller.value?.focus({ preventScroll: true });
+  scrollToBottom();
+}
+
+/** Follows the newest content while the reader was at the bottom. */
+function stickToBottom(): void {
+  if (props.canStickToBottom && isNearBottom) scrollToBottom('auto');
+}
+
+/** Records where the reader is after a scroll. */
+function onScroll(): void {
+  isNearBottom = measureAtBottom();
+  isAtBottom.value = isNearBottom;
+}
 </script>
 
 <template>
@@ -131,22 +115,23 @@ defineExpose({ el, scrollToBottom, isAtBottom: isNearBottom });
     <div v-if="$slots.header" class="shrink-0"><slot name="header" /></div>
     <div
       ref="scroller"
-      class="flex-1 min-h-0 overflow-y-auto px-3 py-3"
+      :class="cn(MessageGroupScrollerClasses)"
       role="log"
+      tabindex="-1"
       aria-live="polite"
       aria-relevant="additions"
     >
-      <div class="flex flex-col gap-2"><slot /></div>
+      <div ref="content" class="flex flex-col gap-2"><slot /></div>
     </div>
     <div v-if="$slots.footer" class="shrink-0 border-t border-border px-3 py-2">
       <slot name="footer" />
     </div>
     <button
-      v-if="props.hasJumpToBottom && !atBottom"
+      v-if="props.showJumpToBottom && !isAtBottom"
       type="button"
       :aria-label="locale.t('MessageGroup.jumpToLatest', undefined, 'Jump to latest')"
-      class="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md hover:bg-muted active:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-      @click="scrollToBottom('smooth')"
+      :class="cn(MessageGroupJumpClasses)"
+      @click="jumpToLatest"
     >
       <ChevronDown class="h-4 w-4" />
     </button>

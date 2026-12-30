@@ -1,1 +1,2 @@
-export { default as AnnotationBadge, AnnotationTone, type AnnotationBadgeProps } from './AnnotationBadge.vue';
+export { default as AnnotationBadge, type AnnotationBadgeProps } from './AnnotationBadge.vue';
+export { AnnotationTone } from './AnnotationBadge.variants';

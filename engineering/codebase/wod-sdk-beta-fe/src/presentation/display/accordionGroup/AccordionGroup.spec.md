@@ -16,10 +16,10 @@ Public import: `import { AccordionGroup } from '@wod-sdk-beta/fe/presentation/di
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `type` | `AccordionGroupType` | no | `AccordionGroupType.Single` | The selection mode — one open panel (`single`) or many (`multiple`). Default `single`. |
-| `modelValue` | `string \| ReadonlyArray<string>` | no | `undefined` | The controlled open value — a string when `single`, an array when `multiple`. |
-| `defaultValue` | `string \| ReadonlyArray<string>` | no | `undefined` | The initial open value when uncontrolled. |
-| `isCollapsible` | `boolean` | no | `false` | The click-to-close behaviour for the open panel. `single` mode only. Default `false`. |
+| `isMultiple` | `boolean` | no | `false` | Whether several panels may be open at once, which makes the model a list. |
+| `modelValue` | `string \| ReadonlyArray<string>` | no | `undefined` | The controlled open value: one item's `value`, or a list of them under `isMultiple`. |
+| `defaultValue` | `string \| ReadonlyArray<string>` | no | `undefined` | The open value the group starts with when uncontrolled. |
+| `isCollapsible` | `boolean` | no | `false` | Whether a click closes the open panel; under `isMultiple` it always does. Default `false`. |
 | `isDisabled` | `boolean` | no | `false` | The disabled state for every item in the group. Default `false`. |
 
 ## Emits
@@ -32,7 +32,7 @@ Public import: `import { AccordionGroup } from '@wod-sdk-beta/fe/presentation/di
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `AccordionGroupItem` children. |
 
 ## Exposed handle
 

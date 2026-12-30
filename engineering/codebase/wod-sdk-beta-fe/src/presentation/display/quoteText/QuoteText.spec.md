@@ -1,6 +1,6 @@
 # QuoteText
 
-Renders a block quote with a subtle left border and italic body text.
+Renders a block quote with a subtle start border and italic body text.
 
 Source: [QuoteText.vue](QuoteText.vue).
 
@@ -23,7 +23,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The quoted copy. |
 
 ## Exposed handle
 
@@ -31,5 +31,6 @@ None declared.
 
 ## Verification
 
+- Right-to-left test: [SmallDisplayRightToLeft.browser.test.ts](../../../../tests/unit/presentation/display/SmallDisplayRightToLeft.browser.test.ts).
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

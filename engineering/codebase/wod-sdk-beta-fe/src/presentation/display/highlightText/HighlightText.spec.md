@@ -21,9 +21,9 @@ Public import: `import { HighlightText } from '@wod-sdk-beta/fe/presentation/dis
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `text` | `string` | yes | — | The source text to render. A Vue slot renders opaque vnodes that cannot be tokenised, so the text has to arrive as a prop — named `text`, matching the sibling `SnippetText`, which faced the same "string consumed by logic, not rendered as a node" case. |
-| `query` | `string \| ReadonlyArray<string>` | yes | — | The substring(s) to highlight. Match is case-insensitive. |
-| `isWholeWord` | `boolean` | no | — | The whole-word-only matching mode. Default `false`. |
+| `text` | `string` | yes | — | The text to render; a prop, since a slot's vnodes cannot be split into runs. |
+| `query` | `string \| ReadonlyArray<string>` | yes | — | The substring or substrings to highlight, matched without regard to case. |
+| `isWholeWord` | `boolean` | no | `false` | Matches whole words only. |
 
 ## Emits
 

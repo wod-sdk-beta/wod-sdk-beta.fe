@@ -14,6 +14,8 @@ Public import: `import { StepperGroup } from '@wod-sdk-beta/fe/presentation/disp
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Steps count in document order, so one inserted between two others, or moved by its key, takes its place in the
+  numbering.
 
 ## Props
 
@@ -21,7 +23,7 @@ Public import: `import { StepperGroup } from '@wod-sdk-beta/fe/presentation/disp
 | -------------- | ------------- | -------- | ----------------------------- | ---------------------------------------------------------------- |
 | `modelValue`   | `string`      | no       | `undefined`                   | The active step value, controlled. The `v-model` binding target. |
 | `defaultValue` | `string`      | no       | `undefined`                   | The initial active step value when uncontrolled.                 |
-| `orientation`  | `Orientation` | no       | `OrientationValue.Horizontal` | The layout axis. Default `horizontal`.                           |
+| `orientation`  | `Orientation` | no       | `Orientation.Horizontal`      | The layout axis. Default `horizontal`.                           |
 
 ## Emits
 
@@ -33,7 +35,7 @@ Public import: `import { StepperGroup } from '@wod-sdk-beta/fe/presentation/disp
 
 | Slot      | Signature            | Meaning                     |
 | --------- | -------------------- | --------------------------- |
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | The `StepperGroupList` and the `StepperGroupPanel` children. |
 
 ## Exposed handle
 
@@ -41,5 +43,5 @@ Public import: `import { StepperGroup } from '@wod-sdk-beta/fe/presentation/disp
 
 ## Verification
 
-- Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -1,17 +1,7 @@
 <script lang="ts">
-/** Defines the StatCard tile visual size. */
-export const StatCardSize = {
-  /** Refers to the small tile. */
-  Sm: 'sm',
-  /** Refers to the medium tile. */
-  Md: 'md',
-  /** Refers to the large tile. */
-  Lg: 'lg',
-} as const;
+import { Size, type ControlSize } from '../../../foundation/styles';
 
-export type StatCardSize = (typeof StatCardSize)[keyof typeof StatCardSize];
-
-/** The optional trend readout — the sign picks the arrow, the sign and `isLowerBetter` pick the colour. */
+/** Defines the trend readout: the sign picks the arrow, the sign and `isLowerBetter` the colour. */
 export interface StatCardTrend {
   /** The signed change — a percentage unless `text` replaces the readout. Zero reads as neutral. */
   readonly value: number;
@@ -23,6 +13,7 @@ export interface StatCardTrend {
   readonly label?: string | number;
 }
 
+/** Defines props for the KPI tile. */
 export interface StatCardProps {
   /** The label above the value. Rich content goes through the `label` slot. */
   readonly label: string | number;
@@ -40,7 +31,7 @@ export interface StatCardProps {
   readonly helper?: string | number;
 
   /** The visual size. Default `md`. */
-  readonly size?: StatCardSize;
+  readonly size?: ControlSize;
 
   /** Makes the tile a link to this URL; the label is the link text and the whole tile is its target. */
   readonly href?: string;
@@ -48,30 +39,26 @@ export interface StatCardProps {
   /** Keeps the tile's size and masks the label, value, trend and helper; defaults to the nearest `DataRegion`. */
   readonly isSkeleton?: boolean;
 }
-
-const ValueSize: Record<StatCardSize, '2xl' | '3xl' | '4xl'> = {
-  sm: '2xl',
-  md: '3xl',
-  lg: '4xl',
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { useHasListener } from '../../../foundation/dom';
+import { computed, useTemplateRef } from 'vue';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
+import { ButtonType, HtmlElement, UrlExtensions, useHasListener } from '../../../foundation/dom';
+import { cn, FontWeight, useRootAttrs } from '../../../foundation/styles';
 import { useId } from '../../../foundation/identifiers';
 import { Icon } from '../../../foundation/icons';
 import Heading from '../heading/Heading.vue';
 import Text from '../text/Text.vue';
+import { TextTone } from '../text/Text.variants';
 import { provideSkeletonState, useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
+import { StatCardControlClass, StatCardInteractiveClass, StatCardValueSize } from './StatCard.variants';
 
 /** Renders a KPI tile — label, big value, optional trend and helper — for dashboard grids. */
 defineOptions({ name: 'StatCard', inheritAttrs: false });
 
-defineSlots<{
+const slots = defineSlots<{
   /** The rich override for the `label` prop. */
   label?(): unknown;
   /** The rich override for the `value` prop. */
@@ -84,7 +71,7 @@ const props = withDefaults(defineProps<StatCardProps>(), {
   trend: undefined,
   isLowerBetter: false,
   helper: undefined,
-  size: 'md',
+  size: Size.Md,
   href: undefined,
   isSkeleton: undefined,
 });
@@ -101,13 +88,11 @@ const emit = defineEmits<{
   click: [event: MouseEvent];
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
 const hasClick = useHasListener('click');
 const el = useTemplateRef<HTMLDivElement>('el');
 const detailId = useId();
 
-const valueSize = computed(() => ValueSize[props.size]);
+const valueSize = computed(() => StatCardValueSize[props.size]);
 
 /* The arrow follows the sign; the colour follows whether that direction is good. */
 const direction = computed(() => Math.sign(props.trend?.value ?? 0));
@@ -124,30 +109,23 @@ const trendReadout = computed(() => {
   return `${trend.value > 0 ? '+' : ''}${trend.value}%`;
 });
 
-const hasHelper = computed(() => props.helper !== undefined || Boolean(slots.helper));
+/** The link target, kept only for a navigation scheme: a `javascript:` address makes no link. */
+const safeHref = computed(() => UrlExtensions.safeNavigation(props.href));
 
-const controlTag = computed(() => (props.href !== undefined ? 'a' : hasClick.value ? 'button' : undefined));
+const controlTag = computed(() => {
+  if (safeHref.value !== undefined) return HtmlElement.Anchor;
+  return hasClick.value ? HtmlElement.Button : undefined;
+});
 
 /* A clickable tile keeps its block content outside the control: the label is the control, stretched over the tile. */
-const classes = computed(() =>
-  cn(
-    'flex flex-col gap-1',
-    controlTag.value &&
-      'relative rounded-lg transition-colors hover:bg-muted/50 active:bg-muted/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
-    attrs.class as string | undefined,
-  ),
-);
+const { classes, rest } = useRootAttrs(() => ['flex flex-col gap-1', controlTag.value && StatCardInteractiveClass]);
 
 const trendClasses = computed(() => cn('inline-flex items-center gap-0.5 text-xs font-medium', trendTone.value));
 
-const ControlClass =
-  'text-left after:absolute after:inset-0 after:rounded-lg after:content-[""] focus-visible:outline-hidden';
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/** Checks for the supporting line; read during render, since slot presence is not reactive. */
+function hasHelper(): boolean {
+  return props.helper !== undefined || Boolean(slots.helper);
+}
 
 defineExpose({ el });
 </script>
@@ -161,20 +139,20 @@ defineExpose({ el });
     v-bind="rest"
     :class="classes"
   >
-    <Text size="sm" color="muted">
+    <Text :size="Size.Sm" :tone="TextTone.Muted">
       <component
         :is="controlTag"
         v-if="controlTag"
-        :href="props.href"
-        :type="controlTag === 'button' ? 'button' : undefined"
+        :href="safeHref"
+        :type="controlTag === HtmlElement.Button ? ButtonType.Button : undefined"
         :aria-describedby="detailId"
-        :class="ControlClass"
+        :class="StatCardControlClass"
         @click="emit('click', $event)"
         ><slot name="label">{{ props.label }}</slot></component
       ><slot v-else name="label">{{ props.label }}</slot>
     </Text>
     <div :id="detailId" class="flex flex-col gap-1">
-      <Heading :level="3" :size="valueSize" weight="bold" :skeleton-width="valueSkeletonWidth">
+      <Heading :level="3" :size="valueSize" :weight="FontWeight.Bold" :skeleton-width="valueSkeletonWidth">
         <slot name="value">{{ props.value }}</slot>
       </Heading>
       <span v-if="props.trend" :class="cn('mt-1', trendClasses)">
@@ -184,7 +162,7 @@ defineExpose({ el });
           <span v-if="props.trend.label" class="font-normal text-muted-foreground"> {{ props.trend.label }}</span>
         </SkeletonStateLine>
       </span>
-      <Text v-if="hasHelper" size="xs" color="muted" :class="!props.trend && 'mt-1'">
+      <Text v-if="hasHelper()" :size="Size.Xs" :tone="TextTone.Muted" :class="!props.trend && 'mt-1'">
         <slot name="helper">{{ props.helper }}</slot>
       </Text>
     </div>

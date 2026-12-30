@@ -15,8 +15,8 @@ Public import: `import { BadgeOverlay } from '@wod-sdk-beta/fe/presentation/disp
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `position` | `CornerPosition` | no | `CornerPosition.TopRight` | The position of the badge relative to the wrapper. Default `top-right`. |
-| `isHidden` | `boolean` | no | — | The hidden state — hides the badge when truthy (e.g. when count is 0). |
+| `position` | `CornerPosition` | no | `CornerPosition.TopEnd` | The corner the badge sits on, mirrored in right-to-left. |
+| `isHidden` | `boolean` | no | — | Hides the badge, such as while a count is zero. |
 
 ## Emits
 
@@ -26,8 +26,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown;` | The element to overlay on (avatar, button, image). |
-| `badge` | `badge(): unknown;` | The badge content (count, dot, icon). |
+| `default` | `default(): unknown` | The element to overlay on, such as an avatar, a button or an image. |
+| `badge` | `badge(): unknown` | The badge content, such as a count, a dot or an icon. |
 
 ## Exposed handle
 

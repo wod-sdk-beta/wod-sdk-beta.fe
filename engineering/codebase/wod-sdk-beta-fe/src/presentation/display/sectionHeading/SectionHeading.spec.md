@@ -8,18 +8,18 @@ Public import: `import { SectionHeading } from '@wod-sdk-beta/fe/presentation/di
 
 ## Contract
 
-- Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The actions stand at the end of the row and wrap onto the next line where it is too narrow, so they never widen the page.
+- Attributes and `class` land on the root.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `title` | `string \| number` | no | — | The heading copy. the scalar form is the prop and the same-named slot is the rich override, so it is optional — a consumer filling `#title` need not also pass the prop. |
+| `title` | `string \| number` | no | — | The heading's text. The `title` slot is its rich override, so a caller that fills it need not pass the prop. |
 | `description` | `string \| number` | no | — | The optional description below the title. |
-| `level` | `SectionHeadingLevel` | no | `2` | The heading element / size. Default level 2, size lg. |
-| `size` | `SectionHeadingSize` | no | `SectionHeadingSize.Lg` | Declared by the source contract. |
-| `isBordered` | `boolean` | no | `true` | The bottom border's visibility. Default true. |
+| `level` | `HeadingLevel` | no | `2` | The heading element's level. |
+| `size` | `Extract<HeadingSize, 'md' \| 'lg' \| 'xl' \| '2xl'>` | no | `lg` | The title size. |
+| `hasBorder` | `boolean` | no | `true` | The border under the header. |
 | `isSkeleton` | `boolean` | no | `undefined` | Keeps border and layout; the title, description and actions draw their skeletons. Defaults to the nearest `DataRegion` first load. |
 
 ## Emits
@@ -32,7 +32,7 @@ None declared.
 |---|---|---|
 | `title` | `title?(): unknown;` | The rich override for the `title` prop. |
 | `description` | `description?(): unknown;` | The rich override for the `description` prop. |
-| `actions` | `actions?(): unknown;` | The right-aligned actions slot — typically Button(s). Cross-domain by design, passed as content. |
+| `actions` | `actions?(): unknown;` | The controls at the end of the row, usually buttons. |
 
 ## Exposed handle
 
@@ -40,5 +40,5 @@ None declared.
 
 ## Verification
 
-- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
+- Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts).
+- Focused tests: [SectionHeading.dom.test.ts](../../../../tests/unit/presentation/display/SectionHeading.dom.test.ts): the border and the attributes · [PageHeaderWrap.browser.test.ts](../../../../tests/unit/presentation/layout/PageHeaderWrap.browser.test.ts): the wrapping actions.

@@ -12,18 +12,6 @@ export interface NotificationCenterButtonProps {
   /** The accessible name before the unread and pause suffixes. Default `"Notifications"`. */
   readonly label?: string;
 }
-
-/** @internal The classes of the pause cue that pulses when a notice is suppressed. */
-const CueClasses = [
-  'pointer-events-none absolute inset-0 rounded-full border border-primary/60 bg-primary/20 opacity-0',
-  'forced-colors:border-[Highlight]',
-];
-
-/** @internal The classes of the unread count badge. */
-const UnreadBadgeClasses = [
-  'pointer-events-none absolute -end-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1',
-  'text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums ring-2 ring-background',
-];
 </script>
 
 <script setup lang="ts">
@@ -34,7 +22,11 @@ import { animate, type AnimationHandle } from '../../../foundation/animation';
 import { useReducedMotion } from '../../../foundation/device';
 import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
-import { Button } from '../../actions/button';
+import { cn, Shape, Size } from '../../../foundation/styles';
+import { Button, ButtonVariant } from '../../actions/button';
+import CountBadge from '../countBadge/CountBadge.vue';
+import { InertPillVariant } from '../inertPill/InertPill.variants';
+import { CenterCueClasses, CenterUnreadBadgeClasses } from './NotificationCenterGroup.variants';
 
 /** Renders the notification bell with its unread count and pop-up pause cue. Pass `aria-controls` for its panel. */
 defineOptions({ name: 'NotificationCenterButton' });
@@ -84,7 +76,7 @@ watch(
         reducedMotion.value
           ? [{ opacity: 1 }, { opacity: 1 }]
           : [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }],
-        { duration: reducedMotion.value ? 600 : 1200, easing: 'linear' },
+        { durationMs: reducedMotion.value ? 600 : 1200, easing: 'linear' },
       );
     });
     onCleanup(() => {
@@ -113,19 +105,23 @@ onUnmounted(() => openBus?.markNotificationsRead());
 <template>
   <Button
     ref="button"
-    :variant="props.isExpanded ? 'soft' : 'ghost'"
-    size="sm"
-    shape="circle"
+    :variant="props.isExpanded ? ButtonVariant.Soft : ButtonVariant.Ghost"
+    :size="Size.Sm"
+    :shape="Shape.Circle"
     class="relative shrink-0"
     :class="isPaused && 'text-muted-foreground'"
     :aria-label="name"
     :aria-expanded="props.isExpanded ?? false"
     @click="emit('toggle')"
   >
-    <span ref="cue" aria-hidden="true" data-notification-cue :class="CueClasses" />
+    <span ref="cue" aria-hidden="true" data-notification-cue :class="cn(CenterCueClasses)" />
     <Icon :icon="isPaused ? BellOff : Bell" :size="16" class="relative" />
-    <span v-if="unreadCount" aria-hidden="true" data-notification-unread :class="UnreadBadgeClasses">
-      {{ unreadCount > 99 ? '99+' : unreadCount }}
-    </span>
+    <CountBadge
+      :value="unreadCount"
+      :variant="InertPillVariant.Primary"
+      aria-hidden="true"
+      data-notification-unread
+      :class="cn(CenterUnreadBadgeClasses)"
+    />
   </Button>
 </template>

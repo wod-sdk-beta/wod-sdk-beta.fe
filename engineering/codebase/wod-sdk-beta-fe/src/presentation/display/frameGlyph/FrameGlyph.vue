@@ -1,5 +1,5 @@
 <script lang="ts">
-/** Defines props for a frame glyph. */
+/** Defines props for a `FrameGlyph`. */
 export interface FrameGlyphProps {
   /** The outer frame's corner radius (`0` = square). */
   readonly frameRx: number;
@@ -7,7 +7,7 @@ export interface FrameGlyphProps {
   /** The pupil's roundness as a fraction of its size (`0` = square, `0.5` = circle). */
   readonly pupilRoundness: number;
 
-  /** The dot-only mode — renders only the enlarged inner pupil instead of the full frame + pupil. */
+  /** Draws the enlarged inner pupil alone, without the frame. */
   readonly isDot?: boolean;
 
   /** The glyph's pixel size. */
@@ -18,19 +18,10 @@ export interface FrameGlyphProps {
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 
-/**
- * Renders a nested-frame glyph — an outer frame plus inner pupil, or the enlarged pupil alone.
- *
- * `isDot` picks the pupil-only form. Reads as a scanner / viewfinder / QR-eye indicator.
- */
+/** Renders a nested-frame glyph, an outer frame plus inner pupil, or the enlarged pupil alone. */
 defineOptions({ name: 'FrameGlyph' });
 
-/* `isDot` defaults to `undefined`, not `false`: Vue casts an absent `Boolean`
-   prop to `false`, and React's original left it genuinely optional. */
-/* `frameRx` / `pupilRoundness` stay declared-required — Vue still warns when one is
-   missing — but the defaults keep `undefined` out of the `rx` attributes, which
-   rendered as `rx="NaN"` and made the browser reject the `<rect>`. `0` = square for
-   both, which is each prop's own documented zero. */
+// The required `frameRx` and `pupilRoundness` default to square, so a missing one never draws `rx="NaN"`.
 const props = withDefaults(defineProps<FrameGlyphProps>(), {
   frameRx: 0,
   pupilRoundness: 0,

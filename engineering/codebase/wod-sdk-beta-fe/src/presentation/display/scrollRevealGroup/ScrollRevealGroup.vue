@@ -1,155 +1,148 @@
 <script lang="ts">
-import type { ElementTag } from '../../../foundation/dom';
+import { HtmlElement } from '../../../foundation/dom';
 
 /** Defines the ScrollRevealGroup enter-viewport animation. */
 export const ScrollRevealGroupEffect = {
   /** Refers to a plain opacity fade. */
   Fade: 'fade',
   /** Refers to a fade + upward slide. */
-  SlideUp: 'slide-up',
+  SlideUp: 'slideUp',
   /** Refers to a fade + downward slide. */
-  SlideDown: 'slide-down',
+  SlideDown: 'slideDown',
   /** Refers to a fade + leftward slide. */
-  SlideLeft: 'slide-left',
+  SlideLeft: 'slideLeft',
   /** Refers to a fade + rightward slide. */
-  SlideRight: 'slide-right',
+  SlideRight: 'slideRight',
   /** Refers to a fade + scale-in zoom. */
   Zoom: 'zoom',
 } as const;
 
 export type ScrollRevealGroupEffect = (typeof ScrollRevealGroupEffect)[keyof typeof ScrollRevealGroupEffect];
 
+/** Defines props for the scroll reveal group. */
 export interface ScrollRevealGroupProps {
   /** The enter animation. Default `fade`. */
   readonly effect?: ScrollRevealGroupEffect;
 
   /** The transition length in ms. Default `600`. */
-  readonly duration?: number;
+  readonly durationMs?: number;
 
   /** The transition delay in ms. Default `0`. */
-  readonly delay?: number;
+  readonly delayMs?: number;
 
-  /** The IntersectionObserver visibility ratio that counts as revealed. Default `0.1`. */
+  /** The visible fraction that counts as revealed; content too large for it reveals at once. Default `0.1`. */
   readonly threshold?: number;
 
-  /** The reveal-once flag — `false` re-hides when scrolled back out. Default `true`. */
+  /** The reveal-once flag; `false` hides the content again when it scrolls out. Default `true`. */
   readonly isOnce?: boolean;
 
   /** The rendered tag. Default `div`. */
-  readonly as?: ElementTag;
+  readonly as?: HtmlElement;
 }
 
-const HiddenTransforms: Record<ScrollRevealGroupEffect, string> = {
-  fade: '',
-  'slide-up': 'translateY(20px)',
-  'slide-down': 'translateY(-20px)',
-  'slide-left': 'translateX(20px)',
-  'slide-right': 'translateX(-20px)',
-  zoom: 'scale(0.95)',
+/** @internal The transform each effect starts from. */
+const HiddenTransforms: Readonly<Record<ScrollRevealGroupEffect, string>> = {
+  [ScrollRevealGroupEffect.Fade]: '',
+  [ScrollRevealGroupEffect.SlideUp]: 'translateY(20px)',
+  [ScrollRevealGroupEffect.SlideDown]: 'translateY(-20px)',
+  [ScrollRevealGroupEffect.SlideLeft]: 'translateX(20px)',
+  [ScrollRevealGroupEffect.SlideRight]: 'translateX(-20px)',
+  [ScrollRevealGroupEffect.Zoom]: 'scale(0.95)',
 };
 </script>
 
 <script setup lang="ts">
-import { computed, normalizeStyle, onBeforeUnmount, onMounted, ref, useAttrs, useTemplateRef, watch } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, normalizeStyle, onBeforeUnmount, ref, useAttrs, useTemplateRef, watch } from 'vue';
 import { useReducedMotion } from '../../../foundation/device';
+import { observeIntersection, supportsIntersectionObserver, type Disposer } from '../../../foundation/observers';
+import { useRootAttrs } from '../../../foundation/styles';
 
-/**
- * Renders children hidden until they enter the viewport, then fades and slides them in.
- *
- * CSS-driven (opacity + transform); an IntersectionObserver toggles `data-revealed`. Reduced motion shows content
- * from the start, with no transform or opacity at all.
- */
+/** Renders its content hidden until it enters the viewport, then fades it in; reduced motion shows it at once. */
 defineOptions({ name: 'ScrollRevealGroup', inheritAttrs: false });
 
-/** The revealed content — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The revealed content. */
+  default(): unknown;
+}>();
 
 const props = withDefaults(defineProps<ScrollRevealGroupProps>(), {
-  effect: 'fade',
-  duration: 600,
-  delay: 0,
+  effect: ScrollRevealGroupEffect.Fade,
+  durationMs: 600,
+  delayMs: 0,
   threshold: 0.1,
   isOnce: true,
-  as: 'div',
+  as: HtmlElement.Div,
 });
 
 const attrs = useAttrs();
 const el = useTemplateRef<HTMLElement>('el');
-/* Called before the lifecycle hooks below so its own `onMounted` subscription
-   lands first and the flag is already settled when `observe` fires. */
 const reducedMotion = useReducedMotion();
 
-const revealed = ref(false);
+const isRevealed = ref(false);
+let disconnect: Disposer | undefined;
 
-/*
- * React's `useEffect` on `[reduced, threshold, isOnce]`. Kicked off from
- * `onMounted` rather than an `immediate` watcher because the observer needs the
- * element, which only exists after mount.
- */
-let observer: IntersectionObserver | undefined;
-
-function disconnect(): void {
-  observer?.disconnect();
-  observer = undefined;
+function stopWatching(): void {
+  disconnect?.();
+  disconnect = undefined;
 }
 
+/** Watches the element, or reveals it at once where motion is off or nothing can watch it. */
 function observe(): void {
-  disconnect();
-
-  if (reducedMotion.value) {
-    revealed.value = true;
+  stopWatching();
+  if (reducedMotion.value || !supportsIntersectionObserver()) {
+    isRevealed.value = true;
     return;
   }
 
   const node = el.value;
-  if (!node || typeof IntersectionObserver === 'undefined') {
-    revealed.value = true;
-    return;
-  }
-
-  observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          revealed.value = true;
-          if (props.isOnce) disconnect();
-        } else if (!props.isOnce) {
-          revealed.value = false;
-        }
+  if (!node || (isRevealed.value && props.isOnce)) return;
+  disconnect = observeIntersection(
+    node,
+    (entry) => {
+      if (isInView(entry)) {
+        isRevealed.value = true;
+        if (props.isOnce) stopWatching();
+      } else if (!props.isOnce) {
+        isRevealed.value = false;
       }
     },
-    { threshold: props.threshold },
+    // Zero too, so content that never fits its threshold still reports its first pixel.
+    { threshold: [0, props.threshold] },
   );
-  observer.observe(node);
 }
 
-onMounted(observe);
+/** Whether `threshold` of the content is on screen, or any of it where the screen cannot hold that much. */
+function isInView({
+  isIntersecting,
+  intersectionRatio,
+  boundingClientRect,
+  rootBounds,
+}: IntersectionObserverEntry): boolean {
+  if (!isIntersecting) return false;
+  const { width, height } = rootBounds ?? { width: window.innerWidth, height: window.innerHeight };
+  const mostVisible = Math.min(1, width / boundingClientRect.width) * Math.min(1, height / boundingClientRect.height);
+  // Browsers keep thresholds and ratios in single precision.
+  return Math.fround(intersectionRatio) >= Math.fround(props.threshold) || mostVisible < props.threshold;
+}
 
-watch([reducedMotion, () => props.threshold, () => props.isOnce], observe);
+watch([el, reducedMotion, () => props.threshold, () => props.isOnce], observe, { flush: 'post' });
 
-onBeforeUnmount(disconnect);
+onBeforeUnmount(stopWatching);
 
-const classes = computed(() => cn(attrs.class as string | undefined));
+const { classes, rest } = useRootAttrs(undefined, ['style']);
 
-/** `normalizeStyle` merges left → right, so a caller's `style` lands last and wins. */
-const styles = computed(() =>
-  normalizeStyle([
+/** The caller's `style` comes last, so it wins. */
+const styles = computed(() => {
+  const isShown = isRevealed.value || reducedMotion.value;
+  const timing = `${props.durationMs}ms ease-out ${props.delayMs}ms`;
+  return normalizeStyle([
     {
-      opacity: revealed.value || reducedMotion.value ? 1 : 0,
-      transform: revealed.value || reducedMotion.value ? 'none' : HiddenTransforms[props.effect],
-      transition: reducedMotion.value
-        ? undefined
-        : `opacity ${props.duration}ms ease-out ${props.delay}ms, transform ${props.duration}ms ease-out ${props.delay}ms`,
+      opacity: isShown ? 1 : 0,
+      transform: isShown ? 'none' : HiddenTransforms[props.effect],
+      transition: reducedMotion.value ? undefined : `opacity ${timing}, transform ${timing}`,
     },
     attrs.style,
-  ]),
-);
-
-/** Everything but `class` / `style`, both re-applied above. */
-const rest = computed(() => {
-  const { class: _class, style: _style, ...others } = attrs;
-  return others;
+  ]);
 });
 
 defineExpose({ el });
@@ -159,7 +152,7 @@ defineExpose({ el });
   <component
     :is="props.as"
     ref="el"
-    :data-revealed="revealed || undefined"
+    :data-revealed="isRevealed || undefined"
     v-bind="rest"
     :class="classes"
     :style="styles"

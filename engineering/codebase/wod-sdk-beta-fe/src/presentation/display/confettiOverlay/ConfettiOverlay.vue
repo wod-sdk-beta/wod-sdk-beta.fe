@@ -1,32 +1,49 @@
 <script lang="ts">
+/** Defines the viewport point a burst starts from, in px; a missing axis takes the middle. */
 export interface ConfettiOverlayOrigin {
   readonly x?: number;
   readonly y?: number;
 }
 
+/** Defines what one `fire()` overrides for its own burst. */
 export interface ConfettiOverlayFireOptions {
-  particleCount?: number;
-  colors?: ReadonlyArray<string>;
-  spread?: number;
-  velocity?: number;
-  origin?: ConfettiOverlayOrigin;
-}
-
-export interface ConfettiOverlayProps {
   readonly particleCount?: number;
   readonly colors?: ReadonlyArray<string>;
-  readonly gravity?: number;
   readonly spread?: number;
   readonly velocity?: number;
-  readonly lifetime?: number;
   readonly origin?: ConfettiOverlayOrigin;
-  /** The auto-fire-on-mount mode. Useful for one-shot confetti on a route landing. */
+}
+
+/** Defines props for the confetti overlay. */
+export interface ConfettiOverlayProps {
+  /** The particles of one burst. Default `60`. */
+  readonly particleCount?: number;
+
+  /** The colours the particles are drawn from. */
+  readonly colors?: ReadonlyArray<string>;
+
+  /** The downward pull, in px per second squared. Default `1200`. */
+  readonly gravity?: number;
+
+  /** The width of the burst cone, in degrees. Default `60`. */
+  readonly spread?: number;
+
+  /** The launch speed, in px per second. Default `500`. */
+  readonly velocity?: number;
+
+  /** The longest a particle lives, in ms. Default `3000`. */
+  readonly lifetimeMs?: number;
+
+  /** The point a burst starts from. Default the middle of the viewport. */
+  readonly origin?: ConfettiOverlayOrigin;
+
+  /** The auto-fire-on-mount mode, for one-shot confetti on a route landing. */
   readonly canAutoFire?: boolean;
 }
 
-/** The imperative handle — React's `useImperativeHandle`, here `defineExpose`. */
+/** Defines the imperative handle a template ref reaches. */
 export interface ConfettiOverlayHandle {
-  fire: (opts?: ConfettiOverlayFireOptions) => void;
+  readonly fire: (options?: ConfettiOverlayFireOptions) => void;
 }
 
 /** Defines a confetti particle's silhouette. */
@@ -39,18 +56,19 @@ const ConfettiOverlayShape = {
 
 type ConfettiOverlayShape = (typeof ConfettiOverlayShape)[keyof typeof ConfettiOverlayShape];
 
+/** Represents one particle in flight. */
 interface Particle {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rotation: number;
-  rotationSpeed: number;
-  size: number;
-  color: string;
-  shape: ConfettiOverlayShape;
-  bornAt: number;
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly rotation: number;
+  readonly rotationSpeed: number;
+  readonly size: number;
+  readonly color: string;
+  readonly shape: ConfettiOverlayShape;
+  readonly bornAt: number;
 }
 
 const DefaultColors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899'];
@@ -60,14 +78,10 @@ let nextParticleId = 0;
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
-import { Portal } from '../../../foundation/primitives';
 import { useReducedMotion } from '../../../foundation/device';
+import { Portal } from '../../../foundation/primitives';
 
-/**
- * Renders a burst of SVG confetti particles, animated by rAF from an imperative `fire()`.
- *
- * Fires on mount with `canAutoFire`. No-op under `prefers-reduced-motion`.
- */
+/** Renders a burst of SVG confetti from an imperative `fire()`; reduced motion fires nothing. */
 defineOptions({ name: 'ConfettiOverlay', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ConfettiOverlayProps>(), {
@@ -76,19 +90,20 @@ const props = withDefaults(defineProps<ConfettiOverlayProps>(), {
   gravity: 1200,
   spread: 60,
   velocity: 500,
-  lifetime: 3000,
+  lifetimeMs: 3000,
   origin: undefined,
   canAutoFire: undefined,
 });
 
 const reducedMotion = useReducedMotion();
 
-/* `shallowRef`: the array is replaced wholesale every frame, and deep-proxying
-   60 particle objects per tick would cost far more than the render. */
+/* The array is replaced whole every frame, and deep proxies would cost more than the render. */
 const particles = shallowRef<ReadonlyArray<Particle>>([]);
 
 let raf: number | null = null;
 let lastTime = 0;
+/** Set for good on unmount, since a caller may still hold the handle. */
+let isGone = false;
 
 function stop(): void {
   if (raf != null) cancelAnimationFrame(raf);
@@ -96,17 +111,11 @@ function stop(): void {
   lastTime = 0;
 }
 
-/*
- * React restarted the loop from an effect keyed on `particles.length`. Here the
- * loop owns its own lifetime: it starts when a burst spawns and stops when the
- * last particle has fallen out of view or aged past `lifetime`.
- */
+/** Moves every particle one frame, and ends the loop once none is left in view and alive. */
 function tick(now: number): void {
   const last = lastTime || now;
   const dt = (now - last) / 1000;
   lastTime = now;
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-
   particles.value = particles.value
     .map((p) => ({
       ...p,
@@ -115,7 +124,7 @@ function tick(now: number): void {
       vy: p.vy + props.gravity * dt,
       rotation: p.rotation + p.rotationSpeed * dt,
     }))
-    .filter((p) => p.y < viewportH + 80 && now - p.bornAt < props.lifetime);
+    .filter((p) => p.y < window.innerHeight + 80 && now - p.bornAt < props.lifetimeMs);
 
   if (particles.value.length === 0) {
     stop();
@@ -130,23 +139,23 @@ function start(): void {
   raf = requestAnimationFrame(tick);
 }
 
-function fire(opts?: ConfettiOverlayFireOptions): void {
-  if (reducedMotion.value) return;
+function fire(options?: ConfettiOverlayFireOptions): void {
+  if (reducedMotion.value || isGone) return;
 
-  const count = opts?.particleCount ?? props.particleCount;
-  const palette = opts?.colors ?? props.colors;
-  const sp = opts?.spread ?? props.spread;
-  const vel = opts?.velocity ?? props.velocity;
-  const o = opts?.origin ?? props.origin;
-  const x = o?.x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 200);
-  const y = o?.y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 200);
+  const count = options?.particleCount ?? props.particleCount;
+  const palette = options?.colors ?? props.colors;
+  const spread = options?.spread ?? props.spread;
+  const velocity = options?.velocity ?? props.velocity;
+  const origin = options?.origin ?? props.origin;
+  const x = origin?.x ?? window.innerWidth / 2;
+  const y = origin?.y ?? window.innerHeight / 2;
 
   const burst: Array<Particle> = [];
   const now = performance.now();
   for (let i = 0; i < count; i++) {
     // Angle: upward (-90deg) ± spread/2.
-    const angle = -Math.PI / 2 + ((Math.random() - 0.5) * (sp * Math.PI)) / 180;
-    const speed = vel * (0.7 + Math.random() * 0.6);
+    const angle = -Math.PI / 2 + ((Math.random() - 0.5) * (spread * Math.PI)) / 180;
+    const speed = velocity * (0.7 + Math.random() * 0.6);
     burst.push({
       id: ++nextParticleId,
       x,
@@ -157,7 +166,7 @@ function fire(opts?: ConfettiOverlayFireOptions): void {
       rotationSpeed: (Math.random() - 0.5) * 720,
       size: 6 + Math.random() * 6,
       color: palette[Math.floor(Math.random() * palette.length)] ?? '#000',
-      shape: Math.random() > 0.5 ? 'rect' : 'circle',
+      shape: Math.random() > 0.5 ? ConfettiOverlayShape.Rect : ConfettiOverlayShape.Circle,
       bornAt: now,
     });
   }
@@ -166,11 +175,7 @@ function fire(opts?: ConfettiOverlayFireOptions): void {
   start();
 }
 
-/*
- * React re-ran the auto-fire effect whenever the memoized `spawn` changed — i.e.
- * on any config-prop change. Here it fires on mount and whenever the flag itself
- * flips on, which is what the prop name promises.
- */
+/* Fires on mount and whenever the flag itself turns on. */
 onMounted(() => {
   if (props.canAutoFire) fire();
 });
@@ -182,7 +187,17 @@ watch(
   },
 );
 
-onBeforeUnmount(stop);
+/* Clears a burst in flight when the reader asks for less motion. */
+watch(reducedMotion, (isReduced) => {
+  if (!isReduced) return;
+  stop();
+  particles.value = [];
+});
+
+onBeforeUnmount(() => {
+  isGone = true;
+  stop();
+});
 
 defineExpose<ConfettiOverlayHandle>({ fire });
 </script>
@@ -196,7 +211,7 @@ defineExpose<ConfettiOverlayHandle>({ fire });
     >
       <template v-for="p in particles" :key="p.id">
         <rect
-          v-if="p.shape === 'rect'"
+          v-if="p.shape === ConfettiOverlayShape.Rect"
           :x="p.x - p.size / 2"
           :y="p.y - p.size / 2"
           :width="p.size"

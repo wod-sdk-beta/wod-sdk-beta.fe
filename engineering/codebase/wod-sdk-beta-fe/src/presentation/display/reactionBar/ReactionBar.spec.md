@@ -10,15 +10,17 @@ Public import: `import { ReactionBar } from '@wod-sdk-beta/fe/presentation/displ
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The add button renders while `showAddButton` holds and `@add` is bound, `.once` included.
+- Each pill is a toggle: `aria-pressed` tells whether the viewer reacted (`isReactedByMe`).
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `reactions` | `ReadonlyArray<Reaction>` | yes | `() => []` | Declared by the source contract. |
-| `hasAddButton` | `boolean` | no | `true` | The trailing "add reaction" button's visibility. Default true. |
-| `isCompact` | `boolean` | no | `undefined` | The compact mode — emoji only, no counts. |
-| `hasEmpty` | `boolean` | no | `false` | The empty-pill visibility — renders pills with `count === 0`. Default false. |
+| `reactions` | `ReadonlyArray<Reaction>` | yes | `() => []` | The reactions, one pill each: `key`, `emoji`, `count`, `isReactedByMe?`, `users?`. |
+| `showAddButton` | `boolean` | no | `true` | The trailing "add reaction" button's visibility. Default true. |
+| `isCompact` | `boolean` | no | `false` | Draws the emoji without the counts. |
+| `showEmpty` | `boolean` | no | `false` | Shows the pills nobody has used, at a zero count. |
 
 ## Emits
 
@@ -40,5 +42,6 @@ Public import: `import { ReactionBar } from '@wod-sdk-beta/fe/presentation/displ
 ## Verification
 
 - Public render fixture: [DisplayExamples.ts](../../../../apps/playground/src/gallery/fixtures/DisplayExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
+- Focused tests: [Conversation.dom.test.ts](../../../../tests/unit/presentation/display/Conversation.dom.test.ts).
 - Focused test references: [DisplayRequiredProps.dom.test.ts](../../../../tests/unit/presentation/display/DisplayRequiredProps.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

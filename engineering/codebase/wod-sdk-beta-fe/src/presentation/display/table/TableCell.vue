@@ -1,57 +1,49 @@
 <script lang="ts">
+import { TableRole } from './TableContext';
+
+/** Defines props for a body or footer cell. */
 export interface TableCellProps {
-  /**
-   * The label shown beside the value when the table stacks. Omit it and the column's header text is used; an empty
-   * string shows none. Set it where the header holds no text, or to render the label on the server.
-   */
+  /** The stacked label; omit it for the column's header text, `''` for none. Set it to render on the server. */
   readonly label?: string;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { dataAttr } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
 import { useSkeletonState } from '../../feedback/skeletonState/SkeletonStateContext';
 import { SkeletonStateLine } from '../../feedback/skeletonState/SkeletonStateLine';
-import { DensityCell, StackedCellClass, stackAttribute, stackRole, useTableContext } from './TableContext';
+import { stackAttribute, stackRole, useTableContext } from './TableContext';
+import { DensityCell, StackedCellClass } from './Table.variants';
 
 /** Renders a `td` in a `Table`, padded to the root density. */
 defineOptions({ name: 'TableCell', inheritAttrs: false });
 
-/** The cell content — React's `children`. */
+/** The cell content. */
 defineSlots<{ default(): unknown }>();
 
 const props = withDefaults(defineProps<TableCellProps>(), { label: undefined });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLTableCellElement>('el');
 const table = useTableContext();
 
-/* Inside a `DataRegion` first load plain cell text turns into a bar and an empty cell draws one; a cell holding
-   components lets them draw their own shapes. */
+/* In a `DataRegion` first load, plain text turns into a bar, an empty cell draws one, components draw their own. */
 const skeleton = useSkeletonState();
 
-const classes = computed(() =>
-  cn(DensityCell[table.density], 'align-middle', StackedCellClass, attrs.class as string | undefined),
-);
+const { classes, rest } = useRootAttrs(() => [DensityCell[table.density], 'align-middle', StackedCellClass]);
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
+/* In the template `data-fixed-label` keeps the table from replacing a caller's label with the header text. */
 defineExpose({ el });
 </script>
 
 <template>
-  <!-- `data-fixed-label` keeps the table from replacing a caller's label with the header text. -->
   <td
     ref="el"
-    :role="stackRole(table, 'cell')"
+    :role="stackRole(table, TableRole.Cell)"
     :data-stack="stackAttribute(table)"
     :data-label="props.label || undefined"
-    :data-fixed-label="props.label === undefined ? undefined : ''"
+    :data-fixed-label="dataAttr(props.label !== undefined)"
     v-bind="rest"
     :class="classes"
   >

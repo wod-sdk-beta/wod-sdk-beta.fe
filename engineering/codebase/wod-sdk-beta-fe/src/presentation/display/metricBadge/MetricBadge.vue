@@ -1,124 +1,68 @@
 <script lang="ts">
-/** Defines the MetricBadge icon tint tone. */
-export const MetricBadgeTone = {
-  /** Refers to the neutral tint. */
-  Neutral: 'neutral',
-  /** Refers to the positive / confirmation tint. */
-  Success: 'success',
-  /** Refers to the caution tint. */
-  Warning: 'warning',
-  /** Refers to the destructive / error tint. */
-  Danger: 'danger',
-  /** Refers to the informational tint. */
-  Info: 'info',
-} as const;
+import type { IconAdapter } from '../../../foundation/icons';
+import { Severity, Size, type CompactSize } from '../../../foundation/styles';
 
-export type MetricBadgeTone = (typeof MetricBadgeTone)[keyof typeof MetricBadgeTone];
-
-/** Defines the MetricBadge visual size. */
-export const MetricBadgeSize = {
-  /** Refers to the extra-small pill. */
-  Xs: 'xs',
-  /** Refers to the small pill. */
-  Sm: 'sm',
-  /** Refers to the medium pill. */
-  Md: 'md',
-} as const;
-
-export type MetricBadgeSize = (typeof MetricBadgeSize)[keyof typeof MetricBadgeSize];
-
+/** Defines props for a `MetricBadge`. */
 export interface MetricBadgeProps {
-  /** The uppercase mini-LABEL rendered after the icon. Rich content goes through the `label` slot. */
+  /** The uppercase mini-label after the icon; the `label` slot is the rich override. */
   readonly label: string | number;
 
-  /** The value rendered after the label, tabular-nums. Rich content goes through the `value` slot. */
+  /** The value after the label, in tabular figures; the `value` slot is the rich override. */
   readonly value: string | number;
 
+  /** The leading glyph; the `icon` slot wins. */
+  readonly icon?: IconAdapter;
+
   /** The tone tinting the icon and the value. Default `neutral`. */
-  readonly tone?: MetricBadgeTone;
+  readonly tone?: Severity;
 
-  /** The visual size — drives gap + text-size token. Default `sm`. */
-  readonly size?: MetricBadgeSize;
+  /** The visual size, driving the gap and type size. Default `sm`. */
+  readonly size?: CompactSize;
 }
-
-/**
- * Tints the icon *and* the value.
- *
- * Tinting only the icon made `tone` a no-op on the icon-less pill — every tone
- * emitted an identical class string. The value is the part a reader scans, so it
- * carries the tone whether or not an icon is supplied.
- *
- * Coloured tones use `-soft-foreground`, not the full-strength `{tone}`: this text
- * sits on the host surface, where `text-warning` measures 2.15:1.
- */
-const ToneClasses: Record<MetricBadgeTone, { icon: string; value: string }> = {
-  neutral: { icon: 'text-muted-foreground', value: 'text-foreground' },
-  success: { icon: 'text-success-soft-foreground', value: 'text-success-soft-foreground' },
-  warning: { icon: 'text-warning-soft-foreground', value: 'text-warning-soft-foreground' },
-  danger: { icon: 'text-destructive-soft-foreground', value: 'text-destructive-soft-foreground' },
-  info: { icon: 'text-info-soft-foreground', value: 'text-info-soft-foreground' },
-};
-
-const SizeClasses: Record<MetricBadgeSize, { wrapper: string; label: string; value: string }> = {
-  xs: { wrapper: 'gap-1 text-[10px]', label: 'text-[10px]', value: 'text-xs' },
-  sm: { wrapper: 'gap-1.5 text-xs', label: 'text-xs', value: 'text-xs' },
-  md: { wrapper: 'gap-2 text-sm', label: 'text-xs', value: 'text-sm' },
-};
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+import { Icon } from '../../../foundation/icons';
+import { cn, useRootAttrs } from '../../../foundation/styles';
+import { MetricBadgeIconSize, MetricBadgeSizeClass, MetricBadgeToneClass } from './MetricBadge.variants';
 
-/**
- * Renders an inline-flex label-value pill with a tone-tinted leading icon and an uppercase label.
- *
- * Used for stat strips. Distinct from `StatCard` (large KPI tile), `InfoRow` (justify-between two-column row), and
- * `Status` (dot + text).
- */
+/** Renders an inline label-value pill with a tone-tinted leading icon, for stat strips. */
 defineOptions({ name: 'MetricBadge', inheritAttrs: false });
 
 defineSlots<{
-  /** The optional leading icon (tone-tinted via the `tone` prop) — React's `icon` node prop. */
+  /** The leading icon, tinted by `tone`. */
   icon?(): unknown;
-  /** The rich override for the `label` prop. */
+  /** The rich override of the `label` prop. */
   label?(): unknown;
-  /** The rich override for the `value` prop. */
+  /** The rich override of the `value` prop. */
   value?(): unknown;
 }>();
 
 const props = withDefaults(defineProps<MetricBadgeProps>(), {
-  tone: 'neutral',
-  size: 'sm',
+  icon: undefined,
+  tone: Severity.Neutral,
+  size: Size.Sm,
 });
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => ['inline-flex items-center', size.value.wrapper]);
 const el = useTemplateRef<HTMLSpanElement>('el');
 
-const size = computed(() => SizeClasses[props.size]);
-
-const classes = computed(() => cn('inline-flex items-center', size.value.wrapper, attrs.class as string | undefined));
-
-const tone = computed(() => ToneClasses[props.tone]);
+const size = computed(() => MetricBadgeSizeClass[props.size]);
+const tone = computed(() => MetricBadgeToneClass[props.tone]);
 
 const iconClasses = computed(() => cn('inline-flex shrink-0 items-center', tone.value.icon));
-
 const labelClasses = computed(() => cn('font-medium uppercase tracking-wide text-muted-foreground', size.value.label));
-
 const valueClasses = computed(() => cn('tabular-nums', tone.value.value, size.value.value));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>
 
 <template>
   <span ref="el" v-bind="rest" :class="classes">
-    <span v-if="$slots.icon" :class="iconClasses"><slot name="icon" /></span>
+    <span v-if="$slots.icon || props.icon" :class="iconClasses"
+      ><slot name="icon"><Icon v-if="props.icon" :icon="props.icon" :size="MetricBadgeIconSize[props.size]" /></slot
+    ></span>
     <span :class="labelClasses"
       ><slot name="label">{{ props.label }}</slot></span
     >

@@ -1,39 +1,25 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
 
+/** Defines props for a `KbdText`: the attributes of a `<kbd>`. */
 export type KbdTextProps = HTMLAttributes;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { KbdTextClass } from './KbdText.variants';
 
-/**
- * Renders one keyboard key as a `<kbd>` with a subtle border and inset shadow.
- *
- * One key per `KbdText`; chain via `<KbdText>⌘</KbdText> + <KbdText>K</KbdText>`.
- */
+/** Renders one keyboard key as a `<kbd>`; chain several for a shortcut. */
 defineOptions({ name: 'KbdText', inheritAttrs: false });
 
-/** The key glyph — React's `children`. */
-defineSlots<{ default(): unknown }>();
+defineSlots<{
+  /** The key's glyph. */
+  default(): unknown;
+}>();
 
-const attrs = useAttrs();
+const { classes, rest } = useRootAttrs(() => KbdTextClass);
 const el = useTemplateRef<HTMLElement>('el');
-
-const classes = computed(() =>
-  cn(
-    'inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-border',
-    'bg-muted px-1.5 font-mono text-xs text-muted-foreground shadow-[inset_0_-1px_0_0_rgb(0_0_0/0.05)]',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

@@ -1,17 +1,23 @@
-import { tv, type VariantProps } from '../../../foundation/styles';
+import { HtmlElement } from '../../../foundation/dom';
+import { FontWeight, Size, tv, type Align, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
-/** Defines the Heading visual size step (independent of semantic level). */
+/** Defines a heading's outline level, `h1` to `h6`. */
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Contains the element of each outline level. */
+export const HeadingTag: Readonly<Record<HeadingLevel, HtmlElement>> = {
+  1: HtmlElement.H1,
+  2: HtmlElement.H2,
+  3: HtmlElement.H3,
+  4: HtmlElement.H4,
+  5: HtmlElement.H5,
+  6: HtmlElement.H6,
+};
+
+/** Defines the Heading visual size step, apart from its semantic level: `Size` and three larger. */
 export const HeadingSize = {
-  /** Refers to the extra-small step. */
-  Xs: 'xs',
-  /** Refers to the small step. */
-  Sm: 'sm',
-  /** Refers to the medium step. */
-  Md: 'md',
-  /** Refers to the large step. */
-  Lg: 'lg',
-  /** Refers to the extra-large step. */
-  Xl: 'xl',
+  ...Size,
   /** Refers to the 2x-large step. */
   Xxl: '2xl',
   /** Refers to the 3x-large step. */
@@ -22,32 +28,7 @@ export const HeadingSize = {
 
 export type HeadingSize = (typeof HeadingSize)[keyof typeof HeadingSize];
 
-/** Defines the Heading font weight. */
-export const HeadingWeight = {
-  /** Refers to normal weight. */
-  Normal: 'normal',
-  /** Refers to medium weight. */
-  Medium: 'medium',
-  /** Refers to semibold weight. */
-  Semibold: 'semibold',
-  /** Refers to bold weight. */
-  Bold: 'bold',
-} as const;
-
-export type HeadingWeight = (typeof HeadingWeight)[keyof typeof HeadingWeight];
-
-/** Defines the Heading text alignment. */
-export const HeadingAlign = {
-  /** Refers to left alignment. */
-  Left: 'left',
-  /** Refers to centered alignment. */
-  Center: 'center',
-  /** Refers to right alignment. */
-  Right: 'right',
-} as const;
-
-export type HeadingAlign = (typeof HeadingAlign)[keyof typeof HeadingAlign];
-
+/** Defines the classes of a heading per size, weight and alignment. */
 export const headingVariants = tv({
   base: 'font-semibold tracking-tight text-foreground',
   variants: {
@@ -68,27 +49,21 @@ export const headingVariants = tv({
       bold: 'font-bold',
     },
     align: {
-      left: 'text-left',
+      start: 'text-start',
       center: 'text-center',
-      right: 'text-right',
+      end: 'text-end',
     },
   },
   defaultVariants: {
-    size: 'lg',
-    weight: 'semibold',
+    size: HeadingSize.Lg,
+    weight: FontWeight.Semibold,
   },
 });
 
-export type HeadingVariants = VariantProps<typeof headingVariants>;
-
-/* Compile-time lock: enum values ≡ tv size/weight/align value-sets (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+// Fails the typecheck when a value set and the recipe's keys drift apart.
 const _assertHeadingSize: AssertExact<HeadingSize, NonNullable<VariantProps<typeof headingVariants>['size']>> = true;
-const _assertHeadingWeight: AssertExact<
-  HeadingWeight,
-  NonNullable<VariantProps<typeof headingVariants>['weight']>
-> = true;
-const _assertHeadingAlign: AssertExact<HeadingAlign, NonNullable<VariantProps<typeof headingVariants>['align']>> = true;
+const _assertHeadingWeight: AssertExact<FontWeight, NonNullable<VariantProps<typeof headingVariants>['weight']>> = true;
+const _assertHeadingAlign: AssertExact<Align, NonNullable<VariantProps<typeof headingVariants>['align']>> = true;
 void _assertHeadingSize;
 void _assertHeadingWeight;
 void _assertHeadingAlign;

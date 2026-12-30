@@ -10,10 +10,10 @@ Internal implementation: compose through the family’s public exports in [index
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Undeclared attributes follow Vue fallthrough to the rendered root when the component has a single element root.
-- The year is the year of `focusDay`. Months render January first in a responsive grid: one column below `sm`, two from `sm`, three from `md`, four from `lg`.
-- Each mini month is a `group` named by its month and year. It holds a month-name button, a count of the events touching that month, weekday initials in `weekStart` order and day buttons. Every mini month is six week rows tall, so the grid stays aligned.
-- A day button's accessible name is its full date, followed by the event count when the day has events (`Thursday, March 5, 2026, 2 events`). A marked day also carries the count as its `title`.
-- Month names come from `monthName` (long), weekday initials from `weekdayName` (narrow, Monday first by ISO number and rotated by `weekStart`), the group label from `formatMonthYear`, and a day's date from the viewer's date names, so a runtime with no data for the locale still reads Uzbek words. Numbers and the date's pattern stay `Intl`'s.
+- The year is the year of `focusDay`. Months render January first in a responsive grid: two columns, three from `md`, four from `lg`.
+- Each mini month is a `group` named by its month and year. It holds a month-name button, a count of the events touching that month, weekday initials in `weekStartsOn` order and day buttons. Every mini month is six week rows tall, so the grid stays aligned.
+- A day button's accessible name is its full date, followed by the event count when the day has events (`Thursday, March 5, 2026, 2 events`). A marked day also carries the count as its `title`. In the phone layout a day only reads: it is an `img` with that name, not a button.
+- Month names come from `monthName` (long), weekday initials from `weekdayName` (narrow, Monday first by ISO number and rotated by `weekStartsOn`), the group label from `formatMonthYear`, and a day's date from the viewer's date names, so a runtime with no data for the locale still reads Uzbek words. Numbers and the date's pattern stay `Intl`'s.
 
 ## Event projection
 
@@ -28,9 +28,10 @@ Internal implementation: compose through the family’s public exports in [index
 | Prop        | Type                                      | Required | Default | Meaning                                                    |
 | ----------- | ----------------------------------------- | -------- | ------- | ---------------------------------------------------------- |
 | `focusDay`  | `Temporal.PlainDate`                      | yes      | —       | A day of the year to render.                               |
+| `today`     | `Temporal.PlainDate`                      | yes      | —       | Today in `timeZone`.                                       |
 | `timeZone`  | `string`                                  | yes      | —       | The zone events project into.                              |
 | `events`    | `ReadonlyArray<EventCalendarViewerEvent>` | yes      | —       | The events to mark; order decides which color tints a day. |
-| `weekStart` | `0 \| 1`                                  | yes      | —       | The first weekday of a mini month's rows.                  |
+| `weekStartsOn` | `Weekday`                              | yes      | —       | The first weekday of a mini month's rows.                  |
 
 ## Emits
 
@@ -41,11 +42,12 @@ Internal implementation: compose through the family’s public exports in [index
 
 ## Messages
 
-| Key                  | Fallback           | Meaning                                                    |
-| -------------------- | ------------------ | ---------------------------------------------------------- |
-| `YearView.events`    | `{count} events`   | The count of events, for every plural but one.             |
-| `YearView.eventsOne` | `{count} event`    | The count of events when `Intl.PluralRules` selects `one`. |
-| `YearView.dayLabel`  | `{date}, {events}` | A marked day's accessible name.                            |
+| Key                  | Fallback           | Meaning                                                      |
+| -------------------- | ------------------ | ------------------------------------------------------------ |
+| `YearView.events`    | `{count} events`   | The count of events, in the form of many and any other.      |
+| `YearView.eventsOne` | `{count} event`    | The count of events when `Intl.PluralRules` selects `one`.   |
+| `YearView.eventsFew` | that of `events`   | The count of events when `Intl.PluralRules` selects `few`.   |
+| `YearView.dayLabel`  | `{date}, {events}` | A marked day's accessible name.                              |
 
 ## Slots
 
@@ -57,5 +59,5 @@ No explicit exposed handle.
 
 ## Verification
 
-- Exercised through its owning family: [EventCalendarViewerViews.dom.test.ts](../../../../tests/unit/presentation/display/EventCalendarViewerViews.dom.test.ts) covers the twelve months, multi-day marking, year-edge clipping, the exclusive end, counts, tint, today, `weekStart`, locale names, and the month and day clicks.
+- Exercised through its owning family: [EventCalendarViewerViews.dom.test.ts](../../../../tests/unit/presentation/display/EventCalendarViewerViews.dom.test.ts) covers the twelve months, multi-day marking, year-edge clipping, the exclusive end, counts, tint, today, `weekStartsOn`, locale names, and the month and day clicks.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -14,6 +14,7 @@ Public import: `import { CarouselPrev } from '@wod-sdk-beta/fe/presentation/disp
 - Shows per the root's `controls`: with `hover`, hidden until the carousel is hovered or holds focus within, always under
   `(hover: none)`; a disabled arrow reveals at 40%.
 - `aria-label` and `type` stay fallthrough attributes over the localized defaults.
+- A caller's `click` listener runs first; a prevented default holds the slide.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props
@@ -30,7 +31,7 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default(): unknown` | See the declared signature. |
+| `default` | `default(): unknown` | Replaces the chevron. |
 
 ## Exposed handle
 

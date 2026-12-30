@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the single-day calendar. */
-export interface CalendarPickerProps {
+export interface CalendarPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The picked date, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainDate | null;
 

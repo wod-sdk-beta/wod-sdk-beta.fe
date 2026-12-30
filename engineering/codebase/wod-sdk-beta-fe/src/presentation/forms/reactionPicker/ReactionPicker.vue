@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the row of emoji reactions. */
-export interface ReactionPickerProps {
+export interface ReactionPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The emoji offered as buttons. */
   readonly emojis?: ReadonlyArray<string>;
 

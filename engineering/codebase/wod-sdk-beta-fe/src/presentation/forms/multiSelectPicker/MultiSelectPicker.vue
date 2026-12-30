@@ -3,12 +3,11 @@ import type { EqualityComparer } from '../../../foundation/collections';
 import { Placement } from '../../../foundation/primitives';
 import type { PickerOption } from '../PickerOption';
 import type { MultiSelectPickerPartDefaults } from './MultiSelectPickerContext';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the multi-select picker; `TOption` is the caller's own option type, for the `option` slot. */
-export interface MultiSelectPickerProps<
-  T = string,
-  TOption extends PickerOption<T> = PickerOption<T>,
-> extends MultiSelectPickerPartDefaults {
+export interface MultiSelectPickerProps<T = string, TOption extends PickerOption<T> = PickerOption<T>>
+  extends MultiSelectPickerPartDefaults, /* @vue-ignore */ NativeTriggerAttributes {
   /** The choices. With no default slot they are the rows; with one they only label the closed control. */
   readonly options?: ReadonlyArray<TOption & PickerOption<T>>;
 

@@ -2,9 +2,10 @@
 import type { Temporal } from 'temporal-polyfill';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
 import { RecurrenceEndMode, RecurrenceFreq, RecurrenceWeekday, type RecurrenceRule } from './RecurrenceRule';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the recurrence editor. */
-export interface RecurrenceEditorProps {
+export interface RecurrenceEditorProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The rule, controlled. The `v-model` binding target. */
   readonly modelValue?: RecurrenceRule;
 

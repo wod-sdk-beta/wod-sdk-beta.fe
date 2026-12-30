@@ -3,6 +3,7 @@ import { Size } from '../../../foundation/styles';
 import { inputBaseVariants } from '../InputStyles';
 import { ToggleGroupVariant } from '../toggleGroup';
 import { GradientKind } from './GradientKind';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines one colour stop of a CSS gradient. */
 export interface GradientPickerStop {
@@ -26,7 +27,7 @@ export interface GradientPickerValue {
 }
 
 /** Defines props for the gradient editor. */
-export interface GradientPickerProps {
+export interface GradientPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The gradient, controlled. The `v-model` binding target. */
   readonly modelValue?: GradientPickerValue;
 
@@ -153,9 +154,17 @@ function removeStop(index: number): void {
   if (gradient.value.stops.length > MinStops) update({ stops: gradient.value.stops.filter((_, i) => i !== index) });
 }
 
-/** A number field's value, kept in range; text that is no number reads as zero. */
-function numberFrom(event: Event, max: number): number {
-  return NumberExtensions.clamp(Number((event.target as HTMLInputElement).value) || 0, 0, max);
+/** Takes the number typed in a box, inside the bounds; an empty or half-typed box waits for the one that follows. */
+function onNumberInput(event: Event, held: number, max: number, take: (next: number) => void): void {
+  const { value } = event.target as HTMLInputElement;
+  if (value === '') return;
+  const next = NumberExtensions.clamp(Number(value), 0, max);
+  if (next !== held) take(next);
+}
+
+/** Shows the number held in a box the reader leaves empty or half typed. */
+function onNumberBlur(event: Event, held: number): void {
+  (event.target as HTMLInputElement).value = String(held);
 }
 
 /** The stop's colour as a colour field takes it: six hex digits, and nothing else. */
@@ -217,7 +226,8 @@ defineExpose({ el });
           :disabled="control.isDisabled"
           :readonly="control.isReadOnly"
           :class="angleInputClass"
-          @input="update({ angle: numberFrom($event, 360) })"
+          @input="onNumberInput($event, gradient.angle, 360, (angle) => update({ angle }))"
+          @blur="onNumberBlur($event, gradient.angle)"
         />
         °
       </label>
@@ -259,7 +269,8 @@ defineExpose({ el });
           :disabled="control.isDisabled"
           :readonly="control.isReadOnly"
           :class="positionInputClass"
-          @input="updateStop(i, { position: numberFrom($event, 100) })"
+          @input="onNumberInput($event, stop.position, 100, (position) => updateStop(i, { position }))"
+          @blur="onNumberBlur($event, stop.position)"
         />
         <span class="text-xs text-muted-foreground">%</span>
         <button

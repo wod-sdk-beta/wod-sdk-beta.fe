@@ -2,9 +2,10 @@
 import type { Temporal } from 'temporal-polyfill';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the date picker. */
-export interface DatePickerProps {
+export interface DatePickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked date, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainDate | null;
 

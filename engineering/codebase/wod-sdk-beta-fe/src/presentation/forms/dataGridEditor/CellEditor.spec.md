@@ -9,7 +9,8 @@ Internal: not exported.
 ## Contract
 
 - Rendered by a `DataGridEditorRow` in the active cell, and takes the keyboard as it mounts.
-- It reports the draft and the keys that end it; the grid decides what becomes of them. A number the browser cannot read yet, such as a lone minus, reports nothing.
+- It reports the draft and the keys that end it; the grid decides what becomes of them.
+- A number the browser cannot read, such as a lone minus, never commits: Enter and Tab keep the editor open and mark it `aria-invalid` until it reads as a number or is empty, and leaving the cell drops the edit.
 - Keys of an input method in progress are ignored, Safari's confirming key included (`KeyExtensions.isComposing`).
 
 ## Touch
@@ -47,4 +48,4 @@ None.
 
 ## Verification
 
-- Behaviour: [DataGridEditor.dom.test.ts](../../../../tests/unit/presentation/forms/DataGridEditor.dom.test.ts).
+- Behaviour: [DataGridEditor.dom.test.ts](../../../../tests/unit/presentation/forms/DataGridEditor.dom.test.ts), [UnreadableInput.browser.test.ts](../../../../tests/unit/presentation/forms/UnreadableInput.browser.test.ts) (unreadable numbers).

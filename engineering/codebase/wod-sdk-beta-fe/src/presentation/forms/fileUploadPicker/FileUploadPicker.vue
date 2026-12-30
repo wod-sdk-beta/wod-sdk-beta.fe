@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { FileRejection } from './FileRejection';
+import type { NativeFileAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the zone that takes dropped or picked files. */
-export interface FileUploadPickerProps {
+export interface FileUploadPickerProps extends /* @vue-ignore */ Omit<NativeFileAttributes, 'name'> {
   /** The accepted types as an `accept` token list, such as `"image/*,.pdf"`. Default any. */
   readonly accept?: string;
 
@@ -39,10 +40,9 @@ export interface FileUploadPickerProps {
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { UploadCloud } from 'lucide-vue-next';
 import { AriaAttribute, dataAttr, KeyExtensions, useHasSlot } from '../../../foundation/dom';
-import { matchesAcceptType } from '../../../foundation/files';
 import { useLocale } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
@@ -50,8 +50,9 @@ import { VisuallyHidden } from '../../../foundation/primitives';
 import { useRootAttrs } from '../../../foundation/styles';
 import ReadOnlyHint from '../ReadOnlyHint.vue';
 import { joinIds, nameWithContent, useFieldControl } from '../UseFieldControl';
+import { DragState, useFileDrop } from '../UseFileDrop';
 import { partitionFiles } from './FileRejection';
-import { DragState, fileUploadPickerVariants } from './FileUploadPicker.variants';
+import { fileUploadPickerVariants } from './FileUploadPicker.variants';
 
 /** Renders a zone that takes dropped files, or opens the file dialog, and splits them into accepted and rejected. */
 defineOptions({ name: 'FileUploadPicker', inheritAttrs: false });
@@ -105,9 +106,11 @@ const zoneLabelledBy = computed(() => nameWithContent(control, zoneId));
 const requiredId = useId('required');
 const describedBy = computed(() => joinIds(control.describedBy, control.isRequired ? requiredId : undefined));
 
-const dragState = ref<DragState>(DragState.Idle);
-/** The elements of the zone a drag is over: entering a child fires before leaving its parent. */
-let dragDepth = 0;
+const { dragState, listeners: dropListeners } = useFileDrop({
+  accept: () => props.accept,
+  isInactive: () => control.isInactive,
+  onDrop: take,
+});
 
 const isRefusing = computed(() => control.isInvalid || dragState.value === DragState.Reject);
 const styles = computed(() =>
@@ -119,66 +122,15 @@ const styles = computed(() =>
   }),
 );
 
-watch(
-  () => control.isInactive,
-  (isInactive) => {
-    if (isInactive) endDrag();
-  },
-);
-
-function endDrag(): void {
-  dragDepth = 0;
-  dragState.value = DragState.Idle;
-}
-
 function openDialog(): void {
   if (!control.isInactive) input.value?.click();
 }
 
 /** Reports the files, split by the limits; a picker of one takes the first that fits. */
-function take(files: FileList | null | undefined): void {
+function take(files: FileList | ReadonlyArray<File> | null | undefined): void {
   if (!files?.length) return;
   const { accept, maxSize } = props;
   emit('files-change', ...partitionFiles(files, { accept, maxSize, maxFiles: props.multiple ? props.maxFiles : 1 }));
-}
-
-/** Checks whether a dragged item is a file of a refused type. The browser tells no name or size before the drop. */
-function isRefused(item: DataTransferItem): boolean {
-  return item.kind === 'file' && Boolean(props.accept) && !matchesAcceptType(item.type, props.accept);
-}
-
-/** Checks whether a drag may carry files: dragged text or a link is none, and some browsers list nothing. */
-function mayHoldFiles({ dataTransfer }: DragEvent): boolean {
-  const items = [...(dataTransfer?.items ?? [])];
-  return items.length === 0 || items.some((item) => item.kind === 'file');
-}
-
-function onDragEnter(event: DragEvent): void {
-  if (control.isInactive || !mayHoldFiles(event)) return;
-  event.preventDefault();
-  dragDepth += 1;
-  dragState.value = [...(event.dataTransfer?.items ?? [])].some(isRefused) ? DragState.Reject : DragState.Over;
-}
-
-/* A locked zone refuses the files instead of ignoring them: the browser would open one in place of the page. */
-function onDragOver(event: DragEvent): void {
-  if (!mayHoldFiles(event)) return;
-  event.preventDefault();
-  if (event.dataTransfer) event.dataTransfer.dropEffect = control.isInactive ? 'none' : 'copy';
-}
-
-function onDragLeave(event: DragEvent): void {
-  if (dragDepth === 0) return;
-  event.preventDefault();
-  dragDepth -= 1;
-  if (dragDepth <= 0) endDrag();
-}
-
-function onDrop(event: DragEvent): void {
-  if (!mayHoldFiles(event)) return;
-  event.preventDefault();
-  endDrag();
-  if (!control.isInactive) take(event.dataTransfer?.files);
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -216,10 +168,7 @@ defineExpose({ el: input });
       :class="styles.zone()"
       @click="openDialog"
       @keydown="onKeyDown"
-      @dragenter="onDragEnter"
-      @dragover="onDragOver"
-      @dragleave="onDragLeave"
-      @drop="onDrop"
+      v-on="dropListeners"
     >
       <Icon :icon="UploadCloud" :size="28" :class="styles.icon()" />
       <div :class="styles.label()">

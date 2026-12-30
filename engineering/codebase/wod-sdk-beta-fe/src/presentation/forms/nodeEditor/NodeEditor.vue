@@ -2,6 +2,7 @@
 import { Key } from '../../../foundation/dom';
 import type { NodeEditorEdge, NodeEditorNode } from './NodeEditorModels';
 import type { NodeEditorPoint } from './NodeGraphExtensions';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines the words of the built-in controls. */
 export interface NodeEditorLabels {
@@ -16,7 +17,7 @@ export interface NodeEditorLabels {
 }
 
 /** Defines props for the node graph editor. */
-export interface NodeEditorProps {
+export interface NodeEditorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The words of the built-in controls; one left out follows the locale. */
   readonly labels?: Partial<NodeEditorLabels>;
 

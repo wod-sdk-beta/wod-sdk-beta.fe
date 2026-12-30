@@ -1,9 +1,10 @@
 <script lang="ts">
 import { Tone } from '../../../foundation/styles';
 import type { InputSize } from '../InputStyles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the field that collects tags. */
-export interface TagsInputProps {
+export interface TagsInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The control size. */
   readonly size?: InputSize;
 

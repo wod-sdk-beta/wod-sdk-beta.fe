@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the Back and Next row of a wizard. */
-export interface WizardFormFooterProps {
+export interface WizardFormFooterProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The Back button's text. Default `"Back"`, localized. Fill the `prevLabel` slot instead for richer content. */
   readonly prevLabel?: string | number;
 

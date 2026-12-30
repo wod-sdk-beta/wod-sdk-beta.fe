@@ -85,7 +85,7 @@ const props = withDefaults(defineProps<DateInputProps>(), {
 const emit = defineEmits<{
   /** Fires when the reader types a date or picks one in the calendar — the `v-model` half. */
   'update:modelValue': [value: Temporal.PlainDate | null];
-  /** Fires on commit when the typed text is not a valid date or is out of range; the text stays in the field. */
+  /** Fires once for text that is no date in range, which stays over the held value; native fields pass `''`. */
   invalid: [draft: string];
 }>();
 
@@ -119,6 +119,12 @@ function onCalendarChange(next: Temporal.PlainDate | null): void {
   if (!control.isInactive) controlled.setValue(next);
 }
 
+/** Closes the panel on a pick, which replaces refused text even with the date held. */
+function onCalendarSelect(close: () => void): void {
+  draft.restore();
+  close();
+}
+
 /** The rendered `<input>`. */
 defineExpose({ el: computed(() => input.value?.el ?? null) });
 </script>
@@ -137,6 +143,7 @@ defineExpose({ el: computed(() => input.value?.el ?? null) });
     :ring="props.ring"
     :icon="Calendar"
     :open-label="locale.t('DateInput.chooseDate', undefined, 'Choose date')"
+    :invalid-message="locale.t('DateInput.invalidMessage', undefined, 'Enter a valid date')"
     :class="$attrs.class"
   >
     <template #panel="{ close }">
@@ -148,7 +155,7 @@ defineExpose({ el: computed(() => input.value?.el ?? null) });
         :max="props.max"
         :week-starts-on="props.weekStartsOn"
         @update:model-value="onCalendarChange"
-        @select="close"
+        @select="onCalendarSelect(close)"
       />
     </template>
   </TypedPopoverInput>

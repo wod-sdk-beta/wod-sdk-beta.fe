@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines one font to pick. */
 export interface FontOption {
@@ -31,7 +32,7 @@ export const BuiltInFonts: ReadonlyArray<FontOption> = [
 ];
 
 /** Defines props for the font picker. */
-export interface FontPickerProps {
+export interface FontPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked font family, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

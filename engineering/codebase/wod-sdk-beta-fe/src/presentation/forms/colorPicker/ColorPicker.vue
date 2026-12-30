@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Hsv } from '../../../domain/color';
 import { Size } from '../../../foundation/styles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines which built-in trigger a color picker renders. */
 export const ColorPickerTriggerVariant = {
@@ -15,7 +16,7 @@ export const ColorPickerTriggerVariant = {
 export type ColorPickerTriggerVariant = (typeof ColorPickerTriggerVariant)[keyof typeof ColorPickerTriggerVariant];
 
 /** Defines props for the colour picker. */
-export interface ColorPickerProps {
+export interface ColorPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The selected hex, controlled. The `v-model` binding target. */
   readonly modelValue?: string | null;
 

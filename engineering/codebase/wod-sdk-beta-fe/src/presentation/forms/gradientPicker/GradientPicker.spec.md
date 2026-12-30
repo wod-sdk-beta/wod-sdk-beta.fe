@@ -12,6 +12,7 @@ Public import: `import { GradientPicker } from '@wod-sdk-beta/fe/presentation/fo
 - Native form reset requests the original seed through the outer state owner. Nested controls reconcile without issuing their own default requests. Composite drafts remount from the resolved state. A cancelled reset changes nothing.
 
 - The committed state uses the shared controlled-state helper: supplied controlled state is read from props; user changes report intent. The default seeds uncontrolled state. External prop updates do not themselves emit user changes.
+- A box for the angle or a position waits while it is empty or half typed, and shows its number again once the reader leaves it.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
 ## Props

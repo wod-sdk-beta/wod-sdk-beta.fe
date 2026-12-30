@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the IANA time-zone picker. */
-export interface TimezonePickerProps {
+export interface TimezonePickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The IANA zone id, controlled. The `v-model` binding target; `null` selects nothing. */
   readonly modelValue?: string | null;
 

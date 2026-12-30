@@ -1,10 +1,13 @@
 import { onScopeDispose, toValue } from 'vue';
 
+import { deepEqual } from '../../../foundation/collections';
+
 import type { AppForm, AppFormOptionsSource } from '../../AppForm';
 import { createFormArrayIdentity } from '../../FormArrayIdentity';
 import { submitWithFocus } from '../../FormOperations';
 import { createArrayApi, createFieldApis, createFormStateView, createUseFormState } from '../../FormGlue';
-import type { ArrayOperation } from '../../Paths';
+import { getPath, type ArrayOperation } from '../../Paths';
+import { withUnreadable } from '../../UnreadableTexts';
 
 import { createHouseFormEngine, type HouseFormEngine } from './HouseFormCore';
 
@@ -14,14 +17,19 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
 ): AppForm<TValues, HouseFormEngine<TValues>> {
   const engine = createHouseFormEngine<TValues, TOutput>(() => toValue(options));
   onScopeDispose(engine.dispose, true);
+  const { unreadable } = engine;
+  const getFormState = withUnreadable(engine.getFormState, unreadable);
   const identity = createFormArrayIdentity(() => engine.getFormState().values);
   const setValue = (path: string, value: unknown): void => {
+    const isChanged = !deepEqual(getPath(engine.getFormState().values, path), value);
     engine.setValue(path, value);
     identity.replace(path);
+    unreadable.restore(path, isChanged);
   };
   const reset = (next?: TValues): void => {
     engine.reset(next);
     identity.reset();
+    unreadable.restore();
   };
 
   const getFieldApi = createFieldApis({
@@ -29,11 +37,12 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
     setValue,
     blur: (path) => engine.blurField(path),
     isFormDisabled: () => toValue(options).isDisabled ?? false,
+    unreadable,
   });
   const arrayOperation = (path: string, operation: ArrayOperation): void =>
     identity.operation(path, operation, () => engine.applyArrayOperation(path, operation));
 
-  const state = createFormStateView<TValues>(engine.getFormState);
+  const state = createFormStateView<TValues>(getFormState);
 
   let focusEpoch = 0;
   onScopeDispose(() => {
@@ -46,7 +55,7 @@ export function useAppForm<TValues extends object, TOutput = TValues>(
     get values() {
       return state.values;
     },
-    useFormState: createUseFormState<TValues>(engine.getFormState),
+    useFormState: createUseFormState<TValues>(getFormState),
     handleSubmit: (event?: Event) => {
       const epoch = ++focusEpoch;
       return submitWithFocus(

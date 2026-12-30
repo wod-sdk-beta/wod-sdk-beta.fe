@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Temporal } from 'temporal-polyfill';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines a completed date range. Both ends are set; the range in progress is the calendar's own. */
 export interface DateRange {
@@ -9,7 +10,7 @@ export interface DateRange {
 }
 
 /** Defines props for the range calendar. */
-export interface RangeCalendarPickerProps {
+export interface RangeCalendarPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The picked range, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: DateRange | null;
 

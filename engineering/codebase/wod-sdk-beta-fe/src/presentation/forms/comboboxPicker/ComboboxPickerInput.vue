@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the combobox picker's text box; an omitted one takes the root's. */
-export interface ComboboxPickerInputProps {
+export interface ComboboxPickerInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The size of the box. Default `md`. */
   readonly size?: InputSize;
 

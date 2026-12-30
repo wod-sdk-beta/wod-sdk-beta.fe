@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { FieldBinding } from '../../../foundation/primitives';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for a labelled control with its messages; `TValue` is the value of the bound `field`. */
-export interface FieldProps<TValue = never> {
+export interface FieldProps<TValue = never> extends /* @vue-ignore */ NativeElementAttributes {
   /** The label text. Fill the `label` slot instead for richer content, such as a label with a tooltip. */
   readonly label?: string | number;
 
@@ -85,6 +86,7 @@ const hasOwnError = computed(() => Boolean(props.error) || hasErrorSlot.value);
 
 /* A bound field replaces the surrounding provider as the source of the messages. */
 const fieldErrors = computed(() => (props.field ? props.field.errors : parent?.errors));
+const reportUnreadable = computed(() => (props.field ? props.field.reportUnreadable : parent?.reportUnreadable));
 const fieldInvalid = computed(() => (props.field ? props.field.errors.length > 0 : (parent?.isInvalid ?? false)));
 
 /** Whether `FieldErrorCallout` has something to show; the helper stays while it has not. */
@@ -117,6 +119,7 @@ defineExpose({ el: root });
     :is-required="isRequired"
     :is-disabled="isDisabled"
     :is-read-only="isReadOnly"
+    :report-unreadable="reportUnreadable"
   >
     <div
       ref="root"

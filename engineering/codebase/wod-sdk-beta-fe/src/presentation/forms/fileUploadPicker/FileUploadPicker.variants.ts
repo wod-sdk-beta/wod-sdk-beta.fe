@@ -1,17 +1,6 @@
 import { FocusRing, tv } from '../../../foundation/styles';
+import { FileDropOverIconLook, FileDropOverLook, FileDropRefusingLook } from '../FileDropStyles';
 import { ReadOnlyLook } from '../InputStyles';
-
-/** Defines what a drag over the drop zone would do. */
-export const DragState = {
-  /** Refers to no drag. */
-  Idle: 'idle',
-  /** Refers to files the zone takes. */
-  Over: 'over',
-  /** Refers to files of a type it refuses. */
-  Reject: 'reject',
-} as const;
-
-export type DragState = (typeof DragState)[keyof typeof DragState];
 
 /** Contains the classes of the drop zone and its parts. */
 export const fileUploadPickerVariants = tv({
@@ -26,14 +15,9 @@ export const fileUploadPickerVariants = tv({
     label: 'font-medium text-foreground',
   },
   variants: {
-    isOver: {
-      true: { zone: 'border-primary bg-primary-soft/30 text-foreground', icon: 'text-primary-soft-foreground' },
-    },
+    isOver: { true: { zone: FileDropOverLook, icon: FileDropOverIconLook } },
     isRefusing: {
-      true: {
-        zone: 'border-destructive bg-destructive-soft/30 text-destructive-soft-foreground',
-        icon: 'text-destructive-soft-foreground',
-      },
+      true: { zone: FileDropRefusingLook, icon: 'text-destructive-soft-foreground' },
       false: { zone: 'readonly:hover:border-input readonly:active:border-input' },
     },
     isDisabled: {

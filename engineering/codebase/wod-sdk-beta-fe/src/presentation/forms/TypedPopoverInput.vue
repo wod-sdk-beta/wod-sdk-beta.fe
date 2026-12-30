@@ -53,6 +53,9 @@ export interface TypedPopoverInputProps {
 
   /** The accessible name of the button that opens the panel. */
   readonly openLabel: string;
+
+  /** The error of text that is no value. */
+  readonly invalidMessage: string;
 }
 </script>
 
@@ -65,6 +68,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../overlays';
 import { InputState, inputBaseVariants } from './InputStyles';
 import { panelButtonVariants } from './TypedPopoverInput.variants';
 import { useNativeFormReset } from './UseNativeFormReset';
+import { useUnreadableText } from './UseUnreadableText';
 
 /** Renders a text field that commits typed text, with a popover panel to pick the value from instead. */
 defineOptions({ name: 'TypedPopoverInput', inheritAttrs: false });
@@ -81,6 +85,9 @@ defineSlots<{
 
 const { classes, rest } = useRootAttrs(() => 'relative');
 const input = useTemplateRef<HTMLInputElement>('input');
+
+/* Not `:value`, which writes the attribute on each render: Firefox then empties a half-typed native date. */
+const firstText = props.draft.text;
 
 const isOpen = ref(false);
 
@@ -102,6 +109,8 @@ const inputClass = computed(() =>
       border: props.border,
       ring: props.ring,
     }),
+    /* Chrome puts the native icon at the end of a grid, not of a flex box; Safari centres the text in either. */
+    props.nativeType && 'grid items-center',
     !props.nativeType && 'pe-10',
     !props.nativeType && hasHitArea.value && 'pointer-coarse:pe-11',
   ),
@@ -113,6 +122,21 @@ watch(
   (isInactive) => {
     if (isInactive) close();
   },
+);
+
+/* The other kind of input starts from the value held. */
+watch(
+  () => props.nativeType,
+  () => props.draft.restore(),
+);
+
+/** Writes the draft's text into a native input, whose rendered attribute stays as it was. */
+watch(
+  [input, () => props.draft.text],
+  ([el, text]) => {
+    if (props.nativeType && el && el.value !== text) el.value = text;
+  },
+  { flush: 'post' },
 );
 
 function close(): void {
@@ -129,6 +153,8 @@ useNativeFormReset(
   },
 );
 
+useUnreadableText({ control: props.control, input, draft: props.draft, message: () => props.invalidMessage });
+
 /** The rendered `<input>`. */
 defineExpose({ el: input });
 </script>
@@ -139,13 +165,16 @@ defineExpose({ el: input });
       v-if="props.nativeType"
       ref="input"
       :type="props.nativeType"
-      :value="props.draft.text"
+      :value.attr="firstText"
       :min="props.min"
       :max="props.max"
       :step="props.step"
       v-bind="inputAttrs"
       :class="inputClass"
       @input="props.draft.onNativeInput"
+      @blur.capture="props.draft.onNativeBlur"
+      @keydown="props.draft.onNativeKeydown"
+      @keyup="props.draft.onNativeKeyup"
     />
     <Popover v-else v-model:open="isOpen" :placement="Placement.BottomStart" :offset="6">
       <input
@@ -158,7 +187,7 @@ defineExpose({ el: input });
         v-bind="inputAttrs"
         :class="inputClass"
         @input="props.draft.onInput"
-        @blur="props.draft.onBlur"
+        @blur.capture="props.draft.onBlur"
         @keydown="props.draft.onKeydown"
       />
       <PopoverTrigger

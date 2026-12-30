@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for one item of a sortable list. */
-export interface SortableGroupItemProps {
+export interface SortableGroupItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The item's place in the list, from zero. */
   readonly index: number;
 }

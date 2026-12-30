@@ -3,6 +3,7 @@ import { computed, type Ref } from 'vue';
 import type { AppArrayApi, AppFieldApi, AppFormState } from './AppForm';
 import { ArrayOperationKind } from './enums/ArrayOperationKind';
 import type { ArrayOperation } from './Paths';
+import type { UnreadableTexts } from './UnreadableTexts';
 
 /* Engine-free live-getter field glue for both adapters, which renders nothing. */
 
@@ -21,11 +22,18 @@ export interface FieldOps {
   readonly blur: (path: string) => void;
   /** The whole-form `isDisabled` option, read per access. */
   readonly isFormDisabled: () => boolean;
+  /** The texts the form's controls cannot read; a field's own stand in place of its errors. */
+  readonly unreadable?: UnreadableTexts;
 }
 
 /** Builds one path's field API, re-running only its readers when that field changes; `value` is writable. */
 export function createFieldApi(path: string, ops: FieldOps): AppFieldApi<unknown> {
   const slice = computed(() => ops.getState(path));
+  /* The errors are about the held value, and the field shows something else. */
+  const errors = computed(() => {
+    const unreadable = ops.unreadable?.messagesAt(path) ?? [];
+    return unreadable.length > 0 ? unreadable : slice.value.errors;
+  });
   return {
     get value() {
       return slice.value.value;
@@ -36,7 +44,7 @@ export function createFieldApi(path: string, ops: FieldOps): AppFieldApi<unknown
     setValue: (value: unknown) => ops.setValue(path, value),
     onBlur: () => ops.blur(path),
     get errors() {
-      return slice.value.errors;
+      return errors.value;
     },
     get isDirty() {
       return slice.value.isDirty;
@@ -47,6 +55,7 @@ export function createFieldApi(path: string, ops: FieldOps): AppFieldApi<unknown
     get isDisabled() {
       return ops.isFormDisabled();
     },
+    reportUnreadable: ops.unreadable && ((text) => ops.unreadable!.report(path, text)),
   };
 }
 

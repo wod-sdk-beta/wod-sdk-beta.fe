@@ -1,9 +1,10 @@
 <script lang="ts">
 import { ButtonType, isRightToLeft, Key } from '../../../foundation/dom';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines no props of its own; every attribute goes to the strip. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an exported name, for the day it takes a prop
-export interface WizardFormStepsProps {}
+export interface WizardFormStepsProps extends /* @vue-ignore */ NativeElementAttributes {}
 
 /** Contains how far each arrow key moves along the strip, before the reading direction. */
 const KeySteps: Readonly<Record<string, 1 | -1>> = {
@@ -23,6 +24,8 @@ import { useWizard, WizardFormPart, wizardPartId, type StepInfo } from './Wizard
 
 /** Renders the strip of steps, where the reader returns to a visited one while the wizard allows it. */
 defineOptions({ name: 'WizardFormSteps', inheritAttrs: false });
+
+defineProps<WizardFormStepsProps>();
 
 const locale = useLocale();
 const wizard = useWizard();

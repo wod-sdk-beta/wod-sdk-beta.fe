@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for a label above a control, without a `Field`'s messages or wiring. */
-export interface LabeledFieldProps {
+export interface LabeledFieldProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The label text. Fill the `label` slot instead for richer content. */
   readonly label?: string | number;
 

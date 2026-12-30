@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Tone, type ColorTone } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the rotary knob. */
-export interface KnobInputProps {
+export interface KnobInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The value, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 

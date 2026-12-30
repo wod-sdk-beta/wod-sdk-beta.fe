@@ -2,9 +2,10 @@
 import { Key } from '../../../foundation/dom';
 import type { SizeValue } from '../../../foundation/styles';
 import { CropHandle, type CropRect, type ResizeHandle } from './CropExtensions';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the image crop editor. */
-export interface ImageCropEditorProps {
+export interface ImageCropEditorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The image to crop. Cross-origin images need CORS for `toDataURL()`. */
   readonly src: string;
 

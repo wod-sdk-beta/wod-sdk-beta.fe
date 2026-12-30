@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for a list the reader reorders; every other attribute goes to the root. */
-export interface SortableGroupProps {
+export interface SortableGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** Disables the handles and the move buttons. Falls back to the surrounding field's `isDisabled`. */
   readonly isDisabled?: boolean;
 

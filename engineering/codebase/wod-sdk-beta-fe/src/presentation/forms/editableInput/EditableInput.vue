@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeHostAttributes } from '../NativeControlAttributes';
+
 /** Defines props for the inline-edit root. */
-export interface EditableInputProps {
+export interface EditableInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The committed value, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

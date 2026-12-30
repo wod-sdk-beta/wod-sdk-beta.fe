@@ -13,8 +13,10 @@ Public import: `import { DateInput } from '@wod-sdk-beta/fe/presentation/forms';
 - Read-only and disabled block typing, the native picker and the panel. The field's helper and error and a caller's `aria-describedby` are all announced.
 - The calendar's rows start on `weekStartsOn`, else on the locale's first day ([WeekStart](../../../foundation/datetime/WeekStart.spec.md)); the native panel keeps the browser's.
 - Native input attributes and listeners (`name`, `form`, `autocomplete`, `onBlur`, `onInput`, keyboard, composition and clipboard events) are typed on the props and fall through to the input; `class` sizes the box.
-- A blur or Enter commits the typed text: unchanged text, or a date equal to the model, emits nothing. Text that is not a date, or is outside `min` and `max`, stays in the field, sets `aria-invalid` and emits `invalid`; editing clears the mark. Typed text is ISO; locale spellings are not parsed.
-- The calendar closes on a pick, the day already picked included, which emits nothing, and when the field becomes disabled or read-only.
+- A blur or Enter commits the typed text: unchanged text, or a date equal to the model, emits nothing. Text that is not a date, or is outside `min` and `max`, stays in the field over the value held, sets `aria-invalid` and emits `invalid` once; the next text that is a date in range or is empty clears the mark. Typed text is ISO; locale spellings are not parsed.
+- A native field commits each date it can read and leaves the value alone while it is half typed. Left cleared, it holds `null`. Left unreadable, such as the 31st of February, it goes by the same rule, and `invalid` gets an empty text, since the browser tells none; bounds are the browser's to check.
+- A field that shows refused text holds its form back: a native form shows "Enter a valid date", and a bound `Field` shows it as the field's error. A plain form with `novalidate` sends the held value.
+- The calendar closes on a pick, the day already picked included, which emits nothing and replaces refused text, and when the field becomes disabled or read-only.
 
 ## Props
 
@@ -40,7 +42,7 @@ Public import: `import { DateInput } from '@wod-sdk-beta/fe/presentation/forms';
 | Event | Signature | Meaning |
 |---|---|---|
 | `update:modelValue` | `[value: Temporal.PlainDate \| null]` | Fires when the reader types a date or picks one in the calendar. |
-| `invalid` | `[draft: string]` | Fires on commit when the typed text is not a date in range. |
+| `invalid` | `[draft: string]` | Fires on commit when the typed text is not a date in range. The model keeps the last value the field committed. A native field hands over an empty text. |
 
 ## Slots
 
@@ -53,4 +55,5 @@ None declared.
 ## Verification
 
 - Public render fixture: [FormsExamples.ts](../../../../apps/playground/src/gallery/fixtures/FormsExamples.ts), for render and SSR compatibility.
+- Unreadable text: [UnreadableInput.browser.test.ts](../../../../tests/unit/presentation/forms/UnreadableInput.browser.test.ts).
 - Focused tests: [DateTimeControls.dom.test.ts](../../../../tests/unit/presentation/forms/DateTimeControls.dom.test.ts), [DateControlWiring.dom.test.ts](../../../../tests/unit/presentation/forms/DateControlWiring.dom.test.ts), [WeekStartsOn.dom.test.ts](../../../../tests/unit/presentation/forms/WeekStartsOn.dom.test.ts).

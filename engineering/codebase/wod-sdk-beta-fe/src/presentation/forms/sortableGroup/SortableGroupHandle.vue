@@ -1,7 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../NativeElementAttributes';
+
 /** Defines no props of its own; every attribute goes to the button. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an exported name, for the day it takes a prop
-export interface SortableGroupHandleProps {}
+export interface SortableGroupHandleProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +15,8 @@ import { useSortableItem, useSortableRoot } from './SortableGroupContext';
 
 /** Renders the handle of a sortable item: it starts the drag, and Arrow Up or Down moves the item one place. */
 defineOptions({ name: 'SortableGroupHandle', inheritAttrs: false });
+
+defineProps<SortableGroupHandleProps>();
 
 defineSlots<{
   /** The handle's glyph. */

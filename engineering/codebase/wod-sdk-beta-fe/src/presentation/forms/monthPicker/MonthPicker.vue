@@ -2,9 +2,10 @@
 import type { Temporal } from 'temporal-polyfill';
 import { PeriodExtensions, PeriodKind } from '../PeriodExtensions';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the month picker. */
-export interface MonthPickerProps {
+export interface MonthPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked month, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainYearMonth | null;
 

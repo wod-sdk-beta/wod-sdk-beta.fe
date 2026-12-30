@@ -107,7 +107,7 @@ const props = withDefaults(defineProps<TimeInputProps>(), {
 const emit = defineEmits<{
   /** Fires when the reader types a time or picks one in the popover — the `v-model` half. */
   'update:modelValue': [value: Temporal.PlainTime | null];
-  /** Fires on commit when the typed text is not a valid time or is out of range; the text stays in the field. */
+  /** Fires once for text that is no time in range, which stays over the held value; native fields pass `''`. */
   invalid: [draft: string];
 }>();
 
@@ -163,6 +163,7 @@ defineExpose({ el: computed(() => input.value?.el ?? null) });
     :ring="props.ring"
     :icon="Clock"
     :open-label="locale.t('TimeInput.chooseTime', undefined, 'Choose time')"
+    :invalid-message="locale.t('TimeInput.invalidMessage', undefined, 'Enter a valid time')"
     :class="$attrs.class"
   >
     <template #panel>

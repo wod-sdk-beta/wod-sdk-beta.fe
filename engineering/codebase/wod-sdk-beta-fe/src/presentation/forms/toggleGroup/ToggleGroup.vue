@@ -1,10 +1,10 @@
 <script lang="ts">
-import type { HTMLAttributes } from 'vue';
 import type { IconAdapter } from '../../../foundation/icons';
 import { Orientation, type ColorTone, type Size } from '../../../foundation/styles';
 import type { ChoiceValue } from '../ChoiceValue';
 import type { ChoiceVariant } from '../ChoiceVariant';
 import { ToggleGroupVariant } from './ToggleGroup.variants';
+import type { HTMLAttributes } from 'vue';
 
 /** Defines one item the `options` prop renders as a `ToggleGroupItem`. */
 export interface ToggleGroupOption {
@@ -24,11 +24,17 @@ export interface ToggleGroupOption {
   readonly isDisabled?: boolean;
 }
 
+/** Defines the group element's fallthrough, every attribute of it, and the `form` of its hidden inputs. */
+interface ToggleGroupAttributes extends Omit<HTMLAttributes, 'defaultValue' | 'onChange'> {
+  /** The id of the form the value submits with, for a group that stands outside it. */
+  form?: string;
+}
+
 /** Defines props for the group; the payload is a `ChoiceValue<T, TMultiple>`, an array while `isMultiple`. */
 export interface ToggleGroupProps<
   T extends string = string,
   TMultiple extends boolean = false,
-> extends /* @vue-ignore */ Omit<HTMLAttributes, 'defaultValue' | 'onChange'> {
+> extends /* @vue-ignore */ ToggleGroupAttributes {
   /** Whether several items can be pressed, which makes the value an array. */
   readonly isMultiple?: boolean & TMultiple;
 

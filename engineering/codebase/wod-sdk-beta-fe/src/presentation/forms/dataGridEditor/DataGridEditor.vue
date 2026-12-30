@@ -1,8 +1,9 @@
 <script lang="ts">
 import { DataGridEditorMove, type DataGridEditorColumn } from './DataGridEditorTypes';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the editable data grid. */
-export interface DataGridEditorProps<T> {
+export interface DataGridEditorProps<T> extends /* @vue-ignore */ NativeElementAttributes {
   /** The columns, in display order. */
   readonly columns: ReadonlyArray<DataGridEditorColumn<T>>;
 

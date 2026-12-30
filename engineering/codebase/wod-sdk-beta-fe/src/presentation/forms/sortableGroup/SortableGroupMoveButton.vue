@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { StepDirection } from './SortableGroupContext';
+import type { NativeButtonAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the button that moves a sortable item one place. */
-export interface SortableGroupMoveButtonProps {
+export interface SortableGroupMoveButtonProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The direction the item moves in. */
   readonly direction: StepDirection;
 

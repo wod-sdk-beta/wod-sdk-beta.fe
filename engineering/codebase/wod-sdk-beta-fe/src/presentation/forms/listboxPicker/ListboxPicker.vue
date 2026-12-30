@@ -3,9 +3,13 @@ import type { EqualityComparer } from '../../../foundation/collections';
 import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
 import type { ChoiceValue } from '../ChoiceValue';
 import type { ListboxPickerIndicator } from './ListboxPickerContext';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the listbox; the value is `T | null`, or `ReadonlyArray<T>` while `isMultiple`. */
-export interface ListboxPickerProps<T = unknown, TMultiple extends boolean = false> {
+export interface ListboxPickerProps<
+  T = unknown,
+  TMultiple extends boolean = false,
+> extends /* @vue-ignore */ NativeHostAttributes {
   /** The visual recipe. */
   readonly variant?: SurfaceVariant;
 

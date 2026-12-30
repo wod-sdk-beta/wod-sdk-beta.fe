@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeTextareaAttributes } from '../NativeControlAttributes';
+
 /** Defines one person, tag or item a mention can insert. */
 export interface MentionOption {
   /** The option's identity, carried by the `mention` event. */
@@ -12,7 +14,7 @@ export interface MentionOption {
 }
 
 /** Defines props for the text field with mention suggestions. */
-export interface MentionInputProps {
+export interface MentionInputProps extends /* @vue-ignore */ NativeTextareaAttributes {
   /** The text, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

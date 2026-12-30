@@ -9,7 +9,7 @@ Public import: `import { FileUploadPicker } from '@wod-sdk-beta/fe/presentation/
 ## Contract
 
 - A click, Enter, Space or a drop hands files over, split by `accept`, `maxSize` and the count. Without `multiple` the first file that fits is accepted and the rest are refused with `FileRejectionReason.Count`.
-- A drag shows whether its files would be refused by type; the browser tells no name or size before the drop. A drag without files, such as text, is left to the page.
+- A drag shows whether its files would be refused by type; the browser tells no name or size before the drop. A drag without files, such as text, is left to the page ([UseFileDrop](../UseFileDrop.spec.md)).
 - Without `multiple` the default headline asks for one file, and the zone says "One file only" to a screen reader whatever its headline.
 - The zone is what a screen reader meets: it is described by the field's messages, "Required" and "Read only", is marked invalid, and inside a `Field` is named by the label and its own text. A caller's `aria-label` or `aria-labelledby` names it too.
 - The hidden native input keeps the field's id, so the label opens the dialog. It is out of the accessibility tree and the tab order, and hands a focus to the zone. Other attributes go to it, except `name`.
@@ -18,6 +18,9 @@ Public import: `import { FileUploadPicker } from '@wod-sdk-beta/fe/presentation/
 - Disabled, the zone leaves the tab order. Read-only, it takes focus, says "Read only" and takes no file. A lock ends a drag, and a locked zone refuses a dropped file, which the browser would open in place of the page.
 
 ## Props
+
+Inherited contracts: `extends /* @vue-ignore */ Omit<NativeFileAttributes, 'name'>` -- what the file input takes,
+such as `capture`, with the [element set](../NativeElementAttributes.spec.md). The component submits nothing, so `name` is not among them.
 
 | Prop         | Type               | Required | Default | Meaning                                                                                                     |
 | ------------ | ------------------ | -------- | ------- | ----------------------------------------------------------------------------------------------------------- |

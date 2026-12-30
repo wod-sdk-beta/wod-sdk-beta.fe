@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { ControlSize } from '../../../foundation/styles';
+import type { NativeFileAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the button that picks files. */
-export interface FilePickerProps {
+export interface FilePickerProps extends /* @vue-ignore */ NativeFileAttributes {
   /** The button's text. Default `"Choose file"`, localized. Fill the `label` slot instead for richer content. */
   readonly label?: string | number;
 
@@ -35,8 +36,11 @@ import { Icon } from '../../../foundation/icons';
 import { useId } from '../../../foundation/identifiers';
 import { VisuallyHidden } from '../../../foundation/primitives';
 import { useRootAttrs } from '../../../foundation/styles';
+import { FileDropOverIconLook } from '../FileDropStyles';
+import { partitionFiles } from '../fileUploadPicker/FileRejection';
 import ReadOnlyHint from '../ReadOnlyHint.vue';
 import { joinIds, nameWithContent, useFieldControl } from '../UseFieldControl';
+import { DragState, useFileDrop } from '../UseFileDrop';
 import { useNativeFormReset } from '../UseNativeFormReset';
 import { filePickerButtonVariants } from './FilePicker.variants';
 
@@ -54,7 +58,7 @@ const componentProps = withDefaults(defineProps<FilePickerProps>(), {
 const props = useLocaleDefaults(componentProps, 'FilePicker', { label: 'Choose file' });
 
 const emit = defineEmits<{
-  /** Fires when the reader picks files in the dialog, with an empty list once the choice is cleared. */
+  /** Fires when the reader picks files in the dialog or drops them, with an empty list once the choice is cleared. */
   'files-change': [files: ReadonlyArray<File>];
 }>();
 
@@ -82,12 +86,23 @@ const buttonId = useId('file-button');
 const buttonLabelledBy = computed(() => nameWithContent(control, buttonId));
 /** The id of the description a required button carries, since a button has no `aria-required`. */
 const requiredId = useId('required');
-const describedBy = computed(() => joinIds(control.describedBy, control.isRequired ? requiredId : undefined));
+/** The id of the text beside the button, which tells what is picked. */
+const previewId = useId('file-preview');
+const describedBy = computed(() =>
+  joinIds(hasPreview.value ? previewId : undefined, control.describedBy, control.isRequired ? requiredId : undefined),
+);
 
 /** Whether a form submits the input, which then keeps what was picked. */
 const isNamed = computed(() => Boolean(attrs.name));
 /** The files the input held when its dialog opened, which a cancelled dialog gets back. */
 let held: ReadonlyArray<File> = [];
+
+const { dragState, listeners: dropListeners } = useFileDrop({
+  accept: () => input.value?.accept,
+  isInactive: () => control.isInactive,
+  onDrop: pickDropped,
+});
+const isOver = computed(() => dragState.value === DragState.Over);
 
 useNativeFormReset(input, () => {
   if (isNamed.value) emit('files-change', []);
@@ -108,12 +123,28 @@ function onInputClick(event: MouseEvent): void {
   if (held.length) target.value = '';
 }
 
+/** Puts files into the input, which reports nothing by itself. */
+function fill(target: HTMLInputElement, files: ReadonlyArray<File>): void {
+  const transfer = new DataTransfer();
+  for (const file of files) transfer.items.add(file);
+  target.files = transfer.files;
+}
+
 /** Gives a named input back the files it held before the dialog the reader cancelled. */
 function onCancel(event: Event): void {
-  if (!held.length) return;
-  const transfer = new DataTransfer();
-  for (const file of held) transfer.items.add(file);
-  (event.target as HTMLInputElement).files = transfer.files;
+  if (held.length) fill(event.target as HTMLInputElement, held);
+}
+
+/** Picks the dropped files the input takes, the first of them alone without `multiple`. */
+function pickDropped(files: ReadonlyArray<File>): void {
+  const target = input.value;
+  if (!target) return;
+  const [taken] = partitionFiles(files, { accept: target.accept, maxFiles: target.multiple ? undefined : 1 });
+  if (!taken.length) return;
+  fill(target, taken);
+  /* The events drive this component's `@change` and any `input` or `change` listener of the caller. */
+  target.dispatchEvent(new Event('input', { bubbles: true }));
+  target.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 function onChange(event: Event): void {
@@ -130,7 +161,7 @@ defineExpose({ el: input });
 </script>
 
 <template>
-  <div :class="classes">
+  <div :class="classes" v-on="dropListeners">
     <button
       ref="button"
       :type="ButtonType.Button"
@@ -141,10 +172,11 @@ defineExpose({ el: input });
       :aria-describedby="describedBy"
       :aria-invalid="control.isInvalid || undefined"
       :data-readonly="dataAttr(Boolean(control.readOnlyHintId))"
-      :class="filePickerButtonVariants({ size: props.size })"
+      :data-drag-state="dragState"
+      :class="filePickerButtonVariants({ size: props.size, isOver, isRefusing: dragState === DragState.Reject })"
       @click="openDialog"
     >
-      <Icon :icon="Upload" :size="16" />
+      <Icon :icon="Upload" :size="16" :class="isOver && FileDropOverIconLook" />
       <slot name="label">{{ props.label }}</slot>
     </button>
     <ReadOnlyHint v-if="control.readOnlyHintId" :id="control.readOnlyHintId" />
@@ -167,7 +199,7 @@ defineExpose({ el: input });
       @change="onChange"
       @focus="button?.focus()"
     />
-    <span v-if="hasPreview" class="truncate text-sm text-muted-foreground">
+    <span v-if="hasPreview" :id="previewId" class="truncate text-sm text-muted-foreground">
       <slot name="preview">{{ props.preview }}</slot>
     </span>
   </div>

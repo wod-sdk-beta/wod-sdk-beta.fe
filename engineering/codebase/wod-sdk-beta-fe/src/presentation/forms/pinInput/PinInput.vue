@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines the character set a pin-input cell accepts. */
 export const PinInputType = {
@@ -12,7 +13,7 @@ export const PinInputType = {
 export type PinInputType = (typeof PinInputType)[keyof typeof PinInputType];
 
 /** Defines props for the row of PIN cells. */
-export interface PinInputProps {
+export interface PinInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The number of digit cells. Default 6. */
   readonly length?: number;
 

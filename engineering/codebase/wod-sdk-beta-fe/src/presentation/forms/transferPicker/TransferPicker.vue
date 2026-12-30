@@ -1,8 +1,12 @@
 <script lang="ts">
 import type { PickerOption } from '../PickerOption';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the dual-list transfer picker; `TOption` is the caller's own option type, for the slot. */
-export interface TransferPickerProps<T, TOption extends PickerOption<T> = PickerOption<T>> {
+export interface TransferPickerProps<
+  T,
+  TOption extends PickerOption<T> = PickerOption<T>,
+> extends /* @vue-ignore */ NativeHostAttributes {
   /** Every option, in the order the available list shows them. */
   readonly options: ReadonlyArray<TOption & PickerOption<T>>;
 

@@ -1,12 +1,14 @@
 <script lang="ts">
 import type { PickerOption } from '../PickerOption';
 import type { ComboboxPickerPartDefaults } from './ComboboxPickerContext';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the combobox picker; `TOption` is the caller's own option type, which the `option` slot gets. */
 export interface ComboboxPickerProps<
   T extends string | number = string,
   TOption extends PickerOption<T> = PickerOption<T>,
-> extends ComboboxPickerPartDefaults {
+>
+  extends ComboboxPickerPartDefaults, /* @vue-ignore */ NativeInputAttributes<'placeholder'> {
   /** The choices the box searches. Without them the caller filters its own rows, and the text stays free. */
   readonly options?: ReadonlyArray<TOption & PickerOption<T>>;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the emoji size control. */
-export interface EmojiSizePickerProps {
+export interface EmojiSizePickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The emoji each tile previews at its size. */
   readonly glyph: string;
 

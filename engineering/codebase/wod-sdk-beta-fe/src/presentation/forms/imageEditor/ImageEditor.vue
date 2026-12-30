@@ -2,9 +2,10 @@
 import { ImageEditIssue, type ImageEditRecipe } from '../../../domain/imageEditing';
 import { Size } from '../../../foundation/styles';
 import { ButtonVariant } from '../../actions/button';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the image editor; callers own processing, persistence and preview URLs. */
-export interface ImageEditorProps {
+export interface ImageEditorProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The upright original, never a thumbnail. */
   readonly src: string;
 

@@ -3,9 +3,10 @@ import type { Temporal } from 'temporal-polyfill';
 import type { Weekday } from '../../../foundation/datetime/Weekday';
 import type { DateRange } from '../rangeCalendarPicker';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the date range picker. */
-export interface DateRangePickerProps {
+export interface DateRangePickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked range, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: DateRange | null;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
+import type { NativeTextareaAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the source code editor. */
-export interface CodeEditorProps {
+export interface CodeEditorProps extends /* @vue-ignore */ NativeTextareaAttributes {
   /** The source text, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

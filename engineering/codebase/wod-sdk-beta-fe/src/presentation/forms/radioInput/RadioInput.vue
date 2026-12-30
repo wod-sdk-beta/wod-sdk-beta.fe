@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeChoiceAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the radio. */
-export interface RadioInputProps {
+export interface RadioInputProps extends /* @vue-ignore */ NativeChoiceAttributes {
   /** The circle size. Default `md`. */
   readonly size?: ControlSize;
 

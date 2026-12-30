@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Axis, Shape, Size } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for a `ColorSwatchPicker`. */
-export interface ColorSwatchPickerProps {
+export interface ColorSwatchPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The palette rendered as swatches. */
   readonly colors: ReadonlyArray<string>;
 

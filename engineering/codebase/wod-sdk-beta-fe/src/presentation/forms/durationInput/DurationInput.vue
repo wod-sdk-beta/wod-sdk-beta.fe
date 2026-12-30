@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines a unit a duration field can edit. */
 export const DurationUnit = {
@@ -16,7 +17,7 @@ export const DurationUnit = {
 export type DurationUnit = (typeof DurationUnit)[keyof typeof DurationUnit];
 
 /** Defines props for the segmented duration field. */
-export interface DurationInputProps {
+export interface DurationInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The duration, controlled. The `v-model` binding target; `null` is empty. */
   readonly modelValue?: Temporal.Duration | null;
 

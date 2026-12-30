@@ -1,7 +1,9 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the commit and discard buttons: none, every attribute passes through. */
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- consumers import the name. */
-export interface EditableInputButtonProps {}
+export interface EditableInputButtonProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -15,6 +17,8 @@ import { useEditableContext } from './EditableInputContext';
 
 /** Renders the commit button, shown only while editing, that saves the draft and leaves edit mode. */
 defineOptions({ name: 'EditableInputSubmit', inheritAttrs: false });
+
+defineProps<EditableInputButtonProps>();
 
 defineSlots<{
   /** The button content, a check icon by default. */

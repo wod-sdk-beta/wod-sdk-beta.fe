@@ -58,7 +58,7 @@ const ListKeys: ReadonlySet<string> = new Set([
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef } from 'vue';
+import { computed, shallowRef, useTemplateRef, type AriaAttributes } from 'vue';
 import { Loader2 } from 'lucide-vue-next';
 import { useLocaleDefaults } from '../../foundation/i18n';
 import { Padding, Radius, Size, SurfaceVariant } from '../../foundation/styles';
@@ -152,8 +152,8 @@ const panelClass = computed(() => [
     <ListboxPicker
       ref="list"
       :id="props.listboxId"
-      :aria-label="$attrs[AriaAttribute.Label]"
-      :aria-labelledby="$attrs[AriaAttribute.LabelledBy]"
+      :aria-label="($attrs as AriaAttributes)[AriaAttribute.Label]"
+      :aria-labelledby="($attrs as AriaAttributes)[AriaAttribute.LabelledBy]"
       :model-value="props.value"
       :is-multiple="props.isMultiple"
       :is-equal="props.isEqual"

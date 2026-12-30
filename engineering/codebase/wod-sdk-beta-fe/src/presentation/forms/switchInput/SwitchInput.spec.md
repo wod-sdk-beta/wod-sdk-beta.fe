@@ -19,6 +19,10 @@ Public import: `import { SwitchInput } from '@wod-sdk-beta/fe/presentation/forms
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeChoiceAttributes` -- what the native `<input>` submits and
+takes, such as `name`, `value` and `form`, with the [element set](../NativeElementAttributes.spec.md). `type`, `checked`, `disabled` and `required`
+are not among them: their props are the way in.
+
 | Prop           | Type          | Required | Default     | Meaning                                                                                                                                              |
 | -------------- | ------------- | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `size`         | `ControlSize` | no       | `'md'`      | The track size: `sm`, `md` or `lg`.                                                                                                                  |

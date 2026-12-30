@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeHostAttributes } from '../NativeControlAttributes';
+
 /** Defines the image format a signature is exported as. */
 export const SignatureFormat = {
   /** Refers to a vector `image/svg+xml` data URL, crisp at any size. */
@@ -10,7 +12,7 @@ export const SignatureFormat = {
 export type SignatureFormat = (typeof SignatureFormat)[keyof typeof SignatureFormat];
 
 /** Defines props for the drawn-signature field. */
-export interface SignatureInputProps {
+export interface SignatureInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The signature as a data URL, controlled. The `v-model` binding target; `null` is unsigned. */
   readonly modelValue?: string | null;
 

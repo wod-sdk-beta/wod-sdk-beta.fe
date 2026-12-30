@@ -13,7 +13,7 @@ Public import: `import { DataGridEditor } from '@wod-sdk-beta/fe/presentation/fo
 - The cell of the cursor stays in view, and a closed editor hands the keyboard back to the grid. A control inside a cell keeps its own keys.
 - A move of the cursor renders the two rows it touches, not the rest.
 - A draft belongs to its row and column by key: it survives a reorder, and is dropped when the cell goes, changes from outside or becomes locked. No column's `accessor` is read for a cell that is not shown.
-- An editor closed on the text it opened with emits nothing. A cleared number is empty, not zero.
+- An editor closed on the text it opened with emits nothing. A cleared number is empty, not zero. Text that is no number stays open and marked on Enter and Tab, and is dropped when the reader leaves the cell.
 - A `select` edit emits the picked option's own `value`, a number as a number.
 - A `select` cell shows the label of its value, and a `boolean` one says true or false to a screen reader.
 - Disabled or read-only, by its own prop or the surrounding `Field`, no path changes the value, a forced event included.

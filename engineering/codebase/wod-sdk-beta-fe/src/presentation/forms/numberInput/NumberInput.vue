@@ -25,7 +25,7 @@ export interface NumberInputProps extends /* @vue-ignore */ NativeInputAttribute
   /** Accessible text for the decrement action. */
   readonly decrementLabel?: string;
 
-  /** The value, controlled: a finite number, or `null` when cleared. An invalid draft does not commit. */
+  /** The value, controlled: a finite number, or `null` while the field is empty. */
   readonly modelValue?: number | null;
 
   /** The initial value when uncontrolled. */
@@ -49,15 +49,18 @@ export interface NumberInputProps extends /* @vue-ignore */ NativeInputAttribute
 </script>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { Minus, Plus } from 'lucide-vue-next';
-import { useLocaleDefaults } from '../../../foundation/i18n';
+import { AriaAttribute } from '../../../foundation/dom';
+import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import { useControlled } from '../../../foundation/state';
 import { cn, useRootAttrs } from '../../../foundation/styles';
-import { inputBaseVariants } from '../InputStyles';
+import { inputBaseVariants, InputState } from '../InputStyles';
+import { useDraftValue } from '../UseDraftValue';
 import { useFieldControl } from '../UseFieldControl';
 import { useNativeFormReset } from '../UseNativeFormReset';
+import { useUnreadableText } from '../UseUnreadableText';
 import { NumberInputFieldClass, NumberInputStepperClass } from './NumberInput.variants';
 
 /** Renders a numeric input flanked by minus and plus buttons that step the value by `step`. */
@@ -78,10 +81,11 @@ const props = useLocaleDefaults(inputProps, 'NumberInput', {
 });
 
 const emit = defineEmits<{
-  /** Fires when the reader types or steps the number. */
+  /** Fires when the reader types or steps the number, and with `null` as the field is emptied. */
   'update:modelValue': [value: number | null];
 }>();
 
+const locale = useLocale();
 const control = useFieldControl(props, { owned: ['value'] });
 const { classes: wrapperClass } = useRootAttrs(() => 'relative');
 
@@ -90,39 +94,51 @@ const controlled = useControlled<number | null>({
   default: () => props.defaultValue ?? null,
   onChange: (next) => emit('update:modelValue', next),
 });
-const value = controlled.value;
 
-/** The text being typed. It stays while it reads as the value: `1.0`, on the way to `1.05`, is not rewritten to `1`. */
-const typed = ref<string | null>(null);
-const shown = computed(() => {
-  if (value.value === null) return '';
-  return typed.value !== null && Number(typed.value) === value.value ? typed.value : String(value.value);
+const draft = useDraftValue<number>({
+  controlled,
+  format: (number) => (number === null ? '' : String(number)),
+  parse: parseNumber,
+  isInactive: () => control.isInactive,
 });
+
+/** The attributes of the input; text that is no number is invalid, whatever the field says. */
+const inputAttrs = computed(() => ({
+  ...control.inputAttrs,
+  ...(draft.isInvalid && { [AriaAttribute.Invalid]: true }),
+}));
 
 const root = useTemplateRef<HTMLInputElement>('root');
 
 const fieldClass = computed(() =>
   cn(
-    inputBaseVariants({ size: props.size, state: control.state, border: props.border, ring: props.ring }),
+    inputBaseVariants({
+      size: props.size,
+      state: draft.isInvalid ? InputState.Invalid : control.state,
+      border: props.border,
+      ring: props.ring,
+    }),
     NumberInputFieldClass,
     props.inputClass,
   ),
 );
 
 useNativeFormReset(root, controlled.reset, () => {
-  typed.value = null;
-  if (root.value) root.value.value = shown.value;
+  draft.restore();
+  /* The browser has reset the input by itself, and unchanged text renders no patch. */
+  if (root.value) root.value.value = draft.text;
+});
+useUnreadableText({
+  control,
+  input: root,
+  draft,
+  message: () => locale.t('NumberInput.invalidMessage', undefined, 'Enter a valid number'),
 });
 
-function onInput(event: Event): void {
-  if ((event as InputEvent).isComposing) return;
-  const input = event.target as HTMLInputElement;
-  if (input.validity.badInput) return;
-  const next = input.value === '' ? null : input.valueAsNumber;
-  if (next !== null && !Number.isFinite(next)) return;
-  typed.value = input.value;
-  /* `-0`, on the way to `-0.5`, is the number 0. */
-  controlled.setValue(next === 0 ? 0 : next);
+/** Reads the browser's own spelling of a number; `-0`, on the way to `-0.5`, is the number 0. */
+function parseNumber(text: string): number | null {
+  const number = Number(text);
+  return Number.isFinite(number) ? number + 0 : null;
 }
 
 function adjust(direction: 1 | -1): void {
@@ -135,8 +151,11 @@ function adjust(direction: 1 | -1): void {
   else element.stepDown();
   if (element.value === before) return;
   /* The events drive this component's `@input` and any `input` or `change` listener of the caller. */
-  element.dispatchEvent(new Event('input', { bubbles: true }));
+  const input = new Event('input', { bubbles: true });
+  element.dispatchEvent(input);
   element.dispatchEvent(new Event('change', { bubbles: true }));
+  /* A press is a whole edit, also where a tap leaves the focus in the input. */
+  draft.onNativeBlur(input);
 }
 
 /** The rendered `<input>`. */
@@ -150,11 +169,14 @@ defineExpose({ el: root });
       type="number"
       inputmode="decimal"
       :step="props.step"
-      :value="shown"
-      v-bind="control.inputAttrs"
+      :value="draft.text"
+      v-bind="inputAttrs"
       :class="fieldClass"
-      @input="onInput"
-      @compositionend="onInput"
+      @input="draft.onNativeInput"
+      @compositionend="draft.onNativeInput"
+      @blur.capture="draft.onNativeBlur"
+      @keydown="draft.onNativeKeydown"
+      @keyup="draft.onNativeKeyup"
     />
     <div class="absolute end-1 top-1/2 flex -translate-y-1/2 items-center pointer-coarse:gap-5">
       <button

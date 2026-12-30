@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeButtonAttributes } from '../NativeElementAttributes';
+
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface FilterSummaryFiltersButtonProps {}
+export interface FilterSummaryFiltersButtonProps extends /* @vue-ignore */ NativeButtonAttributes {}
 </script>
 
 <script setup lang="ts">

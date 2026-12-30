@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the edit-mode input. */
-export interface EditableInputInputProps {
+export interface EditableInputInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The control size. */
   readonly size?: InputSize;
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the cron expression input. */
-export interface CronInputProps {
+export interface CronInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The cron expression, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

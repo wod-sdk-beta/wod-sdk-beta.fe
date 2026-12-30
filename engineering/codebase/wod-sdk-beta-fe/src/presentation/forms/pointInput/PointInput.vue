@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Key } from '../../../foundation/dom';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines a point as two fractions of a surface, measured from its top-left corner. */
 export interface PointInputValue {
@@ -11,7 +12,7 @@ export interface PointInputValue {
 }
 
 /** Defines props for the two-axis point input. */
-export interface PointInputProps {
+export interface PointInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The point, controlled. The `v-model` binding target. */
   readonly modelValue?: PointInputValue;
 

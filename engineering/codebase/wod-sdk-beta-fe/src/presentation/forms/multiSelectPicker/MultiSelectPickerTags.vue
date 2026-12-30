@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the tags of the multi-select picker's closed control. */
-export interface MultiSelectPickerTagsProps {
+export interface MultiSelectPickerTagsProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The text shown with nothing picked. Default the root's `placeholder`. */
   readonly placeholder?: string | number;
 

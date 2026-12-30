@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { Temporal } from 'temporal-polyfill';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the time picker. */
-export interface TimePickerProps {
+export interface TimePickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked time, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: Temporal.PlainTime | null;
 

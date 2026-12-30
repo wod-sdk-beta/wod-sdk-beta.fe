@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for one row of a select picker's panel. */
-export interface SelectPickerItemProps {
+export interface SelectPickerItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value a pick sets. */
   readonly value: unknown;
 

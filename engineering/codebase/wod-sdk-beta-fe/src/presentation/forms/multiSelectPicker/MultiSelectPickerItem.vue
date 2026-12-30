@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for one row of a multi-select picker's panel. */
-export interface MultiSelectPickerItemProps {
+export interface MultiSelectPickerItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value a pick adds or removes. */
   readonly value: unknown;
 

@@ -20,6 +20,10 @@ Public import: `import { CheckboxInput } from '@wod-sdk-beta/fe/presentation/for
 
 ## Props
 
+Inherited contracts: `extends /* @vue-ignore */ NativeChoiceAttributes` -- what the native `<input>` submits and
+takes, such as `name`, `value` and `form`, with the [element set](../NativeElementAttributes.spec.md). `type`, `checked`, `disabled` and `required`
+are not among them: their props are the way in.
+
 | Prop              | Type            | Required | Default     | Meaning                                                                                                                                             |
 | ----------------- | --------------- | -------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `size`            | `Size`          | no       | `'md'`      | The size step (`xs\|sm\|md\|lg\|xl`): box and tick scale together. Presets only: a missing step is added to `CheckboxInput.variants.ts` in the SDK. |

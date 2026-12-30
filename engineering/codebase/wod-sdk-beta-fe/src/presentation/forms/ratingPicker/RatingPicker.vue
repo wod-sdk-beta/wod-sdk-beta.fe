@@ -2,9 +2,10 @@
 import type { IconAdapter } from '../../../foundation/icons';
 import { Size, Tone, type ColorTone, type ControlSize } from '../../../foundation/styles';
 import { RatingStep } from './RatingStep';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the star-rating picker. */
-export interface RatingPickerProps {
+export interface RatingPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The rating, controlled: the `v-model` target; `null` is no rating. */
   readonly modelValue?: number | null;
 

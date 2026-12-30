@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeHostAttributes } from '../NativeControlAttributes';
+
 /** Defines a postal address. */
 export interface Address {
   /** The ISO 3166-1 alpha-2 code, uppercase, or `XX` for a country outside the list. */
@@ -13,7 +15,7 @@ export interface Address {
 }
 
 /** Defines props for the address editor. */
-export interface AddressEditorProps {
+export interface AddressEditorProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The address, controlled. The `v-model` binding target. */
   readonly modelValue?: Address;
 

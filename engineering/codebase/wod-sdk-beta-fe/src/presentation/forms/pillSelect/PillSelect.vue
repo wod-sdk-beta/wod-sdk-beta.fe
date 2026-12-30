@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { ChoiceValue } from '../ChoiceValue';
 import { PillSelectSurface, type PillSelectOption } from './PillSelectOption';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the pill select; the payload is a `ChoiceValue<string, TMultiple>`. */
-export interface PillSelectProps<TMultiple extends boolean = false> {
+export interface PillSelectProps<TMultiple extends boolean = false> extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The choices, in display order. */
   readonly options: ReadonlyArray<PillSelectOption>;
 

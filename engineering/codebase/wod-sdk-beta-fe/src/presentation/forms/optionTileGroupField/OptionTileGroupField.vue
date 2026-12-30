@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { Align } from '../../../foundation/styles';
+import type { NativeFieldsetAttributes } from '../NativeElementAttributes';
 
 /** Defines props for a group of option tiles. */
-export interface OptionTileGroupFieldProps {
+export interface OptionTileGroupFieldProps extends /* @vue-ignore */ NativeFieldsetAttributes {
   /** The group's accessible name. */
   readonly label: string;
 

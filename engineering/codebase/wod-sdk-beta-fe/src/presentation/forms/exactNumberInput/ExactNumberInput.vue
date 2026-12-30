@@ -48,8 +48,10 @@ import { ResultExtensions, type Result } from '../../../foundation/results';
 import { useControlled } from '../../../foundation/state';
 import { useRootAttrs } from '../../../foundation/styles';
 import { inputBaseVariants, InputState } from '../InputStyles';
+import { afterGesture } from '../UseDraftValue';
 import { useFieldControl } from '../UseFieldControl';
 import { useNativeFormReset } from '../UseNativeFormReset';
+import { useUnreadableText } from '../UseUnreadableText';
 
 /** Renders a text field that edits an exact decimal without converting it to a native number. */
 defineOptions({ name: 'ExactNumberInput', inheritAttrs: false });
@@ -66,11 +68,11 @@ const props = useLocaleDefaults(rawProps, 'ExactNumberInput', {
 });
 
 const emit = defineEmits<{
-  /** Fires when a complete value commits. */
+  /** Fires when a complete value commits, and with `null` for empty text. */
   'update:modelValue': [value: ExactNumber | null];
   /** Fires on each edit with the text, which may not be a number yet. */
   'draft-change': [draft: string];
-  /** Fires when a commit rejects the text. */
+  /** Fires once for text a commit refuses, which stays in the field over the held value. */
   invalid: [draft: string, failure: NumberFailure];
 }>();
 
@@ -86,7 +88,14 @@ const root = useTemplateRef<HTMLInputElement>('root');
 const draft = ref(controlled.value.value?.toString() ?? '');
 const dirty = ref(false);
 const composing = ref(false);
+/** Why the text on screen was refused, until it reads as a number or is empty. */
 const failure = shallowRef<NumberFailure | null>(null);
+/** The text last reported as refused. */
+let refused: string | null = null;
+/** The number last asked for, as text, whose owner may answer late. */
+let asked: string | null = null;
+/** Whether the owner is known to answer at once: what it leaves unanswered, it has declined. */
+let isPrompt = false;
 
 const isShownInvalid = computed(() => failure.value !== null || control.isInvalid);
 
@@ -99,24 +108,56 @@ const { classes: rootClass } = useRootAttrs(() =>
   }),
 );
 
-watch(controlled.value, restore, { flush: 'sync' });
+/* The text, not the value: an owner that passes an equal number again changes nothing here. */
 watch(
-  () => props.invalidMessage,
-  (message) => {
-    if (failure.value) root.value?.setCustomValidity(message);
+  () => textOf(controlled.value.value),
+  (next) => {
+    const isAnswer = asked === next;
+    asked = null;
+    /* An answer never writes over what the reader types next. */
+    if (!isAnswer || !dirty.value) restore();
+  },
+  { flush: 'sync' },
+);
+/* A locked field takes no correction, so it goes back to what it holds. */
+watch(
+  () => control.isInactive,
+  (isLocked) => {
+    if (isLocked && failure.value) restore();
   },
 );
 useNativeFormReset(root, controlled.reset, restore);
+useUnreadableText({
+  control,
+  input: root,
+  draft: {
+    get isInvalid() {
+      return failure.value !== null;
+    },
+    get heldText() {
+      return textOf(controlled.value.value);
+    },
+    restore,
+  },
+  message: () => props.invalidMessage,
+});
+
+function textOf(value: ExactNumber | null): string {
+  return value?.toString() ?? '';
+}
+
+/** Reads the draft: a complete number, `null` for empty text, or why it is neither. */
+function read(): Result<ExactNumber | null, NumberFailure> {
+  return draft.value === '' ? ResultExtensions.ok(null) : ExactNumber.parse(draft.value);
+}
 
 /** Shows the committed value again and drops the draft and its failure. */
 function restore(): void {
-  draft.value = controlled.value.value?.toString() ?? '';
+  draft.value = textOf(controlled.value.value);
   failure.value = null;
+  refused = null;
   dirty.value = false;
-  if (root.value) {
-    root.value.value = draft.value;
-    root.value.setCustomValidity('');
-  }
+  if (root.value) root.value.value = draft.value;
 }
 
 function onInput(event: Event): void {
@@ -126,30 +167,39 @@ function onInput(event: Event): void {
   }
   draft.value = (event.target as HTMLInputElement).value;
   dirty.value = true;
-  failure.value = null;
-  root.value?.setCustomValidity('');
+  if (failure.value && read().ok) {
+    failure.value = null;
+    refused = null;
+  }
   emit('draft-change', draft.value);
 }
 
-/** Commits one complete JSON decimal token, or null; malformed drafts remain editable. */
+/** Commits one complete JSON decimal token, or null; a malformed draft remains editable over the held value. */
 function commit(): Result<ExactNumber | null, NumberFailure> {
   if (control.isInactive || composing.value || !dirty.value) return ResultExtensions.ok(controlled.value.value);
-  const parsed = draft.value === '' ? ResultExtensions.ok(null) : ExactNumber.parse(draft.value);
+  const parsed = read();
   if (!parsed.ok) {
     failure.value = parsed.failure;
-    root.value?.setCustomValidity(props.invalidMessage);
-    emit('invalid', draft.value, parsed.failure);
+    if (refused !== draft.value) emit('invalid', draft.value, parsed.failure);
+    refused = draft.value;
     return parsed;
   }
   dirty.value = false;
   failure.value = null;
-  root.value?.setCustomValidity('');
-  const current = controlled.value.value;
+  refused = null;
   /* An equal spelling keeps the value's identity and emits no change. */
-  if (current?.toString() !== parsed.value?.toString()) controlled.setValue(parsed.value);
-  void nextTick(() => {
+  if (textOf(controlled.value.value) !== textOf(parsed.value)) {
+    asked = textOf(parsed.value);
+    controlled.setValue(parsed.value);
+    void nextTick(() => {
+      if (asked === null) isPrompt = true;
+    });
+  }
+  const answer = (): void => {
     if (!dirty.value) restore();
-  });
+  };
+  if (isPrompt) void nextTick(answer);
+  else afterGesture(answer);
   return parsed;
 }
 
@@ -182,7 +232,7 @@ defineExpose({ el: root, commit, restore });
     :aria-invalid="isShownInvalid || undefined"
     :class="rootClass"
     @input="onInput"
-    @blur="commit"
+    @blur.capture="commit"
     @keydown="onKeydown"
     @compositionstart="composing = true"
     @compositionend="onCompositionEnd"

@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
 import { MarkdownEditorView } from './MarkdownEditorView';
+import type { NativeTextareaAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the Markdown editor. */
-export interface MarkdownEditorProps {
+export interface MarkdownEditorProps extends /* @vue-ignore */ NativeTextareaAttributes {
   /** The Markdown source, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

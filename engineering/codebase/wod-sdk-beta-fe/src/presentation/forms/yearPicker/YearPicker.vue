@@ -1,9 +1,10 @@
 <script lang="ts">
 import { PeriodKind } from '../PeriodExtensions';
 import type { InputSize } from '../InputStyles';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the year picker. */
-export interface YearPickerProps {
+export interface YearPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The picked year, controlled. The `v-model` binding target; `null` picks nothing. */
   readonly modelValue?: number | null;
 

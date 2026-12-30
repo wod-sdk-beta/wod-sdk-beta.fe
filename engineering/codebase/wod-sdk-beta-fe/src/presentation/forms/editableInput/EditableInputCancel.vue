@@ -1,3 +1,7 @@
+<script lang="ts">
+import type { EditableInputButtonProps } from './EditableInputSubmit.vue';
+</script>
+
 <script setup lang="ts">
 import { useTemplateRef } from 'vue';
 import { X } from 'lucide-vue-next';
@@ -9,6 +13,8 @@ import { useEditableContext } from './EditableInputContext';
 
 /** Renders the discard button, shown only while editing, that drops the draft and leaves edit mode. */
 defineOptions({ name: 'EditableInputCancel', inheritAttrs: false });
+
+defineProps<EditableInputButtonProps>();
 
 defineSlots<{
   /** The button content, a cross icon by default. */

@@ -1,8 +1,9 @@
 <script lang="ts">
 import { ColorExtensions } from '../../../domain/color';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the circular hue input. */
-export interface ColorWheelInputProps {
+export interface ColorWheelInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The hue in degrees, controlled. The `v-model` binding target. */
   readonly modelValue?: number;
 

@@ -1,7 +1,9 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the read-mode surface: none, every attribute passes through. */
 /* eslint-disable-next-line @typescript-eslint/no-empty-object-type -- consumers import the name. */
-export interface EditableInputPreviewProps {}
+export interface EditableInputPreviewProps extends /* @vue-ignore */ NativeElementAttributes {}
 </script>
 
 <script setup lang="ts">
@@ -13,6 +15,8 @@ import { useEditableContext } from './EditableInputContext';
 
 /** Renders the read-mode surface; clicking it, or pressing Enter or Space, enters edit mode. */
 defineOptions({ name: 'EditableInputPreview', inheritAttrs: false });
+
+defineProps<EditableInputPreviewProps>();
 
 /* A live-getter object: read fields off it, never destructure. */
 const context = useEditableContext();

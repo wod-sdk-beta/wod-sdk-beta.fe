@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
 import type { PickerOption } from '../PickerOption';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the select picker's panel; an omitted search or width prop takes the root's. */
-export interface SelectPickerContentProps {
+export interface SelectPickerContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The visual recipe. */
   readonly variant?: SurfaceVariant;
 

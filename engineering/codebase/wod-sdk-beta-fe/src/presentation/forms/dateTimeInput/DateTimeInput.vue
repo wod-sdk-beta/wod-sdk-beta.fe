@@ -99,7 +99,7 @@ const props = withDefaults(defineProps<DateTimeInputProps>(), {
 const emit = defineEmits<{
   /** Fires when the reader types or picks a date and time — the `v-model` half. */
   'update:modelValue': [value: Temporal.PlainDateTime | null];
-  /** Fires on commit when the typed text is not a date and time in range; the text stays in the field. */
+  /** Fires once for text that is no date and time in range, over the held value; native fields pass `''`. */
   invalid: [draft: string];
 }>();
 
@@ -191,6 +191,7 @@ defineExpose({ el: computed(() => input.value?.el ?? null) });
     :ring="props.ring"
     :icon="CalendarClock"
     :open-label="locale.t('DateTimeInput.chooseDateAndTime', undefined, 'Choose date and time')"
+    :invalid-message="locale.t('DateTimeInput.invalidMessage', undefined, 'Enter a valid date and time')"
     :class="$attrs.class"
   >
     <template #panel>
@@ -203,6 +204,7 @@ defineExpose({ el: computed(() => input.value?.el ?? null) });
           :max="maxDate"
           :week-starts-on="props.weekStartsOn"
           @update:model-value="onCalendarChange"
+          @select="draft.restore()"
         />
         <TimeColumns
           :is-disabled="control.isInactive"

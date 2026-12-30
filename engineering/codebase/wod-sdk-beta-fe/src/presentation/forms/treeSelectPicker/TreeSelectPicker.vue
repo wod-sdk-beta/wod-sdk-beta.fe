@@ -2,9 +2,10 @@
 import type { InputSize } from '../InputStyles';
 import type { PickerOptionNode } from '../PickerOption';
 import { PickerOptionExtensions } from '../PickerOptionExtensions';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the tree-select picker. */
-export interface TreeSelectPickerProps {
+export interface TreeSelectPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The top level of the tree. An option with children is a branch, which opens and cannot be picked. */
   readonly options: ReadonlyArray<PickerOptionNode>;
 

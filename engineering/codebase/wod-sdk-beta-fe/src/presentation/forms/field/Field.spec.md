@@ -12,6 +12,7 @@ Public import: `import { Field } from '@wod-sdk-beta/fe/presentation/forms';`.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 - A label, helper or error slot may come and go with a `v-if`: the control's name, description and invalid state follow.
 - A `Field` inside a composite that keeps an outer field to itself (a part of `AddressEditor`) wires its own control.
+- A control that shows text it cannot read tells the bound `field` through the context (`reportUnreadable`, which returns the release): the field's error is then the control's message alone, and its form does not submit ([AppForm](../../../formsEngine/AppForm.spec.md#unreadable-text)). Unbound, the control shows its mark and the `Field` no words.
 - Skeleton mode keeps the label line, the control's height and radius and the helper lines; one flag here switches
   every part inside.
 - The label, error and helper carry their own 6px margins; the block has no flex `gap`. An element a password manager

@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeFieldsetAttributes } from '../NativeElementAttributes';
+
 /** Defines one column of the rows: the record key its cells edit and the heading over them. */
 export interface RowsFieldColumn {
   /** The record key the column's cells edit; it keys the cell slot. */
@@ -18,7 +20,7 @@ export interface RowsFieldRow {
 }
 
 /** Defines props for the field that edits a list of records, a row of cells each. */
-export interface RowsFieldProps {
+export interface RowsFieldProps extends /* @vue-ignore */ NativeFieldsetAttributes {
   /** The list's legend. */
   readonly label: string;
 

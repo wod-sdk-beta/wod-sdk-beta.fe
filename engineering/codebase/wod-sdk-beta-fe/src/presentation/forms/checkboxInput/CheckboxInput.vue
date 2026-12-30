@@ -2,9 +2,10 @@
 import { Size, Tone, type ColorTone } from '../../../foundation/styles';
 import { ButtonVariant } from '../../actions/button';
 import type { ChoiceVariant } from '../ChoiceVariant';
+import type { NativeChoiceAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the checkbox. */
-export interface CheckboxInputProps {
+export interface CheckboxInputProps extends /* @vue-ignore */ NativeChoiceAttributes {
   /** The size step; box and tick scale together. Default `md`. */
   readonly size?: Size;
 

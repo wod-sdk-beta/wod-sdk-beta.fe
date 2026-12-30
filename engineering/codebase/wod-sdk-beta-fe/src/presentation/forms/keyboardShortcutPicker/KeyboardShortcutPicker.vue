@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the button that records a keyboard shortcut. */
-export interface KeyboardShortcutPickerProps {
+export interface KeyboardShortcutPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The shortcut's key names, controlled: `['Meta', 'Shift', 'K']`. The `v-model` binding target. */
   readonly modelValue?: ReadonlyArray<string>;
 

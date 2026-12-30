@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeInputAttributes } from '../NativeControlAttributes';
+
 /** Defines props for the field where a reader types a target's ID to enable a dangerous action. */
-export interface TypedConfirmFieldProps {
+export interface TypedConfirmFieldProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The exact text the reader types — the target's ID or name. Case and whitespace count. */
   readonly expected: string;
 

@@ -55,6 +55,7 @@ import {
   Wallet,
   Zap,
 } from 'lucide-vue-next';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Contains the icons the picker offers on its own, by the name it emits. */
 const BuiltInIcons: Readonly<Record<string, IconAdapter>> = {
@@ -114,7 +115,7 @@ const BuiltInIcons: Readonly<Record<string, IconAdapter>> = {
 };
 
 /** Defines props for the icon picker. */
-export interface IconPickerProps {
+export interface IconPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The picked icon's name, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
 import { JsonEditorMode } from './JsonEditorMode';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the JSON editor. */
-export interface JsonEditorProps {
+export interface JsonEditorProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The document, controlled. The `v-model` binding target. */
   readonly modelValue?: unknown;
 

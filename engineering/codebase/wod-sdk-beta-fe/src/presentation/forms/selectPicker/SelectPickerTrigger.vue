@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { SizeValue } from '../../../foundation/styles';
 import type { InputSize } from '../InputStyles';
+import type { NativeButtonAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the select picker's closed control; an omitted one takes the root's. */
-export interface SelectPickerTriggerProps {
+export interface SelectPickerTriggerProps extends /* @vue-ignore */ NativeButtonAttributes {
   /** The trigger size. Default `md`. */
   readonly size?: InputSize;
 

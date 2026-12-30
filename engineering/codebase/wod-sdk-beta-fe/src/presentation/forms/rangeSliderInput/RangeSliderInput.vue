@@ -1,11 +1,12 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines a range value — the start and the end, start never above end. */
 export type RangeSliderValue = readonly [start: number, end: number];
 
 /** Defines props for the two-thumb range slider. */
-export interface RangeSliderInputProps {
+export interface RangeSliderInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The range, controlled. The `v-model` binding target. */
   readonly modelValue?: RangeSliderValue;
 

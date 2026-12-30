@@ -2,6 +2,7 @@
 import type { PickerOption } from '../PickerOption';
 import type { SelectPickerProps } from '../selectPicker';
 import type { InputSize } from '../InputStyles';
+import type { NativeButtonAttributes, NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines one choice of a `ChoicePicker`. */
 export interface ChoicePickerChoice<TValue extends string = string> {
@@ -19,10 +20,10 @@ export interface ChoicePickerChoice<TValue extends string = string> {
 }
 
 /** Defines props for the choice picker. */
-export interface ChoicePickerProps<TValue extends string = string> extends Pick<
-  SelectPickerProps<string>,
-  'id' | 'name' | 'isDisabled' | 'isReadOnly' | 'isRequired' | 'isInvalid'
-> {
+export interface ChoicePickerProps<TValue extends string = string>
+  extends
+    Pick<SelectPickerProps<string>, 'id' | 'name' | 'isDisabled' | 'isReadOnly' | 'isRequired' | 'isInvalid'>,
+    /* @vue-ignore */ Omit<NativeTriggerAttributes, 'id' | 'name'> {
   /** The chosen value, controlled: the `v-model` target. */
   readonly modelValue: TValue;
 
@@ -92,7 +93,7 @@ const noteOf = (option: PickerOption): string | undefined => (option as ChoicePi
   <SelectPicker
     :id="props.id"
     :name="props.name"
-    :form="$attrs.form"
+    :form="($attrs as NativeButtonAttributes).form"
     :model-value="shownValue"
     :options="props.choices"
     :size="props.size"

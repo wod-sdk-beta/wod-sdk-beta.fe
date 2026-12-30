@@ -22,6 +22,10 @@ export const dataGridCellVariants = tv({
   },
 });
 
-/** Contains the control that edits a cell in place. */
-export const CellEditorClass =
-  'h-7 w-full rounded-sm border border-input bg-background px-2 text-sm pointer-coarse:text-base outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
+/** Builds the control that edits a cell in place. */
+export const cellEditorVariants = tv({
+  base: 'h-7 w-full rounded-sm border border-input bg-background px-2 text-sm pointer-coarse:text-base outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+  variants: {
+    isInvalid: { true: 'border-destructive-soft-foreground focus-visible:ring-destructive-soft-foreground' },
+  },
+});

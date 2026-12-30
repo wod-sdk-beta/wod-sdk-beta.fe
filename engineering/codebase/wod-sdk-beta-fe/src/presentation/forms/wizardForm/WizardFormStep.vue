@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { StepValidator } from './WizardFormContext';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for one step of a wizard. */
-export interface WizardFormStepProps {
+export interface WizardFormStepProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The step's id, the value of the wizard's `currentStep` while it is active. */
   readonly id: string;
 

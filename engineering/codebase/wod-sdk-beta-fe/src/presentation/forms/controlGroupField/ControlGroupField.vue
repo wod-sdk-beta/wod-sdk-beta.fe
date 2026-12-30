@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation, type SizeValue } from '../../../foundation/styles';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for a labelled group of controls. */
-export interface ControlGroupFieldProps {
+export interface ControlGroupFieldProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The group's label, which names the group. Fill the `label` slot instead for richer content. */
   readonly label: string | number;
 

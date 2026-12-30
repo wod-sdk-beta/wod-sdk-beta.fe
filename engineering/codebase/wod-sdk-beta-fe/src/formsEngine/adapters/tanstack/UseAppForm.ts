@@ -50,6 +50,7 @@ import {
 } from '../../SchemaValidation';
 import { createSubmitQueue } from '../../SubmitQueue';
 import { defaultMapFieldPath, resolveSubmitFailure, toSubmitError } from '../../SubmitErrors';
+import { createUnreadableTexts, withUnreadable } from '../../UnreadableTexts';
 
 import { createTanstackFormOverlay, type TanstackFormOverlay, type TanstackOverlayState } from './TanstackFormOverlay';
 import { DomEvent } from '../../../foundation/dom/enums/DomEvent';
@@ -373,6 +374,12 @@ function buildAppForm<TValues extends object, TOutput>(
     submit: queue.submit,
   });
 
+  /* A save refused beside an unreadable text runs once the text is gone, even where nothing else changes. */
+  const unreadable = createUnreadableTexts(() => {
+    if (!disposed && !deepEqual(engine.store.state.values, overlay.getState().baseline)) autoSubmit.schedule();
+  });
+  const getFormState = withUnreadable(reader.getFormState, unreadable);
+
   // ── Submit path shared by `handleSubmit` + auto-submit (validate → onSubmit → map failure) ─────
   /** Resolves a thrown submit failure onto the overlay (matched paths → fields, remainder → banner). */
   function applySubmitFailure(error: AppError, submittedValues = engine.store.state.values): void {
@@ -408,7 +415,7 @@ function buildAppForm<TValues extends object, TOutput>(
     await engine.validate('submit');
     const parsed = await parsing;
     if (!isCurrent()) return false;
-    if (!parsed.ok) {
+    if (!parsed.ok || unreadable.has()) {
       overlay.setSubmitSuccessful(false);
       return false;
     }
@@ -466,7 +473,7 @@ function buildAppForm<TValues extends object, TOutput>(
           ? options.fields
           : previous.scopedFields && [...previous.scopedFields, ...options.fields]);
       overlay.setScope({ ...retained, ...errors }, fields);
-      return Object.keys(errors).length === 0;
+      return Object.keys(errors).length === 0 && !unreadable.has(options.fields);
     }
     const epoch = beginFullValidation();
     overlay.touchAll();
@@ -483,6 +490,7 @@ function buildAppForm<TValues extends object, TOutput>(
       epoch === validationEpoch &&
       result !== null &&
       result[1].ok &&
+      !unreadable.has() &&
       deepEqual(values, engine.store.state.values)
     );
   }
@@ -495,9 +503,11 @@ function buildAppForm<TValues extends object, TOutput>(
     // Server messages clear on the next change to the field (contract JSDoc).
     overlay.clearServerErrorsAt(path);
     overlay.markChanged(path);
+    const isChanged = !deepEqual(getPath(engine.store.state.values, path), value);
     // Triggers TanStack 'change'-cause validation, gated by `revalidateLogic`.
     engine.setFieldValue(path as DeepKeys<TValues>, snapshotFormValues(value) as never);
     identity.replace(path);
+    unreadable.restore(path, isChanged);
     // `submitOn: 'change'` — a user-origin write schedules the debounced auto-submit.
     autoSubmit.schedule();
   };
@@ -513,6 +523,7 @@ function buildAppForm<TValues extends object, TOutput>(
       autoSubmitOnBlur();
     },
     isFormDisabled: () => getOptions().isDisabled ?? false,
+    unreadable,
   });
 
   const arrayOperation = (path: string, operation: ArrayOperation): void => {
@@ -539,6 +550,7 @@ function buildAppForm<TValues extends object, TOutput>(
       // Server errors and touched marks follow their rows; client errors are re-validated.
       overlay.markChanged(path);
       overlay.remapForArrayOperation(path, operation);
+      unreadable.move(path, operation);
     });
     autoSubmit.schedule();
   };
@@ -556,7 +568,7 @@ function buildAppForm<TValues extends object, TOutput>(
     autoSubmit.cancel();
   }
 
-  const state = createFormStateView<TValues>(reader.getFormState);
+  const state = createFormStateView<TValues>(getFormState);
 
   const form: AppForm<TValues, TanstackFormEngine<TValues>> = {
     field: getFieldApi as AppForm<TValues>['field'],
@@ -565,7 +577,7 @@ function buildAppForm<TValues extends object, TOutput>(
     get values() {
       return state.values;
     },
-    useFormState: createUseFormState<TValues>(reader.getFormState),
+    useFormState: createUseFormState<TValues>(getFormState),
     handleSubmit: async (event?: Event) => {
       const epoch = ++focusEpoch;
       return submitWithFocus(queue.submit, () => epoch === focusEpoch, event, getOptions().focusRoot?.());
@@ -587,6 +599,7 @@ function buildAppForm<TValues extends object, TOutput>(
       overlay.reset(snapshotFormValues(values));
       engine.reset(values);
       identity.reset();
+      unreadable.restore();
     },
     setFieldErrors: (errors: Record<string, ReadonlyArray<string>>) => overlay.replaceServerErrors(errors),
     clearSubmitError: () => overlay.clearSubmitError(),

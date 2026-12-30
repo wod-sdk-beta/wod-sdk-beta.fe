@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeInputAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the one-thumb slider. */
-export interface SliderInputProps {
+export interface SliderInputProps extends /* @vue-ignore */ NativeInputAttributes {
   /** The track scale. Default `md`. */
   readonly size?: ControlSize;
 

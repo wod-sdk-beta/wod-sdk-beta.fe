@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeFormAttributes } from '../NativeElementAttributes';
+
 /** Defines which keypress submits a chat composer. */
 export const SubmitTrigger = {
   /** Refers to plain Enter (Shift+Enter inserts a newline). */
@@ -10,7 +12,7 @@ export const SubmitTrigger = {
 export type SubmitTrigger = (typeof SubmitTrigger)[keyof typeof SubmitTrigger];
 
 /** Defines props for the chat composer. */
-export interface ChatComposerInputProps {
+export interface ChatComposerInputProps extends /* @vue-ignore */ Omit<NativeFormAttributes, 'onSubmit'> {
   /** The text value, controlled. The `v-model` binding target. */
   readonly modelValue?: string;
 

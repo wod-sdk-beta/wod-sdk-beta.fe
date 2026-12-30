@@ -1,4 +1,6 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Contains the visible words of a `FilterSummary`; each one left out falls back to the locale, then to English. */
 export interface FilterSummaryLabels {
   /** The clear button's accessible name and tooltip. Default `Clear filters`. */
@@ -11,7 +13,7 @@ export interface FilterSummaryLabels {
   readonly compactMatch?: string;
 }
 
-export interface FilterSummaryProps {
+export interface FilterSummaryProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The items matching the filters in effect. */
   readonly matched: number;
   /** The items with no filter applied. */

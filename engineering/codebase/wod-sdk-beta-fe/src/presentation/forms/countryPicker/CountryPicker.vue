@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
+import type { NativeButtonAttributes, NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the country picker. */
-export interface CountryPickerProps {
+export interface CountryPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The ISO 3166-1 alpha-2 code, uppercase, controlled. The `v-model` binding target; `null` selects nothing. */
   readonly modelValue?: string | null;
 
@@ -125,7 +126,7 @@ function labelOf(code: string): string | null {
     :placeholder="props.placeholder"
     :size="props.size"
     :name="props.name"
-    :form="$attrs.form"
+    :form="($attrs as NativeButtonAttributes).form"
     :is-disabled="props.isDisabled"
     :is-read-only="props.isReadOnly"
     :is-required="props.isRequired"

@@ -38,6 +38,18 @@ Validation is form-wide (cross-field rules keep working), but a field shows its 
 - Server errors (`setFieldErrors`, mapped submit failures) always display, whatever the marks, until the field changes.
 - `state.isValid` stays form-wide: hidden client errors still make it false. `validateOnMount` seeds `isValid` and surfaces no field error until interaction. Both engines seed it in the turn of the mount: the tanstack adapter runs the facade's whole-form pass (touching no field) ahead of TanStack's own timer-scheduled pass, which then takes over (`tests/unit/formsEngine/ErrorDisplay.dom.test.ts`, run under both engines).
 
+## Unreadable text
+
+A control may show text that is no value, such as the 31st of February, over the value its field still holds. Inside a bound `Field` it reports that through `FieldBinding.reportUnreadable({ message, restore })` and calls the returned release once the text is gone; the release says whether an array operation has moved the field's row since.
+
+- While it stands, `field.errors` is the message alone, whatever `validateOn` says: the schema's messages are about the held value, so none says "Required" over a filled field. `state.isValid` is false.
+- `handleSubmit`, an autosave and `validate()` answer false, a scoped `validate({ fields })` when it selects the field. A refused submit focuses the field as for any other error.
+- `reset`, `invalidateSession`, a write to an object or array that holds the field, and a write to the field that changes nothing call `restore`, which shows the held value again. A write that changes the field reaches its control as a new value; of several controls in one `Field`, the one whose part stays the same keeps its text.
+- `submitOn: 'change'` saves each readable value on the way, such as 5 on the way to `5e`.
+- An error follows its row through array operations and goes with an unmounted control. An autosave held back beside it runs once it is gone.
+
+Both adapters keep the reports in one record, `UnreadableTexts.ts`. Verification: `tests/unit/formsEngine/UnreadableTexts.dom.test.ts` and `UnreadableField.browser.test.ts`.
+
 ## Discriminated array rows
 
 Call `useFieldArray` with the array's complete element union. Do not claim a narrower branch through its generic.

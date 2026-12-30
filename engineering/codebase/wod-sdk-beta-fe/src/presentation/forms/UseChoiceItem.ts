@@ -106,8 +106,8 @@ export function useChoiceItem<TProps extends ChoiceItemProps>(props: TProps, opt
     group
       ? {
           modelValue: group.isSelected(props.value),
-          name: group.name() ?? rest.value.name,
-          form: rest.value.form ?? group.form(),
+          name: group.name() ?? (rest.value.name as string | undefined),
+          form: (rest.value.form as string | undefined) ?? group.form(),
           isDisabled: isDisabled.value,
           isReadOnly: isReadOnly.value,
         }

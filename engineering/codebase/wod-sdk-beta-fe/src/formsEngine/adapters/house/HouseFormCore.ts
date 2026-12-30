@@ -27,6 +27,7 @@ import {
   type FormParseResult,
 } from '../../SchemaValidation';
 import { createSubmitQueue } from '../../SubmitQueue';
+import { createUnreadableTexts, type UnreadableTexts } from '../../UnreadableTexts';
 import { defaultMapFieldPath, resolveSubmitFailure, toSubmitError } from '../../SubmitErrors';
 
 /* The house micro-store: one immutable state in a `shallowRef`, with no deep paths or per-field validators. */
@@ -69,6 +70,8 @@ export interface HouseFormEngine<TValues extends object> {
   /** Validates without submitting — populates errors, marks touched, resolves client validity. */
   readonly validate: (options?: AppFormValidationOptions<TValues>) => Promise<boolean>;
   readonly cancelSubmit: () => void;
+  /** The texts the form's controls cannot read, which hold back a submit. */
+  readonly unreadable: UnreadableTexts;
   /** Releases the pending auto-submit timer (`submitOn: 'change'`) on scope teardown. */
   readonly dispose: () => void;
 }
@@ -129,6 +132,11 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     readMode: () => currentOptions().submitOn,
     readDelayMs: () => currentOptions().submitDebounceMs,
     submit: queue.submit,
+  });
+
+  /* A save refused beside an unreadable text runs once the text is gone, even where nothing else changes. */
+  const unreadable = createUnreadableTexts(() => {
+    if (!disposed && !deepEqual(peek().values, peek().baseline)) autoSubmit.schedule();
   });
 
   /** The store dependency of every getter below, rolling the cache generation when it moved. */
@@ -270,6 +278,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
       touched: remapPathSet(state.touched, path, operation),
       changed: remapPathSet(new Set(state.changed).add(path), path, operation),
     });
+    unreadable.move(path, operation);
     if (shouldValidateOnChange()) void runValidation();
     autoSubmit.schedule();
   }
@@ -313,7 +322,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     patch({ submitCount: peek().submitCount + 1, serverErrors: EmptyMap, submitError: null, isSubmitSuccessful: null });
     const parsed = await runValidation(values);
     if (!isCurrent()) return false;
-    if (!parsed.ok) {
+    if (!parsed.ok || unreadable.has()) {
       patch({ isSubmitSuccessful: false });
       return false;
     }
@@ -377,14 +386,19 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
         Object.entries(peek().clientErrors).filter(([path]) => !includesValidationPath(path, options.fields)),
       );
       patch({ clientErrors: Object.assign(Object.create(null), retained, errors), isValidating: false });
-      return Object.keys(errors).length === 0;
+      return Object.keys(errors).length === 0 && !unreadable.has(options.fields);
     }
     if (peek().submitCount === 0) patch({ submitCount: 1 });
     const lifecycle = lifecycleEpoch;
     const values = snapshotFormValues(peek().values);
     const result = await untilFormAbort(Promise.resolve(runValidation(values)), requestController.signal, null);
     return (
-      !disposed && lifecycle === lifecycleEpoch && deepEqual(values, peek().values) && result !== null && result.ok
+      !disposed &&
+      lifecycle === lifecycleEpoch &&
+      deepEqual(values, peek().values) &&
+      result !== null &&
+      result.ok &&
+      !unreadable.has()
     );
   }
 
@@ -407,6 +421,7 @@ export function createHouseFormEngine<TValues extends object, TOutput = TValues>
     clearSubmitError,
     submit: queue.submit,
     validate,
+    unreadable,
     cancelSubmit: () => {
       lifecycleEpoch += 1;
       validationEpoch += 1;

@@ -3,9 +3,10 @@ import type { EmojiCatalogEntry } from '../../../domain/emoji';
 import type { StorageBroker } from '../../../foundation/storage';
 import type { EmojiPickerSizeInput } from './EmojiPicker.variants';
 import { CategoryNavVariant, EmojiTileShape } from './EmojiPicker.variants';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the emoji picker. */
-export interface EmojiPickerProps {
+export interface EmojiPickerProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The current emoji, or `null` for none, always controlled. The `v-model` binding target. */
   readonly modelValue?: EmojiCatalogEntry | null;
 

@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for a named group of rows. */
-export interface ListboxPickerGroupProps {
+export interface ListboxPickerGroupProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The heading over the rows. The `label` slot carries a richer one. */
   readonly label?: string | number;
 }

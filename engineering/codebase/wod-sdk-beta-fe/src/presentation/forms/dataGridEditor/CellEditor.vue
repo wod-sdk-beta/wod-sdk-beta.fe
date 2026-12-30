@@ -18,10 +18,10 @@ export interface CellEditorProps {
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { Key, KeyExtensions } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import { CellEditorClass } from './DataGridEditor.variants';
+import { cellEditorVariants } from './DataGridEditor.variants';
 
 /** Renders the control that edits the active cell of a `DataGridEditor`, focused as it opens. */
 defineOptions({ name: 'CellEditor' });
@@ -39,6 +39,9 @@ const emit = defineEmits<{
 
 const locale = useLocale();
 const el = useTemplateRef<HTMLInputElement | HTMLSelectElement>('el');
+
+/** Whether the reader tried to commit text that is no number. */
+const isInvalid = ref(false);
 
 /** The choices of a list cell, or `null` for one that is typed. */
 const choices = computed<ReadonlyArray<DataGridEditorOption> | null>(() => {
@@ -64,16 +67,33 @@ function onPick(event: Event): void {
 }
 
 function onInput(event: Event): void {
+  if ((event as InputEvent).isComposing) return;
   const input = event.target as HTMLInputElement;
-  // A half-typed number, `1e`, reads as an empty text, which would clear the cell.
-  if ((event as InputEvent).isComposing || input.validity.badInput) return;
+  if (!input.validity.badInput) isInvalid.value = false;
   emit('update:modelValue', input.value);
 }
 
+/** Checks for a half-typed number, `1e`: it reads as an empty text, which would clear the cell. */
+function isUnreadable(): boolean {
+  return el.value?.validity.badInput ?? false;
+}
+
+/* The grid commits on Enter and Tab, and leaves a prevented key alone: the text stays open to be fixed. */
 function onKeydown(event: KeyboardEvent): void {
-  if (KeyExtensions.isComposing(event) || event.key !== Key.Escape) return;
-  event.preventDefault();
-  emit('cancel');
+  if (KeyExtensions.isComposing(event)) return;
+  if (event.key === Key.Escape) {
+    event.preventDefault();
+    emit('cancel');
+  } else if ((event.key === Key.Enter || event.key === Key.Tab) && isUnreadable()) {
+    event.preventDefault();
+    isInvalid.value = true;
+  }
+}
+
+/** Ends the edit as the reader leaves it; text that is no number is dropped, so the cell shows what its row holds. */
+function onBlur(): void {
+  if (isUnreadable()) emit('cancel');
+  else emit('commit');
 }
 </script>
 
@@ -83,7 +103,7 @@ function onKeydown(event: KeyboardEvent): void {
     ref="el"
     :aria-label="props.label"
     :value="props.modelValue"
-    :class="CellEditorClass"
+    :class="cellEditorVariants()"
     @change="onPick"
     @blur="emit('commit')"
     @keydown="onKeydown"
@@ -96,10 +116,11 @@ function onKeydown(event: KeyboardEvent): void {
     :type="props.type === DataGridEditorCellType.Number ? 'number' : 'text'"
     :aria-label="props.label"
     :value="props.modelValue"
-    :class="CellEditorClass"
+    :aria-invalid="isInvalid || undefined"
+    :class="cellEditorVariants({ isInvalid })"
     @input="onInput"
     @compositionend="onInput"
-    @blur="emit('commit')"
+    @blur="onBlur"
     @keydown="onKeydown"
   />
 </template>

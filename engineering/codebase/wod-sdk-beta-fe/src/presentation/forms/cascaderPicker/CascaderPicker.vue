@@ -1,9 +1,10 @@
 <script lang="ts">
 import type { InputSize } from '../InputStyles';
 import type { PickerOptionNode } from '../PickerOption';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the cascading-columns picker. */
-export interface CascaderPickerProps {
+export interface CascaderPickerProps extends /* @vue-ignore */ NativeTriggerAttributes {
   /** The first column's options. One with children opens another column and cannot be picked itself. */
   readonly options: ReadonlyArray<PickerOptionNode>;
 

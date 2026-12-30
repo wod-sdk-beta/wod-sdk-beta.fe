@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for one row of a combobox picker's panel. */
-export interface ComboboxPickerItemProps {
+export interface ComboboxPickerItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value a pick sets. */
   readonly value: string | number;
 

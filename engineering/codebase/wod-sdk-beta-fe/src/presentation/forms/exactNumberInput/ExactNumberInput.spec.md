@@ -12,11 +12,17 @@ Source: [ExactNumberInput.vue](ExactNumberInput.vue).
 - Empty text commits null. Accepted nonempty text is one JSON numeric token, such as `-12.5` or `1.25e3`.
 - Editing uses ASCII digits, dot decimals and optional decimal exponents. Grouping, comma decimals,
   leading plus, surrounding whitespace, `.5`, `1.`, NaN and Infinity do not commit.
-- Incomplete/invalid text stays visible, emits `invalid`, sets native custom validity and `aria-invalid`,
-  and leaves the committed model untouched. It becomes editable without retaining stale errors.
+- Incomplete/invalid text stays visible over the number held, emits `invalid` once, and sets native custom validity and
+  `aria-invalid` until it reads as a number or is empty. Escape, a reset, a lock and a new value from the owner show the
+  held number again.
+- Such text holds its form back, also a form of the engine through its `Field`; a plain form with `novalidate` sends the
+  held number ([useUnreadableText](../UseUnreadableText.spec.md)).
 - Native Enter submission is prevented when the current draft fails to commit.
-- External model changes replace dirty drafts without emitting user intent.
-- A controlled caller that declines a valid update keeps its existing model/visible committed value.
+- External model changes replace dirty drafts without emitting user intent; a late answer to an earlier commit does not.
+  An equal number written again, as a poll does, changes nothing.
+- A controlled caller that declines an update sees its own value in the field again, a task later: the submit of the
+  same Enter or click sends what was typed, also over a caller that answers late. A caller that has answered at once
+  before is not waited for: the held number is back on the next tick, and is sent.
 - IME Enter does not commit until composition finishes. Disabled/readonly controls reject synthetic editing too.
 - Locale display formatting belongs to the exact-number formatters; editable wire syntax remains unambiguous.
 
@@ -26,7 +32,7 @@ Source: [ExactNumberInput.vue](ExactNumberInput.vue).
 - Shared input props: `size`, `border`, `ring`, `id`, `isDisabled`, `isRequired`, `isReadOnly`, `isInvalid`.
 - `isInvalid` falls back to the surrounding `Field`; a rejected draft draws the invalid surface either way.
 - `invalidMessage?`: native validity text; omitted text resolves from `ExactNumberInput.invalidMessage`.
-- `update:modelValue(value)` reports a committed model update.
+- `update:modelValue(value)` reports a committed model update, null for empty text.
 - `draft-change(text)` reports editable text without claiming numeric validity.
 - `invalid(text, failure)` reports the rejected draft and the SDK NumberFailure.
 

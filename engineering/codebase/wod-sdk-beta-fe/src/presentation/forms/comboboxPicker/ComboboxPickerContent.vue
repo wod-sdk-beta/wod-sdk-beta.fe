@@ -2,9 +2,10 @@
 import { Placement } from '../../../foundation/primitives';
 import type { SurfaceElevation, SurfacePadding, SurfaceRadius, Tone, SurfaceVariant } from '../../../foundation/styles';
 import type { PickerOption } from '../PickerOption';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the combobox picker's panel. */
-export interface ComboboxPickerContentProps {
+export interface ComboboxPickerContentProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The side of the box the panel opens on. Default the root's, else `bottom`. */
   readonly placement?: Placement;
 

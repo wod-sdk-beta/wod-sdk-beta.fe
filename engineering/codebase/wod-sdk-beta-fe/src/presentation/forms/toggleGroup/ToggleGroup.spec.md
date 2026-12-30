@@ -27,11 +27,8 @@ Public import: `import { ToggleGroup } from '@wod-sdk-beta/fe/presentation/forms
 
 ## Props
 
-Inherited contracts: `extends /* @vue-ignore */ Omit<
-HTMLAttributes,
-'defaultValue' | 'onChange'
-
-> `. These members remain part of the component surface.
+Inherited contracts: `extends /* @vue-ignore */ ToggleGroupAttributes` -- every attribute and listener of the group
+element but `defaultValue` and `onChange`, and the `form` its hidden inputs submit with. These members remain part of the component surface.
 
 | Prop            | Type                               | Required | Default        | Meaning                                                                                                                                                                                                                                                                                                                                             |
 | --------------- | ---------------------------------- | -------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

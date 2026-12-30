@@ -3,9 +3,10 @@ import type { CSSProperties } from 'vue';
 import { ColorExtensions, type Hsv } from '../../../domain/color';
 import { Key } from '../../../foundation/dom';
 import { ColorChannel } from './ColorChannel';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the one-channel colour slider. */
-export interface ColorSliderInputProps {
+export interface ColorSliderInputProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The channel the track drives. Default `hue`. */
   readonly channel?: ColorChannel;
 

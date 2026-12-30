@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Orientation } from '../../../foundation/styles';
+import type { NativeFieldsetAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the group of radios. */
-export interface RadioGroupProps {
+export interface RadioGroupProps extends /* @vue-ignore */ NativeFieldsetAttributes {
   /** The group's legend; the `label` slot replaces it. */
   readonly label?: string | number;
 

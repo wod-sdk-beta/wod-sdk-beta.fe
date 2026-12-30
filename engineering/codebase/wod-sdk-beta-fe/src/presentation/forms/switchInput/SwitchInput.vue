@@ -1,8 +1,9 @@
 <script lang="ts">
 import { Size, type ControlSize } from '../../../foundation/styles';
+import type { NativeChoiceAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the switch. */
-export interface SwitchInputProps {
+export interface SwitchInputProps extends /* @vue-ignore */ NativeChoiceAttributes {
   /** The track size. Default `md`. */
   readonly size?: ControlSize;
 

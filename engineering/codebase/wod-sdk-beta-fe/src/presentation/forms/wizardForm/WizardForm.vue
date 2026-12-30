@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the root of a wizard. */
-export interface WizardFormProps {
+export interface WizardFormProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The active step's id, controlled. The `v-model:current-step` binding target. */
   readonly currentStep?: string;
 

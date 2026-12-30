@@ -3,13 +3,15 @@ import type { EqualityComparer } from '../../../foundation/collections';
 import { Placement } from '../../../foundation/primitives';
 import type { PickedValue, PickerOption } from '../PickerOption';
 import type { SelectPickerPartDefaults } from './SelectPickerContext';
+import type { NativeTriggerAttributes } from '../NativeElementAttributes';
 
 /** Defines props for the select picker; `TOption` is the caller's own option type, which the `option` slot gets. */
 export interface SelectPickerProps<
   T,
   TOption extends PickerOption<T> = PickerOption<T>,
   TClearable extends boolean = boolean,
-> extends SelectPickerPartDefaults {
+>
+  extends SelectPickerPartDefaults, /* @vue-ignore */ NativeTriggerAttributes {
   /** The choices. With no default slot they are the rows; with one they only label the closed control. */
   readonly options?: ReadonlyArray<TOption & PickerOption<T>>;
 

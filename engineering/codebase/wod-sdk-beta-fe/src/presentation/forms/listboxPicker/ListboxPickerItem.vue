@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { ListboxPickerIndicator } from './ListboxPickerContext';
+import type { NativeElementAttributes } from '../NativeElementAttributes';
 
 /** Defines props for one row of a listbox. */
-export interface ListboxPickerItemProps {
+export interface ListboxPickerItemProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The value a pick sets, compared with the listbox's `isEqual`. */
   readonly value: unknown;
 

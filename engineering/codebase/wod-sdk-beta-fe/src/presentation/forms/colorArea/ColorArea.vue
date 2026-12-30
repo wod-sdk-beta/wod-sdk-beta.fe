@@ -1,9 +1,10 @@
 <script lang="ts">
 import { ColorExtensions } from '../../../domain/color';
 import { ColorChannel } from '../colorSliderInput/ColorChannel';
+import type { NativeHostAttributes } from '../NativeControlAttributes';
 
 /** Defines props for the saturation and brightness square. */
-export interface ColorAreaProps {
+export interface ColorAreaProps extends /* @vue-ignore */ NativeHostAttributes {
   /** The hue the square is tinted with, 0–360. Default 0. */
   readonly hue?: number;
 

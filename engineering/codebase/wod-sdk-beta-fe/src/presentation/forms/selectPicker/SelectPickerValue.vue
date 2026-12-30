@@ -1,6 +1,8 @@
 <script lang="ts">
+import type { NativeElementAttributes } from '../NativeElementAttributes';
+
 /** Defines props for the text of the select picker's closed control. */
-export interface SelectPickerValueProps {
+export interface SelectPickerValueProps extends /* @vue-ignore */ NativeElementAttributes {
   /** The text shown with nothing picked. Default the root's `placeholder`. */
   readonly placeholder?: string | number;
 

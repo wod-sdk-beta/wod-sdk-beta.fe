@@ -1,6 +1,6 @@
 # Testing — Plan
 
-*Last updated: 2026-11-29*
+*Last updated: 2026-12-30*
 
 > Test-layer design for `@wod-beta/ui`. **Analysis + plan only** — not yet executed.
 > Philosophy mirrors the backend: behavior-first ("E2E covers most"), focused units only where E2E is awkward.
@@ -204,6 +204,10 @@ New findings from this wave:
 - **Native default actions don't fire from synthetic events** (range-slider arrows, number-input arrows, HTML5 drag) — cover the same code path via UI affordances or keyboard alternatives; report as gap otherwise.
 - **Firefox runs one browser test file at a time** in one window (`fileParallelism: false` on the `firefox` instance in `vitest.config.ts`). Playwright opens each parallel file in its own Firefox window, and the windows take OS focus from each other: a test whose window just lost it keeps `document.activeElement` but drops `:focus`, and a script-focused button gets keydown and keypress for Enter with no click. Parallel Firefox failed `ListDetailLayout`'s keyboard-open tests and the read-only focus-ring checks on CI (2026-10-21 to 2026-11-01); Chromium and WebKit hold focus per page. Playwright's Firefox already sets `focusmanager.testmode`, and parallel windows still failed `ChipSelect`'s keyboard-open test under load (2026-11-29).
 - **Browser test speed** (`vitest.config.ts`). The `chromium-forced-colors` instance runs only the files that check forced colors (they read `(forced-colors: active)` or `isForcedColors`, matched by content, so a new one joins on its own), plus `TooltipLayer`, `MapLinks`, `CarouselSwipe` and `TooltipFade`, which caught the 2026-11-25 CI failures. Browser instances run with `isolate: false`, Firefox included; Firefox takes `fileParallelism: false` instead of `maxWorkers: 1`, which made vitest run it alone after every other project, so it now runs beside the other browsers. Browser tests import components by deep path, not whole barrels. Effect: the gate's test step dropped from 161.5 s to 103-106 s, then to 73-80 s with Firefox alongside (2026-11-29).
+- **Order and workers of a run** (`vitest.config.ts`, 2026-12-30). The node projects run first and the browsers after them (`sequence.groupOrder`); under `CI` the run takes at most 4 node workers and 4 pages per browser; `chromium-forced-colors` takes one page everywhere. A browser keeps its pages open until the last browser is done, 250 to 550 MB each, so 22 pages, 7 dom workers and the gate's build ran a 14 GB machine out of memory: the kernel killed a page, vitest reported "Browser connection was closed while running tests" and 141 files never ran (`dmesg | grep -i oom` in a container shows it). With 1,003 test files the step went from 210 s and 0.6 GB left to 121-139 s and 4.3 GB left. vitest's `--maxWorkers` does not reach the browser projects; `VITEST_MAX_WORKERS` does.
+- **Time limits**: 5 s for a node test on a developer's machine, 20 s under `CI`, where a starved worker stands still for seconds.
+- **The real pointer outlives a file.** The files of a browser share one page, so every browser parks the pointer in the corner before a file (`tests/support/ParkRealPointer.ts`). Where it rested over a trigger, a tooltip closed by Escape opened again under it.
+- **Firefox scrolls in device pixels** and the runner scales its test window, so `scrollLeft -= 100` may move 99.55. Assert what the scroll brings into view, not that the row at the edge is gone.
 - **Storybook-instrumented `userEvent` refuses `pointer-events:none` targets** — assert `toBeDisabled` instead of clicking disabled controls.
 - In `.test.tsx` (browser project) import `userEvent` from `vitest/browser` (real CDP events; `@vitest/browser/context` is deprecated in 4.1). In stories, only `'storybook/test'`.
 

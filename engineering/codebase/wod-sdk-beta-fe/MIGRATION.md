@@ -1,11 +1,425 @@
 # @wod-sdk-beta/fe migration
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-30_
 
 Consumer-facing changes per published version, newest first. The package was `ui-vue` through `0.0.17` and `fe` in
 the previous npm scope through `0.0.87`; `@wod-beta/fe` on npmjs held `0.0.88`; `@wod-sdk-beta/fe` on GitHub Packages
 continues the same `0.0.y` sequence from `0.0.89`. React is parked and has a different public API; importing the Vue
 package is not a symbol-for-symbol package swap.
+
+## Next release — aligned names, values and parameters
+
+Measured against `0.0.119` (`bf4b042c`). Props, events, slots, types and values take one set of names, with no aliases:
+an old name is gone. A count is written `repo: count` and counts product sites found by a scan of `.vue` templates,
+unless the row says otherwise. A row with no count had no site found or was not scanned.
+
+**Find your own sites first.** Before the re-pin, with a clone of this repository at the release to pin and
+`pnpm install` run in its package folder, run from the product:
+
+```sh
+node <wod-sdk-beta.fe>/engineering/codebase/wod-sdk-beta-fe/scripts/check-usage.mjs apps/web/src
+```
+
+It lists every prop, event and slot that a component of this package is given and does not declare, as
+`file:line Component prop|event|slot name`. It does not see dynamic names, spreads of a loop or slot variable,
+`defineAsyncComponent`, a component whose import does not resolve or that the release no longer exports (the product's
+type check reports that import), components of the domain packages, or anything that is not a prop, event or slot:
+values, types, functions, options, CSS, locale keys and behaviour. `--help` prints the steps.
+
+Contents: [Breaks nothing reports](#breaks-nothing-reports), then [Foundation](#foundation),
+[App layers](#app-layers), [Actions](#actions), [Feedback](#feedback), [Layout](#layout), [Navigation](#navigation),
+[Display](#display), [Forms](#forms), [Overlays](#overlays), [Behaviour changes](#behaviour-changes) and
+[Removed](#removed).
+
+### Breaks nothing reports
+
+`vue-tsc` without `strictTemplates` passes each of these: the old name falls through to the DOM, renders nothing, is
+never heard, or keeps a value that now means something else. Search the product for each one before the re-pin.
+
+| Search for | Use |
+| --- | --- |
+| `<Text color="…">` (museums-gallery: 85, forever-pin: 41, vendor-renewals: 11, customer-promises: 10, pose-coach: 6, procedure-review: 5, file-watch: 4, wheelhouse: 1) | `tone` |
+| `disabled`, `required`, `readonly`, `readOnly` on an SDK form control (documentation-checker: 2, forever-pin: 2, wheelhouse: 7, play: 1) | `isDisabled`, `isRequired`, `isReadOnly` |
+| `state="invalid"` on a text, date, time, cron or colour control, `EditableInputInput` or a picker trigger (ocharo-platform: 2, transcript-forge: 2, sift: 1) | `is-invalid`, on the root for a `SelectPicker`, `MultiSelectPicker` or `ComboboxPicker` |
+| `AppFrame` slots `#phone-nav`, `#nav-footer`, `#bar-start`, `#bar-end`, `#account-items` (ocharo-platform: 10, new-year-2027: 4, ocharo-marketing: 4, remi: 3, ocharo-studio: 2, scfd: 2, events: 1) | `#phoneNav`, `#navFooter`, `#barStart`, `#barEnd`, `#accountItems`. In Wheelhouse, also add `flex-wrap: nowrap` to `.wh-page-actions > div:last-child`: `PageHeader` actions now wrap |
+| Other renamed slots: `TypedConfirmModal #confirm-icon` (wheelhouse: 1), `SpeedDialGroupTrigger #open-icon` / `#closed-icon`, `FilterSummary #filters-trigger` (ocharo-platform: 1, scfd: 1), `EventCalendarViewer #toolbar-extra`, `DiffViewer #leftLabel` / `#rightLabel`, `FileUploadPicker #hint`, `SwipeActionsLayout #left` / `#right`, `NotificationCenterGroup #headerActions` / `#emptyState` (ocharo-platform: 1), `VirtualScrollArea #empty`, `PricingCard #name` / `#tagline`, `OnboardingChecklistCardTask #action`, `CheckboxGroup` / `RadioGroup` `#legend` | `#confirmIcon`, `#openIcon` / `#closedIcon`, `#filtersTrigger`, `#toolbarExtra`, `#beforeLabel` / `#afterLabel`, `#helper`, `#start` / `#end`, `#actions` / `#emptyContent`, `#emptyContent`, `#title` / `#description`, `#actions`, `#label` |
+| `AlertModalAction @action` (ocharo-marketing: 2, scfd: 2, vendor-renewals: 2, customer-promises: 1, events: 1, haven: 1, listing-shelf: 1, new-year-2027: 1, ocharo-studio: 1) | `@select` |
+| Other renamed events: `NotificationCenterGroupItem` / `OnboardingChecklistCard` `@dismiss`, `PhotoPreviewGrid @open` (scfd: 1), `HeatmapCalendarGrid @select`, `ReactionPicker @select`, `ReportAction @failed`, `AppFrame @collapse`, `Toast @togglePin` | `@close`, `@select`, `@update:modelValue`, `@update:modelValue`, `ReportButton @error`, `@update:collapsed`, `@update:pinned` |
+| Durations (each now ends in `Ms`): `Tooltip` / `HoverCard` `openDelay`, `closeDelay` and `Tooltip fadeDuration` (scfd: 38, ocharo-platform: 3, wheelhouse: 2, new-year-2027: 1, remi: 1, tnis: 1); `UndoBar duration` (ocharo-platform: 1, transcript-forge: 1); `Button longPressDelay`, `CopyButton resetAfter`, `ToastHost` / `FeedbackToastHost` `defaultDuration` (ocharo-studio: 1), `durations`, `priorityDurations`, `moveDuration`, `Carousel autoPlay`, `AnchorLayout transitionDuration`, `AnimatedNumberText duration`, `ScrollRevealGroup duration` / `delay` (museums-gallery: 3), `ConfettiOverlay lifetime`, `PillSelect hintOpenDelay` / `hintFadeDuration` (ocharo-platform: 2), `OnboardingChecklistCard dismissDelay`, `SwapTransition duration` / `fadeDuration`, `AnimatedLayout duration` | The same name with `Ms` (`openDelayMs`, `durationsMs`, `autoPlayMs`). `TypewriterText typeSpeed`, `deleteSpeed`, `pauseBetween` are `typeDelayMs`, `deleteDelayMs`, `pauseBetweenMs`; `MarqueeGroup speed` (seconds) is `durationMs` (milliseconds) |
+| Booleans: `closeOnSelect` (menu rows, `CommandPaletteModalItem`), `AccountMenu isBusy` (identity: 1), `AppFrame account.isBusy` (scfd: 1), `ImageEditor isBusy` (ocharo-marketing: 1), `isCollapsedByDefault` (ocharo-studio: 1), `hasCloseButton`, `hasAddButton`, `hasJumpToBottom`, `MessageGroup isSticky`, `hasCheckMarker`, `hasStats`, `hasTooltip`, `hasCursor`, `hasLast`, `hasEmpty`, `hasCountdown`, `hasControls`, `PasswordInput hasToggle` (scfd: 1), `CronInput hasPreview`, `WizardFormFooter hasPrev`, `hasBlur`, `isValueShown`, `isMaxShown`, `MeterBar isLabelVisible` (customer-promises: 2, wheelhouse: 1), `isInverse`, `DataGridEditor isDense`, `SectionHeading isBordered` (museums-gallery: 2), `FrameLayout isBordered`, `Navbar sticky` / `bordered`, `ToggleGroup equalWidth` (pbn-studio: 5, forever-pin: 1, play: 1, whiteout: 1), `Toast isPinned`, `isLooping`, `match-width` (museums-gallery: 1, transcript-forge: 1), `native`, `wrap`, `divided`, `allows-duplicates`, `fill-input-on-select`, `bleed`, `loop` / `trapped` / `modal` (`FocusScope`), `resolveOnMount` (scfd: 1), `resetOnNavigate`, `AppLink end` / `AppNavLink end`, `ScrollViewport animate`, `AnimatedLayout reducedMotion` | `canCloseOnSelect`, `isLoading`, `isLoading`, `isLoading`, `defaultCollapsed`, `showCloseButton`, `showAddButton`, `showJumpToBottom`, `canStickToBottom`, `showCheckMarker`, `showStats`, `showTooltip`, `showCursor`, `showLast`, `showEmpty`, `showCountdown`, `showControls`, `showToggle`, `showPreview`, `showPrev`, `isBlurred`, `showValue`, `showMax`, `showLabel`, `isLowerBetter`, `isCompact`, `hasBorder`, `hasBorder`, `isSticky` / `hasBorder`, `hasEqualWidth`, `pinned`, `canLoop`, `hasTriggerWidth`, `isNative`, `canWrap`, `hasDivider`, `canAddDuplicates`, `canFillInputOnSelect`, `isFullBleed`, `canLoop` / `isTrapped` / `isModal`, `canResolveOnMount`, `canResetOnNavigate`, `isExact`, `isAnimated`, `isReducedMotion` |
+| Booleans whose value inverts: `isSendButtonHidden`, `PasswordStrengthCallout isLabelHidden`, `hideBackdrop`, `hideFirstLast` (transcript-forge: 1), `canHideZero`, `DismissableLayer isEscapeDisabled` / `isOutsideClickDisabled` (remi: 1), `RouteAnnouncer skipInitial` | `showSendButton`, `showLabel` (default `true`), `:show-backdrop="false"`, `:show-first-last="false"`, `show-zero`, `canDismissOnEscape` / `canDismissOnOutsideClick` (default `true`), `canAnnounceInitial` |
+| `Section py` (museums-gallery: 19) | `paddingY` |
+| `DataTable rowKey` (haven: 4, config-checker: 1, file-watch: 1, pbn-studio: 1, procedure-review: 1, remi: 1, wheelhouse: 1), `DataGridEditor rowKey` | `getKey`. The old name is ignored: `DataTable` keys a row by its index, `DataGridEditor` by `String(row)` |
+| `Table` / `DataTable` `containerClassName` (wheelhouse: 6, ocharo-marketing: 1, remi: 1), `wrapperClassName` on `CheckboxField`, `RadioField`, `SwitchField` (ocharo-platform: 3, wheelhouse: 3) | `containerClass`, `wrapperClass` |
+| `CopyButton copiedAriaLabel` / `failedAriaLabel` (ocharo-platform: 12, wheelhouse: 8, museums-gallery: 2, identity: 1, tnis: 1), `Button loadingText` (forever-pin: 6, ocharo-platform: 1, surface-pattern: 1), `Button debounceMs`, `ReportAction failedText` | `copiedLabel` / `failedLabel`, `loadingLabel`, `throttleMs`, `ReportButton failedLabel` |
+| `AppFrame crumbs` (ocharo-platform: 5, new-year-2027: 2, events: 1, remi: 1, scfd: 1), `CheckboxGroup` / `RadioGroup` `legend` (identity: 3, forever-pin: 2, transcript-forge: 1, wheelhouse: 1), `FileUploadPicker hint` (ocharo-platform: 2, pbn-studio: 2, transcript-forge: 1), `AccordionGroup type` (forever-pin: 2, tnis: 1, transcript-forge: 1) | `trail`, `label`, `helper`, `is-multiple` (drop `type="single"`) |
+| `SelectPickerItem text` (scfd: 1, wheelhouse: 1), `SelectPicker keyEquals` / `serializeKey`, `TreeSelectPicker isPathShown`, `MultiSelectPickerTrigger maxVisibleTags`, `AvatarGroup max`, `OverflowGroup max`, `ToastHost max`, `DotsIndicator visibleCount` (new-year-2027: 1, scfd: 1), `Carousel slidesCount`, `DataTable loading-row-count`, `TagsInput max`, `EmojiPicker` / `EmojiPickerPopover` `rowsCount` | `searchText`, `isEqual` / `serializeValue`, `showPath`, `maxVisible`, `maxVisible`, `maxVisible`, `maxVisible`, `maxVisible`, `slideCount`, `skeleton-rows`, `maxTags`, `rowCount` |
+| `LinkItem variant`, `TimelineItem status`, `Timeline align="right"`, `ListGroup spacing`, `Avatar ring` / `bgStyle`, `VideoPlayer aspectRatio` / `ImageCropEditor aspectRatio`, `IconPicker placeholder`, `PasswordInput autoComplete`, `LabelText html-for`, `EventCalendarViewer weekStart` / `HeatmapCalendarGrid weekStart`, `HeatmapCalendarGrid selected`, `PricingCard tagline` / `featured`, `PhotoPreviewItem.unavailable` passed untyped | `tone`, `tone`, `side="end"`, `density`, `ringTone` / `background`, `ratio`, `searchPlaceholder`, `autocomplete`, `for`, `weekStartsOn`, `modelValue`, `description` / `isFeatured`, `isUnavailable` |
+| Removed props: `actions="…"` on `Alert`, `Banner`, `Toast`, `NotificationCenterGroupItem`; `NotificationIndicator position`; `MessageGroup isReversed`; `ReactionPicker isMoreHidden`; `<ToggleGroup item-role="tab">`; `ToggleInput tooltip` | The `actions` slot; wrap in `<BadgeOverlay position="top-end">`; nothing; `onMore` alone draws the button; `TabsGroup`; `title` |
+| `state="destructive"` / `state="disabled"` on `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuSubTrigger` (haven: 2, config-checker: 1, customer-promises: 1, epub-review: 1, forever-pin: 1, listing-shelf: 1, podcast-readiness: 1, training-seats: 1, transcript-forge: 1, vendor-renewals: 1, wheelhouse: 1); `ActionSheetAction isDestructive` | `tone="danger"` / `is-disabled`; a disabled row keeps its tone |
+| Values that still type-check: `Table density="comfortable"`, `TwoColumnLayout asideWidth="w-64"`, `AvatarGroup overlap="-ml-2"` | `comfortable` is now the default step, the old relaxed one is `spacious`; `asideWidth` is a CSS length (default `16rem`); `overlap` is a length (default `0.5rem`) |
+| Locale override keys, which follow the renamed props: `DiffViewer.leftLabel` / `.rightLabel`, `IconPicker.placeholder`, `ReportAction.*`, `Sparkline.ariaLabel`, `TourPopover.backLabel`, `VersionBadge.*`, `Comment.*`, `NotificationItem.*`, `WizardFormSteps.wizardformSteps`, `FontPicker.searchLabel` / `.fonts`, `Sheet.resize` / `.snapPosition` | `DiffViewer.beforeLabel` / `.afterLabel`, `IconPicker.searchPlaceholder`, `ReportButton.*` (`failedText` is `failedLabel`), `Sparkline.label`, `TourPopover.prevLabel`, `VersionPill.*`, `CommentThreadGroupItem.*`, `NotificationCenterGroupItem.*`, `WizardFormSteps.steps`, gone, `OverlayHandle.resize` / `.snapPosition` |
+| Data attributes: `data-version-badge`, `data-busy`, `data-dense`, `data-last`, `TimelineItem data-status`, `DrawerContent data-side="left"` / `"right"`, `="true"` on a `DotsIndicator` dot's `data-active`, on `ResizableSeparator data-dragging` and on `data-loading` / `data-refreshing` / `data-stale`, `DataRegion data-state="first-load"` | `data-version-pill`, `data-loading`, `data-compact`, gone, `data-tone`, `data-side="start"` / `"end"`, the attribute present with an empty value, `data-state="firstLoad"` |
+| CSS: `z-dropdown`, `--z-index-dropdown`, `z-hide`, `z-base`, `z-debug`, `--animate-shimmer`, an override of a physical class (`text-left`, `pl-*`, `border-l`, `right-*`) on an SDK root | `z-popover`; removed; the logical class (`text-start`, `ps-*`, `border-s`, `end-*`) |
+| A feature-flag map read from JSON with `disabled: true`: it serves the caller's default and reports `providerError` | `isEnabled: false` |
+| `FileUploadPicker name`, which submitted an empty file | Gone and ignored: submit the uploaded ids in hidden inputs |
+
+### Foundation
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `ColorMode` from `foundation/primitives`; `Key` and `isApplePlatform` from `foundation/shortcuts`; `PermissionQueryState` from `foundation/geolocation`; `StandardSchemaV1` from `forms-engine`; `SortDirection` from `presentation/display`; `Breakpoint` from `presentation/layout` | `foundation/styles`; `foundation/dom` and `foundation/device`; `foundation/device`; `foundation/validators`; `foundation/selection`; `foundation/device` |
+| `PhoneCountries`, `PhoneCountry` from `presentation/forms`; `ImageEditRecipeExtensions`, `ImageEditFormat`, `ImageEditIssue`, `ImageEditRecipe`, `ImageEditCrop`, `ImageEditRotation`, `ImageEditBounds` from `presentation/forms` | `foundation/phone`; `domain/imageEditing` |
+| `Gradient`, `GradientStop` from `presentation/forms` | `GradientPickerValue`, `GradientPickerStop` |
+| `Orientation` from `foundation/primitives` (with `Both`), `ScrollAxis` | `Axis` from `foundation/styles` |
+| `AppShellNavigation`, `NavbarOrientation`, `DividerLayoutOrientation`, `ControlGroupFieldOrientation` | `Orientation` |
+| `Spinner`, `SpinnerProps`, `className` from `foundation/icons` | `SpinnerGlyph`, `SpinnerGlyphProps`, `class` |
+| `SizePreset` | `Size` (`xs` to `xl`, no `'2xl'`) (tnis: 1, script) |
+| `ButtonSize` (remi: 114, script), `CheckboxInputSize`, `ColorSwatchPreviewSize`, `CenterEmojiSize` `small` / `medium` / `large` | `Size` from `foundation/styles` (`sm`, `md`, `lg` for the emoji sizes) |
+| `SelectPickerSize`, `InputSize.Sm` | `InputSize` is a type only; pass `Size.Sm` (remi: 1, tnis: 1, script) |
+| `FabButtonSize`, `EmptyStateSize`, `StatCardSize`, `LinkItemSize`, `NavbarHeight`, `RangeSliderInputSize`, `EmojiPickerSize`, `RatingPickerSize`; `size: Size` on `RadioInput`, `SwitchInput`, `ChoiceCard` | `ControlSize` (`sm`, `md`, `lg`) |
+| `MetricBadgeSize`, `NotificationIndicatorSize`, `StatusSize` | `CompactSize` (`xs`, `sm`, `md`) |
+| `ModalSize`, `DrawerSize`; `SectionHeadingSize`, `TableRadius`, `SectionPaddingY`, `AppShellContentGutter` | `OverlaySize`; `Extract` and `Exclude` subsets of `HeadingSize`, `Radius` and `Padding` |
+| `LabelText`, `TrendIndicator`, `MeterBar`, `TypingIndicator`, `PresenceIndicator`, `Tag`, `ProgressBar` `size` took all 5 steps; `PinInput size="xs"` / `"xl"`; `FilePicker size="xs"` / `"xl"` | Only the steps each one draws |
+| `DescriptionGroupDensity` `sm` / `md` / `lg` (wheelhouse: 5, file-watch: 1) | `Density` `compact` / `comfortable` / `spacious` |
+| `TableDensity` `compact` / `cozy` / `comfortable` / `roomy` (remi: 2 `Cozy`, forever-pin: 1 `roomy`) | `Density` `compact` / `comfortable` (default) / `spacious` / `spacious` |
+| `ButtonShape` (remi: 34, scfd: 3, script), `TagShape`, `InertPillShape`, `AvatarShape`, `SwatchShape` | `Shape` from `foundation/styles` |
+| `SurfaceTone`; `ToastSeverity`; `SpeedDialGroupPosition` | `Tone`; `Severity`; `FloatingCorner` |
+| `variant="brand"` on `Tag`, `InertPill`, `CountBadge` (ocharo-platform: 8, haven: 5, transcript-forge: 5, forever-pin: 2, file-watch: 1, listing-shelf: 1, museums-gallery: 1) | `primary` |
+| `tone="brand"` on `ProgressBar`, `ProgressCircleIndicator`, `SplashScreen`, `Spinner`, `Sparkline`, `AudioWaveformPreview`; `LoadingOverlay spinnerTone="brand"`; `Text color="brand"` | `primary` |
+| `ProgressTone`; `SparklineTone`, `AudioWaveformPreviewTone` (`muted`) | `ColorTone`; `MarkTone` (`neutral`) |
+| `ColorTone.X` | `Tone.X`; `ColorTone` stays as a type |
+| `StatusTone`, `MetricBadgeTone`; `NotificationIndicatorTone`; `destructive` in all 3 (haven: 1 on `Status`) | `Severity`; `Tone`; `danger` |
+| `TimelineStatus` `default` / `destructive`; `HeatmapCalendarGridTone`; `KnobInputTone` `brand` / `muted` | `Tone` `neutral` / `danger`; an `Extract` of `Severity`; `ColorTone` `primary` / `neutral` |
+| `AvatarRing`; `TagVariant`; `FabButton variant="destructive"` | `AvatarTone`; `Tone`; `danger` |
+| `TextWeight`, `HeadingWeight` | `FontWeight` |
+| `HeadingAlign`, `TextAlign`, `DataTableColumnAlign`, `DataGridEditorColumnAlign`, `DataTableColumn.align`: `left` / `right` | `Align` and `TextAlign`: `start` / `end` |
+| `ChatSide`; `TwoColumnLayout asideSide`, `SwitchField side` (museums-gallery: 4, wheelhouse: 1): `left` / `right` | `InlineSide`: `start` / `end` |
+| `StickyLayoutSide`; `TourPopover` type `Placement`; `AnchorLayout` type `OverlayPosition` | An `Extract` of `Side`; `Side`; `AnchorLayoutPosition` |
+| `CornerPosition` `TopRight`, `TopLeft`, `BottomRight`, `BottomLeft` (`top-right`) on `BadgeOverlay`, `PresenceIndicator` | `TopEnd`, `TopStart`, `BottomEnd`, `BottomStart` (`top-end`), mirrored in right-to-left |
+| `GridGap`, `ElementTag`, `WeekStartsOn`, `PolymorphicPropsWithoutRef`, `EqualityFn` | `Gap`, `HtmlElement`, `Weekday`, `PolymorphicProps`, `EqualityComparer` |
+| `ColorModeSystemValue`; `ThemeRadius` const | `ColorModePreference.System`; a type over `Radius`, pass `Radius.Sm` / `.Md` / `.Lg` |
+| `layerStyle('Sticky')`, `LayerName` | `{ zIndex: Layer.Sticky }`, `keyof typeof Layer` |
+| `SurfaceVariant` `glass-outline`, `glass-side`, `glass-menu`; `FlagErrorCode` `type-mismatch`, `provider-error`, `invalid-default`; screen codes `requires-gesture`, `requires-fullscreen`; `EmojiCategory` `smileys-people`, `animals-nature`, `food-drink`, `travel-places` | camelCase values (`glassOutline`, `typeMismatch`, `requiresGesture`, `smileysPeople`); CSS classes unchanged |
+| `JsonFailureCode`, `NumberFailureCode`, `NumberRounding` values in PascalCase or kebab-case | camelCase values; member names unchanged |
+| `useVirtualList getItemKey`; history `limit`; `useRecentItems max`; `PositionRequestOptions timeout` / `maximumAge` | `getKey`; `maxEntries`; `maxItems`; `timeoutMs` / `maximumAgeMs` |
+| `animate` options `duration` / `delay`; `playFlip` / `useFlip` `duration`; `AnimationDefaults.duration`; `TransitionExtensions.duration`; `PressExtensions.longPressDelay`; `NumberTweenOptions.duration` | `durationMs` / `delayMs`; `durationMs`; `.durationMs`; `.durationMs`; `longPressDelayMs`; `durationMs` |
+| `LeaderElectionOptions` `heartbeatInterval`, `timeout`, `claimWindow`; `UseTypeaheadOptions.timeout`; `UseRefreshOptions.minDuration`; `useRefresh().refreshing` | `heartbeatIntervalMs`, `timeoutMs`, `claimWindowMs`; `resetAfterMs`; `minDurationMs`; `isRefreshing` |
+| `useDebounceHandler`; `useTypeahead().onKeyDown`; `RovingFocusContextValue.onItemKeyDown`; `useSort` / `toggleSort` `isMulti` | `useThrottleHandler`; `onKeydown`; `onItemKeydown`; `isMultiple` |
+| `useClipboard` `resetAfter`, `copied`; `useShare` `sharing`, `copied`; `useGeolocation().locating` | `resetAfterMs`, `isCopied`; `isSharing`, `isCopied`; `isLocating` |
+| `useFullscreen().supported`, `useOrientation().supported`, `supported` of socket and event-stream clients; `WakeLockHandle.released`, `WakeLockState.held`; `useAbortableResource().pending`; `SyncChannel.closed` | `isSupported`; `isReleased`, `isHeld`; `isPending`; `isClosed` |
+| `enabled` of `useHotkeys`, `useHotkeyMap`, `useUndoShortcuts`, `useCommandShortcuts`, `useAutosave`, `useFlip`, `useTypeahead`, `Command` | `isEnabled` |
+| `disabled` of `useDrag`, `useLongPress`, `useIntersectionObserver`, `useMutationObserver` | `isEnabled`, default `true`: `disabled: x` is `isEnabled: !x` |
+| `StaticFlagDefinition.disabled` | `isEnabled`, inverted |
+| `localStorageStorageBroker`, `sessionStorageStorageBroker`, `memoryStorageBroker()`; `readUploadErrorStatus` | `localStorageBroker`, `sessionStorageBroker`, `memoryBroker()`; `readErrorStatus` from `foundation/errors` |
+| `useEscape` for something that opens (listing-shelf: 1, scfd: 1, script) | `useDismissableLayer({ node, isEnabled, onEscape })` from `foundation/primitives` |
+| `AbsolutePositionPreset.TopRight`, `.TopLeft`, `.BottomRight`, `.BottomLeft`, `.Left`, `.Right`; `AbsoluteInsetOverrides.left` / `right` | `TopEnd`, `TopStart`, `BottomEnd`, `BottomStart`, `Start`, `End`; `start` / `end` |
+| `AnchoredPositioner placement` typed by floating-ui | The SDK's `Placement`, same values |
+| Options `secret` (config field and `ConfigField`), `inclusive` (`isBetween`, `overlaps`), `binary` / `space` (`formatBytes`), `ms` (`formatDuration`), `wordBoundary` (`truncate`) | `isSecret`, `isInclusive`, `isBinary` / `hasSpace`, `showMs`, `keepWords` |
+| Options `fields` (`ProblemDetailsExtensions.text`, `ApiFailureExtensions.reason`), `applePlatform` (`parseChord`, `formatChord`, `formatChordString`, `commandShortcutLabel`, `useHotkeys`) | `showFields`, `isApplePlatform` |
+| Options `grid` (`useAdaptiveWindow`), `horizontal` (`useVirtualList`), `legacyFallback` (clipboard writes, `useClipboard`), `withAlpha` (`formatHex`, `hsvToHex`), `reducedMotion` (`animate`, `useFlip`, `playFlip`) | `isGrid`, `isHorizontal`, `canUseLegacyCopy`, `hasAlpha`, `isReducedMotion` |
+| A `Theme`, options objects and other interfaces had mutable members | Members are `readonly`: code that writes to one stops compiling |
+| No shared helpers for these | New in `foundation`: `useMinuteClock`, `useToday`, `weekStartOf`, `formatDay`, `formatDaySpan`, `useIsDocumentVisible`, `useHasSlot`, `useStepFocus`, `useDismissableLayer`, `Portal isPersistent`, `useOpenState`, `openState`, `KeyExtensions`, `isRightToLeft`, `isThenable`, `combineSignals`, `useAbortableRequest`, `NumberExtensions`, `textStorageBroker`, `useMotionLoop`, `useRootAttrs`, `NodeContent`, `AssertExact`, `Gap`, `GapClass`, `PopMotion`, `FocusRing.Ring`, `HttpStatus`, `HttpMethod`, `formatTimecode`, `formatAge` and the other word formats, `HttpStatus.Ok` / `.MultipleChoices`, `createLoadedLanguage` and the language layer, `RussianSdkMessages` on the entry `foundation/i18n/messages/ru` and `UzbekSdkMessages` on `foundation/i18n/messages/uz`, so `import()` loads one language alone (every key the SDK asks for; drop a product's own copy of those words), `ColorExtensions`, `createHubClient` / `useHubClient` on `foundation/net/signalr` (optional peer `@microsoft/signalr@^10`), and the entry `./testing` (`createFakeFetch`, `problemResponse`, `pickOption`) |
+| Unions and type-only names: `ScreenStatus`, `WakeLockStatus`, `PositionStatus`, `GeolocationState`, `ShareState`, `ClipboardPermissionMode`, `PermissionQueryState`, `AiBrand`, `ImageEditFormat`, `ImageEditIssue`, `LeaderRole`, `SyncTransport`, `FormControlChromeKind` | Also `const` objects of the same names; more value sets get objects (`ValidationCode`, `ApiResponseKind`, `ShareOutcome`, `RelativeNumeric`, `DateNameStyle`) |
+| A product's own `numberLocaleOf`, which borrowed `ru-RU` for Uzbek | The SDK exports none: `formatNumber` and `useLocaleFormatters()` take Uzbek's separators themselves |
+
+### App layers
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `useAppQuery().loading` | `isFirstLoad` |
+| `loading` of `useAppInfiniteQuery`, `useAppPaginatedQuery`, `useAppQueries` and its entries; `useAppLazyQuery().loading` | `isFirstLoad`; `isFetching` |
+| `useAppMutation().loading`, `useOptimisticMutation().loading` (81 product files import the mutation hooks) | `isPending` |
+| `useAppPaginatedQuery().isPlaceholder` (listing-shelf: 3, transcript-forge: 1, script) | `isPreviousData` |
+| `refetchInterval` on `useAppQuery`, `useAppInfiniteQuery` | `refetchIntervalMs` |
+| `createAppRouter` option `scrollRestoration` | `restoreScroll` |
+| `useAppInfiniteQuery().fetchNextPage` typed `(...args: never[]) => unknown` | `() => unknown` |
+| query `prefetchProps`, `PrefetchProps` | `prefetchQueryProps`, `PrefetchQueryProps`; the router's `prefetchProps` stays |
+| `Breadcrumb` from `router` and from `reporting`; `RouterHistory` | `RouteBreadcrumb`, `ReportBreadcrumb`; `RouterHistoryMode` |
+| `AuthProvider resolveOnMount`, `AppErrorBoundary resetOnNavigate`, `AppLink end`, `AppNavLink end`, `RouteAnnouncer skipInitial` | See [Breaks nothing reports](#breaks-nothing-reports) |
+| `resolveSubmitFailure(error, mapSubmitError, mapFieldPath, isKnownField, fallbackMessage, resolveMessage)` | The same call without `fallbackMessage` |
+| `HouseFieldState` from `forms-engine/house` | `FieldSlice` from `forms-engine` |
+| `RecordedRequest.outcome: string` | `RequestOutcome` (`aborted`, `network`) |
+| `renderWithQuery` | `mountWithQuery` |
+| `installRoutePersistence` / `clearPersistedRoute(key)` on `localStorage` only | Option `broker`, `clearPersistedRoute(key, broker?)`; stored format unchanged |
+| No way to add these | `useOptimisticMutation` takes `meta`; `useFilterAddress`, `useTextFilterAddress` on `router/hooks` (no vue-router needed) and, with `useRouteFilterAddress` / `useRouteTextFilterAddress`, on `router`; `ValidateOn`, `SubmitOn`, `ArrayOperationKind` on the forms engine; `isFetching` and `isRefreshing` on every `useAppQueries` entry; `isFirstLoad` and `isRefreshing` on `useAppInfiniteQuery` |
+
+### Actions
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `ButtonVariant.GlassSurface` = `'glass-surface'` | `'glassSurface'` |
+| `ReportAction`, `ReportActionProps`, `ReportState` on `presentation/feedback` | `ReportButton`, `ReportButtonProps`, `ReportState` on `presentation/actions` |
+| `CopyButton` slot `{ copied }` | `{ isCopied }`; `CopyButton` also emits `copied` |
+| `SpeedDialGroupTrigger openIcon` / `closedIcon`, `SpeedDialGroupAction icon` as `VNodeChild` | `IconAdapter` (a component) |
+| `SpeedDialGroupAction tooltip`, `BackToTopButton label` as `VNodeChild` | `string` and slot `#tooltip`; `string \| number` and slot `#label` |
+| `SpeedDialGroup gap: number` (12) | `gap: Gap` (`Gap.Step3`) |
+| `Toolbar.Button`, `Toolbar.LinkItem`, `Toolbar.Separator` | `ToolbarButton`, `ToolbarLink`, `ToolbarSeparator` |
+| `SpeedDialGroup.Trigger`, `SpeedDialGroup.Action` | `SpeedDialGroupTrigger`, `SpeedDialGroupAction` |
+| `LoadMoreButton`, `NewItemsButton` wrote fixed English | Keys `LoadMoreButton.label` / `.loaded` / `.loadedOfTotal` / `.allLoaded`, `NewItemsButton.label`; counts formatted |
+| No way to add these | `Button icon` (the `leading` slot wins), `KnobButton`, `KnobTone`, `KnobTrackTone` (scfd's `readonly` is `isReadOnly`) |
+
+### Feedback
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `ToastOptions.duration`, `ToastPromiseOptions.duration` | `durationMs` |
+| `DefaultToastDurations`, `DefaultToastPriorityDurations` | `DefaultToastDurationsMs`, `DefaultToastPriorityDurationsMs` |
+| `ToastProps.onClose` / `onDelete` | Emits `close` / `delete`; `@close` and `@delete` bindings are unchanged |
+| `icon?: string` on `Alert`, `Banner`, `Callout`, `Toast` | `icon?: IconAdapter`; put text in the `icon` slot |
+| `ProgressStepsIndicator current` | `currentStep` |
+| `ProgressBar size="xs"` drew `h-2` (whiteout: 2, play: 1); `InertPill size="xs"` drew no size (forever-pin: 1) | A 2px track; a 16px pill |
+| `SkeletonStateText lastLineWidth: string` | `SizeValue`: a number is pixels |
+| No way to add these | `FailureAlert`, `ToastNode`, `showSeverityIcon` on `Alert`, `Banner`, `Callout` |
+
+### Layout
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `AppFrameVariant.Glass`, `.Solid` | `NavbarVariant.Glass`, `.Solid`; the type `AppFrameVariant` stays |
+| `AnchorLayoutTransition` values `fade-scale`, `fade-slide-up` / `down` / `left` / `right`; `focus-within` | `fadeScale`, `fadeSlideUp` / `Down` / `Left` / `Right`; `focusWithin` |
+| `AnchorLayout position` `top-right`, `top-left`, `bottom-right`, `bottom-left`, `left`, `right` | `top-end`, `top-start`, `bottom-end`, `bottom-start`, `start`, `end`, mirrored in right-to-left. An old value that reaches it untyped pins nothing |
+| `FrameLayout padding` `'0'`, `'2'`, `'3'`, `'4'`, `'6'`, `'8'`, default `'4'` | `none`, `sm`, `md`, `lg`, `xl`, `2xl`; default `Padding.Lg` |
+| `InlineLayout wrap` (deprecated), `Section bleed` (deprecated) | `canWrap`, `isFullBleed` |
+| `MasonryLayout gap`: CSS length, default `'1rem'` | `Gap` step, default `Gap.Step4` |
+| `TwoColumnLayout asideWidth`: Tailwind class, default `'w-64'` | `SizeValue`, default `'16rem'` |
+| `SwipeActionsLayout #left` / `#right` | `#start` / `#end`; right-to-left mirrors the sides and the drag |
+| No way to add these | `InlineLayout justify`; every `Gap` step on `InlineLayout`, `ClusterLayout`, `TwoColumnLayout`, `StackLayout`; `GridColumns` object; `FitZoom`; `useScrollEdges`, `scrollEdgesOf`, `scrollEdgeMask`, `EdgeFadeSize`, `ScrollEdges` |
+
+### Navigation
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `MenuRadioItem`, `MenuCheckboxItem` `#indicator="{ checked }"` | `{ isChecked }` |
+| `Pagination total` (haven: 1, listing-shelf: 1, ocharo-platform: 1, transcript-forge: 1) | `pageCount` |
+| `LinkItemVariant` | `LinkItemTone`, same values |
+| `placement` of `Menu` parts typed by floating-ui | The SDK's `Placement`, same values |
+| No way to add these | `Menu initialFocus`, `MenuEdge`, `MenuSurfaceProps`, `NavItem variant="pill"`, `NavItemVariant`, `icon` on `NavItem`, `SidebarMenuItem`, `SidebarMenuGroup`, `BottomNavMenuItem`; `SidebarMenuSection #actions`; `Breadcrumb @navigate` (Wheelhouse `ScopeBar` can drop its copy) |
+
+### Display
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `<StepCard :step="1" title="Install">`; `StepCardProps` | `<FeatureCard :step="1" title="Install">` |
+| `CountUpText :to` (from 0, 1500 ms), `canTriggerOnView`; `CountUpTextProps` (museums-gallery: 1) | `AnimatedNumberText :value :from="0" :duration-ms="1500"`, `can-trigger-on-view` (needs `from`); `AnimatedNumberTextProps` |
+| `ActivityTimeline is-dense` with `ActivityItem timestamp="2h ago"` and `#avatar`; their props types | `Timeline is-compact` with `TimelineItem` and the slots `avatar`, `timestamp`, `preview`, `actions` |
+| `Comment`, `CommentProps` | `CommentThreadGroupItem`, `CommentThreadGroupItemProps` |
+| `DaySeparator`, `DaySeparatorProps` | `MessageGroupSeparator`, `MessageGroupSeparatorProps` |
+| `NotificationItem`, `NotificationItemProps` | `NotificationCenterGroupItem`, `NotificationCenterGroupItemProps` |
+| `NotificationCenterGroupItem icon` as a string | `IconAdapter`, or the `#icon` slot |
+| `OnboardingChecklistCardTask action` prop | The `#actions` slot |
+| `InfoRow`, `InfoRowLayout`, `InfoRowProps` | `DescriptionGroup :items`; put an icon in the `label` slot |
+| `VersionBadge`, `VersionBadgeProps` | `VersionPill`, `VersionPillProps` |
+| `SnippetTextVariant`; `AccordionGroupType` | `CodeTextVariant`; the boolean `isMultiple` |
+| `TextColor`; `ListGroupSpacing` `tight` / `normal` / `loose` | `TextTone`, the same values on `tone`; `Density` `compact` / `comfortable` / `spacious` on `density` |
+| `EventCalendarViewerEvent.title` | `label` |
+| `DiffViewer left` / `right` | `before` / `after`, with `beforeLabel` / `afterLabel` |
+| `PricingCard name` (forever-pin: 1, remi: 1) | `title` |
+| `<CountBadge :can-hide-zero="false">`; `<AnnotationBadge tone="resolved">` | `<CountBadge show-zero>`; `<AnnotationBadge is-resolved>` |
+| `TruncatedText #toggle="{ open }"` | `{ isOpen }` |
+| `useCarouselContext().autoPlay`; `CarouselContextValue` `paused`, `loop`, `rotating` | `autoPlayMs`; `isPaused`, `canLoop`, `isRotating` |
+| `ScrollRevealGroupEffect` `slide-up`, `slide-down`, `slide-left`, `slide-right`; `GradientTextDirection` `r`, `l`, `t`, `b`, `tr`, `br`, `tl`, `bl` | `slideUp`, `slideDown`, `slideLeft`, `slideRight`; `right`, `left`, `top`, `bottom`, `topRight`, `bottomRight`, `topLeft`, `bottomLeft` |
+| `MarqueeGroup gap: number` (px, 48) | `gap: Gap` (`Gap.Step12`) |
+| `DataTableColumn` `width` / `skeletonWidth`, `Text` / `Heading` `skeletonWidth`, `MediaCard panelHeight`, `PdfViewer height`: `string` | `SizeValue`: a number is pixels |
+| `TabsGroupTab` was always a `<button>`; `ListGroupItem` took a leading glyph through its slot only | `asChild` renders a link as the tab (exposed `el` is `HTMLElement`); `icon` prop |
+| No way to add these | `icon` on `FeatureCard` (and `step`), `InertPill`, `EmptyState`, `MetaInlineItem`, `MetricBadge`; `MetaInlineItem #leading`; a number in `InertPill detail`; `VersionPill` exposes `el`; `HeadingLevel` |
+
+### Forms
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `is-disabled` as a function on `DatePicker`, `DateRangePicker`, `CalendarPicker`, `RangeCalendarPicker` | `isDateDisabled`; `isDisabled` is a boolean |
+| `FormField`, `FormFieldProps`; `InputState` | `Field`, `FieldProps`; pass `isInvalid` |
+| `ToggleInputVariant`, `CheckboxInputVariant` (remi: 7 files, scfd: 1 file) | `ButtonVariant` from `presentation/actions`; the type is `ChoiceVariant` |
+| `SearchInputShape.Default` / `.Pill` | `Shape.Default` / `Shape.Pill`; the type stays |
+| `DataGridEditor #cell="{ rowIndex, colIndex }"`; `RowsField` column `label` | `{ index, columnIndex }`; `header`. `RowsField #cell` gets `{ index, columnIndex }` |
+| `ExactNumberInput @invalid (failure, draft)` | `(draft, failure)` |
+| `ToggleInput`, `ToggleGroupItem` slot, `title` and label function `{ pressed }` | `{ isPressed }` |
+| Numeric `modelValue` / `defaultValue` on `SearchInput`, `PasswordInput`, `TextAreaInput` | `string` |
+| `TagsInput tagVariant: TagVariant` | `Tone` |
+| `ChoiceCard icon: string \| number`; `SliderInput min` / `max` as `string \| number` | `IconAdapter`; `number` (`:min="10"`), new `step` (default 1) |
+| `SubmitTrigger` value `'mod-enter'` | `'modEnter'` |
+| `OptionTilePicker selected` (forever-pin: 3) | `isSelected`; new `isDisabled`, `isReadOnly` |
+| `ReactionPicker selected` | `modelValue` / `defaultValue` |
+| `SelectPickerItem itemKey` and its unused `value` (wheelhouse: 30, prism: 15, events: 14, ocharo-platform: 14, ocharo-marketing: 12, forever-pin: 5, config-checker: 3, customer-promises: 2, haven: 2, listing-shelf: 2, museums-gallery: 2, scfd: 2, transcript-forge: 2, engine: 1, new-year-2027: 1, pbn-studio: 1, remi: 1, sift: 1) | `value` |
+| `SelectPickerOption` `{ itemKey, label }`; `TransferOption` `{ key }` | `PickerOption` `{ value, label }`; `TransferPicker` sides are `TransferSide` |
+| `TreeSelectPicker nodes`; `TreeSelectNode`, `CascaderOption` | `options`; `PickerOptionNode` |
+| `ComboboxPickerEmpty`, `ComboboxPickerGroup`, `ComboboxPickerGroupProps`, `ComboboxPickerSeparator` (tnis: 1, wheelhouse: 1) | `ListboxPickerEmpty`, `ListboxPickerGroup`, `ListboxPickerGroupProps`, `ListboxPickerSeparator`, same props and slots |
+| `PointControl`, `PointControlProps`, `PointControlValue`; `presentation/forms/point-control` and its `styles.css` (ocharo-studio: 1) | `PointInput`, `PointInputProps`, `PointInputValue`; `presentation/forms/point-input`. `aria-label` is optional; new `id`, `isReadOnly` |
+| `FilePicker` `files-change` payload `FileList \| null` | `ReadonlyArray<File>`, never empty or `null` |
+| `ChatComposerInput` ignored its field | It follows the field's disabled, read-only and required; new `isReadOnly`, `isRequired` |
+| A `SelectPicker` list was written as a `v-for` of `SelectPickerItem` | Pass `:options="optionsOf(labels)"`; `#option` draws a custom row. The hand-written parts still work |
+| No `name`, or no submitted value, on these | `name` submits from `ToggleGroup`, `ToggleInput`, `CheckboxGroup` (once per ticked box), `ReactionPicker`, `ColorSwatchPicker`, `CalendarPicker`, `ColorWheelInput`, `ColorSliderInput`, `ListboxPicker` (with `serializeValue`), `PinInput`, `MarkdownEditor`, `JsonEditor`; `RangeCalendarPicker` submits `{name}_start` and `{name}_end`; `ColorArea` (saturation, brightness) and `PointInput` (x, y) submit 2 entries |
+| `minHeight` on `CodeEditor`, `JsonEditor`, `MarkdownEditor`; `ImageCropEditor maxHeight`; `ControlGroupField labelWidth`; `DataGridEditorColumn width`: `string` | `SizeValue`: a number is pixels |
+| No way to add these | `useFormLock`, `provideFormLock`, `FormLockContextValue` on `foundation/primitives`; `isRequired` on `FilePicker`, `FileUploadPicker`; `StateAware`, `NodeEditorLabels`; `isClearable`, `clearLabel`, `isRequired` on `DatePicker`, `TimePicker`, `DateRangePicker`, `MonthPicker`, `YearPicker`; `isRequired` on `PhoneInput`, `TagsInput`, `MentionInput`, `DurationInput`, `RadioGroup`; `PinInput isInvalid`; `isReadOnly` on `CheckboxGroup`, `RadioGroup`, `RowsField`, `OptionTileGroupField`; `isDisabled` / `isReadOnly` on `ToggleGroup`, `SortableGroup`, `NodeEditor`, `EmojiPicker`, `EmojiSizePicker`; `KeyboardShortcutPicker isInvalid`; `ChoicePicker`; `ListboxPickerItem searchText`; `ComboboxPicker placement`; `CountryPicker` and `TimezonePicker` `clearLabel`; `TransferPicker serializeValue`; `useEmojiPicker` `isLoading`, `hasLoadError`; `StepValidator`; `PickerOptionDisplay`, `PillSelectSurface`; `domain/color` `Rgb`, `Hsv`, `Hsl`, `HexFormatOptions` |
+
+### Overlays
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `Dialog`, `DialogTrigger`, `DialogContent`, `DialogTitle` and the other `Dialog*` parts and props types | The same parts under `Modal*` |
+| `AlertDialog`, `AlertDialogContent`, `AlertDialogAction` and the other `AlertDialog*` parts and props types | The same parts under `AlertModal*` |
+| `Drawer side="left"` / `"right"`, `Side.Right` (surface-pattern: 3, haven: 1, museums-gallery: 1, remi: 1, scfd: 1, wheelhouse: 1) | `side="start"` / `"end"`; default `end` |
+| `TourPopoverStep` `body`, `placement`, `completeOn: 'target-click'` | `description`, `side`, `isCompletedByTargetClick: true` |
+| `Popover`, `ConfirmPopover`, `Tooltip`, `HoverCard`, `EmojiPickerPopover` `placement` typed by floating-ui | The SDK's `Placement`, same values |
+| `ModalFooter class="sm:justify-between"` | The `start` slot of `ModalFooter` and `DrawerFooter` |
+| No way to add these | `TourPopover #description` (`{ step, index }`); `PopoverContent :can-auto-focus`; `DrawerContent` and `PopoverContent` expose `el` |
+
+### Behaviour changes
+
+No name changes here. Each row is something a user or a test can see.
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| A tooltip, hover card, combobox list or mention list opened inside a modal was inert; a press in content portalled from a popover closed it | Both work |
+| `--z-index-popover` and `Layer.Popover` were 80; menus, navigation panels and hover cards sat at `z-dropdown` | 70, the modal's tier: the dialog, popover, menu, hover card or tour panel opened last is on top. A running tour sits under a dialog opened after it |
+| A press beside a modal card did nothing; a press begun inside and released outside closed it | The first closes it while `canDismissOnOutsideClick` is on; the second keeps it open |
+| One backdrop press closed a popover and its dialog; 2 quick Escapes could close 1 overlay | The popover alone; they close 2, and a closing hint takes none |
+| `useEscape` heard every Escape | It runs only while it is the top layer, and skips a `defaultPrevented` event |
+| A dialog's portal and `[data-drawer-outside]` stayed in the body; a dialog with no control focused `.ui-modal-frame` | Present only while open, the last opened on top; the `role=dialog` panel takes focus |
+| `PopoverContent` left the DOM about 20 ms after closing | About 150 ms later, `data-state="closed"` on the panel, no pointer events. A test must wait |
+| A tooltip or hover card stayed after a click; a hover card closed on pointer leave while its trigger had focus; `action`, `select`, `complete`, `skip` could fire twice | It leaves with the pointer; it stays until pointer, focus and card let go; once |
+| `ModalClose` / `DrawerClose` sat at the right; a sheet kept its drag offset when the close was refused | At the end (left in right-to-left); it returns to rest |
+| `TourPopover` dropped `class` and attributes; `ActionSheet title=""` drew an empty box; `ModalTitle` with an own `id` left the dialog unnamed; `AlertModalContent` ref `el` was `null` | They reach the panel; no box; the panel follows the `id`; the panel element |
+| `ConfirmPopover` closed when `onConfirm` resolved to a failed `Result`; a throw with no `@error` listener was silent in it and in `TypedConfirmModal` | It stays open and emits `error`; the throw reaches `app.config.errorHandler` |
+| Palette Home / End left the item out of sight; `CommandPaletteModalItem` needed `closeOnSelect` handling in `select()` | The item scrolls into view; `select()` closes the palette itself |
+| `AnchoredPositioner` redrew its slot on each move | Only for a content change |
+| `DropdownMenuContent class` landed on an inner div; `AccountMenu panelClass` on an inner scroll panel | On the surface: a `w-*` menu is about 10px narrower outside, rows gain the 2px gap, and an inner `-mx-1 px-1` panel is not needed. Surface props are declared (`variant`, `tone`, `radius`, `padding`, `elevation`) |
+| `AccountMenu` rows were 40px below `lg` | 32px, and 44px under a coarse pointer at any width |
+| `NavigationMenuTrigger` had `aria-haspopup="true"` and always `aria-controls`; panel links shared the strip's tab stop | No `aria-haspopup`, `aria-controls` while open; the panel is a `role="group"` and each link is a tab stop |
+| `NavItem`, `SidebarMenuItem`, `BottomNavMenuItem`, `NavigationMenuLink`, `CardLink`, `StatCard` wrote any `href`; `Avatar` any `src` | An unsafe scheme is dropped; initials show |
+| `LinkItem as-child` removed the slotted link's `href` | The link keeps it |
+| `useScrollSpy` returned a writable ref | `Readonly<Ref<string \| null>>` |
+| `ResizableSeparator`: `preventDefault()` in `onMousedown` stopped a drag | Do it in `onPointerdown` |
+| `SwipeActionsLayout isDisabled` kept a focused action hidden; `DividerLayout` with `label` had no `aria-label` | Only the drag is off; the label is the `aria-label`, the caller's wins |
+| `AppShellSidebar` drawer had no name and dropped attributes; a `scroll="document"` shell pinned rails at `top-14` | A dialog named by `drawerLabel`, `aria-label` or "Navigation", attributes on the drawer panel; `top-(--shell-header-height,3.5rem)` |
+| `PageHeader`, `SectionHeading` actions stayed on 1 line, wider than a phone | They wrap |
+| Attributes or listeners first bound after mount were dropped by `Toolbar`, `KanbanBoard`, `StepperGroup`, `StepperGroupList` and buttons; a `leading` / `detail` / `description` slot added later was ignored | They reach the element; it draws |
+| `DataTable` redrew a plain row mutated in place; a re-sort moved focus | A row redraws when it is reactive or replaced: assign a new array with a new object per changed row. The focused control keeps focus |
+| Accordion panel stayed focusable while closing; onboarding list appeared at once; `StepperGroupPanel` had no focus ring or fade | Inert and `aria-hidden` from the start; animated, the toggle has `aria-controls`; both |
+| Stepper ids `…-step-{value}`, first step was the tab stop; ids kept spaces in `value` | `…-tab-{value}`, the active step with `aria-current="step"`; spaces are `%20`. Read the id from the element |
+| A caller's `id` on `StepperGroupPanel` replaced the generated one | The generated `id` stays, since the step's `aria-controls` names it; read it from the element. A caller's `tabindex` still wins, now on `TabsGroupPanel` too |
+| `TabsGroup` that declined a value emitted twice; `ReactionBar` pill had no `aria-pressed`; disabled `TabsGroupTab` had no `aria-disabled` | Once; pressed state; `aria-disabled` |
+| `TreeViewer` in right-to-left, and its tab stop | Arrows, indent and chevron mirror; the selected leaf, else the first enabled row |
+| `NotificationCenterGroupItem` with `@select` was itself `role="button"` | A plain box whose first child is the select `button`, named by the title; a press on an inner link, button or field does not emit |
+| `OnboardingChecklistCardTask` done and `StepperGroupStep` complete were silent; calendar days were named `14`; month buttons of `EventCalendarViewer` `30` | "Completed" joins the name; `Monday, Sep 14, 2026`; `Nov 30, 2026`. Text is unchanged |
+| `ListGroup`, `Timeline`, `PricingCard` features, `OverflowGroup` marker, `DaySeparator` | `role="list"` on the lists; the marker is `role="img"`; `MessageGroupSeparator` is named by `label` |
+| Comment thread roles `tree` / `treeitem` / `group`; `ThreadView` replies and comment counts in fixed English | `list` / `listitem` with `aria-expanded` on the 2 buttons; locale keys, plural rules and number formats |
+| Notification counts drew in full; `AvatarGroup max` took 0, negatives and fractions as given | Capped at `99+`; rounded and at least 0, where 0 draws the "+N" tile alone |
+| `Avatar canAutoColor` used raw palette classes | `--avatar-hue`; colours shift slightly |
+| `MessageGroup` jump button kept focus and scrolled smoothly under reduced motion | Focus moves to the log; no smooth scroll |
+| `CountUpText` restarted on each new value | `AnimatedNumberText` continues from the number on screen |
+| `Carousel` ignored right-to-left, lost to the rendered slide count and played in a hidden tab; `update:index` fired from the reader and auto-play only | Mirrored; `slideCount` wins; held until visible; also when a removed slide moves an uncontrolled index |
+| Pause buttons of `TypewriterText` and others were bordered `<button>`s inside the element | The kit `Button`, after the element |
+| `AudioPlayer` handled a prevented native event; players took modified keys and `'Spacebar'`; media `aria-*` sat on the media element | Skipped; the browser keeps modified keys, `Key.Space` only; on the player's region |
+| `VideoPlayer` controls stayed while the frame had focus; `AudioWaveformPreview` ignored Up and Down | They fade, a player key shows them; they seek |
+| `<ColorSwatchPreview @click.once>` and `<Tag @close.once>` drew no button; a clickable selected swatch had no `aria-pressed` | They draw it; `aria-pressed` |
+| `SnippetText` copy button | A `CopyButton`: one more `role="status"`, "Copy failed" is announced |
+| `EventCalendarViewer` took today from the browser, named untitled events by `id`, labelled a cut event with the cut | Today in the zone of `date`; `(no title)`; the event's own start |
+| `ScheduleView` kept a booking's zone, drew out-of-range bookings at the edge, counted elapsed minutes, wrote English and host dates | The zone of `date`, not drawn, the wall clock, message `ScheduleView.emptySlot` and the provider locale |
+| `GanttTimeline` `role="grid"`, named `GanttTimeline chart`, host-locale dates, bars past `from` / `to` | `role="group"`, `Gantt chart`, provider locale, clipped; a milestone `label` is the marker's `<title>` |
+| `HeatmapCalendarGrid` mirrored arrows under `DirectionProvider` | It follows the element's `dir` |
+| `RelativeTime` `numeric` / `unitDisplay` literal unions; `hourRange` mutable | `RelativeNumeric`, `DateNameStyle`, same values; `readonly` |
+| Weeks started on Sunday in `CalendarPicker`, `RangeCalendarPicker`, `DatePicker`, `DateInput`, `DateRangePicker`, `DateTimeInput`, `EventCalendarViewer`, on Monday in `HeatmapCalendarGrid` and `RecurrenceEditor` | The locale's first day (`en` Sunday, `ru` / `uz` Monday), or `weekStartsOn`. Pass `Weekday.Monday` for the old heatmap |
+| `DatePicker` and `DateRangePicker` triggers used `toLocaleString` | Uzbek month words without runtime data |
+| Safari's IME confirming key acted on keyboard handlers | Ignored |
+| A form reset emptied a controlled control with no default; `FontPicker` took its first font, `EmojiPicker` and `EmojiPickerPopover` asked `null`, `ReactionPicker`, `PointControl`, `SignatureInput` kept their value | Each asks for the value it held at setup |
+| A caller's `aria-describedby` replaced the field's helper and error | Both are announced |
+| `id` on `PinInput`, `PhoneInput`, `SignatureInput` landed on the wrapper | The first cell, the number field, the pad |
+| `aria-label` / `aria-labelledby` / `aria-describedby` on `ChatComposerInput`, `PhoneInput`, `DurationInput` reached the root | They name the text control (`ChatComposerInput`, `PhoneInput`) |
+| `PinInput`, `CalendarPicker`, `DatePicker`, `DateInput`, `TimePicker`, `TimeInput`, `DateTimeInput` emitted the value already held; `ColorInput`, `RangeSliderInput`, `PointControl`, `ImageCropEditor`, `ImageEditor`, `JsonEditor` emitted with no edit | No event. `CalendarPicker` and `ListboxPicker` emit `select` on every accepted press |
+| `NumberInput` steppers fired at a bound; `ExactNumberInput` always took Escape | Nothing; only with a draft |
+| A named empty `SelectPicker`, `TimePicker`, `CascaderPicker` submitted nothing; `RadioField`, `CheckboxField`, `ChoiceCard` submitted `on` | `''`; their `value` |
+| `TagsInput name` submitted 1 comma-joined value; a typed delimiter stayed in the draft; close buttons shared 1 name | 1 entry per tag; it commits; `Remove {label}` |
+| `SearchInput` had a clear button when read-only; `DurationInput`, `EditableInput`, read-only calendars, `ToggleInput` announced nothing or `aria-disabled` | No clear button; "Read only" |
+| `EditableInput` was a `group` inside a `Field` only; `ControlGroupField` had no role | Always, focus returns to the preview; `role="group"` named by its label |
+| `MentionInput` filter was accent-sensitive and a reset kept the model; menu type-to-select told accents apart | Accents are ignored; it resets |
+| Item `:is-disabled="false"` opened it in a locked `RadioGroup` / `CheckboxGroup`; `form` on the group did not reach the items | The group's lock holds; the items submit with that form |
+| `ToggleGroup itemVariant` / `itemTone` reached `options` items only | Defaults of every item with none of its own |
+| `OptionTilePicker` and a `ToggleInput` with `title` equal to its label wrote `aria-label`; read-only `RatingPicker` was named by its value | Find them by role and name, or `title`; "Quality 3 of 5" |
+| `FilterSummary` lost focus after a clear; `TransferPicker` lost it when a move button ran out | The filters button, else the first action; the button keeps it, `aria-disabled` |
+| `SelectPicker` without `isClearable` typed and emitted `null` | The value type only |
+| Picking the selected option left `SelectPicker` open | It closes, with no `update:modelValue` |
+| `MultiSelectPickerItem` and `ComboboxPickerItem` needed a slot; a `null` option showed blank; a loading `SelectPicker` showed the raw value; `ComboboxPicker` highlighted the first row | They draw `label`; the label shows (`{ value: null, label: 'All statuses' }`); `loadingLabel`; the picked row |
+| `FontPicker` put attributes on a wrapper and moved focus into the list | On the control; focus stays in the search box |
+| `AddressEditor` country: 7 countries and "Other" (`XX`) in a native select | Every ISO country, searchable, then "Other"; autofill by `autocomplete="country"`; the region is a `SelectPicker` |
+| `FileUploadPicker` without `multiple` accepted every dropped file and said "Drop files here" | The first that fits, the rest refused with `FileRejectionReason.Count`; "Drop a file here" and a hidden "One file only" |
+| `EmojiPicker` rendered its tiles at once; the root had no group | Tiles load after mount and outside the view are not in the DOM (tests await); always a named group |
+| `ColorWheelInput` ArrowUp lowered the hue; Shift+arrow moved 1 step in the colour and range sliders | ArrowUp raises it; 10 steps or `largeStep` |
+| `KnobInput` took free values | Snapped to `step`, clamped; PageUp / Down; a sideways wheel is ignored |
+| `ColorSliderInput` named "<channel> slider"; `ColorArea` group `aria-invalid`; `ColorSwatchPicker` disabled group | "Hue", "Saturation", "Brightness", "Alpha", localizable; `data-invalid`; also `aria-disabled` |
+| `ColorPicker` trigger; `GradientPicker` kind row as radios | Carries the required description, "Pick a color" localizable; a segmented `ToggleGroup` (`aria-pressed`) |
+| `MarkdownEditor`, `JsonEditor` view switch `role="radio"`; `MarkdownEditor name` sat on the text box | Toggle buttons with `aria-pressed`; `name` submits in every view |
+| `JsonEditor` `defaultValue: null` was `{}`, any number was taken, each tree value was a tab stop, a caller's `aria-label` named the root | `null` is a document, a number that would lose digits is refused, 1 tab stop with arrows, the view is named |
+| `DataGridEditor` sent `row-change` for an untouched cell, `select` cells showed the value, cells were focusable | No event, the option's label, the grid holds focus (`aria-activedescendant`) |
+| `RecurrenceEditor` previewed days a rule skips, listed the anchor date and `2026-01-31`; a monthly rule had no `byMonthDay` | RFC 5545 dates in the locale's format, weeks counted from Monday, `byMonthDay` emitted and submitted; no `…-end` form entry |
+| `CronInput` took `*`, `N`, `*/N`, `N-M`, `N,M`, in fixed English | Also `N-M/S`, names and mixed lists, read through `CronInput.*` keys; "Every minute", "Every hour" |
+| `KeyboardShortcutPicker` recorded the printed character | A letter by its place for Option and non-Latin layouts; `⌘` on Apple keyboards |
+| `NodeEditor` in a locked `Field` could be edited; `RowsField` ignored a locked form | Both follow it |
+| `WizardForm` needed `isFinal` to finish; busy buttons were `disabled`; `WizardFormSteps` was named "WizardForm steps" | The last step finishes; `aria-disabled` and `aria-busy`; "Steps" |
+| `ImageCropEditor` could round both edges alike | Width or height may differ by 1px |
+| `ToastHost` / `UndoBar` dropped attributes; `dismissAll()` stopped at a throwing `onDismiss`; `update` of an unknown id notified | They reach the panel; every callback runs, the first error is rethrown; nobody |
+| `ProgressBar`, `ProgressCircleIndicator` wrote out-of-range `aria-valuenow` and `NaN%` | Kept on the scale; `max` 0 is empty, `NaN` is indeterminate |
+| `SpeedDialGroup` arrows ignored the direction; `press-end` could be missed; a native attribute bound to `undefined` removed the button's own; `LoadMoreButton` announced items added at the start; Escape closed the dial and its layer | The arrow away from the trigger is "next"; once per `press-start`; the own one stays; only landed pages and the end; the dial alone |
+| `PullToRefreshLayout onRefresh` that rejected outside the container was unhandled | It reaches `app.config.errorHandler` |
+| `PresenceIndicator` dot vanished in forced colours; `DiffViewer` gutters and the `AudioPlayer` duration stayed on the right in right-to-left | `CanvasText`; they follow the reading direction |
+| `ConfirmPopover`, `TypedConfirmModal` said nothing about a failed `Result` with no `@error` listener | A development build warns |
+| `AnchorLayout` with no `position` stayed on the right in right-to-left | It sits at the inline end (`top-end`) |
+| `useVisitInvitation` ran its own 60 s interval; `useAbortableResource` fetched during SSR; `downloadBlob` released its URL on the next tick | The page's minute clock, idle when hidden; renders pending; after 40 s |
+| A failed `prefetch` reached `createQueryClient({ onError })`; `useOptimisticMutation` always restored the old data | The read that needs the data reports; a newer write is kept |
+| `createApiClient` with a `baseUrl` ending in `/` requested `//path`; `createBffStrategy signInUrl` doubled the slash | 1 slash |
+| `staticFlagProvider` read any object with `value` as a definition | An unknown key of a definition serves the default and reports `providerError`; wrap an object value: `{ value: { value: 5, unit: 'px' } }` |
+| Route persistence saved every page; `bus.track()` kept publishing after `bus.reset()` | Not a `returnUrl` page nor a catch-all one; it stops |
+| A throwing subscriber of commands, history or flags stopped the others; upload, channel, leader and feedback failures were swallowed | Isolated and reported through `reportError` |
+| Forms dirty check compared symbol keys and `Map` / `Set` / `RegExp` by identity | String keys, contents compared, invalid dates equal, a hole equals `undefined` |
+| `endOfDay` and the other `endOf*` on a repeated last hour; a rounded zero kept its minus; a fractional `range` step left residue | 1 ms before the next day; no sign; no residue |
+| `UrlExtensions` refused `&tab=`, `&amp=` in a query; `config num()` read a blank as 0 | They pass; a `ConfigError` |
+| `useDrag` / `useLongPress` ended on any option change; `useSelection` reported anchor-only changes; `?` needed `shift+?`; roving focus took Alt, Ctrl, Command with an arrow | Only `isEnabled` off ends it; not called; `?` matches as typed; the browser keeps them |
+| `shareOrCopy` with a refused clipboard write reported `failed` | `denied`, after the legacy copy |
+| `FieldsetLayout` with native `disabled` stopped native controls only | `isDisabled` (or `disabled`) locks every control inside, sliders, list boxes, canvases and drop zones too; `:is-disabled="false"` inside cannot open one |
+| `FilePicker` with `name` submitted an empty file (identity: 1) | It submits the picked files; a form reset drops them and emits `files-change` with `[]` |
+| `FilePicker`, `FileUploadPicker` put the description, invalid, required, `aria-label` and `aria-labelledby` on the hidden input | On the button or zone; the input is `aria-hidden` and keeps only the `id` |
+| `DataGridEditor` root was `role="group"` with the id, name, description and invalid state, and the table was named too | All on the table (`role="grid"`); the root keeps the other attributes |
+| `DatePicker`, `DateRangePicker`, `TimePicker`, `MonthPicker`, `YearPicker`, `TreeSelectPicker`, `CascaderPicker`, `ColorPicker`, `EmojiPickerPopover` in a `Field` were named by the label alone | Named by the label and the shown value |
+| `CheckboxInput`, `RadioInput`, `SwitchInput`, `TagsInput` with an `id` of its own inside a `Field` had no name | Named by the field's label |
+| `DataGridEditor` `row-change` of a `select` column with number `options` carried the text `'2'` | The option's own value, `2` |
+| A horizontal `VirtualScrollArea` or `useVirtualList` was laid out and read left to right in right-to-left | It follows the reading direction: `scrollOffset` and `VirtualItem.start` count from the list's start, and a headless consumer places rows at `inset-inline-start` |
+| Horizontal `VirtualScrollArea` rows were placed by `translateX` | By `inset-inline-start`: a selector or test reading the row's `transform` changes |
+| `ListDetailLayout` did not restore a sideways offset in right-to-left | Restored |
+| A `Carousel` with `index` or `defaultIndex` past its slides showed no slide | The nearest slide is drawn and `useCarouselContext().index` reports it; the index is kept, nothing is emitted |
+| `AddressEditor` region and postal code labels were fixed English words per country | Locale keys `AddressEditor.region` / `.postalCode` serve every country, `AddressRegion.{code}` / `AddressPostalCode.{code}` one of them |
+| Counted messages had one and other forms, or one text | Also `…Few` (`ThreadView.repliesFew`, `CommentThreadGroupItem.showRepliesFew`, `MonthView.eventsFew`, `YearView.eventsFew`), and `…One` with `…Few` for `CharacterCountCallout.left` / `.over`, `ToastHost.showMore` / `.manyArrivals` / `.groupGrowth` / `.groupCount`, `FeedbackToastHost.groupedCount`, `MentionInput.suggestions`, `OnboardingChecklistCard.progress`, `CronInput.{unit}Step`. Without one the message of many serves; a `messages` function is asked for them and may answer with the key |
+| English "1 characters left", "Show 1 more notifications", "1 suggestions", "1 of 1 tasks complete" | Singular |
+| The copy button of a whole JSON document said the literal `root` | Message `JsonEditorTreeNode.root` |
+| `IconPicker`, `TransferPicker` search boxes without an icon | A magnifier at the start |
+| `ChatComposerInput`, `TagsInput` 14px text on touch | 16px; the composer is 2px taller |
+| A list or panel opened in a dialog that was still sliding in stayed at the window's edge for a second (Chrome) | It lies at its anchor as soon as the dialog rests |
+| `request(path, { method: 'patch' })` sent the method as written, and `fetch` leaves `patch` in lower case | Every method is sent in upper case: `PATCH` |
+| Uzbek numbers in a runtime with no data for them (Chrome) read `1,234.5` | `1 234,5`, `12%`, money with the currency after the sum, in the components and `useLocaleFormatters()` too; a compact, unit or currency-name format stays the runtime's |
+| There, a date read `2026 M11 3` and a list `a and b` in Uzbek | `2026 noy 3`, the SDK's month and weekday words in the runtime's order; `a, b va v` for a conjunction, `a, b, v` in Cyrillic |
+
+### Removed
+
+No replacement under the same job unless the row names one. Git history holds the code.
+
+| Was (`0.0.119`) | Now |
+| --- | --- |
+| `createCollection`, `CollectionContextValue`, `AccessibleIcon`, `AccessibleIconProps`, `IdentityFlipTransform` | Gone, no consumer. For an icon, set `aria-hidden` on it and add a `VisuallyHidden` label |
+| `Layer.Hide`, `Layer.Base`, `Layer.Debug`, `Layer.Dropdown` and their `z-*` classes and variables; `--animate-shimmer`, `@keyframes shimmer` | `z-docked` stays; `SkeletonState` uses `--animate-skeleton-sweep`; use `Layer.Popover` for a dropdown |
+| `useOutsideClick`, `OutsideClickTarget`; `withMeasuredSize` | `useDismissableLayer`; `useVirtualList().measureItem` |
+| `ClipboardWriteStatus`, `ClipboardReadStatus`, `ShareStatus`, `ShareOrCopyStatus`, `OrientationLockStatus` | Gone |
+| `DisclosureButton`, `DisclosureButtonProps` | `CollapsibleGroupTrigger as-child` around `Button` |
+| `PopoverArrow`, `HoverCardArrow`, `OverlayArrow` and their props types | Gone, nothing positioned them and no product imports `OverlayArrow` |
+| `AddressCountries`, `EmojiEmptyLabels`, `CronFieldKind`, `ToggleItemRole`, `TimelineAlign` | `CountryPicker`; the `EmojiPicker.*` messages; gone; `TabsGroup`; `InlineSide` |
+| `useSkeletonStateGroup`, `SkeletonStateGroupContext`, `MenuSubOpenReason`, `PanelInfo`, `CommandMatchRank`, `toReference`, `MenuItemState` | Not exported; a menu row takes `MenuItemTone` |
+| Recipes and their `…Variants` types: `textVariants`, `headingVariants`, `codeVariants`, `avatarVariants`, `listVariants`, `tagVariants`, `inertPillVariants`, `colorSwatchVariants`, `carouselNavVariants`, `fabVariants`, `spinnerVariants`, `skeletonVariants`, `skeletonSlotVariants`, `progressTrackVariants`, `progressFillVariants`, `alertSimpleVariants`, `bannerSimpleVariants`, `toastSimpleVariants`, `containerVariants`, `dividerVariants`, `navbarVariants`, `sectionVariants`, `stackVariants`, `linkVariants`, `gridVariants`, `menuVariants`, `menuItemVariants`, `menuItemIndicatorVariants`, `menuLabelVariants`, `menuSeparatorVariants`, `menuSubIndicatorVariants`; the type `ButtonVariants`; `dotsIndicatorWindowOf`, `DotsIndicatorDot` | Not exported. `buttonVariants` stays |
+| `resolveGridColumns`, `resolveGridGap`, `GridAutoFillColumns`, `GridMinColumnVariable`, `AnchorLayoutVisibilityMode` | Not exported |
+| `useTableContext`, `useCollapsibleContext`, `useAccordionContext`, `useAccordionItemContext`, `useTreeContext`, `useTreeLevel`, `useTabsContext`, `useStepperContext`, `useTimelineContext`, `useListContext`, their context value types and keys, `KanbanBoardKey` | Not exported. `useKanbanBoardContext`, `useOnboardingChecklist` stay |
+| `useSpeedDialContext`, `useToolbarContext`, `useNavbar`, `useResizableContext`, `useContextMenuContext`, `useDropdownMenuContext`, `useMenuContext`, `useMenuRadioGroupContext`, `useMenuSubContext`, `useMenubarContext`, `useMenubarMenuContext`, `useNavigationMenuContext`, `useNavigationMenuItemContext`, `useCommandPaletteContext`, `useComboboxContext`, `useMultiSelectContext`, their context value types and `…Key` symbols; `NavbarContext`, `MenuTreeContextValue`, `MenuTreeKey`, `SidebarMenuKey` | Not exported. `useSidebarMenuContext`, `useAppShell`, `appFramePageKey` stay |
+| `MenuItemEntry`, `MenuSubmenuEntry`, `MenubarTriggerEntry`, `MenuFocusTarget`, `CommandItemEntry`, `ComboboxPickerItemEntry` | Not exported |
+| `useCheckboxGroup`, `CheckboxGroupKey`, `CheckboxGroupContextValue`, `useRadioGroup`, `RadioGroupKey`, `RadioGroupContextValue`, `useEditableContext`, `EditableInputContextValue`, `useSortableRoot`, `useSortableItem`, `SortableGroupContextValue`, `SortableGroupItemContextValue`, `ToggleGroupKey`, `ToggleGroupContextValue` | Not exported |
+| `CheckboxInputVariants`, `controlGroupVariants`, `ControlGroupFieldVariants`, `optionTileGroupVariants`, `OptionTileGroupFieldVariants`, `optionTileVariants`, `OptionTilePickerVariants`, `selectTriggerVariants`, `SelectPickerTriggerVariants`, `toggleButtonVariants`, `ToggleInputVariants`, `ListboxPickerVariants`, `ListboxPickerItemVariants` | Not exported |
+| `ListboxPickerItemState`, `DefaultPickerSize`, `PickerElement`, `EmojiPickerSizes`, `EmojiPickerSizeTokens`, `resolveElementSize`, `CategoryOrder`, `CategoryDisplays`, `RecentCategory`, `EmojiRecentsKey`, `CenterEmojiSizeDisplays`, `DefaultMaxPreviewGlyph` | Not exported; `DefaultEmojiSize` stays |
 
 ## Next release — router: scroll to a fragment (F5 follow-up)
 

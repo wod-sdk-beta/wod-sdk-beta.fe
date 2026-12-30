@@ -19,13 +19,14 @@ pnpm add @wod-sdk-beta/fe vue
 
 Vue is required. Install optional peers only for the entries you use:
 
-| Entry                    | Optional peers                                                 |
-| ------------------------ | -------------------------------------------------------------- |
-| `/router`                | `vue-router@^4`                                                |
-| `/query`                 | `@tanstack/vue-query@^5.102.8`                                 |
-| `/query/testing`         | `@tanstack/vue-query@^5.102.8`, `@vue/test-utils@^2.4.6`       |
-| `/forms-engine/tanstack` | `@tanstack/vue-form@^1`                                        |
-| `/styles.css` build      | `tailwindcss@^4.1` plus the application's Tailwind integration |
+| Entry                     | Optional peers                                                 |
+| ------------------------- | -------------------------------------------------------------- |
+| `/router`                 | `vue-router@^4`                                                |
+| `/query`                  | `@tanstack/vue-query@^5.102.8`                                 |
+| `/query/testing`          | `@tanstack/vue-query@^5.102.8`, `@vue/test-utils@^2.4.6`       |
+| `/forms-engine/tanstack`  | `@tanstack/vue-form@^1`                                        |
+| `/foundation/net/signalr` | `@microsoft/signalr@^10`                                       |
+| `/styles.css` build       | `tailwindcss@^4.1` plus the application's Tailwind integration |
 
 Core JavaScript entries and the house form adapter do not require these optional peers.
 The manifest's `exports` map is the entry inventory; builds fail for missing source entries.
@@ -79,7 +80,7 @@ on any subtree: `--glass-fill` (top bar, bottom bar, cards), `--glass-side-fill`
 `--blur-saturate`, `--glass-edge`, `--glass-highlight`, `--glass-shadow`, `--glass-bottom-shadow` (the bottom bar's,
 cast upward) and `--glass-menu-shadow`. Unset, every surface keeps the SDK's own glass. Use them through the
 components — `AppShellHeader variant="glass"`, `AppShellSidebar variant="glass"`, `BottomNavMenu variant="glass"`,
-and `variant="glass-menu"` on `DropdownMenuContent`, `PopoverContent`, `ModalContent`, `AccountMenu` and
+and `variant="glassMenu"` on `DropdownMenuContent`, `PopoverContent`, `ModalContent`, `AccountMenu` and
 `AppSwitcherMenu` — or on an app's own markup through the utilities `surface-glass`, `surface-glass-side`,
 `surface-glass-menu`, `border-glass-edge`, `shadow-(--glass-shadow)`, `shadow-(--glass-bottom-shadow)` and
 `shadow-(--glass-menu-shadow)`. The glass styles never blur and set no border colour: each is a translucent fill, the
@@ -104,7 +105,7 @@ base mixed with transparent (`0` is transparent, `100` the opaque base), and the
 style defaults included.
 
 `AppFrame` (`@wod-sdk-beta/fe/presentation/layout`) is the frame every app shares: a 56px bar with the brand or app
-switcher and a `VersionBadge` above the sidebar, the sidebar toggle, the trail, the app's own bar controls and the
+switcher and a `VersionPill` above the sidebar, the sidebar toggle, the trail, the app's own bar controls and the
 `AccountMenu`; a sidebar that collapses to an icon rail and is remembered; and the page column. Its dimensions are
 four custom properties in `styles.css`, the same in every theme, so moving between two apps never moves the bar:
 `--frame-bar-height` (56px), `--frame-sidebar-width` (248px), `--frame-rail-width` (64px) and `--frame-content-max`
@@ -113,7 +114,7 @@ four custom properties in `styles.css`, the same in every theme, so moving betwe
 after a deployment.
 
 ```vue
-<AppFrame :version="appVersion" :running-version="runningVersion" :crumbs="crumbs" :account="account">
+<AppFrame :version="appVersion" :running-version="runningVersion" :trail="crumbs" :account="account">
   <template #brand="{ isRail }"><RouterLink to="/">…</RouterLink></template>
   <template #nav="{ isRail }"><SidebarMenu :is-collapsed="isRail">…</SidebarMenu></template>
   <RouterView />
@@ -259,7 +260,7 @@ MIT
 
 ## Public runtime support matrix
 
-This matrix covers all **72 manifest export keys**: 68 JavaScript entries and four asset/metadata entries. Public paths below are relative to `@wod-sdk-beta/fe`; `.` means the package root. The package gate imports/types **64 JavaScript entries without optional adapter peers**, then all **68 with the selected peers installed**, in Node without DOM globals. Those are import/declaration checks: they do not invoke every browser operation or prove component server rendering. The final release artifact must rerun `check:package` after source changes.
+The manifest has **82 export keys**: 75 JavaScript entries and seven asset/metadata entries; the matrix below has one row for each. Public paths below are relative to `@wod-sdk-beta/fe`; `.` means the package root. The package gate imports/types **70 JavaScript entries without optional adapter peers**, then all **75 with the selected peers installed**, in Node without DOM globals. Those are import/declaration checks: they do not invoke every browser operation or prove component server rendering. The final release artifact must rerun `check:package` after source changes.
 
 Verified baseline: Node **20.10.0**, Vue **3.5.41**, TypeScript **5.9.3**, ES2022 ESM build output, and Chromium **151.0.7922.34** with Playwright **1.62.1**. Chromium normal/forced-colors checks pass **30 tests across six project files**. Firefox and WebKit behavior is unverified; **no broader browser minimum is verified**. ES2022 is a compilation target, not evidence of browser API/CSS availability. Peer ranges describe install compatibility, not an assertion that every allowed version was tested. Optional adapters' tested versions appear above.
 
@@ -269,6 +270,8 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | ------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `.`                            | import only                                                                        | Union of re-exported core/presentation requirements; no optional adapter peers            |
 | `./foundation/state`           | import only                                                                        | Vue scope/reactivity; caller-owned state                                                  |
+| `./foundation/hooks`           | import only                                                                        | Vue scope; the visit invitation also uses timers, page visibility and a storage broker    |
+| `./foundation/sync`            | import only                                                                        | Promises, timers and AbortSignal; caller-supplied save transport                          |
 | `./foundation/icons`           | fixtures: corresponding foundation `*.ssr.test.ts`                                 | Vue + SVG; Lucide dependency                                                              |
 | `./foundation/primitives`      | fixtures: corresponding foundation `*.ssr.test.ts`                                 | Mounted DOM; focus/events/Teleport; observer/positioning APIs per primitive               |
 | `./foundation/themes`          | import only                                                                        | Theme data is pure; applying a theme needs a DOM root and shipped CSS                     |
@@ -278,6 +281,8 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./foundation/resilience`      | import only                                                                        | Timers/AbortSignal when retry/timeout operations run                                      |
 | `./foundation/identifiers`     | import only                                                                        | Crypto/random source for generated identifiers                                            |
 | `./foundation/i18n`            | locale render/hydration probe only; other exports import only                      | Intl; explicit request locale for deterministic first render                              |
+| `./foundation/i18n/messages/ru` | import only                                                                        | No browser API; the Russian words of the SDK components                                   |
+| `./foundation/i18n/messages/uz` | import only                                                                        | No browser API; the Uzbek words of the SDK components                                     |
 | `./foundation/config`          | import only                                                                        | Caller-supplied configuration sources                                                     |
 | `./foundation/shortcuts`       | import only                                                                        | Mounted event target and keyboard events                                                  |
 | `./foundation/formatters`      | import only                                                                        | Intl for localized formatters                                                             |
@@ -302,21 +307,31 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./foundation/collections`     | import only                                                                        | No browser API                                                                            |
 | `./foundation/datetime`        | import only                                                                        | Imported temporal-polyfill implementation; no global installation                         |
 | `./foundation/validators`      | import only                                                                        | No browser API for native schemas; caller Standard Schema may add requirements            |
+| `./foundation/phone`           | import only                                                                        | No browser API for formatting and parsing                                                 |
 | `./foundation/net`             | import only                                                                        | EventSource/WebSocket for connections; timers, online events and caller polling transport |
+| `./foundation/net/signalr`     | import only                                                                        | @microsoft/signalr peer; a hub server, WebSocket or fetch and timers once connected       |
 | `./foundation/oauth`           | import only                                                                        | Mounted DOM + Google Identity script/network; CSP and provider configuration              |
 | `./flags`                      | fixtures: `tests/unit/providers/Providers.ssr.test.ts` (registered cases only)     | Caller-owned provider/flag source                                                         |
 | `./domain/color`               | import only                                                                        | No browser API for color math                                                             |
 | `./domain/emoji`               | import only                                                                        | No browser API for emoji data/search                                                      |
+| `./domain/aiBrands`            | fixtures: `tests/unit/domain/aiBrands/AiBrandMark.ssr.test.ts`                     | Vue + inline SVG; the brand name helpers need no browser API                              |
+| `./domain/maps`                | fixtures: `tests/unit/domain/maps/MapLinks.ssr.test.ts`                            | Vue + links that open a map provider; the URL builder needs no browser API                |
+| `./domain/imageEditing`        | import only                                                                        | No browser API for recipe types and arithmetic                                            |
 | `./presentation/actions`       | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
 | `./presentation/display`       | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
 | `./presentation/feedback`      | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
+| `./presentation/feedback/toast-host` | import only                                                                        | Vue + mounted DOM and timers; its stylesheet or `./styles.css`                            |
 | `./presentation/forms`         | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
+| `./presentation/forms/point-input` | import only                                                                        | Vue + mounted DOM, Pointer events and geometry; its stylesheet or `./styles.css`          |
 | `./presentation/layout`        | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
 | `./presentation/nav`           | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
 | `./presentation/overlays`      | fixtures: corresponding `tests/unit/presentation/*/*.ssr.test.ts`                  | Vue + DOM for interaction; per-component API requirements; shipped styles                 |
+| `./presentation/overlays/tour-popover` | import only                                                                        | Vue + mounted DOM, focus and positioning; shipped styles                                  |
 | `./router`                     | ProgressProvider SSR fixture only; router lifecycle is not covered by that fixture | vue-router peer; browser history requires DOM, server callers use memory history          |
+| `./router/hooks`               | import only                                                                        | No vue-router; Vue scope, and mounted DOM for the hooks that read the address             |
 | `./query`                      | import only                                                                        | @tanstack/vue-query peer; per-app/request QueryClient and caller fetch transport          |
 | `./query/testing`              | import only                                                                        | @tanstack/vue-query + @vue/test-utils peers; DOM for mounting helpers                     |
+| `./testing`                    | import only                                                                        | Vue; a DOM for the option picker and the observer stub; no test runner                    |
 | `./auth`                       | fixtures: `tests/unit/providers/Providers.ssr.test.ts` (registered cases only)     | Per-app strategy/bridge; browser storage/redirect operations are strategy-specific        |
 | `./feedback`                   | import only                                                                        | Vue provider/host; mounted DOM for rendered notices                                       |
 | `./reporting`                  | import only                                                                        | Caller-owned sink/ingest; click, error and page capture require DOM; screenshot app-owned |
@@ -324,6 +339,9 @@ Server evidence labels: **fixtures** means only the named suite's concrete rende
 | `./forms-engine/house`         | import only                                                                        | Vue-owned form scope; transport signal handled by caller                                  |
 | `./forms-engine/tanstack`      | import only                                                                        | @tanstack/vue-form peer; Vue-owned form scope and caller transport                        |
 | `./styles.css`                 | asset                                                                              | Bundler/CSS import; package source scanning and app theme composition                     |
+| `./presentation/forms/point-input/styles.css` | asset                                                                              | Tailwind scans the point input alone; the app supplies the theme tokens                   |
+| `./presentation/overlays/modal/styles.css` | asset                                                                              | Plain CSS of the modal layers, for an app without Tailwind scanning the package           |
+| `./presentation/feedback/toast-host/styles.css` | asset                                                                              | Tailwind scans the toast host alone; the app supplies the theme tokens                    |
 | `./themes.css`                 | asset                                                                              | CSS theme tokens; apply the selected theme on an app-owned root                           |
 | `./themes.json`                | asset                                                                              | JSON consumer; no browser runtime                                                         |
 | `./package.json`               | asset                                                                              | Package metadata reader; no browser runtime                                               |

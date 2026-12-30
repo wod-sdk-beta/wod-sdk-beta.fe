@@ -5,7 +5,7 @@ provided the behavioral baseline for these reusable units; the product no longer
 
 | Unit | SDK status | Product use |
 | --- | --- | --- |
-| `PointControl` | Added to `presentation/forms` and the direct `presentation/forms/point-control` entry | Keyboard, pointer, and touch selection of a normalized textile anchor without loading the forms barrel |
+| `PointInput` (was `PointControl`) | Added to `presentation/forms` and the direct `presentation/forms/point-input` entry (was `…/point-control`) | Keyboard, pointer, and touch selection of a normalized textile anchor without loading the forms barrel |
 | `TourPopover` | Extended with real-target tasks, accessible spotlights, viewport clamping and a direct component/style export | Interactive studio guide across desktop and mobile panels |
 | `Slider` | Existing | Suitable as the input inside the product-specific icon, label, and value row |
 | `usePersistentState` | Existing | Reads the legacy local theme during migration to server-backed settings |
@@ -26,9 +26,9 @@ capture use the Vue SDK router. The product supplies the initial empty-route mes
 Its browser suite covers history, focused edits, delayed saves, loading-time edits, direct links and failed lazy imports.
 Vue composables expose live getters over immutable state snapshots; Three.js objects stay outside reactive proxies.
 
-PointControl exposes a public `presentation/forms/point-control/styles.css` entry that scans only its compiled
+`PointInput` (was `PointControl`) exposes a public `presentation/forms/point-input/styles.css` entry that scans only its compiled
 component modules. The consumer provides Tailwind and semantic theme tokens, restricts its own scan to application
-source, and avoids including unrelated SDK utilities. The packed-consumer check verifies required PointControl
+source, and avoids including unrelated SDK utilities. The packed-consumer check verifies required `PointInput`
 classes and rejects an unrelated control class. The studio loads the tour stylesheet only with its editor chunk. Tour styles use concrete, scoped selectors so
 consumers do not depend on Tailwind scanning a second CSS module.
 
@@ -49,7 +49,7 @@ External implementations returning `void` must return `boolean` when adopting th
 
 ## Interactive tour contract
 
-A step may require `completeOn: "target-click"`; Next remains disabled until the real target is activated.
+A step may require `isCompletedByTargetClick: true` (was `completeOn: "target-click"`); Next remains disabled until the real target is activated.
 The spotlight leaves the target interactive while preventing unrelated pointer actions. Escape and Skip dismiss
 the tour; focus returns to its prior control. Late targets are resolved after responsive panels become visible,
 and ResizeObserver keeps the popover inside the viewport after text reflows. The product supplies step content,

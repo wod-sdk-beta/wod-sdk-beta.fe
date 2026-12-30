@@ -1,6 +1,6 @@
 # wod-sdk-beta.fe — Backlog
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-30*
 
 Pull from the top of each group. [`version-track/`](version-track/) records implementation history.
 
@@ -117,23 +117,31 @@ lists what a re-pin changes.
 | Item | Type | Notes |
 |---|---|---|
 | Add focused tests to parts covered only by the render smoke | engineering | 223 SFCs lacked one at the 2026-09-28 scan; re-measure first |
-| Sweep the remaining small convention breaches | engineering | `Avatar`'s 68 raw palette classes, 4 inline `defineProps<{…}>`; re-measure the rest |
-| Remove the one-release deprecated prop aliases | engineering | `isDisabled`/`isReadOnly`/`isRequired` (S1), the `is`/`has`/`can`/`show` boolean renames (S8), the toast `showProgress`/`progress`; 109 files still carry `@deprecated … removed next release`; keep `BooleanPropNames.test.ts` |
-| Ability to show severity glyphs on `Alert`, `Callout` and `Banner` | feature | reuse `SeverityIcons` + `SeverityIconClasses` from `foundation/icons`, as `Toast` and `NotificationCenterGroupItem` do |
-| Ability to make the node editor read-only as a whole | feature | whole-control read-only API and Field adoption |
-| Give the remaining controls the read-only look and a role that allows their state | feature | `ImageEditor`, `ImageCropEditor`, `RecurrenceEditor` and `AddressEditor` lock their parts like a disabled control; `TransferPicker`, `OptionTilePicker`, `ToggleGroup`, `ReactionPicker`, `ChatComposerInput` and `PointControl` take no `isReadOnly`; `CheckboxInput`, `SwitchInput`, `SliderInput`, `KnobInput` and the colour sliders block changes with `aria-readonly` but keep the editable look. The shared pieces are `ReadOnlyLook`, `useReadOnlyHint` and the `readonly:` variant |
-| Ability to set the calendar week start per locale | feature | — |
+| Sweep the remaining small convention breaches | engineering | 4 inline `defineProps<{…}>`; re-measure the rest |
+| Remove the last deprecated exports | engineering | `LabeledField` (use `Field`), `useAdaptiveList` (use `useLoadMore`; fe-events and the playground move first) and `legacyCopyText` (use `copyText`) |
+| Give the remaining controls the read-only look and a role that allows their state | feature | `ImageEditor`, `ImageCropEditor`, `RecurrenceEditor` and `AddressEditor` lock their parts like a disabled control; `CheckboxInput` and `SwitchInput` block changes with `aria-readonly` but keep the editable look. The shared pieces are `ReadOnlyLook`, `useReadOnlyHint` and the `readonly:` variant |
 | Ability to edit exact numbers in data grid cells | feature | `ExactNumberInput` is the only lossless editing surface today |
 | Ability to page or virtualize very large diffs | feature | the diff viewer is quadratic in time with eager DOM rendering |
 | Accept `smart-qr` and custom-theme visuals during the ForeverPin migration | product | the SDK's visual acceptance happens in the product |
 | Optimize the playground, sandboxes and theme apps | engineering | after the ForeverPin migration |
 | Merge the cancellation and retry helpers into one kit in `async/` | engineering | FE1-18: `http/CreateApiClient.ts` `wait` resolves on abort into a typed `cancelled` outcome, while `async/Retry.ts` and `uploads/UploadQueue.ts` sleep and reject with `AbortError`. The copies differ on purpose: merging changes one side's outcome type for no gain a consumer sees. Closed for the fe audit (F5 D22) |
-| Give overlays one `OverlayStack` per document and one `useHoverIntent` | engineering | FE1-31 + FE2-13: three independent stacks (`DismissableLayer.vue`, `FocusScopeRegistry.ts`, `UseScrollLock.ts`), with `useEscape` / `useOutsideClick` used by Tooltip, HoverCard, HeatmapCalendarGrid and SpeedDialGroup; hover intent written three ways (`HoverCard.vue:35-38,66-67` own delays, `HeatmapCalendarGrid.vue:520` own `role="tooltip"`, native `title` at `YearView.vue:186,209,222`, `MonthView.vue:429`, `NotificationCenterGroup.vue:295,305`; lines at `32dcffa1`). M, touches every overlay, no product hits it; F3b already shares the overlay root |
-| Build Accordion on Collapsible | engineering | FE2-22: `AccordionGroupContent.vue:10-13` imports nothing from `collapsibleGroup`, so disclosure is written twice plus a third trigger. M, no product consumer |
-| Share parts across the timeline, conversation, time-grid and badge families | engineering | FE2-23: the four display families share no parts. L, no product consumer |
+| Give overlays one `OverlayStack` per document and one `useHoverIntent` | engineering | FE1-31 + FE2-13: Escape and outside presses share one layer stack (`useDismissableLayer`); `FocusScopeRegistry.ts` and `UseScrollLock.ts` still keep their own, and hover intent written three ways (`HoverCard.vue:35-38,66-67` own delays, `HeatmapCalendarGrid.vue:520` own `role="tooltip"`, native `title` at `YearView.vue:186,209,222`, `MonthView.vue:429`, `NotificationCenterGroup.vue:295,305`; lines at `32dcffa1`). M, touches every overlay, no product hits it; F3b already shares the overlay root |
 | Give the layout primitives one gap scale with a `cards` preset | engineering | FE3-17: each layout primitive carries its own gap scale. M and breaking (Masonry), 2 product users |
 | Nudge the `smart-qr` theme tokens to AA and check its dark mode | product | 2026-08 handoff: marked `validated` after a light-mode look, but 11 fg/bg pairs missed auto-AA (light `subtle`/`muted`/`accent`, dark `primary`, the inherited tone families) in the React copy `foundation/themes/validated.ts`; re-check the Vue copy in `foundation/themes/constants/Authored.ts` first, then keep it `validated` |
 | Promote standout `candidate` themes to `validated` | product | after each is eyeballed in an app; lifecycle in `THEMES.md` |
+| Ability to shift `AnchoredPositioner` on both axes with a viewport padding | engineering | `TourPopover` keeps its own math (`UseTourPosition.ts`) until then, then moves onto the positioner |
+| Fix a horizontal `VirtualScrollArea` in right-to-left | fix | Read, not measured: rows are placed from the physical left and `useVirtualList` reads `scrollLeft` as positive |
+| Ability to swipe a side `Drawer` closed | feature | Decide first: the default, a handle, and how it shares sideways scroll. `canDragToDismiss` works on `side="bottom"` only |
+| Ability to show a date-only all-day event in `EventCalendarViewer` | feature | An all-day event is an instant pair, so from another zone it covers 2 days |
+| Fix `EventCalendarViewer`'s week all-day `+N more` opening nothing | fix | |
+| Fix `ScheduleView` bookings of one resource at one time covering each other | fix | |
+| Ability to read a `GanttTimeline` milestone's name and a bar's progress | feature | A milestone's name shows on no hover, and a bar's progress is not in its name |
+| Ability to emit playback events from `VideoPlayer` | feature | `AudioPlayer` emits `play`, `pause`, `time-update` and `ended`; `VideoPlayer` emits none |
+| Ability to pair a whole removed block with its added block in `DiffViewer` split view | feature | Today the last removed line shares its row with the first added one |
+| Ability to reset `ImageCropEditor` with its form | feature | |
+| Rename `containerSize` on `Navbar` and `Section` to `maxWidth` | engineering | Deferred from the 2026-12-30 API review: 41 product sites |
+| Give `showSeverityIcon` and `canLoop` one default each | engineering | `Toast` shows the severity icon by default, `Alert`, `Banner` and `Callout` do not; `LightboxModal` loops by default, `Carousel` does not |
+| Give every form control its own `isInvalid` | feature | 37 controls have no own `isInvalid` (2026-12-30 count) |
 
 ### Removed in F5 P3
 
@@ -161,7 +169,6 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Fix `useDrag` capturing on press | fix | ListingShelf: taps on controls inside never click. `usePinch` shared the fault and was removed in F5 P3 |
 | Fix `@vue-ignore` props breaking `strictTemplates` | fix | ListingShelf, Haven (strict-template-friendly components) |
 | Fix `SelectPicker` dropping `class` | fix | ListingShelf; `0.0.13` added `isFullWidth` and `width` |
-| Fix `SliderInput` lacking `step` and emitting strings | fix | PbnStudio |
 | Verify `Button` types `onClick` and fires `@press` | fix | Arcade, Hijinx on `0.0.7`; `onClick` typing landed in `0.0.8` |
 | Replace `lucide-vue-next` | engineering | Haven; the package depends on it too |
 | Ability to follow the system colour scheme | done | ListingShelf, Hijinx (theme-mode helper): `ColorModeProvider` follows the OS with `defaultMode="system"` and `followSystem()`, and a stored `system` survives reloads; closed in F5 P7, which also moved its storage onto the broker and made it follow other tabs |
@@ -173,11 +180,10 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Ability to render backend `AppError` codes and field errors | feature | backend SDK: parse `code` and `errors[]`, map per field, error boundary, label map |
 | Ability to compose date and time inputs and constrained inputs | feature | ForeverPin: colour input over a pattern |
 | Ability to display enum values with shared helpers | feature | ForeverPin |
-| Ability to show a state with its action as one knob switch (`KnobButton`) | feature | SCFD 2026-11-26, developer: "really neat", extract it: a 42px pill track whose 34px round knob holds the action (✓ / ⏻, ▶, ■) and slides between start and end, the state's icon and words on the other side; track and knob tones, loading, readonly, 44px touch target. Built in `fe-harvest` `src/admin/harvestConsole/KnobButton.vue` for the source header's reading switch and run control; move it to `presentation/actions` with its spec and tests, add it to the component catalog, then re-point fe-harvest at it |
+| Re-point fe-harvest at the SDK `KnobButton` | product | SCFD 2026-11-26: `KnobButton` ships in `presentation/actions`; fe-harvest still draws its own `src/admin/harvestConsole/KnobButton.vue` |
 | Ability to group the app switcher's apps by category, with recents and icon-first tiles | feature | Ocharo 2026-11-03: `AppSwitcherMenu` draws one flat list of wide tiles with descriptions. Wanted, launcher-style: a recents block on top (the last ~3 apps opened, kept per browser), then the apps under category headings so later apps land in that structure; each tile an icon above its name, no description; public sites stay below. `AppSwitcherItem` gains a category, and Ocharo's `OcharoApps:*` config names each app's |
 | Ability to split the emoji catalog and virtualize its grid | feature | ForeverPin |
 | Ability to pin-enter digits quickly | feature | Haven |
-| Ability to connect a realtime hub client | feature | Haven |
 | Ability to show maps through a Leaflet wrapper | feature | Haven: the map vector |
 | Ability to translate UI text with an i18n core | feature | Hijinx |
 | Ability to render share cards | feature | Hijinx |
@@ -189,7 +195,6 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Ability to host a Telegram Mini App | feature | Arcade; extract after a second Mini App |
 | Ability to reach the `RelativeTime` tooltip by keyboard | feature | Wheelhouse; the absolute time shows on hover only |
 | Fix `PageHeaderActions` hydration under server rendering | fix | Renders in place on the server, teleports on the client |
-| Deprecate `useAppQuery`'s `loading` beside `isFirstLoad` | engineering | Wheelhouse; decide across every query hook |
 | Ability to size `SectionHeading` at `text-base` | feature | Wheelhouse panel titles override `[&_h2]` |
 | Ability to size `DescriptionGroup` labels | feature | Wheelhouse overrides `[&_dt]:text-xs` |
 | Ability to lazy-load and contain `Avatar` images | feature | Wheelhouse product icons all load at page open |
@@ -197,29 +202,18 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Ability to set `retry` per `useAppQuery` | feature | Wheelhouse: a failing vitals snapshot makes 3 requests |
 | Ability to show `MeterBar` as unavailable for a null value | feature | Wheelhouse resource meters |
 | Fix `StatCard` optional props rejecting `undefined` | fix | Breaks under `exactOptionalPropertyTypes` |
-| Ability to route `Breadcrumb` links and keep one line on phones | feature | Wheelhouse v0.5 `ScopeBar` routes clicks and truncates to the last two crumbs locally (`.wh-scope-trail`) |
 | Ability to place `PageHeaderActions` in the app top bar | feature | Wheelhouse v0.5 mounts a hidden `PageHeader` in the top bar to host page actions (`.wh-page-actions`) |
-| Ability to give `SidebarMenuSection` a header action | feature | Wheelhouse's Pinned "Edit" button is absolutely positioned |
-| Fix `AppShellSidebar` nesting a `<nav>` around `SidebarMenu`'s own landmark | fix | Wheelhouse v0.5 sidebar has nested nav landmarks |
 | Ability to use styled `SortableGroupMoveButton` and `SortableGroupHandle` | feature | Wheelhouse `PinEditor` and `WorkspacesPanel` style them locally |
 | Ability to split `SidebarMenuGroup` into a link and a separate toggle | feature | Wheelhouse workspace rows open their page and fold with a chevron (`WorkspaceNavGroup.vue`) |
 | Ability to draw `HeatmapCalendarGrid` over any range with per-cell tone, mark and live state | feature | Wheelhouse deployments grid: today ring, running pulse, sticky labels, sideways scroll, arrow keys, selected cell (local `ActivityGrid`) |
 | Ability to multi-select branches and leaves in `TreeSelectPicker` with chips | feature | Wheelhouse deployments entity picker: workspace, product and service mixed, partial and implied states |
 | Ability to pick a date-time range with presets | feature | Wheelhouse uses a native `datetime-local`; `DateRangePicker` is date-only and `DateTimeInput` needs Temporal |
 | Ability to show one panel as a popover on desktop and a bottom sheet on phones | feature | Wheelhouse filter pickers |
-| Ability to give infinite queries first-load and refreshing states for `DataRegion` | feature | Wheelhouse deployments list |
-| Ability to render `TabsGroupTab` as a router link | feature | Wheelhouse product tabs are buttons, so they can't open in a new tab |
-| Ability to give `NavItem` a chip variant | feature | Wheelhouse workspace chips use local classes |
 | Fix `StatCard`'s trend row splitting its figure and caption into columns on narrow tiles | fix | Wheelhouse phone stat tiles wrap the caption under the figure with a local class |
 | Ability to size `DeleteConfirm`'s trigger | feature | Wheelhouse added a local `size` prop: `md` in dialog footers, `sm` in rows |
-| Fix `DialogFooter`'s `sm:justify-end` overriding a split footer | fix | Wheelhouse dialogs keep Delete on the left with a local override |
 | Ability to show an info button with a stepped first-run intro | feature | Wheelhouse local `InfoPopover` + `createIntroMemory` (popover on desktop, sheet on phones, target ring); convention `domains/guidance/guidance.md` |
-| Ability to put rich content in `TourPopover` steps | feature | Steps are plain text, so Wheelhouse's intro can't show swatches |
-| Ability to turn off `PopoverContent`'s auto-focus on open | feature | Wheelhouse intros keep focus on the page |
 | Ability to hide `DataTable`'s select-all and share column widths across grouped tables | feature | Wheelhouse catalog groups |
 | Ability to draw several series in `Sparkline` | feature | Wheelhouse product cards stack dev and prod weekly bars locally (`WeeklyBars`) |
-| Fix `RadioGroup`/`RadioInput` not showing the selected option inside a bottom sheet | fix | Wheelhouse phone sort sheet uses local `ChoiceChips` |
-| Fix `PageHeader` actions not wrapping on narrow screens | fix | `shrink-0` and no `flex-wrap` |
 | Ability to refresh a view's data when its tab returns after being hidden for a set time | feature | SCFD console, developer 2026-12-08: a flag per query turns it on and sets the hidden time; a polling interval while visible is part of the same design |
 
 ## Vectors
@@ -242,7 +236,7 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Prove the app frame in a product | engineering | the Ocharo adoption, then each console's UI round — [migration](../architecture/app-frame-migration.md); verdicts for every row below in [app-frame-completeness.md](../architecture/analysis/app-frame-completeness.md) |
 | Ability to show a page's empty, loading and error states in one frame look | feature | app frame vector; the Ocharo adoption, where five apps carry a local error fallback |
 | Ability to pass navigation as data and get the sidebar and a phone bottom bar | feature | app frame vector; after three consumers adopt the `nav` slot unchanged |
-| Ability to bind the frame to `vue-router` (`RouteAppFrame`) | feature | app frame vector; crumbs from route metadata and `router.push`, on the second consumer that repeats the wiring |
+| Ability to bind the frame to `vue-router` (`RouteAppFrame`) | feature | app frame vector; `trail` from route metadata and `router.push`, on the second consumer that repeats the wiring |
 | Ability to read the frame's state below it (`useAppFrame`) | feature | app frame vector; a nav or page that needs `isRail` without the slot prop |
 | Ability to place a page's actions in the bar, wrapping on a phone | feature | app frame vector; Wheelhouse's UI round |
 | Ability to open the account menu as a sheet on a phone | feature | app frame vector; Wheelhouse's UI round (`ProfileSheet`) |
@@ -255,7 +249,6 @@ Single exports with no consumer (checked across the workbench, identity's fronte
 | Sync the root `THEMES.md` with the Vue `field` token | engineering | The Vue contract has 40 tokens; the React doc says 39. Its import lines and engine paths still read `@wod-beta/ui/...`; they should read `@wod-sdk-beta/fe/...` |
 | Rewrite the engineering docs that still name `@wod-beta/ui` | engineering | `architecture/architecture.md` and `architecture/common-standards.md` name it in their headers, and `engineering/engineering.md` lists the 248-component React catalog as the SDK's. Point them at the Vue package, `eslint.config.js` and atlas; the F5 P1 pass fixed only `CLAUDE.md`, `README.md` and `codebase.md` |
 | Make the catalog generator emit the legacy mark, or retire the catalog | engineering | The first line of `component-catalog.md` marks it the legacy React catalog (F5 D7), but `gen-catalog.mjs` writes the whole file, so the next regeneration drops it. Goes with the React package's removal |
-| Delete the stale `enum-alignment` decision record | engineering | first confirm its 16-enum registry lives in the wod-ws `enums.md` convention |
 
 ## React package
 

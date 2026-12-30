@@ -6,6 +6,11 @@
 > (`ui-vue`). Every claim below was produced mechanically against the **built `dist`**,
 > not against `src` and not from `MIGRATION.md` prose. Reproduction commands in [§8](#8-how-this-was-proven).
 
+**Names since this report** ([MIGRATION.md](../MIGRATION.md), next release): `StepCard` is `FeatureCard` with `step`;
+`localStorageStorageBroker` is `localStorageBroker`; `SizePreset` is `Size`; `Section` `py` and `bleed` are `paddingY`
+and `isFullBleed`; the `itemKey` and `text` of a select item are `value` and `searchText` on `SelectPickerItem`.
+The tables and lists below keep the names the report measured.
+
 ---
 
 ## Verdict
@@ -172,7 +177,7 @@ All 9 parts **exist** in the built `dist` under the same subpath as their root. 
 | `<Sortable.Item>` | `SortableItem` | `presentation/display` | 1 |
 | `<Sortable.Handle>` | `SortableHandle` | `presentation/display` | 1 |
 
-The parts' own props all survive: `SelectItem` keeps `itemKey` / `label` / `text` / `value` / `isDisabled`;
+The parts' own props all survive: `SelectItem` keeps `itemKey` (now `value`) / `label` / `text` (now `searchText`) / `value` / `isDisabled`;
 `AccordionItem` keeps `value` / `isDisabled`; `SortableItem` keeps `index`.
 
 ```diff
@@ -303,7 +308,7 @@ Verified present as slots in the built `.d.ts`:
 | `EmptyState` | `icon`, `actions` | `icon` · `title` · `description` · `actions` |
 | `Navbar` | `start`, `end` | `start` · `center` · `end` · `default` |
 | `FeatureCard` | `icon` | `icon` · `title` · `description` · `default` |
-| `StepCard` | `icon` | `icon` · `title` · `description` · `default` |
+| `StepCard` (now `FeatureCard`) | `icon` | `icon` · `title` · `description` · `default` |
 
 ```diff
 - <EmptyState icon={<QrCode size={32} />} title="No codes yet" description={…} />

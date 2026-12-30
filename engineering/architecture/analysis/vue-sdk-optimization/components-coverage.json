@@ -7,9 +7,9 @@
   ],
   "boundary": "Every path was read by the inventory scanner. Automated inventory is not exhaustive semantic review. Full-source semantic review and selected-function review are listed separately. Risk-focused repros and whole-package root gates supplement these inspections.",
   "totals": {
-    "allFiles": 1143,
-    "sourceFiles": 759,
-    "sourceLines": 55073,
+    "allFiles": 1139,
+    "sourceFiles": 757,
+    "sourceLines": 55003,
     "fullSourceSemanticFiles": 58,
     "selectedFunctionSemanticFiles": 9
   },
@@ -7430,20 +7430,6 @@
       }
     },
     {
-      "path": "src/presentation/overlays/hoverCard/HoverCardArrow.spec.md",
-      "lines": 36,
-      "kind": "document",
-      "inspection": "document-inventory-only",
-      "riskFeatures": {}
-    },
-    {
-      "path": "src/presentation/overlays/hoverCard/HoverCardArrow.vue",
-      "lines": 35,
-      "kind": "source",
-      "inspection": "automated-content-inventory",
-      "riskFeatures": {}
-    },
-    {
       "path": "src/presentation/overlays/hoverCard/HoverCardContent.spec.md",
       "lines": 35,
       "kind": "document",
@@ -7546,20 +7532,6 @@
     {
       "path": "src/presentation/overlays/popover/Popover.vue",
       "lines": 111,
-      "kind": "source",
-      "inspection": "automated-content-inventory",
-      "riskFeatures": {}
-    },
-    {
-      "path": "src/presentation/overlays/popover/PopoverArrow.spec.md",
-      "lines": 36,
-      "kind": "document",
-      "inspection": "document-inventory-only",
-      "riskFeatures": {}
-    },
-    {
-      "path": "src/presentation/overlays/popover/PopoverArrow.vue",
-      "lines": 35,
       "kind": "source",
       "inspection": "automated-content-inventory",
       "riskFeatures": {}

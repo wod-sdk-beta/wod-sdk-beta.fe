@@ -175,7 +175,7 @@ Glass needs something behind it to blur. A theme may carry an `ambient` backdrop
 ```
 
 - `surface-ambient` (from `styles.css`) paints the backdrop; under a theme without one it paints nothing.
-- Put panels on the `glass` / `glass-outline` surface variant: translucent `popover` fill plus `surface-blur`.
+- Put panels on the `glass` / `glassOutline` surface variant: translucent `popover` fill plus `surface-blur`.
 - The tokens stay opaque, so every contrast check still holds; the translucency comes from the surface variant.
 - Authoring one: `Theme.ambient = { light, dark }`, each a comma-separated layer list.
 
@@ -187,16 +187,16 @@ SDK's own glass, and an app may set any of them on a subtree.
 
 | Token | Property | Read by | Unset |
 |---|---|---|---|
-| `fill` | `--glass-fill` | `surface-glass` (top bar, bottom bar, cards), `glass`, `glass-outline` | card 75% · popover 70% |
-| `sideFill` | `--glass-side-fill` | `surface-glass-side`, `glass-side` | `--glass-fill` |
-| `menuFill` | `--glass-menu-fill` | `surface-glass-menu`, `glass-menu` | `--glass-fill`, else popover 70% |
+| `fill` | `--glass-fill` | `surface-glass` (top bar, bottom bar, cards), `glass`, `glassOutline` | card 75% · popover 70% |
+| `sideFill` | `--glass-side-fill` | `surface-glass-side`, `glassSide` | `--glass-fill` |
+| `menuFill` | `--glass-menu-fill` | `surface-glass-menu`, `glassMenu` | `--glass-fill`, else popover 70% |
 | `blur` | `--blur` | `surface-blur`, so every glass surface that blurs | `12px` |
 | `saturate` | `--blur-saturate` | `surface-blur`, `surface-blur-{size}` | `100%` |
-| `edge` | `--glass-edge` | `border-glass-edge`, `glass-side`, `glass-menu` | `--color-border` |
+| `edge` | `--glass-edge` | `border-glass-edge`, `glassSide`, `glassMenu` | `--color-border` |
 | `highlight` | `--glass-highlight` | added to every shadow as `inset 0 1px 0` | `transparent` |
 | `shadow` | `--glass-shadow` | `shadow-(--glass-shadow)`, glass `Navbar` / `AppShellHeader` | none |
 | `bottomShadow` | `--glass-bottom-shadow` | `shadow-(--glass-bottom-shadow)`, glass `BottomNavMenu` | none |
-| `menuShadow` | `--glass-menu-shadow` | `shadow-(--glass-menu-shadow)`, `glass-menu` | Tailwind `shadow-lg` |
+| `menuShadow` | `--glass-menu-shadow` | `shadow-(--glass-menu-shadow)`, `glassMenu` | Tailwind `shadow-lg` |
 
 - `ocharo` carries the approved frame glass: light `fill` white 84%, `sideFill` 60%, `menuFill` 92%, `blur` 24px,
   `saturate` 120%; dark `#29292d` at 90% / 96% and `#212125` at 70%, `saturate` 100%. Its `bottomShadow` is the
@@ -204,7 +204,7 @@ SDK's own glass, and an app may set any of them on a subtree.
 - `bottomShadow` points up — a negative y offset — because a bottom bar lifts off the page above it; the chrome
   `shadow` falls downward, off a bottom bar's screen edge. The highlight still lines the bar's top edge.
 - Frame surfaces: `AppShellHeader variant="glass"`, `AppShellSidebar variant="glass"`, `BottomNavMenu variant="glass"`
-  and `variant="glass-menu"` on `DropdownMenuContent`, `PopoverContent`, `ModalContent`, `AccountMenu` and
+  and `variant="glassMenu"` on `DropdownMenuContent`, `PopoverContent`, `ModalContent`, `AccountMenu` and
   `AppSwitcherMenu`.
 - Each material is the solid card (popover for menus) where `backdrop-filter` is unsupported and under
   `prefers-reduced-transparency`.

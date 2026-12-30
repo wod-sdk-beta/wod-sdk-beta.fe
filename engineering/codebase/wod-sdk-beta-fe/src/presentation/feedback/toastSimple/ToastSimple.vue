@@ -1,65 +1,38 @@
 <script lang="ts">
-import type { Severity } from '../../../foundation/styles';
+import { Padding, Radius, Severity, surfaceVariants, SurfaceVariant, useRootAttrs } from '../../../foundation/styles';
 
-/** Represents the prop surface of `ToastSimple`. */
+/** Defines props for the atomic toast card. */
 export interface ToastSimpleProps {
-  /** The semantic severity palette. */
+  /** The semantic severity palette. Default `neutral`. */
   readonly severity?: Severity;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn, surfaceVariants } from '../../../foundation/styles';
-import type { Tone } from '../../../foundation/styles';
-import type { ToastSimpleVariants } from './ToastSimple.variants';
+import { useTemplateRef } from 'vue';
 
-/** Maps the toast `severity` keyword to a SurfaceStyles `tone`. */
-const SeverityToTone: Record<NonNullable<ToastSimpleVariants['severity']>, Tone> = {
-  info: 'info',
-  success: 'success',
-  warning: 'warning',
-  danger: 'danger',
-  neutral: 'neutral',
-};
-
-/**
- * Renders the atomic toast card — a single tone-driven notification around free-form children.
- *
- * `role="status"` + `aria-live="polite"` are the live-region contract; `role` is
- * bound before `v-bind="rest"` so a caller-supplied `role` still wins.
- */
+/** Renders one tone-driven notification around free-form children; a caller's `role` wins over `status`. */
 defineOptions({ name: 'ToastSimple', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ToastSimpleProps>(), { severity: 'neutral' });
+const props = withDefaults(defineProps<ToastSimpleProps>(), { severity: Severity.Neutral });
 
 defineSlots<{
   /** The toast content. */
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
-const classes = computed(() =>
-  cn(
-    'pointer-events-auto text-sm',
-    surfaceVariants({
-      variant: 'surface',
-      tone: SeverityToTone[props.severity],
-      radius: 'md',
-      padding: 'md',
-      elevation: 3,
-    }),
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => [
+  'pointer-events-auto text-sm',
+  surfaceVariants({
+    variant: SurfaceVariant.Surface,
+    tone: props.severity,
+    radius: Radius.Md,
+    padding: Padding.Md,
+    elevation: 3,
+  }),
+]);
 
 defineExpose({ el });
 </script>

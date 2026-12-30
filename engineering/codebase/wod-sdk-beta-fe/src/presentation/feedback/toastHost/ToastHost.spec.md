@@ -2,16 +2,17 @@
 
 Renders the app's transient notification stack. Mount once per app.
 
-Source: [ToastHost.vue](ToastHost.vue) holds the enums, props, template and wiring. The rest of the host:
+Source: [ToastHost.vue](ToastHost.vue) holds the props, template and wiring. The rest of the host:
 
 | File                                                                                                                   | Holds                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [ToastTimer.ts](ToastTimer.ts) · [ToastMotion.ts](ToastMotion.ts) · [ToastGroupMotion.ts](ToastGroupMotion.ts)        | the host's enums                                                                      |
 | [ToastHostStore.ts](ToastHostStore.ts)                                                                                 | the `toastHost` store and toast priority order                                        |
 | [ToastOptions.ts](ToastOptions.ts) · [ToastEntry.ts](ToastEntry.ts) · [ToastPromiseOptions.ts](ToastPromiseOptions.ts) | the options a toast is published with, as the store holds it, and for `promise`       |
 | [UseToastHost.ts](UseToastHost.ts) · [UseToastEntries.ts](UseToastEntries.ts)                                          | `useToastHost` and the host's mirror of the store                                     |
 | [UseResolvedToasts.ts](UseResolvedToasts.ts) · [UseToastPins.ts](UseToastPins.ts)                                      | duration resolution; pins                                                             |
 | [UseToastClock.ts](UseToastClock.ts)                                                                                   | expiry clocks, hover and focus pause                                                  |
-| [UseToastCapacity.ts](UseToastCapacity.ts)                                                                             | `max` and height fit, the overflow list and its focus                                 |
+| [UseToastCapacity.ts](UseToastCapacity.ts)                                                                             | `maxVisible` and height fit, the overflow list and its focus                          |
 | [UseToastExits.ts](UseToastExits.ts) · [UseToastStackMotion.ts](UseToastStackMotion.ts)                                | exit retention and focus hand-off; gap closing, priority promotion                    |
 | [UseToastGroupMotion.ts](UseToastGroupMotion.ts)                                                                       | merge preview, count and update highlights                                            |
 | [UseToastSwipe.ts](UseToastSwipe.ts)                                                                                   | touch and pen swipe to dismiss                                                        |
@@ -28,7 +29,7 @@ Component-only import: `@wod-sdk-beta/fe/presentation/feedback/toast-host` with 
 
 - The stack defaults to top right. Higher priorities are closer to the configured anchor. Equal
   priorities take delivery order. New arrivals with higher priority animate past earlier cards.
-- The collapsed stack fits the available height up to its `max`. The full-width overflow button opens a
+- The collapsed stack fits the available height up to its `maxVisible`. The full-width overflow button opens a
   bounded scrolling view with the same cards in a compact layout and focuses the first hidden item.
   The button or Escape restores the collapsed view and returns focus. Temporary display clocks pause
   while browsing and resume when cards return to the collapsed view; deadlines keep running.
@@ -58,9 +59,10 @@ Component-only import: `@wod-sdk-beta/fe/presentation/feedback/toast-host` with 
   progress. On a `glass` host the overflow button takes the menu glass (`surface-glass-menu`, `border-glass-edge`).
 - `toastHost.promise` returns the full settlement chain, preserving resolved values and rejected reasons. Content formatter failures reject that returned promise.
 - Dismissal updates subscribers even if an `onDismiss` callback throws; callers still receive that callback error.
+  `dismissAll` calls every callback first and rethrows the first error. An unknown id changes and reports nothing.
 - An `expiresAtMs` deadline runs through hover, pin eligibility checks and the queue. Other toasts use
-  an explicit `duration`, then the priority duration, then `durations` by severity and `defaultDuration`.
-  Setting `priorityDurations` replaces the SDK's priority table and counts notices without a priority as
+  an explicit `durationMs`, then the priority duration, then `durationsMs` by severity and `defaultDurationMs`.
+  Setting `priorityDurationsMs` replaces the SDK's priority table and counts notices without a priority as
   Normal. Without a custom table, unclassified notices use their severity duration.
 - Shell styles, or the host's `style` and `class` attrs, can set `--toast-top-offset`, `--toast-bottom-offset`,
   `--toast-gutter` and `--toast-width` (the card width, default `20rem`, within `--toast-available-width`). The
@@ -79,10 +81,12 @@ Component-only import: `@wod-sdk-beta/fe/presentation/feedback/toast-host` with 
   mid-countdown starts from the time already spent. Pinned, sticky and running toasts show no timer. Reduced
   motion hides the bar and rings. Custom `content` uses a bar for any visible timer.
 - A non-neutral toast without an `icon` shows its severity glyph; `showSeverityIcon` switches that off for the host, and a toast's own `showSeverityIcon` overrides the host.
-- A toast carrying `report` (a captured incident's `send` from `/reporting`) renders a `ReportAction` after its `action`. Clicking it focuses the button, which pauses the stack while the report is in flight.
+- A toast carrying `report` (a captured incident's `send` from `/reporting`) renders a `ReportButton` after its `action`. Clicking it focuses the button, which pauses the stack while the report is in flight.
 - The stack is a `region` landmark named by the localized `ToastHost.notifications` (`'Notifications'`), with the
   hotkey through `ToastHost.notificationsHotkey` (`'{label} ({hotkey})'`, `Notifications (F8)`), present while any
   toast shows.
+- The counted texts, `ToastHost.showMore`, `.manyArrivals`, `.groupGrowth` and `.groupCount`, each have a `…One` and a
+  `…Few` key for the number's [plural form](../../../foundation/i18n/Languages.spec.md).
 - Two visually hidden live regions, `data-toast-announcer="polite"` and `"assertive"`, read a toast's string title
   and description as sentences when it arrives, when its title, description or severity changes, when its group
   grows (`'{title}: {count} notifications'`, then the latest title) and when its operation completes. Progress
@@ -107,23 +111,23 @@ Under a coarse pointer (a finger) at one viewport size, against a fine one (a mo
 
 ## Props
 
-| Prop                | Type                                      | Required | Default                         | Meaning                                                                                  |
-| ------------------- | ----------------------------------------- | -------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
-| `position`          | `OverlayPosition`                         | no       | `OverlayPosition.TopRight`      | The corner or edge the stack anchors to.                                                 |
-| `motion`            | `ToastMotion`                             | no       | `ToastMotion.SideSlide`         | Entry and exit animation.                                                                |
-| `groupMotion`       | `ToastGroupMotion`                        | no       | `ToastGroupMotion.Highlight`    | Arrival cue for a group.                                                                 |
-| `max`               | `number`                                  | no       | `5`                             | How many toasts show at once; the rest wait in order.                                    |
-| `priorityDurations` | `Partial<Record<NoticePriority, number>>` | no       | `DefaultToastPriorityDurations` | Display duration by priority. Setting it applies Normal to unclassified notices.         |
-| `canPin`            | `boolean`                                 | no       | `true`                          | Default pin eligibility for ordinary timed cards.                                        |
-| `moveDuration`      | `number`                                  | no       | `200`                           | How long the stack takes to close a gap in ms.                                           |
-| `defaultDuration`   | `number`                                  | no       | `5000`                          | The auto-dismiss delay in ms for a severity missing from `durations`. `Infinity` = none. |
-| `durations`         | `Partial<Record<ToastSeverity, number>>`  | no       | `DefaultToastDurations`         | The auto-dismiss delay per severity; replaces the default table.                         |
-| `canPauseOnHover`   | `boolean`                                 | no       | `true`                          | Pauses expiry while the stack is hovered or holds focus.                                 |
-| `gap`               | `number`                                  | no       | `8`                             | The px gap between stacked toasts.                                                       |
-| `timer`             | `ToastTimer`                              | no       | `ToastTimer.None`               | How each auto-dismissing toast shows its time left; a toast's `timer` overrides.         |
-| `showSeverityIcon`  | `boolean`                                 | no       | `true`                          | Shows each severity's glyph on toasts given no `icon`.                                   |
-| `surface`           | `ToastSurface`                            | no       | `ToastSurface.Solid`            | The card material; a toast's `surface` overrides.                                        |
-| `hotkey`            | `string \| false`                         | no       | `'F8'`                          | The chord that focuses the stack, or `false` for none.                                   |
+| Prop                  | Type                                      | Required | Default                           | Meaning                                                                                    |
+| --------------------- | ----------------------------------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| `position`            | `OverlayPosition`                         | no       | `OverlayPosition.TopRight`        | The corner or edge the stack anchors to.                                                   |
+| `motion`              | `ToastMotion`                             | no       | `ToastMotion.SideSlide`           | Entry and exit animation.                                                                  |
+| `groupMotion`         | `ToastGroupMotion`                        | no       | `ToastGroupMotion.Highlight`      | Arrival cue for a group.                                                                   |
+| `maxVisible`          | `number`                                  | no       | `5`                               | How many toasts show at once; the rest wait in order.                                      |
+| `priorityDurationsMs` | `Partial<Record<NoticePriority, number>>` | no       | `DefaultToastPriorityDurationsMs` | Display duration by priority. Setting it applies Normal to unclassified notices.           |
+| `canPin`              | `boolean`                                 | no       | `true`                            | Default pin eligibility for ordinary timed cards.                                          |
+| `moveDurationMs`      | `number`                                  | no       | `200`                             | How long the stack takes to close a gap in ms.                                             |
+| `defaultDurationMs`   | `number`                                  | no       | `5000`                            | The auto-dismiss delay in ms for a severity missing from `durationsMs`. `Infinity` = none. |
+| `durationsMs`         | `Partial<Record<Severity, number>>`       | no       | `DefaultToastDurationsMs`         | The auto-dismiss delay per severity; replaces the default table.                           |
+| `canPauseOnHover`     | `boolean`                                 | no       | `true`                            | Pauses expiry while the stack is hovered or holds focus.                                   |
+| `gap`                 | `number`                                  | no       | `8`                               | The px gap between stacked toasts.                                                         |
+| `timer`               | `ToastTimer`                              | no       | `ToastTimer.None`                 | How each auto-dismissing toast shows its time left; a toast's `timer` overrides.           |
+| `showSeverityIcon`    | `boolean`                                 | no       | `true`                            | Shows each severity's glyph on toasts given no `icon`.                                     |
+| `surface`             | `ToastSurface`                            | no       | `ToastSurface.Solid`              | The card material; a toast's `surface` overrides.                                          |
+| `hotkey`              | `string \| false`                         | no       | `'F8'`                            | The chord that focuses the stack, or `false` for none.                                     |
 
 ## Toast options
 
@@ -151,5 +155,5 @@ No explicit exposed handle.
   focus hold), `ToastHostStack` (priority order, capacity, overflow list and compact rows, details disclosure, the
   store), `ToastRunning` (running progress), `ToastCard` (surface, glyphs, content, the component-only stylesheet),
   `ToastHostSwipe`, `ToastHostA11y` (landmark, hotkey, focus after a card leaves, announcements),
-  `FeedbackToastHost` (bus-fed toasts and groups) and `ReportAction` (the report action on a toast).
+  `FeedbackToastHost` (bus-fed toasts and groups) and `ReportButton` (the report button on a toast).
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

@@ -8,6 +8,7 @@ Public import: `import { ToastSimple } from '@wod-sdk-beta/fe/presentation/feedb
 
 ## Contract
 
+- The `severity` names the surface tone as it is; `role="status"` and `aria-live="polite"` are the live region, and a caller's `role` wins.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

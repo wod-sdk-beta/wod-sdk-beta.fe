@@ -1,4 +1,5 @@
 import { cn, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the SkeletonState placeholder shape. */
 export const SkeletonStateShape = {
@@ -24,22 +25,16 @@ export const SkeletonStateAnimation = {
 
 export type SkeletonStateAnimation = (typeof SkeletonStateAnimation)[keyof typeof SkeletonStateAnimation];
 
-/*
- * Motion runs under `motion-safe:` only. The shimmer sweeps a background band rather than a pseudo-element, so it
- * needs neither `relative` nor `overflow-hidden` on the host and works on inline text bars that wrap.
- */
+/* Motion runs under `motion-safe:` only; the shimmer sweeps a background, so it works on wrapping text bars. */
 const Animation = {
-  pulse: 'motion-safe:animate-pulse',
-  shimmer:
+  [SkeletonStateAnimation.Pulse]: 'motion-safe:animate-pulse',
+  [SkeletonStateAnimation.Shimmer]:
     'bg-linear-to-r from-transparent via-background/60 to-transparent bg-no-repeat [background-size:300%_100%] ' +
     'motion-safe:animate-(--animate-skeleton-sweep)',
-  none: '',
+  [SkeletonStateAnimation.None]: '',
 } as const;
 
-/*
- * The placeholder surface. Forced colours would repaint the fill as `Canvas` and show the hidden text, so the
- * placeholder opts out of forced colours and draws a `GrayText` outline on a `Canvas` fill instead.
- */
+/* Forced colours would show the hidden text, so the placeholder opts out and draws a `GrayText` outline. */
 const Paint =
   'bg-muted forced-colors:[forced-color-adjust:none] forced-colors:bg-none forced-colors:bg-[color:Canvas] ' +
   'forced-colors:text-transparent forced-colors:outline-1 forced-colors:outline-solid forced-colors:-outline-offset-1 ' +
@@ -53,10 +48,7 @@ export function skeletonPaintClass(animation: SkeletonStateAnimation = SkeletonS
   return cn(Paint, Animation[animation]);
 }
 
-/**
- * The classes that turn a component's own box into its placeholder: the box keeps its size, radius and padding,
- * while its border, text and children are masked. Merge them last so they win over the component's colours.
- */
+/** The classes that turn a component's own box into its placeholder; merge them last, over its colours. */
 export function skeletonBoxClass(animation: SkeletonStateAnimation = SkeletonStateAnimation.Pulse): string {
   return cn('border-transparent placeholder:text-transparent', Mask, skeletonPaintClass(animation));
 }
@@ -66,43 +58,41 @@ export function skeletonLineClass(animation: SkeletonStateAnimation = SkeletonSt
   return cn('rounded-sm box-decoration-clone', Mask, skeletonPaintClass(animation));
 }
 
+/** The placeholder block: a painted surface in one of the shapes. */
 export const skeletonVariants = tv({
   base: Paint,
   variants: {
     shape: {
-      rect: 'rounded-md',
-      text: 'h-4 rounded-sm',
-      circle: 'rounded-full',
+      [SkeletonStateShape.Rect]: 'rounded-md',
+      [SkeletonStateShape.Text]: 'h-4 rounded-sm',
+      [SkeletonStateShape.Circle]: 'rounded-full',
     },
     animation: Animation,
   },
   defaultVariants: {
-    shape: 'rect',
-    animation: 'pulse',
+    shape: SkeletonStateShape.Rect,
+    animation: SkeletonStateAnimation.Pulse,
   },
 });
-
-export type SkeletonStateVariants = VariantProps<typeof skeletonVariants>;
 
 /** A content-shaped slot takes its size from the content it hides, so its shapes set corners only. */
 export const skeletonSlotVariants = tv({
   base: `pointer-events-none ${Mask} ${Paint}`,
   variants: {
     shape: {
-      rect: 'rounded-md',
-      text: 'rounded-sm',
-      circle: 'rounded-full',
+      [SkeletonStateShape.Rect]: 'rounded-md',
+      [SkeletonStateShape.Text]: 'rounded-sm',
+      [SkeletonStateShape.Circle]: 'rounded-full',
     },
     animation: Animation,
   },
   defaultVariants: {
-    shape: 'text',
-    animation: 'pulse',
+    shape: SkeletonStateShape.Text,
+    animation: SkeletonStateAnimation.Pulse,
   },
 });
 
 /* Compile-time lock: enum values ≡ tv keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertSkeletonShape: AssertExact<
   SkeletonStateShape,
   NonNullable<VariantProps<typeof skeletonVariants>['shape']>

@@ -1,94 +1,76 @@
 import type { NoticeCompactCopy, NoticePriority, NoticeProgress } from '../../../feedback';
+import type { Severity } from '../../../foundation/styles';
 import type { ReportSend } from '../../../reporting';
 import type { ToastSurface } from '../toast/ToastSurface';
 import type { ToastGroup } from './ToastGroup';
-import type { ToastTimer } from './ToastHost.vue';
+import type { ToastTimer } from './ToastTimer';
 import type { ToastNode } from './ToastNode';
-import type { ToastSeverity } from './ToastSeverity';
 
 /** Defines the content and behaviour of one toast. */
 export interface ToastOptions {
   /** The heading line. */
-  title?: ToastNode;
+  readonly title?: ToastNode;
 
   /** The body text below the title. */
-  description?: ToastNode;
+  readonly description?: ToastNode;
 
   /** The short copy shown in the expanded overflow list. */
-  compact?: NoticeCompactCopy;
+  readonly compact?: NoticeCompactCopy;
 
   /** The leading icon. */
-  icon?: ToastNode;
+  readonly icon?: ToastNode;
 
   /** The severity palette. */
-  severity?: ToastSeverity;
+  readonly severity?: Severity;
 
   /** Orders the toast and selects its default lifetime. */
-  priority?: NoticePriority;
+  readonly priority?: NoticePriority;
 
-  /**
-   * ms before auto-dismiss. Defaults to the host's priority duration, severity duration, or
-   * `defaultDuration`. `Infinity` = sticky.
-   */
-  duration?: number;
+  /** ms before auto-dismiss, over the host's priority, severity and default durations. `Infinity` = sticky. */
+  readonly durationMs?: number;
 
   /** An absolute, unpausable deadline in epoch milliseconds. Overrides the display duration. */
-  expiresAtMs?: number;
+  readonly expiresAtMs?: number;
 
   /** Overrides the host's pin default for this toast. Sticky and custom-content toasts have no SDK pin. */
-  canPin?: boolean;
+  readonly canPin?: boolean;
 
   /** The action shown under the copy. */
-  action?: ToastNode;
+  readonly action?: ToastNode;
 
   /** Optional content shown under the toast's summary and actions. */
-  details?: ToastNode;
+  readonly details?: ToastNode;
 
   /** @internal The presentation state the feedback adapter supplies for a group of live notices. */
-  group?: ToastGroup;
+  readonly group?: ToastGroup;
 
   /** Keeps this toast visible while its async action is pending. The getter may read reactive state. */
-  pauseExpiry?: () => boolean;
+  readonly pauseExpiry?: () => boolean;
 
-  /**
-   * Sends a one-click report of the failure this toast shows; the toast renders a Report action that walks
-   * sending → reported (with the reference) → retry on failure. Pairs with `/reporting`'s `capture(error).send`.
-   */
-  report?: ReportSend;
+  /** Sends a one-click report of this failure; the toast renders a Report action with sent and retry states. */
+  readonly report?: ReportSend;
 
   /** Shows the severity's own glyph when no `icon` is given. Default: the ToastHost's `showSeverityIcon`. */
-  showSeverityIcon?: boolean;
+  readonly showSeverityIcon?: boolean;
 
-  /**
-   * Fully custom body — replaces the default `Toast` chrome (icon/title/description/close).
-   * Still animates + auto-dismisses; the content owns its close via the returned id.
-   */
-  content?: ToastNode;
+  /** A custom body in place of the `Toast` chrome; it still animates and dismisses, and owns its close. */
+  readonly content?: ToastNode;
 
-  /**
-   * Fires when the toast is removed — auto-dismiss, close button, `dismiss(id)`, or `dismissAll()`.
-   * Not fired on a dedup-update.
-   */
-  onDismiss?: () => void;
+  /** Fires when the toast is removed by any route; not fired on a dedup update. */
+  readonly onDismiss?: () => void;
 
   /** Fires when the reader deletes an explicitly retained notification; omitted for transient toasts. */
-  onDelete?: () => void;
+  readonly onDelete?: () => void;
 
-  /**
-   * Dedup key — a `toast` whose `key` is already showing updates that toast in place,
-   * refreshing its timer instead of stacking a duplicate.
-   */
-  key?: string;
+  /** Dedup key: a `toast` with a showing `key` updates it in place and restarts its timer. */
+  readonly key?: string;
 
   /** How this toast shows its time left. Default: the ToastHost's `timer`. */
-  timer?: ToastTimer;
+  readonly timer?: ToastTimer;
 
-  /**
-   * A running operation's progress. While set, the toast stays up with no countdown or Pin. An update with
-   * `progress: undefined` completes it, and the toast starts its full countdown.
-   */
-  progress?: NoticeProgress;
+  /** A running operation; the toast stays up until an update sets `progress: undefined`. */
+  readonly progress?: NoticeProgress;
 
   /** The card material for this toast. Default: the ToastHost's `surface`. */
-  surface?: ToastSurface;
+  readonly surface?: ToastSurface;
 }

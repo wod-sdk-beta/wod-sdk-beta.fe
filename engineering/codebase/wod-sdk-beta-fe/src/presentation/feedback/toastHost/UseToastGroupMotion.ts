@@ -1,9 +1,9 @@
 import { nextTick, onScopeDispose, watch, type Ref } from 'vue';
 
 import { animate, type AnimationHandle } from '../../../foundation/animation';
-import type { OverlayPosition } from '../../../foundation/styles';
+import { Side, type OverlayPosition } from '../../../foundation/styles';
 import { isFocusVisible } from './ToastFocusExtensions';
-import type { ToastGroupMotion } from './ToastHost.vue';
+import type { ToastGroupMotion } from './ToastGroupMotion';
 import { isRunning } from './ToastHostStore';
 import type { ToastOptions } from './ToastOptions';
 import type { VisibleToast } from './UseResolvedToasts';
@@ -38,16 +38,13 @@ export interface ToastGroupMotionSources {
 /** Defines the host settings a card's in-place motion reads. */
 export interface ToastGroupMotionSettings {
   /** The time cards take to slide together, in ms; 0 is an instant reflow. */
-  readonly moveDuration: number;
+  readonly moveDurationMs: number;
 
   /** The space between cards, in px. */
   readonly gap: number;
 }
 
-/**
- * Manages the animation of a card that changes in place: a group's merge preview flying over the stack, the
- * count glowing as a member arrives, a height change, and a highlight when the copy or severity changes.
- */
+/** Manages a card's in-place animation: group merge preview, count glow, height and content highlight. */
 export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: ToastGroupMotionSettings) {
   const { stack, visible, position, reducedMotion, scrolls, isExpanded, copyOf } = sources;
   const updateMotions = new Map<HTMLElement, Array<AnimationHandle>>();
@@ -66,7 +63,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
     initialExtraHeight: number,
     expanded: boolean,
   ): Array<AnimationHandle> {
-    const bottom = position().startsWith('bottom');
+    const bottom = position().startsWith(Side.Bottom);
     const room = Number.parseFloat(getComputedStyle(host).maxHeight) || window.innerHeight;
     const scrolling = scrolls();
     const startEdge = scrolling ? host.scrollTop : host.offsetHeight + initialExtraHeight - room;
@@ -88,9 +85,9 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
     const distance = origin - target;
     if ((bottom ? -distance : distance) < 16) return [];
 
-    const duration = settings.moveDuration * 2;
+    const durationMs = settings.moveDurationMs * 2;
     return [
-      animate(card, [{ zIndex: 2 }, { zIndex: 2 }], { duration }),
+      animate(card, [{ zIndex: 2 }, { zIndex: 2 }], { durationMs }),
       animate(
         arrival,
         [
@@ -98,14 +95,14 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
           { translate: `0 ${landing + distance * 0.65}px`, scale: 1, opacity: 1, offset: 0.32, visibility: 'visible' },
           { translate: landing ? `0 ${landing}px` : 'none', scale: 0.94, opacity: 0, visibility: 'visible' },
         ],
-        { duration, easing: 'ease-out' },
+        { durationMs, easing: 'ease-out' },
       ),
     ];
   }
 
-  function animateHighlight(node: Element | null, peak: Keyframe, rest: Keyframe, delay = 0): AnimationHandle {
-    const duration = settings.moveDuration;
-    if (reducedMotion.value) return animate(node, [peak, peak], { duration: duration * 3 });
+  function animateHighlight(node: Element | null, peak: Keyframe, rest: Keyframe, delayMs = 0): AnimationHandle {
+    const durationMs = settings.moveDurationMs;
+    if (reducedMotion.value) return animate(node, [peak, peak], { durationMs: durationMs * 3 });
     return animate(
       node,
       [
@@ -114,7 +111,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
         { ...peak, offset: 0.25, easing: 'ease-in-out' },
         rest,
       ],
-      { duration: duration * 6, delay, easing: 'linear' },
+      { durationMs: durationMs * 6, delayMs, easing: 'linear' },
     );
   }
 
@@ -137,10 +134,10 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
         const disclosure = node.querySelector<HTMLElement>('button[aria-controls]');
         (disclosure ?? (keyboardFocus ? node : null))?.focus({ preventScroll: true });
       }
-      if (settings.moveDuration <= 0 || typeof surface.animate !== 'function') return;
+      if (settings.moveDurationMs <= 0 || typeof surface.animate !== 'function') return;
       for (const animation of updateMotions.get(node) ?? []) animation.cancel();
 
-      const duration = settings.moveDuration;
+      const durationMs = settings.moveDurationMs;
       const motionAllowed = !reducedMotion.value;
       const lastHeight = surface.offsetHeight;
       const animations: Array<AnimationHandle> = [];
@@ -158,7 +155,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
               { height: `${firstHeight}px`, overflow: 'clip' },
               { height: `${lastHeight}px`, overflow: 'clip' },
             ],
-            { duration },
+            { durationMs },
           ),
         );
       }
@@ -170,7 +167,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
               { translate: '0 3px', opacity: 0.55 },
               { translate: 'none', opacity: 1 },
             ],
-            { duration },
+            { durationMs },
           ),
         );
       }
@@ -185,7 +182,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
                 : 'none',
             },
             { color: 'var(--toast-count-rest, var(--color-muted-foreground))', textShadow: 'none' },
-            flight.length > 0 ? duration * 1.5 : 0,
+            flight.length > 0 ? durationMs * 1.5 : 0,
           ),
         );
       } else if (change === ToastChange.Content) {
@@ -229,7 +226,7 @@ export function useToastGroupMotion(sources: ToastGroupMotionSources, settings: 
     }
   });
 
-  watch([reducedMotion, position, () => settings.moveDuration, sources.groupMotion], stop);
+  watch([reducedMotion, position, () => settings.moveDurationMs, sources.groupMotion], stop);
   onScopeDispose(stop);
 
   return { captureToastChange };

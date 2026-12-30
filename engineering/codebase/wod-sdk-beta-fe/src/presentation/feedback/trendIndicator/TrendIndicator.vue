@@ -1,56 +1,64 @@
 <script lang="ts">
-import type { Size } from '../../../foundation/styles';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-vue-next';
 
+import type { IconAdapter } from '../../../foundation/icons';
+import { Size, useRootAttrs, type CompactSize } from '../../../foundation/styles';
+
+/** Defines which way a delta points. */
+const TrendDirection = {
+  /** Refers to an increase. */
+  Up: 'up',
+  /** Refers to a decrease. */
+  Down: 'down',
+  /** Refers to no change. */
+  Flat: 'flat',
+} as const;
+
+type TrendDirection = (typeof TrendDirection)[keyof typeof TrendDirection];
+
+/** The arrow each direction draws. */
+const DirectionIcon: Readonly<Record<TrendDirection, IconAdapter>> = {
+  [TrendDirection.Up]: TrendingUp,
+  [TrendDirection.Down]: TrendingDown,
+  [TrendDirection.Flat]: Minus,
+};
+
+/** The arrow's size in px at each step. */
+const SizeIcon: Readonly<Record<CompactSize, number>> = {
+  [Size.Xs]: 12,
+  [Size.Sm]: 14,
+  [Size.Md]: 16,
+};
+
+/** Defines props for the delta indicator. */
 export interface TrendIndicatorProps {
-  /** The numeric delta — sign drives direction. */
+  /** The numeric delta; its sign drives the direction. */
   readonly value: number;
 
-  /** The optional value formatter (default: `${sign}${value}%`). Rich content → the `value` slot. */
+  /** The value formatter (default `${sign}${value}%`). Rich content → the `value` slot. */
   readonly format?: (value: number) => string;
 
-  /** The inverse-direction flag — when `true`, an increase reads as bad (e.g. error rate, churn). */
-  readonly isInverse?: boolean;
+  /** The switch for metrics where an increase reads as bad, e.g. error rate or churn. */
+  readonly isLowerBetter?: boolean;
 
   /** The small trailing label, e.g. "vs last week". Rich content → the `label` slot. */
   readonly label?: string;
 
-  /** The text + icon scale. */
-  readonly size?: Size;
+  /** The text and icon scale. Default `sm`. */
+  readonly size?: CompactSize;
 }
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-vue-next';
-import { cn, Size as SizeToken } from '../../../foundation/styles';
+import { computed, useTemplateRef } from 'vue';
+
 import { Icon } from '../../../foundation/icons';
+import { TrendSizeClass } from './TrendIndicator.variants';
 
-/* Only xs/sm/md carry a scale; other `Size` members fall through to `md` at
-   the lookup below. */
-const SizeText: Partial<Record<Size, string>> = {
-  xs: 'text-xs',
-  sm: 'text-sm',
-  md: 'text-base',
-};
-const SizeIcon: Partial<Record<Size, number>> = {
-  xs: 12,
-  sm: 14,
-  md: 16,
-};
-
-const DirectionIcon = {
-  up: TrendingUp,
-  down: TrendingDown,
-  flat: Minus,
-};
-
-/**
- * Renders an up / down / flat arrow beside a value and an optional label.
- * Used inside `StatCard` and dashboard tiles. Pass `isInverse` for metrics where higher is worse.
- */
+/** Renders an up, down or flat arrow beside a delta and an optional label, for stat cards and dashboard tiles. */
 defineOptions({ name: 'TrendIndicator', inheritAttrs: false });
 
-const props = withDefaults(defineProps<TrendIndicatorProps>(), { size: SizeToken.Sm });
+const props = withDefaults(defineProps<TrendIndicatorProps>(), { size: Size.Sm });
 
 defineSlots<{
   /** The formatted delta — receives the raw `value` and its `display` string. */
@@ -59,59 +67,39 @@ defineSlots<{
   label?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
 const el = useTemplateRef<HTMLSpanElement>('el');
 
-const direction = computed<'up' | 'down' | 'flat'>(() => (props.value > 0 ? 'up' : props.value < 0 ? 'down' : 'flat'));
+/** The way the delta points; flat for zero and for a delta that is no number. */
+const direction = computed<TrendDirection>(() => {
+  if (props.value > 0) return TrendDirection.Up;
+  return props.value < 0 ? TrendDirection.Down : TrendDirection.Flat;
+});
 
-const positive = computed(() =>
-  direction.value === 'flat' ? false : (direction.value === 'up') !== Boolean(props.isInverse),
-);
-
-const tone = computed(() =>
-  /* `-soft-foreground`: the tones' text tokens — the solid `success` / `destructive` fills fall under AA as text in
-     many themes. */
-  direction.value === 'flat'
-    ? 'text-muted-foreground'
-    : positive.value
-      ? 'text-success-soft-foreground'
-      : 'text-destructive-soft-foreground',
-);
-
-const arrow = computed(() => DirectionIcon[direction.value]);
+/* `-soft-foreground` are the tones' text tokens: the solid fills fall under AA as text in many themes. */
+const tone = computed(() => {
+  if (direction.value === TrendDirection.Flat) return 'text-muted-foreground';
+  const isGood = (direction.value === TrendDirection.Up) !== Boolean(props.isLowerBetter);
+  return isGood ? 'text-success-soft-foreground' : 'text-destructive-soft-foreground';
+});
 
 const display = computed(() =>
   props.format ? props.format(props.value) : `${props.value > 0 ? '+' : ''}${props.value}%`,
 );
 
-const iconSize = computed(() => SizeIcon[props.size] ?? SizeIcon.md);
-
-const hasLabel = computed(() => Boolean(props.label) || Boolean(slots.label));
-
-const classes = computed(() =>
-  cn(
-    'inline-flex items-center gap-1 font-medium',
-    SizeText[props.size] ?? SizeText.md,
-    tone.value,
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { classes, rest } = useRootAttrs(() => [
+  'inline-flex items-center gap-1 font-medium',
+  TrendSizeClass[props.size],
+  tone.value,
+]);
 
 defineExpose({ el });
 </script>
 
 <template>
   <span ref="el" v-bind="rest" :class="classes">
-    <Icon :icon="arrow" :size="iconSize" />
+    <Icon :icon="DirectionIcon[direction]" :size="SizeIcon[props.size]" />
     <slot name="value" :value="props.value" :display="display">{{ display }}</slot>
-    <span v-if="hasLabel" class="text-muted-foreground">
+    <span v-if="$slots.label || props.label" class="text-muted-foreground">
       <slot name="label">{{ props.label }}</slot>
     </span>
   </span>

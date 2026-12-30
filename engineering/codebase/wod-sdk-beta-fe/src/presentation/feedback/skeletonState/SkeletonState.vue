@@ -1,6 +1,8 @@
 <script lang="ts">
+import { useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation, SkeletonStateShape } from './SkeletonState.variants';
 
+/** Defines props for a placeholder block. */
 export interface SkeletonStateProps {
   /** The placeholder shape. */
   readonly shape?: SkeletonStateShape;
@@ -10,15 +12,12 @@ export interface SkeletonStateProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+
 import { skeletonVariants } from './SkeletonState.variants';
 import { useSkeletonStateGroup } from './SkeletonStateContext';
 
-/**
- * Renders a shimmering placeholder block standing in for content that is still loading.
- * Size it via `class` (e.g. `w-32 h-4`) for text lines, or pass `shape="rect"` for a full block.
- */
+/** Renders a placeholder block for loading content; size it by `class`, or pass `shape="rect"` for a block. */
 defineOptions({ name: 'SkeletonState', inheritAttrs: false });
 
 const props = defineProps<SkeletonStateProps>();
@@ -28,22 +27,12 @@ defineSlots<{
   default?(): unknown;
 }>();
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const group = useSkeletonStateGroup();
-const classes = computed(() =>
-  cn(
-    skeletonVariants({ shape: props.shape, animation: props.animation ?? group?.animation.value }),
-    attrs.class as string | undefined,
-  ),
+const { classes, rest } = useRootAttrs(() =>
+  skeletonVariants({ shape: props.shape, animation: props.animation ?? group?.animation.value }),
 );
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
 
 defineExpose({ el });
 </script>

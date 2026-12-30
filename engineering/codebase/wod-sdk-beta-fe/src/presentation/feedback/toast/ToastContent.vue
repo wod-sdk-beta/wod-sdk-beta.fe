@@ -11,11 +11,13 @@ export interface ToastContentProps {
 
 <script setup lang="ts">
 import { dataAttr } from '../../../foundation/dom';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ToastCompactActionsClass } from './ToastContent.variants';
 
 /** Renders the toast card's copy column — title, description, running progress and actions. */
-defineOptions({ name: 'ToastContent' });
+defineOptions({ name: 'ToastContent', inheritAttrs: false });
 
-defineProps<ToastContentProps>();
+const props = defineProps<ToastContentProps>();
 
 defineSlots<{
   /** The heading line. */
@@ -29,14 +31,14 @@ defineSlots<{
   /** The extra content below the actions. */
   default?(): unknown;
 }>();
+
+const { classes, rest } = useRootAttrs(
+  () => props.isCompact && 'flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 [overflow-wrap:anywhere]',
+);
 </script>
 
 <template>
-  <div
-    data-toast-summary
-    :data-toast-compact="dataAttr(isCompact)"
-    :class="isCompact && 'flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 [overflow-wrap:anywhere]'"
-  >
+  <div data-toast-summary :data-toast-compact="dataAttr(isCompact)" :class="classes" v-bind="rest">
     <div v-if="$slots.title || $slots.description" :class="isCompact ? 'min-w-0 flex-[1_1_6rem]' : 'contents'">
       <div v-if="$slots.title" :id="titleId" class="font-medium"><slot name="title" /></div>
       <div v-if="$slots.description" :class="['text-sm', $slots.title && 'mt-0.5 text-muted-foreground']">
@@ -47,22 +49,7 @@ defineSlots<{
     <div
       v-if="$slots.actions"
       class="flex flex-wrap items-center"
-      :class="
-        isCompact
-          ? [
-              'min-w-0 max-w-full gap-1.5 [&_a]:max-w-full [&_a]:whitespace-normal',
-              '[&_button]:max-w-full [&_button]:whitespace-normal',
-              'pointer-coarse:[&_a]:relative pointer-coarse:[&_button]:relative',
-              'pointer-coarse:[&_a]:after:absolute pointer-coarse:[&_a]:after:top-1/2 pointer-coarse:[&_a]:after:left-1/2',
-              'pointer-coarse:[&_a]:after:size-full pointer-coarse:[&_a]:after:min-h-11 pointer-coarse:[&_a]:after:min-w-11',
-              'pointer-coarse:[&_a]:after:-translate-1/2',
-              'pointer-coarse:[&_button]:before:absolute pointer-coarse:[&_button]:before:top-1/2',
-              'pointer-coarse:[&_button]:before:left-1/2 pointer-coarse:[&_button]:before:size-full',
-              'pointer-coarse:[&_button]:before:min-h-11 pointer-coarse:[&_button]:before:min-w-11',
-              'pointer-coarse:[&_button]:before:-translate-1/2',
-            ]
-          : 'mt-2 gap-2'
-      "
+      :class="isCompact ? ToastCompactActionsClass : 'mt-2 gap-2'"
     >
       <slot name="actions" />
     </div>

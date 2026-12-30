@@ -31,17 +31,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 
 import { GoogleIdentityStatus, useGoogleIdentity } from '../../../foundation/oauth';
 
-/**
- * Renders the Google sign-in button — the Google-owned control for the GIS ID-token flow.
- *
- * The button itself is drawn by Google into the host element, not by this package: the ID-token flow
- * requires Google's own branding, so `theme` / `size` / `shape` are forwarded to GIS rather than
- * mapped onto house variants. Everything below the pixels is ours — script loading, `initialize`, and
- * the credential handoff live in the ancestor's `provideGoogleIdentity` owner.
- *
- * The owner receives a signed JWT ID token, not a session. Post it to the
- * product's identity endpoint for server-side verification, and let the response drive `AuthProvider`.
- */
+/** Renders Google's own sign-in button for the GIS ID-token flow; the owner receives a signed JWT, no session. */
 defineOptions({ name: 'GoogleSignInButton', inheritAttrs: false });
 
 const props = withDefaults(defineProps<GoogleSignInButtonProps>(), {
@@ -56,8 +46,7 @@ const host = ref<HTMLElement | null>(null);
 const identity = useGoogleIdentity();
 const isConfigured = computed(() => identity.status.value !== GoogleIdentityStatus.Unresolved);
 
-/* GIS reads these once per `renderButton` call, so a prop change has to re-render the button rather
-   than mutate it. Collected into one computed so the watcher below fires on any of them. */
+/** The options GIS reads once per render, so a change to any of them renders the button again. */
 const buttonOptions = computed<GoogleButtonOptions>(() => ({
   theme: props.theme,
   size: props.size,
@@ -70,9 +59,7 @@ const buttonOptions = computed<GoogleButtonOptions>(() => ({
 
 const isReady = computed(() => identity.status.value === GoogleIdentityStatus.Ready);
 
-/* `immediate` covers the case where the script resolved before this watcher was registered; the
-   `nextTick` covers the opposite one, where `isReady` flips in the same tick the host is created and
-   the ref is not populated yet. */
+/** Renders the button once the script and the host are both there; `nextTick` waits out a host not yet mounted. */
 watch(
   [isReady, buttonOptions, host],
   async () => {
@@ -86,7 +73,7 @@ watch(
     const target = host.value;
     if (!target) return;
 
-    // GIS appends; without the clear, a re-render stacks a second button under the first.
+    // GIS appends, so a second render without the clear stacks a second button.
     target.replaceChildren();
     identity.renderButton(target, buttonOptions.value);
   },

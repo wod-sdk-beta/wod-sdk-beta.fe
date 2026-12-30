@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { NoticeProgress } from '../../../feedback';
-import { cn, Severity } from '../../../foundation/styles';
+import { cn, Severity, useRootAttrs } from '../../../foundation/styles';
 
 /** Defines props for the running operation's progress bar. */
 export interface ToastRunningProgressProps {
@@ -13,15 +13,6 @@ export interface ToastRunningProgressProps {
   /** Draws the thinner bar of compact cards and group rows. */
   readonly isCompact?: boolean;
 }
-
-/** @internal The fill colour per severity; the neutral bar uses the brand primary. */
-const FillClasses: Record<Severity, string> = {
-  [Severity.Neutral]: 'bg-primary',
-  [Severity.Info]: 'bg-info',
-  [Severity.Success]: 'bg-success',
-  [Severity.Warning]: 'bg-warning',
-  [Severity.Danger]: 'bg-destructive',
-};
 </script>
 
 <script setup lang="ts">
@@ -29,11 +20,10 @@ import { computed, useAttrs, useId } from 'vue';
 
 import { AriaAttribute } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
+import { NumberExtensions } from '../../../foundation/numbers/NumberExtensions';
+import { SeverityFillClass } from './SeverityFillClass';
 
-/**
- * Renders the progress of a running operation as a slim bar with an optional step label under it. Name the bar
- * with `aria-labelledby`; without it, `progress.label` does.
- */
+/** Renders a running operation's progress bar and step label, named by `aria-labelledby` or `label`. */
 defineOptions({ name: 'ToastRunningProgress', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToastRunningProgressProps>(), { severity: Severity.Neutral });
@@ -45,13 +35,8 @@ const labelId = useId();
 /** The id of the element that names the bar — the toast's title. */
 const labelledby = computed(() => attrs[AriaAttribute.LabelledBy] as string | undefined);
 
-/** The fallthrough attributes minus `class` and the one relocated to the bar. */
-const rest = computed(() => {
-  const { class: _class, [AriaAttribute.LabelledBy]: _labelledby, ...others } = attrs;
-  return others;
-});
-
-const rootClasses = computed(() => cn('min-w-0', attrs.class as string | undefined));
+/** The root's classes and attributes; the naming attribute moves to the bar. */
+const { classes: rootClasses, rest } = useRootAttrs(() => 'min-w-0', [AriaAttribute.LabelledBy]);
 
 /** The usable maximum — 1 when absent, zero, negative or not finite. */
 const max = computed(() => {
@@ -62,7 +47,7 @@ const max = computed(() => {
 /** The value kept inside 0–`max`; `undefined` (or `NaN`) is indeterminate. */
 const now = computed(() => {
   const value = props.progress.value;
-  return typeof value === 'number' && !Number.isNaN(value) ? Math.min(max.value, Math.max(0, value)) : undefined;
+  return typeof value === 'number' && !Number.isNaN(value) ? NumberExtensions.clamp(value, 0, max.value) : undefined;
 });
 
 const percent = computed(() => (now.value === undefined ? undefined : (now.value / max.value) * 100));
@@ -77,7 +62,7 @@ const trackClasses = computed(() =>
 const fillClasses = computed(() =>
   cn(
     'h-full rounded-full',
-    FillClasses[props.severity],
+    SeverityFillClass[props.severity],
     percent.value === undefined
       ? 'w-1/3 motion-safe:animate-[indeterminate_1.4s_ease-in-out_infinite]'
       : 'motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-out',

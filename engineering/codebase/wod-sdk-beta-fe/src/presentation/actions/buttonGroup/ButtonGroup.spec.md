@@ -8,6 +8,7 @@ Public import: `import { ButtonGroup } from '@wod-sdk-beta/fe/presentation/actio
 
 ## Contract
 
+- An attached row rounds its outer corners by the writing direction, so a right-to-left page rounds the same outer ends.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -17,7 +18,7 @@ Inherited contracts: `extends /* @vue-ignore */ HTMLAttributes`. These members r
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `orientation` | `Orientation` | no | `OrientationValue.Horizontal` | The visual orientation. Default `horizontal`. |
+| `orientation` | `Orientation` | no | `Orientation.Horizontal` | The visual orientation. Default `horizontal`. |
 | `isAttached` | `boolean` | no | `true` | The attached state — groups children with collapsed inner radii (connected look). Default `true`. |
 
 ## Emits

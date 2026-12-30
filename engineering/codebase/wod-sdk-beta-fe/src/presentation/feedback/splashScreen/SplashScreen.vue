@@ -1,6 +1,7 @@
 <script lang="ts">
-import type { ProgressTone } from '../../../foundation/styles';
+import { Size, Tone, useRootAttrs, type ColorTone } from '../../../foundation/styles';
 
+/** Defines props for the first-load screen. */
 export interface SplashScreenProps {
   /** The mount state. Default `true`; closing fades the screen out before it unmounts. */
   readonly isOpen?: boolean;
@@ -14,8 +15,8 @@ export interface SplashScreenProps {
   /** The value that completes the progress. Default `100`. */
   readonly max?: number;
 
-  /** The progress fill tone. Default `brand`. */
-  readonly tone?: ProgressTone;
+  /** The progress fill tone. Default `primary`. */
+  readonly tone?: ColorTone;
 
   /** The accessible name of the progress. Default `"Loading…"`. */
   readonly label?: string;
@@ -23,20 +24,14 @@ export interface SplashScreenProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
+import { useTemplateRef } from 'vue';
+
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { FocusScope, Presence } from '../../../foundation/primitives';
-import { cn, ProgressTone as ProgressToneToken, Size } from '../../../foundation/styles';
+import { Presence } from '../../../foundation/primitives';
+import { FocusHold } from '../FocusHold';
 import ProgressBar from '../progressBar/ProgressBar.vue';
 
-/**
- * Renders an app's first-load screen: the product logo centred above a slim progress bar.
- * The default fills its parent as a page; `isOverlay` covers the viewport while the app mounts beneath it,
- * so closing it reveals the app with a fade. It appears without one.
- *
- * `role="status"` is bound before `v-bind="rest"`, so a caller-supplied `role` still wins. The overlay holds keyboard
- * focus the way `LoadingOverlay` does, then hands it back when it lifts.
- */
+/** Renders a first-load screen of logo and progress bar; `isOverlay` covers the viewport and holds focus. */
 defineOptions({ name: 'SplashScreen', inheritAttrs: false });
 
 defineSlots<{
@@ -50,40 +45,27 @@ const componentProps = withDefaults(defineProps<SplashScreenProps>(), {
   isOpen: true,
   isOverlay: false,
   max: 100,
-  tone: ProgressToneToken.Brand,
+  tone: Tone.Primary,
 });
 const props = useLocaleDefaults(componentProps, 'SplashScreen', { label: 'Loading…' });
 
-const attrs = useAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
-/* No enter fade: the screen shows at once, so it can take over from a static twin in the mount node without a
-   flash. <Presence> mounts children as `data-state="closed"`, so the exit fade keys on `isOpen`, not on that state;
-   Presence then defers the unmount until the fade ends. */
-const classes = computed(() =>
-  cn(
-    'flex flex-col items-center justify-center gap-6 bg-background px-6 text-center outline-hidden',
-    !props.isOpen && 'motion-safe:animate-(--animate-fade-out)',
-    props.isOverlay ? 'fixed inset-0 z-modal' : 'min-h-dvh w-full',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/* No enter fade, so it takes over a static twin without a flash; the exit fade keys on `isOpen`. */
+const { classes, rest } = useRootAttrs(() => [
+  'flex flex-col items-center justify-center gap-6 bg-background px-6 text-center outline-hidden',
+  !props.isOpen && 'motion-safe:animate-(--animate-fade-out)',
+  props.isOverlay ? 'fixed inset-0 z-modal' : 'min-h-dvh w-full',
+]);
 
 defineExpose({ el });
 </script>
 
 <template>
   <Presence :is-present="props.isOpen">
-    <!-- The overlay covers the pointer; the trap covers the keyboard, so Tab cannot reach the app mounting
-         beneath it. Focus returns where it was when the overlay lifts. -->
-    <FocusScope v-if="props.isOverlay" as-child is-trapped can-loop>
-      <div ref="el" role="status" tabindex="-1" v-bind="rest" :class="classes">
+    <!-- The overlay covers the pointer; the held focus covers the keyboard. -->
+    <FocusHold :is-held="props.isOverlay">
+      <div ref="el" role="status" :tabindex="props.isOverlay ? -1 : undefined" v-bind="rest" :class="classes">
         <slot name="logo" />
         <ProgressBar
           :value="props.value"
@@ -95,18 +77,6 @@ defineExpose({ el });
         />
         <slot />
       </div>
-    </FocusScope>
-    <div v-else ref="el" role="status" v-bind="rest" :class="classes">
-      <slot name="logo" />
-      <ProgressBar
-        :value="props.value"
-        :max="props.max"
-        :tone="props.tone"
-        :size="Size.Sm"
-        :label="props.label"
-        class="w-48 max-w-full"
-      />
-      <slot />
-    </div>
+    </FocusHold>
   </Presence>
 </template>

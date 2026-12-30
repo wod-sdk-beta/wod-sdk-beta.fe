@@ -12,12 +12,16 @@ const SecondsTickMs = 250;
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
+import { useRootAttrs } from '../../../foundation/styles';
+
 /** Renders the whole seconds left, rounded up so it reads `1s` until the toast goes. */
-defineOptions({ name: 'ToastSeconds' });
+defineOptions({ name: 'ToastSeconds', inheritAttrs: false });
 
-const props = withDefaults(defineProps<ToastSecondsProps>(), { elapsed: 0, isPaused: false });
+const props = withDefaults(defineProps<ToastSecondsProps>(), { elapsedMs: 0, isPaused: false });
 
-const left = ref(Math.max(0, props.duration - props.elapsed));
+const { classes, rest } = useRootAttrs(() => 'text-xs tabular-nums text-muted-foreground');
+
+const left = ref(Math.max(0, props.durationMs - props.elapsedMs));
 let lastTick = 0;
 let handle: number | undefined;
 
@@ -57,5 +61,5 @@ function stop(): void {
 </script>
 
 <template>
-  <span aria-hidden="true" class="text-xs tabular-nums text-muted-foreground">{{ Math.ceil(left / 1000) }}s</span>
+  <span aria-hidden="true" :class="classes" v-bind="rest">{{ Math.ceil(left / 1000) }}s</span>
 </template>

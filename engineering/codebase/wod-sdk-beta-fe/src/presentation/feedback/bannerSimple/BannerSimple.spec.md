@@ -15,7 +15,7 @@ Public import: `import { BannerSimple } from '@wod-sdk-beta/fe/presentation/feed
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `severity` | `Severity` | no | — | The semantic severity palette. |
+| `severity` | `Severity` | no | `info` | The semantic severity palette. |
 
 ## Emits
 

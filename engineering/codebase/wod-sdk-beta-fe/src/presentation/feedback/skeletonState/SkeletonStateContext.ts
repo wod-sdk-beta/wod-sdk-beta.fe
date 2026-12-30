@@ -37,13 +37,16 @@ export interface SkeletonStateMode {
   readonly lineClass: ComputedRef<string>;
 }
 
-/**
- * Resolves whether a component draws its own skeleton: `override` wins when it returns a boolean, else the component
- * follows the nearest `DataRegion` first load. Call it in `setup`; pass the component's `isSkeleton` prop getter.
- */
+/** Resolves whether a component draws its skeleton: `override`, else the `DataRegion` first load. */
+export function useIsSkeleton(override?: () => boolean | undefined): ComputedRef<boolean> {
+  const group = useSkeletonStateGroup();
+  return computed(() => override?.() ?? group?.isSkeleton.value ?? false);
+}
+
+/** Resolves a component's skeleton mode with the classes of its placeholders; `useIsSkeleton` carries no classes. */
 export function useSkeletonState(override?: () => boolean | undefined): SkeletonStateMode {
   const group = useSkeletonStateGroup();
-  const isSkeleton = computed(() => override?.() ?? group?.isSkeleton.value ?? false);
+  const isSkeleton = useIsSkeleton(override);
   const animation = computed(() => group?.animation.value ?? SkeletonStateAnimation.Pulse);
   return {
     isSkeleton,
@@ -54,10 +57,7 @@ export function useSkeletonState(override?: () => boolean | undefined): Skeleton
   };
 }
 
-/**
- * Hands a container's resolved skeleton mode to everything inside it, so a container with its own `isSkeleton`
- * switches its children too. The loading flag stays on while an outer region still loads.
- */
+/** Hands a container's skeleton mode to everything inside it; loading stays on while an outer region loads. */
 export function provideSkeletonState(mode: SkeletonStateMode): void {
   const parent = useSkeletonStateGroup();
   provide(skeletonStateGroupKey, {

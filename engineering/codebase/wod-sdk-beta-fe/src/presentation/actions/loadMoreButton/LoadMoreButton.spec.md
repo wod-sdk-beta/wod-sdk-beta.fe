@@ -15,18 +15,21 @@ Public import: `import { LoadMoreButton } from '@wod-sdk-beta/fe/presentation/ac
   so a keyboard reader can still load the next page on Enter; the pointer reader loads by scrolling.
 - `firstLoad`, `unavailable` and `end`: no button.
 - One `role="status"` `aria-live="polite"` line: it says nothing during the first load (`DataRegion` announces that),
-  `announceLoaded(added, loaded, total)` once per landed page (default `{added} more loaded, {loaded} of {total}`) and
-  `announceEnd(loaded)` once at the end (default `All {loaded} loaded`).
-- Every string is a prop. The button's coarse-pointer hit area uses `::before`.
+  one line per landed page and one at the end. Two pages that read the same are both announced; live items that join the
+  start of the list are not a page and are not announced.
+- `class` merges over the root's own classes; every other attribute reaches the root.
+- Every string is a prop, else the locale's message: `LoadMoreButton.label` (`Show more`), `.loaded`
+  (`{added} more loaded`), `.loadedOfTotal` (`{added} more loaded, {loaded} of {total}`) and `.allLoaded`
+  (`All {loaded} loaded`). The counts of a message are formatted for the locale; a function prop takes numbers.
 
 ## Props
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `loader` | `LoadMore<any, any, any>` | required |
-| `label` | `string` | `'Show more'` |
-| `announceLoaded` | `(added: number, loaded: number, total?: number) => string` | `{added} more loaded, {loaded} of {total}` |
-| `announceEnd` | `(loaded: number) => string` | `All {loaded} loaded` |
+| `loader` | `LoadMore<unknown, unknown, unknown>` | required |
+| `label` | `string` | `LoadMoreButton.label` |
+| `announceLoaded` | `(added: number, loaded: number, total?: number) => string` | `.loaded` / `.loadedOfTotal` |
+| `announceEnd` | `(loaded: number) => string` | `.allLoaded` |
 
 ## Verification
 
@@ -34,3 +37,5 @@ Public import: `import { LoadMoreButton } from '@wod-sdk-beta/fe/presentation/ac
   (chromium, webkit): keyboard only (Tab to `Show more`, Enter focuses item 31, Tab never lands on `body`, the button
   leaves at the end), the automatic twin revealed on focus, pointer press without a ring, one polite status line,
   `aria-busy`, the `aria-hidden` fade and no axe violations in `gated` and `automatic`.
+- [LoadMoreTexts.dom.test.ts](../../../../tests/unit/presentation/actions/LoadMoreTexts.dom.test.ts): the locale's
+  messages and counts, and the function props.

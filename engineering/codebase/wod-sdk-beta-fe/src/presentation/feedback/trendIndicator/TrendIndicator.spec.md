@@ -15,11 +15,11 @@ Public import: `import { TrendIndicator } from '@wod-sdk-beta/fe/presentation/fe
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `value` | `number` | yes | — | The numeric delta — sign drives direction. |
+| `value` | `number` | yes | — | The numeric delta — sign drives direction; zero and a `NaN` draw flat. |
 | `format` | `(value: number) => string` | no | — | The optional value formatter (default: `${sign}${value}%`). Rich content → the `value` slot. |
-| `isInverse` | `boolean` | no | — | The inverse-direction flag — when `true`, an increase reads as bad (e.g. error rate, churn). |
+| `isLowerBetter` | `boolean` | no | — | For metrics where an increase reads as bad, e.g. error rate or churn. |
 | `label` | `string` | no | — | The small trailing label, e.g. "vs last week". Rich content → the `label` slot. |
-| `size` | `Size` | no | `SizeToken.Sm` | The text + icon scale. |
+| `size` | `CompactSize` | no | `Size.Sm` | The text + icon scale. |
 
 ## Emits
 

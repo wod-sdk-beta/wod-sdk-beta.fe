@@ -25,16 +25,13 @@ export interface ToastCapacitySources {
 /** Defines the host settings capacity reads. */
 export interface ToastCapacitySettings {
   /** The maximum number of cards shown at rest. */
-  readonly max: number;
+  readonly maxVisible: number;
 
   /** The space between cards, in px. */
   readonly gap: number;
 }
 
-/**
- * Manages the collapsed stack's fit to `max` and to the available height, measured from full cards, and the
- * expanded overflow list that shows every card in compact rows.
- */
+/** Manages the collapsed stack's fit to `maxVisible` and height, and the expanded overflow list. */
 export function useToastCapacity(sources: ToastCapacitySources, settings: ToastCapacitySettings) {
   const { stack, overflowButton, cards, ordered } = sources;
   /* The pointer is read through the shared hook, so a test's pointer override and the stack agree on one source. */
@@ -43,8 +40,8 @@ export function useToastCapacity(sources: ToastCapacitySources, settings: ToastC
   const fitCount = ref(Infinity);
   const needsScroll = ref(false);
 
-  const collapsed = computed(() => ordered.value.slice(0, Math.min(settings.max, fitCount.value)));
-  const overflowCount = computed(() => (settings.max > 0 ? cards.value.length - collapsed.value.length : 0));
+  const collapsed = computed(() => ordered.value.slice(0, Math.min(settings.maxVisible, fitCount.value)));
+  const overflowCount = computed(() => (settings.maxVisible > 0 ? cards.value.length - collapsed.value.length : 0));
   const visible = computed(() => (overflowOpen.value ? cards.value : [...collapsed.value].sort(compareOrder)));
 
   /** The copy a card shows — its `compact` copy in the overflow list, when it has one. */
@@ -86,13 +83,13 @@ export function useToastCapacity(sources: ToastCapacitySources, settings: ToastC
     for (const id of measuredHeights.keys()) if (!active.has(id)) measuredHeights.delete(id);
 
     const room = Number.parseFloat(getComputedStyle(host).maxHeight);
-    if (!Number.isFinite(room) || settings.max <= 0) return;
-    const heights = ordered.value.slice(0, settings.max).map((card) => {
+    if (!Number.isFinite(room) || settings.maxVisible <= 0) return;
+    const heights = ordered.value.slice(0, settings.maxVisible).map((card) => {
       const measured = measuredHeights.get(card.id);
       return (measured?.nonce === card.nonce ? measured.height : 0) + settings.gap;
     });
     const total = heights.reduce((sum, height) => sum + height, 0) - settings.gap;
-    const needsOverflow = ordered.value.length > settings.max || total > room;
+    const needsOverflow = ordered.value.length > settings.maxVisible || total > room;
     const budget = needsOverflow ? room - buttonHeight : room + settings.gap;
     let used = 0;
     let fit = 0;
@@ -126,8 +123,7 @@ export function useToastCapacity(sources: ToastCapacitySources, settings: ToastC
     { flush: 'post' },
   );
 
-  // The stack renders inside `Portal`'s slot, so the host's own `onUpdated` never sees a list change; an updated
-  // card keeping its size gets its new nonce measured here.
+  // The stack renders in `Portal`'s slot, so the host's `onUpdated` misses it: an updated card is measured here.
   watch(visible, measureCapacity, { flush: 'post' });
   watch(pointer, measureCapacity, { flush: 'post' });
 

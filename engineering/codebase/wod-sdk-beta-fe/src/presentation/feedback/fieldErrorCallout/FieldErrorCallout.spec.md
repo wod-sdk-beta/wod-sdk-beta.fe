@@ -8,6 +8,7 @@ Public import: `import { FieldErrorCallout } from '@wod-sdk-beta/fe/presentation
 
 ## Contract
 
+- A default slot that arrives after mount shows, registers with the field for `aria-describedby`, and leaves with its content.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 

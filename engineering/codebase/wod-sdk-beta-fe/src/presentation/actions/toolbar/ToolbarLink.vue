@@ -1,18 +1,15 @@
 <script lang="ts">
 import type { AnchorHTMLAttributes } from 'vue';
 
-/* Native anchor attributes stay in attribute fallthrough rather than becoming runtime props. */
+/** Defines props for one toolbar link: the anchor's own attributes. */
 export type ToolbarLinkProps = /* @vue-ignore */ Omit<AnchorHTMLAttributes, 'children'>;
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn } from '../../../foundation/styles';
 import { useRovingFocusItem } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ToolbarClass } from './Toolbar.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 /** Renders one anchor inside a toolbar, taking its turn in the group's roving tab stop. */
 defineOptions({ name: 'ToolbarLink', inheritAttrs: false });
 
@@ -21,26 +18,12 @@ defineSlots<{
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-
-/* Reactive object — `tabindex` tracks the group's tab stop, so read through it rather than
-   destructuring. The function `ref` registers this item's node with the group. */
+/* A reactive object, read through so `tabindex` tracks the group's tab stop. */
 const roving = useRovingFocusItem();
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { classes: rootClass, rest: passthroughAttrs } = useRootAttrs(() => ToolbarClass.Link);
 
-const rootClass = computed(() =>
-  cn(
-    'inline-flex h-8 items-center justify-center rounded-sm px-2 text-sm text-foreground underline-offset-2 transition-colors hover:bg-muted active:bg-muted hover:underline active:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    attrs.class as ClassValue,
-  ),
-);
-
-/* Chained after the consumer's own keydown (attribute fallthrough puts theirs first) and skipped
-   when they called `preventDefault()` — the original's explicit `if (e.defaultPrevented) return`. */
+/** Moves through the toolbar, unless the caller's own keydown cancelled it. */
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
   roving.onKeydown(event);

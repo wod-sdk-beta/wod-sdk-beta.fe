@@ -1,15 +1,18 @@
 <script lang="ts">
+import { AriaAttribute } from '../../../foundation/dom';
+import { Shape, Size, Tone } from '../../../foundation/styles';
+import { ButtonVariant } from '../button/Button.variants';
 import type { ButtonProps } from '../button';
 
 /** @internal The `ButtonProps` this preset decides itself. */
-type OwnedButtonProp = keyof Pick<ButtonProps, 'isLoading' | 'shape'>;
+type OwnedButtonProp = keyof Pick<ButtonProps, 'icon' | 'isLoading' | 'shape'>;
 
-/** Defines the forwarded `ButtonProps`, minus the ones the refresh preset sets. */
+/** @internal The forwarded `ButtonProps`, minus the ones the refresh preset sets. */
 type RefreshButtonAttributes = Omit<ButtonProps, OwnedButtonProp>;
 
 /** Defines props for the one refresh control a region shows. */
 export interface RefreshButtonProps extends /* @vue-ignore */ RefreshButtonAttributes {
-  /** True from the click until the refresh settles — `useRefresh`'s `refreshing`; the icon spins and clicks wait. */
+  /** True from the click until the refresh settles — `useRefresh`'s `isRefreshing`; the icon spins and clicks wait. */
   readonly isRefreshing?: boolean;
 
   /** The visible label, or the accessible name of an icon-only button. Default `"Refresh"`, localized. */
@@ -33,19 +36,15 @@ import { useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon } from '../../../foundation/icons';
 import Button from '../button/Button.vue';
 
-/**
- * Renders the refresh control a region reruns its reads with — a `Button` preset that swaps the refresh icon for the
- * spinner while `isRefreshing`, keeps its label and width, and swallows repeat clicks until the refresh settles. Pair
- * it with `useRefresh` from `@wod-sdk-beta/fe/query`, which also drives the region's placeholders.
- */
+/** Renders the refresh control of a region: a `Button` whose icon turns into the spinner until the reads settle. */
 defineOptions({ name: 'RefreshButton', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<RefreshButtonProps>(), {
   isRefreshing: false,
   label: undefined,
   isIconOnly: false,
-  variant: 'outline',
-  size: 'sm',
+  variant: ButtonVariant.Outline,
+  size: Size.Sm,
 });
 const props = useLocaleDefaults(componentProps, 'RefreshButton', { label: 'Refresh' });
 
@@ -53,16 +52,16 @@ const attrs = useAttrs();
 
 /** The icon-only form names itself through `aria-label`, and `title` shows the name on hover. */
 const naming = computed(() =>
-  props.isIconOnly ? { 'aria-label': props.label, title: props.label } : ({} as Record<string, string>),
+  props.isIconOnly ? { [AriaAttribute.Label]: props.label, title: props.label } : ({} as Record<string, string>),
 );
 </script>
 
 <template>
   <Button
-    tone="neutral"
+    :tone="Tone.Neutral"
     :variant="props.variant"
     :size="props.size"
-    :shape="props.isIconOnly ? 'square' : 'default'"
+    :shape="props.isIconOnly ? Shape.Square : Shape.Default"
     :is-loading="props.isRefreshing"
     v-bind="{ ...naming, ...attrs }"
   >

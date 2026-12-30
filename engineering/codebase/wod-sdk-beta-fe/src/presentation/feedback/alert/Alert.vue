@@ -1,47 +1,46 @@
 <script lang="ts">
-import type { Severity } from '../../../foundation/styles';
+import type { IconAdapter } from '../../../foundation/icons';
+import { Severity, useRootAttrs } from '../../../foundation/styles';
 
+/** Defines props for the structured alert. */
 export interface AlertProps {
-  /** The semantic severity palette. */
+  /** The semantic severity palette. Default `info`. */
   readonly severity?: Severity;
-  /** The optional leading icon. Rich content → the `icon` slot. */
-  readonly icon?: string;
+
+  /** The leading icon's component. Other content → the `icon` slot. */
+  readonly icon?: IconAdapter;
+
+  /** The switch for the severity's own glyph, shown when no `icon` is given; `neutral` has none. Default `false`. */
+  readonly showSeverityIcon?: boolean;
+
   /** The bold heading line. Rich content → the `title` slot. */
   readonly title?: string;
+
   /** The body text below the title. Rich content → the `description` slot. */
   readonly description?: string;
-  /** The right-side action slot (typically Button(s)). Rich content → the `actions` slot. */
-  readonly actions?: string;
+
   /** The accessible label for the close button. Default `"Dismiss"`. */
   readonly closeLabel?: string;
 }
 </script>
 
 <script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+
+import { useHasListener } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { computed, getCurrentInstance, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { X } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { Icon } from '../../../foundation/icons';
+import { Icon, SeverityIconClasses, SeverityIcons } from '../../../foundation/icons';
 import AlertSimple from '../alertSimple/AlertSimple.vue';
+import DismissButton from '../DismissButton.vue';
 
-const CloseIcon = X;
-
-/**
- * Renders an icon, title, description, and actions laid over the `AlertSimple` atom.
- * Pair: `AlertSimple` (atom, free-form children) + `Alert` (this molecule).
- *
- * Each of React's four `ReactNode` props keeps its string form and gains a
- * same-named slot for rich content; the slot wins when both are supplied.
- */
+/** Renders an icon, title, description, actions and a close button laid over the `AlertSimple` atom. */
 defineOptions({ name: 'Alert', inheritAttrs: false });
 
-const componentProps = withDefaults(defineProps<AlertProps>(), {});
+const componentProps = defineProps<AlertProps>();
 const props = useLocaleDefaults(componentProps, 'Alert', { closeLabel: 'Dismiss' });
 
-/** Replaces React's `onClose`; omitting `@close` omits the close button. */
 const emit = defineEmits<{
-  /** Fires when the close button is activated. */
+  /** Fires when the close button is activated; without a listener the button is not drawn. */
   close: [];
 }>();
 
@@ -54,38 +53,18 @@ defineSlots<{
   title?(): unknown;
   /** The body text below the title. Falls back to the `description` prop. */
   description?(): unknown;
-  /** The action row. Falls back to the `actions` prop. */
+  /** The action row. */
   actions?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
-const instance = getCurrentInstance();
+const canClose = useHasListener('close');
 const inner = useTemplateRef<InstanceType<typeof AlertSimple>>('inner');
+const { classes, rest } = useRootAttrs(() => 'flex items-start gap-3');
 
-/**
- * Mirrors React's `onClose && <button/>` guard — the close button renders only
- * when the consumer bound `@close`. Read through a call, not a cached computed:
- * `instance.vnode` is replaced on every re-render.
- */
-const hasClose = () => Boolean(instance?.vnode.props?.onClose);
+const glyphSeverity = computed(() => props.severity ?? Severity.Info);
+const severityGlyph = computed(() => (props.showSeverityIcon ? SeverityIcons[glyphSeverity.value] : null));
 
-const hasIcon = computed(() => Boolean(props.icon) || Boolean(slots.icon));
-const hasTitle = computed(() => Boolean(props.title) || Boolean(slots.title));
-const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
-const hasActions = computed(() => Boolean(props.actions) || Boolean(slots.actions));
-
-const classes = computed(() => cn('flex items-start gap-3', attrs.class as string | undefined));
-
-const descriptionClasses = computed(() => cn('text-sm', hasTitle.value && 'mt-0.5 opacity-90'));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** Re-exposes the underlying `AlertSimple` root element, matching React's forwarded ref. */
+/** The underlying `AlertSimple` root element. */
 const el = computed(() => inner.value?.el ?? null);
 
 defineExpose({ el });
@@ -93,29 +72,33 @@ defineExpose({ el });
 
 <template>
   <AlertSimple ref="inner" :severity="props.severity" v-bind="rest" :class="classes">
-    <span v-if="hasIcon" class="mt-0.5 shrink-0">
-      <slot name="icon">{{ props.icon }}</slot>
+    <span v-if="$slots.icon || props.icon || severityGlyph" class="mt-0.5 shrink-0">
+      <slot name="icon">
+        <Icon v-if="props.icon" :icon="props.icon" :size="16" />
+        <Icon v-else-if="severityGlyph" :icon="severityGlyph" :size="16" :class="SeverityIconClasses[glyphSeverity]" />
+      </slot>
     </span>
     <div class="min-w-0 flex-1">
-      <div v-if="hasTitle" class="font-medium">
+      <div v-if="$slots.title || props.title" class="font-medium">
         <slot name="title">{{ props.title }}</slot>
       </div>
-      <div v-if="hasDescription" :class="descriptionClasses">
+      <div
+        v-if="$slots.description || props.description"
+        :class="['text-sm', ($slots.title || props.title) && 'mt-0.5 opacity-90']"
+      >
         <slot name="description">{{ props.description }}</slot>
       </div>
-      <div v-if="hasActions" class="mt-2 flex flex-wrap items-center gap-2">
-        <slot name="actions">{{ props.actions }}</slot>
+      <div v-if="$slots.actions" class="mt-2 flex flex-wrap items-center gap-2">
+        <slot name="actions" />
       </div>
       <slot />
     </div>
-    <button
-      v-if="hasClose()"
-      type="button"
-      :aria-label="props.closeLabel"
-      class="relative -mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-current opacity-60 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-[''] transition-opacity hover:opacity-100 active:opacity-100 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-current"
+    <DismissButton
+      v-if="canClose"
+      :label="props.closeLabel"
+      :icon-size="14"
+      class="-me-1 h-6 w-6 opacity-60"
       @click="emit('close')"
-    >
-      <Icon :icon="CloseIcon" :size="14" />
-    </button>
+    />
   </AlertSimple>
 </template>

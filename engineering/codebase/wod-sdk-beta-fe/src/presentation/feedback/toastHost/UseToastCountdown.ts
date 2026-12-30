@@ -5,10 +5,10 @@ import type { Severity } from '../../../foundation/styles';
 /** Defines props shared by every countdown display — it mirrors the host's expiry clock, never drives it. */
 export interface ToastCountdownProps {
   /** The toast's full lifetime in ms. */
-  readonly duration: number;
+  readonly durationMs: number;
 
   /** The time already spent when the display mounts, in ms. */
-  readonly elapsed?: number;
+  readonly elapsedMs?: number;
 
   /** The hold state — true freezes the display while the host's clock is held. */
   readonly isPaused?: boolean;
@@ -20,19 +20,16 @@ export interface ToastCountdownProps {
 /** Defines the clock reading a countdown runs from. */
 export interface ToastCountdownClock {
   /** The toast's full lifetime in ms. */
-  readonly duration: number;
+  readonly durationMs: number;
 
   /** The time already spent when the display mounts, in ms. */
-  readonly elapsed: number;
+  readonly elapsedMs: number;
 
   /** Whether the display is held. */
   readonly isPaused: boolean;
 }
 
-/**
- * Manages one Web Animations API countdown on a template ref, paused and resumed in step with the host's expiry
- * clock; environments without `animate` leave the element static at full.
- */
+/** Manages a Web Animations countdown in step with the expiry clock; static without `animate`. */
 export function useToastCountdown(
   element: () => Element | null,
   keyframes: ReadonlyArray<Keyframe>,
@@ -42,8 +39,8 @@ export function useToastCountdown(
   onMounted(() => {
     const target = element();
     if (!target || typeof target.animate !== 'function') return;
-    animation = target.animate([...keyframes], { duration: countdown.duration, easing: 'linear', fill: 'forwards' });
-    if (countdown.elapsed > 0) animation.currentTime = countdown.elapsed;
+    animation = target.animate([...keyframes], { duration: countdown.durationMs, easing: 'linear', fill: 'forwards' });
+    if (countdown.elapsedMs > 0) animation.currentTime = countdown.elapsedMs;
     if (countdown.isPaused) animation.pause();
   });
   watch(

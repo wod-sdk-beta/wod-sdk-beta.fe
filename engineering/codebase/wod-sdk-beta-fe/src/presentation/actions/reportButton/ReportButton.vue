@@ -9,65 +9,67 @@ export const ReportState = {
   Sending: 'sending',
   /** Refers to a delivered report — its reference shows. */
   Sent: 'sent',
-  /** Refers to a failed delivery — the action offers a retry. */
+  /** Refers to a failed delivery — the button offers a retry. */
   Failed: 'failed',
 } as const;
 
 export type ReportState = (typeof ReportState)[keyof typeof ReportState];
 
-export interface ReportActionProps {
-  /** Sends the report — a captured incident's `send`. A different function resets the action to idle. */
+/** Defines props for the one-click report button. */
+export interface ReportButtonProps {
+  /** Sends the report — a captured incident's `send`. A different function resets the button to idle. */
   readonly send: ReportSend;
+
   /** The label before sending. Default `"Report"`. */
   readonly label?: string;
+
   /** The label while sending. Default `"Sending…"`. */
   readonly sendingLabel?: string;
+
   /** The label once delivered. Default `"Reported"`. */
   readonly sentLabel?: string;
+
   /** The label after a failed delivery. Default `"Retry"`. */
   readonly retryLabel?: string;
+
   /** The status after a failed delivery. Default `"Couldn't send"`. */
-  readonly failedText?: string;
+  readonly failedLabel?: string;
+
   /** The word before the delivered report's reference. Default `"Ref"`. */
   readonly referenceLabel?: string;
+
   /** The announcement preceding the reference for assistive technology. Default `"Report sent."`. */
   readonly sentAnnouncement?: string;
 }
 
-/** A GUID receipt id — shortened to its random tail, since a UUID v7's head is its timestamp. */
-const GuidId = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+/** @internal A GUID receipt id, shortened to its random tail: a UUID v7's head is its timestamp. */
+const GuidRegex = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
 
 /** Shortens a receipt id for display — a GUID's last eight hex digits, upper-cased; any other id as given. */
 export function toReference(id: string): string {
-  return GuidId.test(id) ? id.slice(-8).toUpperCase() : id;
+  return GuidRegex.test(id) ? id.slice(-8).toUpperCase() : id;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { CircleCheck, Flag, RotateCcw } from 'lucide-vue-next';
+import { AttributeValue, DomEvent } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { Icon } from '../../../foundation/icons';
-import { Button } from '../../actions/button';
+import { Size, useRootAttrs } from '../../../foundation/styles';
+import Button from '../button/Button.vue';
+import { ButtonVariant } from '../button/Button.variants';
 
-/**
- * Renders the one-click Report action a failure notice carries — Report → Sending… → Reported with the
- * receipt's reference, or a Retry when delivery fails. A second click never sends twice.
- *
- * Clicking focuses the button explicitly (Safari does not on its own), so a hosting toast pauses its expiry
- * while the report is in flight; the button stays focusable once sent, keeping that pause until the user
- * moves on. The status region announces the outcome, and the whole action is `data-report-ignore`, so the
- * click that files a report never lands on a trail.
- */
-defineOptions({ name: 'ReportAction' });
+/** Renders the Report button of a failure notice: Report, Sending…, then the reference, or a Retry. */
+defineOptions({ name: 'ReportButton', inheritAttrs: false });
 
-const componentProps = defineProps<ReportActionProps>();
-const props = useLocaleDefaults(componentProps, 'ReportAction', {
+const componentProps = defineProps<ReportButtonProps>();
+const props = useLocaleDefaults(componentProps, 'ReportButton', {
   label: 'Report',
   sendingLabel: 'Sending…',
   sentLabel: 'Reported',
   retryLabel: 'Retry',
-  failedText: "Couldn't send",
+  failedLabel: "Couldn't send",
   referenceLabel: 'Ref',
   sentAnnouncement: 'Report sent.',
 });
@@ -75,24 +77,18 @@ const props = useLocaleDefaults(componentProps, 'ReportAction', {
 const emit = defineEmits<{
   /** Fires when the report is delivered. */
   sent: [receipt: ReportReceipt];
+
   /** Fires when delivery fails. */
-  failed: [error: unknown];
+  error: [error: unknown];
 }>();
+
+const { classes, rest } = useRootAttrs(() => 'inline-flex items-center gap-2');
 
 const state = shallowRef<ReportState>(ReportState.Idle);
 const receipt = shallowRef<ReportReceipt | null>(null);
 
 /* Bumped per send and per reset, so a late settle from a replaced `send` never lands on the new one. */
 let run = 0;
-
-watch(
-  () => componentProps.send,
-  () => {
-    run += 1;
-    state.value = ReportState.Idle;
-    receipt.value = null;
-  },
-);
 
 const buttonLabel = computed(() => {
   if (state.value === ReportState.Sent) return props.sentLabel;
@@ -106,7 +102,18 @@ const buttonIcon = computed(() => {
   return Flag;
 });
 
-async function onClick(event: MouseEvent): Promise<void> {
+/** Resets to idle for a new incident. */
+watch(
+  () => componentProps.send,
+  () => {
+    run += 1;
+    state.value = ReportState.Idle;
+    receipt.value = null;
+  },
+);
+
+/** Sends once; focuses the button first, as Safari does not, so a hosting toast pauses its expiry. */
+async function handleClick(event: MouseEvent): Promise<void> {
   (event.currentTarget as HTMLElement | null)?.focus();
   if (state.value === ReportState.Sending || state.value === ReportState.Sent) return;
   run += 1;
@@ -121,22 +128,22 @@ async function onClick(event: MouseEvent): Promise<void> {
   } catch (error) {
     if (current !== run) return;
     state.value = ReportState.Failed;
-    emit('failed', error);
+    emit(DomEvent.Error, error);
   }
 }
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-2" data-report-ignore :data-state="state">
+  <span data-report-ignore :data-state="state" :class="classes" v-bind="rest">
     <Button
-      variant="outline"
-      size="xs"
+      :variant="ButtonVariant.Outline"
+      :size="Size.Xs"
+      :icon="buttonIcon"
       :is-loading="state === ReportState.Sending"
-      :loading-text="props.sendingLabel"
-      :aria-disabled="state === ReportState.Sent ? 'true' : undefined"
-      @click="onClick"
+      :loading-label="props.sendingLabel"
+      :aria-disabled="state === ReportState.Sent ? AttributeValue.True : undefined"
+      @click="handleClick"
     >
-      <template #leading><Icon :icon="buttonIcon" :size="12" /></template>
       {{ buttonLabel }}
     </Button>
     <span role="status" class="text-xs text-muted-foreground">
@@ -144,7 +151,7 @@ async function onClick(event: MouseEvent): Promise<void> {
         <span class="sr-only">{{ props.sentAnnouncement }}</span>
         {{ props.referenceLabel }} <span class="font-mono">{{ toReference(receipt.id) }}</span>
       </template>
-      <template v-else-if="state === ReportState.Failed">{{ props.failedText }}</template>
+      <template v-else-if="state === ReportState.Failed">{{ props.failedLabel }}</template>
     </span>
   </span>
 </template>

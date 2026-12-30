@@ -1,40 +1,54 @@
 <script lang="ts">
 import type { LoadMore } from '../../../foundation/virtualization';
 
+/** Defines props for the pill of waiting live items. */
 export interface NewItemsButtonProps {
   /** The handle `useLoadMore` returned. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly loader: LoadMore<any, any, any>;
+  readonly loader: LoadMore<unknown, unknown, unknown>;
 
-  /** The pill text. Default `{count} new`. */
+  /** The pill text; the locale's `{count} new` without it. */
   readonly label?: (count: number) => string;
 }
 </script>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea, cn } from '../../../foundation/styles';
-import { Button } from '../button';
+import { useLocale } from '../../../foundation/i18n';
+import { writeNumber } from '../../../foundation/i18n/IntlFormatters';
+import { Shape, Size, useRootAttrs } from '../../../foundation/styles';
+import Button from '../button/Button.vue';
 
 /** Renders the `N new` pill over a long collection while live items wait for the reader; activating shows them. */
-defineOptions({ name: 'NewItemsButton' });
+defineOptions({ name: 'NewItemsButton', inheritAttrs: false });
 
-const props = withDefaults(defineProps<NewItemsButtonProps>(), {
-  label: (count: number) => `${count} new`,
-});
+const props = defineProps<NewItemsButtonProps>();
+
+const locale = useLocale();
+
+const { classes, rest } = useRootAttrs(
+  () => 'pointer-events-none sticky top-2 z-10 flex h-0 justify-center overflow-visible',
+);
 
 const count = computed(() => props.loader.pendingCount.value);
+
+/** The pill's words: the caller's, else the locale's, with the count in the locale's form. */
+const text = computed(
+  () =>
+    props.label?.(count.value) ??
+    locale.t('NewItemsButton.label', { count: writeNumber(count.value, locale.locale.value) }, '{count} new'),
+);
 </script>
 
 <template>
-  <div v-if="count > 0" class="pointer-events-none sticky top-2 z-10 flex h-0 justify-center overflow-visible">
+  <div v-if="count > 0" :class="classes" v-bind="rest">
     <Button
-      size="sm"
-      :class="cn('pointer-events-auto relative rounded-full shadow-md', CoarseHitArea.Before)"
+      :size="Size.Sm"
+      :shape="Shape.Pill"
+      class="pointer-events-auto shadow-md"
       data-new-items
       @click="loader.showPending()"
     >
-      {{ label(count) }}
+      {{ text }}
     </Button>
   </div>
 </template>

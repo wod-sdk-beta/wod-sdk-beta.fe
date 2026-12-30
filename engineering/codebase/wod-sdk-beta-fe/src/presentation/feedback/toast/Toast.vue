@@ -2,25 +2,29 @@
 import { ChevronDown, Pin, Trash2, X } from 'lucide-vue-next';
 
 import type { NoticeProgress } from '../../../feedback';
-import { cn, Severity, SurfaceBlur } from '../../../foundation/styles';
+import type { IconAdapter } from '../../../foundation/icons';
+import { Severity, Size, SurfaceBlur, cn, useRootAttrs } from '../../../foundation/styles';
 import { ToastSurface } from './ToastSurface';
+
+/** The most member rows an expanded group shows before its details scroll. */
+const MaxVisibleGroupRows = 3;
+
+/** The share of the viewport's height a group's details take when the card sets no height limit. */
+const FallbackViewportShare = 0.55;
 
 /** Defines props for the toast card. */
 export interface ToastProps {
   /** The semantic severity palette. */
   readonly severity?: Severity;
 
-  /** The optional leading icon. Rich content → the `icon` slot. */
-  readonly icon?: string;
+  /** The leading icon's component. Other content → the `icon` slot. */
+  readonly icon?: IconAdapter;
 
   /** The bold heading line. Rich content → the `title` slot. */
   readonly title?: string;
 
   /** The body text below the title. Rich content → the `description` slot. */
   readonly description?: string;
-
-  /** The action area below the body. Rich content → the `actions` slot. */
-  readonly actions?: string;
 
   /** The accessible label for the close button. Default `"Dismiss"`. */
   readonly closeLabel?: string;
@@ -29,7 +33,7 @@ export interface ToastProps {
   readonly deleteLabel?: string;
 
   /** The pin toggle's pressed state; the toggle renders only when this is supplied. */
-  readonly isPinned?: boolean;
+  readonly pinned?: boolean;
 
   /** The accessible label for the pin toggle. Default "Pin notification". */
   readonly pinLabel?: string;
@@ -54,45 +58,19 @@ export interface ToastProps {
 
   /** The running operation's progress, shown under the copy when supplied. */
   readonly progress?: NoticeProgress;
-
-  /** Fires when the close button is activated; the button renders only when this is supplied. */
-  readonly onClose?: () => void;
-
-  /** Fires when the delete button is activated; the button renders only when this is supplied. */
-  readonly onDelete?: () => void;
 }
-
-/** @internal The glyph on the close button. */
-const CloseIcon = X;
-
-/** @internal The glass style's utilities, keyed on `data-toast-surface`; the card adds the blur beside them. */
-const GlassClasses = [
-  'data-[toast-surface=glass]:surface-glass-menu',
-  'data-[toast-surface=glass]:[box-shadow:var(--glass-menu-shadow,0_10px_15px_-3px_rgb(0_0_0/0.1),0_4px_6px_-4px_rgb(0_0_0/0.1)),inset_0_1px_0_var(--glass-highlight,transparent)]',
-];
-
-/** @internal The glass hairline, taken only by the neutral card — a severity's own border keeps its accent. */
-const GlassEdgeClass = 'data-[toast-surface=glass]:border-glass-edge';
-
-/**
- * @internal The classes shared by the card's icon-only controls: 24px under either pointer, with an invisible 44px
- * square centred on the button taking a finger's tap, so the card keeps its height and the icons their place.
- */
-const IconControlClass =
-  'grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors ' +
-  'hover:bg-muted active:bg-muted hover:text-foreground active:text-foreground focus-visible:outline-hidden focus-visible:ring-1 ' +
-  'focus-visible:ring-ring pointer-coarse:relative pointer-coarse:after:absolute ' +
-  'pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:size-11 ' +
-  'pointer-coarse:after:-translate-1/2';
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUpdate, onUpdated, ref, useAttrs, useId, useSlots, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUpdate, onUpdated, useId, useSlots, useTemplateRef, watch } from 'vue';
 
+import { useHasListener } from '../../../foundation/dom';
 import { useLocale, useLocaleDefaults } from '../../../foundation/i18n';
 import { Icon, SeverityIconClasses, SeverityIcons } from '../../../foundation/icons';
-import { Button } from '../../actions/button';
+import { useControlled } from '../../../foundation/state';
+import { Button, ButtonVariant } from '../../actions/button';
 import ToastSimple from '../toastSimple/ToastSimple.vue';
+import { ToastGlassClass, ToastGlassEdgeClass, ToastIconControlClass } from './Toast.variants';
 import ToastContent from './ToastContent.vue';
 import ToastRunningProgress from './ToastRunningProgress.vue';
 
@@ -101,7 +79,7 @@ defineOptions({ name: 'Toast', inheritAttrs: false });
 
 const componentProps = withDefaults(defineProps<ToastProps>(), {
   showSeverityIcon: true,
-  isPinned: undefined,
+  pinned: undefined,
   detailsOpen: undefined,
 });
 const props = useLocaleDefaults(componentProps, 'Toast', {
@@ -112,8 +90,12 @@ const props = useLocaleDefaults(componentProps, 'Toast', {
 });
 
 const emit = defineEmits<{
+  /** Fires when the reader closes the card; without a listener no close button is drawn. */
+  close: [];
+  /** Fires when the reader deletes the notice; without a listener no delete button is drawn. */
+  delete: [];
   /** Requests a change to the pin toggle's pressed state. */
-  togglePin: [];
+  'update:pinned': [value: boolean];
   /** Requests expanding or collapsing the details panel. */
   'update:detailsOpen': [value: boolean];
 }>();
@@ -127,7 +109,7 @@ defineSlots<{
   title?(): unknown;
   /** The body text below the title. Falls back to the `description` prop. */
   description?(): unknown;
-  /** The action row. Falls back to the `actions` prop. */
+  /** The action row. */
   actions?(): unknown;
   /** Extra content shown on demand below the summary and its controls. */
   details?(): unknown;
@@ -137,7 +119,8 @@ defineSlots<{
   closeIndicator?(): unknown;
 }>();
 
-const attrs = useAttrs();
+const canClose = useHasListener('close');
+const canDelete = useHasListener('delete');
 const slots = useSlots();
 const locale = useLocale();
 const inner = useTemplateRef<InstanceType<typeof ToastSimple>>('inner');
@@ -146,11 +129,14 @@ const details = useTemplateRef<HTMLDivElement>('details');
 const detailsId = useId();
 const titleId = useId();
 
-const localExpanded = ref(false);
 let readingAnchor: { row: HTMLElement; offset: number } | undefined;
 
 /** Whether the details disclosure is open — the controlled `detailsOpen`, else the card's own state. */
-const isDetailsOpen = computed(() => props.detailsOpen ?? localExpanded.value);
+const { value: isDetailsOpen, setValue: setDetailsOpen } = useControlled<boolean>({
+  controlled: () => props.detailsOpen,
+  default: false,
+  onChange: (value) => emit('update:detailsOpen', value),
+});
 
 /** The glyph standing in for a missing `icon`, or `null` when switched off or for a neutral toast. */
 const severityIcon = computed(() =>
@@ -160,23 +146,15 @@ const severityIconClass = computed(() => SeverityIconClasses[props.severity ?? S
 
 const isGlass = computed(() => props.surface === ToastSurface.Glass);
 
-const classes = computed(() =>
-  cn(
-    'min-w-0 [overflow-wrap:anywhere]',
-    isGlass.value && GlassClasses,
-    isGlass.value && SurfaceBlur.Default,
-    isGlass.value && (props.severity ?? Severity.Neutral) === Severity.Neutral && GlassEdgeClass,
-    props.isCompact && 'py-2',
-    props.isGrouped && 'flex max-h-(--toast-available-height) flex-col overflow-hidden p-0',
-    attrs.class as string | undefined,
-  ),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+/** The card's classes and attributes, the caller's `class` merged last. */
+const { classes, rest } = useRootAttrs(() => [
+  'min-w-0 [overflow-wrap:anywhere]',
+  isGlass.value && ToastGlassClass,
+  isGlass.value && SurfaceBlur.Default,
+  isGlass.value && (props.severity ?? Severity.Neutral) === Severity.Neutral && ToastGlassEdgeClass,
+  props.isCompact && 'py-2',
+  props.isGrouped && 'flex max-h-(--toast-available-height) flex-col overflow-hidden p-0',
+]);
 
 /** The underlying `ToastSimple` root element. */
 const el = computed(() => inner.value?.el ?? null);
@@ -220,14 +198,7 @@ onUpdated(() => {
   readingAnchor = undefined;
 });
 
-/** Opens or closes the details panel, announcing the change through `update:detailsOpen`. */
-function toggleDetails(): void {
-  const next = !isDetailsOpen.value;
-  localExpanded.value = next;
-  emit('update:detailsOpen', next);
-}
-
-// Slot presence is read through calls, never cached — `slots` is not reactive.
+// Slot presence is read through calls, never cached: `slots` is not reactive.
 function hasIcon(): boolean {
   return Boolean(props.icon) || Boolean(slots.icon) || severityIcon.value !== null;
 }
@@ -241,7 +212,7 @@ function hasDescription(): boolean {
 }
 
 function hasActions(): boolean {
-  return Boolean(props.actions) || Boolean(slots.actions);
+  return Boolean(slots.actions);
 }
 
 /** Lists the member rows of an expanded group's details viewport. */
@@ -257,7 +228,7 @@ function blockEdges(style: CSSStyleDeclaration): number {
   );
 }
 
-/** Caps the grouped details viewport at its first three complete rows, within the card's available height. */
+/** Caps the grouped details viewport at its first complete rows, within the card's available height. */
 function fitGroupDetails(): void {
   if (!props.isGrouped || !isDetailsOpen.value || !details.value || !header.value || !el.value) return;
   const viewport = details.value;
@@ -271,9 +242,11 @@ function fitGroupDetails(): void {
   const limit = Number.parseFloat(surfaceStyle.maxHeight);
   const chrome =
     header.value.offsetHeight + blockEdges(surfaceStyle) + (Number.parseFloat(viewportStyle.marginTop) || 0);
-  const room = Number.isFinite(limit) ? Math.max(0, limit - chrome - boxEdges) : window.innerHeight * 0.55;
+  const room = Number.isFinite(limit)
+    ? Math.max(0, limit - chrome - boxEdges)
+    : window.innerHeight * FallbackViewportShare;
   let height = 0;
-  for (const row of Array.from(rows).slice(0, 3)) {
+  for (const row of Array.from(rows).slice(0, MaxVisibleGroupRows)) {
     if (height + row.offsetHeight > room) break;
     height += row.offsetHeight;
   }
@@ -299,8 +272,8 @@ function fitGroupDetails(): void {
     >
       <span v-if="hasIcon()" data-toast-icon class="mt-0.5 shrink-0">
         <slot name="icon">
-          <Icon v-if="severityIcon" :icon="severityIcon" :size="16" :class="severityIconClass" />
-          <template v-else>{{ props.icon }}</template>
+          <Icon v-if="props.icon" :icon="props.icon" :size="16" />
+          <Icon v-else-if="severityIcon" :icon="severityIcon" :size="16" :class="severityIconClass" />
         </slot>
       </span>
       <ToastContent class="min-w-0 flex-1" :is-compact="props.isCompact" :title-id="titleId">
@@ -319,14 +292,14 @@ function fitGroupDetails(): void {
           />
         </template>
         <template v-if="hasActions() || slots.details" #actions>
-          <slot name="actions">{{ props.actions }}</slot>
+          <slot name="actions" />
           <Button
             v-if="slots.details"
-            size="xs"
-            variant="ghost"
+            :size="Size.Xs"
+            :variant="ButtonVariant.Ghost"
             :aria-expanded="isDetailsOpen"
             :aria-controls="detailsId"
-            @click="toggleDetails"
+            @click="setDetailsOpen(!isDetailsOpen)"
           >
             <template #trailing
               ><Icon :icon="ChevronDown" :size="12" :class="{ 'rotate-180': isDetailsOpen }"
@@ -341,23 +314,23 @@ function fitGroupDetails(): void {
         <template v-if="slots.default" #default><slot /></template>
       </ToastContent>
       <button
-        v-if="props.isPinned !== undefined"
+        v-if="props.pinned !== undefined"
         type="button"
         :aria-label="props.pinLabel"
-        :aria-pressed="props.isPinned"
-        :title="props.isPinned ? props.unpinLabel : props.pinLabel"
-        :class="cn(IconControlClass, props.isPinned && 'bg-primary-soft text-primary-soft-foreground')"
+        :aria-pressed="props.pinned"
+        :title="props.pinned ? props.unpinLabel : props.pinLabel"
+        :class="cn(ToastIconControlClass, props.pinned && 'bg-primary-soft text-primary-soft-foreground')"
         @mousedown.prevent
-        @click="emit('togglePin')"
+        @click="emit('update:pinned', !props.pinned)"
       >
-        <Icon :icon="Pin" :size="14" :class="props.isPinned ? 'fill-current' : undefined" />
+        <Icon :icon="Pin" :size="14" :class="props.pinned ? 'fill-current' : undefined" />
       </button>
       <button
-        v-if="props.onDelete"
+        v-if="canDelete"
         type="button"
         :aria-label="props.deleteLabel"
-        :class="IconControlClass"
-        @click="props.onDelete()"
+        :class="ToastIconControlClass"
+        @click="emit('delete')"
       >
         <Icon :icon="Trash2" :size="14" />
       </button>
@@ -365,16 +338,16 @@ function fitGroupDetails(): void {
         <slot name="trailing" />
       </span>
       <button
-        v-if="props.onClose"
+        v-if="canClose"
         type="button"
         :aria-label="props.closeLabel"
-        :class="cn(IconControlClass, 'relative -mr-1')"
-        @click="props.onClose()"
+        :class="cn(ToastIconControlClass, 'relative -me-1')"
+        @click="emit('close')"
       >
         <span v-if="slots.closeIndicator" aria-hidden="true" class="pointer-events-none absolute inset-0">
           <slot name="closeIndicator" />
         </span>
-        <Icon :icon="CloseIcon" :size="14" />
+        <Icon :icon="X" :size="14" />
       </button>
     </div>
     <div

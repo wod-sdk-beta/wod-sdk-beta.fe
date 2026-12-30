@@ -2,7 +2,7 @@
 
 Renders an icon, title, description, and actions laid over the `AlertSimple` atom.
 
-Source: [Alert.vue](Alert.vue).
+Source: [Alert.vue](Alert.vue); the close button is [DismissButton.vue](../DismissButton.vue).
 
 Public import: `import { Alert } from '@wod-sdk-beta/fe/presentation/feedback';`.
 
@@ -15,18 +15,18 @@ Public import: `import { Alert } from '@wod-sdk-beta/fe/presentation/feedback';`
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `severity` | `Severity` | no | — | The semantic severity palette. |
-| `icon` | `string` | no | — | The optional leading icon. Rich content → the `icon` slot. |
+| `severity` | `Severity` | no | `info` | The semantic severity palette. |
+| `icon` | `IconAdapter` | no | — | The leading icon's component, drawn at 16px. Other content → the `icon` slot. |
+| `showSeverityIcon` | `boolean` | no | `false` | Draws the severity's own glyph when no `icon` is given; `neutral` has none. |
 | `title` | `string` | no | — | The bold heading line. Rich content → the `title` slot. |
 | `description` | `string` | no | — | The body text below the title. Rich content → the `description` slot. |
-| `actions` | `string` | no | — | The right-side action slot (typically Button(s)). Rich content → the `actions` slot. |
 | `closeLabel` | `string` | no | `'Dismiss'` | The accessible label for the close button. Default `"Dismiss"`. |
 
 ## Emits
 
 | Event | Signature | Meaning |
 |---|---|---|
-| `close` | `close: [];` | Fires when the close button is activated. |
+| `close` | `close: [];` | Fires when the close button is activated; without a listener the button is not drawn, also one bound or dropped later. |
 
 ## Slots
 
@@ -36,7 +36,7 @@ Public import: `import { Alert } from '@wod-sdk-beta/fe/presentation/feedback';`
 | `icon` | `icon?(): unknown;` | The leading icon. Falls back to the `icon` prop. |
 | `title` | `title?(): unknown;` | The heading line. Falls back to the `title` prop. |
 | `description` | `description?(): unknown;` | The body text below the title. Falls back to the `description` prop. |
-| `actions` | `actions?(): unknown;` | The action row. Falls back to the `actions` prop. |
+| `actions` | `actions?(): unknown;` | The action row. |
 
 ## Exposed handle
 

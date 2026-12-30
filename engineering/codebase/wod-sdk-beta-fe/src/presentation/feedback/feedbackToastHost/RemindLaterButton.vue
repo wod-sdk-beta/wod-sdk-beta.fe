@@ -10,14 +10,17 @@ export interface RemindLaterButtonProps {
 import { shallowRef } from 'vue';
 
 import { useLocale } from '../../../foundation/i18n';
-import { Button } from '../../actions/button';
+import { Size, useRootAttrs } from '../../../foundation/styles';
+import { Button, ButtonVariant } from '../../actions/button';
 
 /** Renders the Remind later button of a bus notice: loading while the scheduler runs, a status line on failure. */
-defineOptions({ name: 'RemindLaterButton' });
+defineOptions({ name: 'RemindLaterButton', inheritAttrs: false });
 
 const props = defineProps<RemindLaterButtonProps>();
 
 const locale = useLocale();
+const { classes, rest } = useRootAttrs(() => 'flex flex-wrap items-center gap-2');
+
 const pending = shallowRef(false);
 const failed = shallowRef(false);
 
@@ -38,12 +41,12 @@ async function remind(event: MouseEvent): Promise<void> {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
+  <div :class="classes" v-bind="rest">
     <Button
-      size="xs"
-      variant="outline"
+      :size="Size.Xs"
+      :variant="ButtonVariant.Outline"
       :is-loading="pending"
-      :loading-text="locale.t('FeedbackToastHost.schedulingReminder', undefined, 'Scheduling…')"
+      :loading-label="locale.t('FeedbackToastHost.schedulingReminder', undefined, 'Scheduling…')"
       @click="remind"
     >
       {{ locale.t('FeedbackToastHost.remindLater', undefined, 'Remind later') }}

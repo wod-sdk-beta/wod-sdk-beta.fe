@@ -1,4 +1,4 @@
-import type { ToastSeverity } from './ToastSeverity';
+import type { Severity } from '../../../foundation/styles';
 
 /** Represents the newest notice of a toast's group, as a plain-text preview. */
 export interface ToastGroupLatest {
@@ -9,5 +9,5 @@ export interface ToastGroupLatest {
   readonly description?: string;
 
   /** The newest notice's severity. */
-  readonly severity?: ToastSeverity;
+  readonly severity?: Severity;
 }

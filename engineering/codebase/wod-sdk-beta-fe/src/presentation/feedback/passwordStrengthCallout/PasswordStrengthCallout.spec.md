@@ -8,6 +8,7 @@ Public import: `import { PasswordStrengthCallout } from '@wod-sdk-beta/fe/presen
 
 ## Contract
 
+- One polite live region stands from the start, empty before the first character, so the first verdict is announced too.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -16,8 +17,8 @@ Public import: `import { PasswordStrengthCallout } from '@wod-sdk-beta/fe/presen
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `value` | `string` | yes | — | The password to measure. |
-| `score` | `0 \| 1 \| 2 \| 3 \| 4` | no | `undefined` | The override score (0–4). When set, internal scoring is bypassed. |
-| `isLabelHidden` | `boolean` | no | `undefined` | The hidden state for the textual label under the bar. |
+| `score` | `0 \| 1 \| 2 \| 3 \| 4` | no | — | The override score (0–4). When set, internal scoring is bypassed. |
+| `showLabel` | `boolean` | no | `true` | Draws the verdict under the bars; `false` leaves it to screen readers. |
 
 ## Emits
 

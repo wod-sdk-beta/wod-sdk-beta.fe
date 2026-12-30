@@ -9,30 +9,32 @@ Public import: `import { UndoBar } from '@wod-sdk-beta/fe/presentation/feedback'
 ## Contract
 
 - Hover and descendant keyboard focus independently pause expiration; moving the pointer away cannot resume a focused Undo action.
-- Changing `duration` while open starts a fresh duration budget; `Infinity` keeps the bar sticky.
+- The bar is a persistent portal branch, so it stays usable over an open modal.
+- Changing `durationMs` while open starts a fresh duration budget; `Infinity` keeps the bar sticky.
 
 - Each controlled axis has one Vue model name and one update event. Primary values use `modelValue` / `update:modelValue`; disclosure uses `open` / `update:open`. Named axes use their declared `update:*` event. Defaults seed uncontrolled state once; external updates do not emit intent.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
-- Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- `class` and every other attribute reach the panel, not the wrapper that places it.
+- `undo` fires once per opening: a press while the bar plays its exit is ignored.
 
 ## Props
 
 | Prop              | Type              | Required | Default                             | Meaning                                                                        |
 | ----------------- | ----------------- | -------- | ----------------------------------- | ------------------------------------------------------------------------------ |
-| `open`            | `boolean`         | yes      | —                                   | Declared by the source contract.                                               |
+| `open`            | `boolean`         | yes      | —                                   | The visibility of the bar. |
 | `message`         | `string`          | no       | —                                   | The snackbar copy. Rich content → the `message` slot. Supply this or the slot. |
-| `undoLabel`       | `string`          | no       | `'Undo'`                            | Declared by the source contract.                                               |
-| `duration`        | `number`          | no       | `5000`                              | The auto-dismiss delay in ms; `Infinity` = sticky. Default 5000.               |
-| `canPauseOnHover` | `boolean`         | no       | `true`                              | Declared by the source contract.                                               |
-| `position`        | `OverlayPosition` | no       | `OverlayPositionToken.BottomCenter` | Declared by the source contract.                                               |
-| `hasCountdown`    | `boolean`         | no       | `false`                             | Declared by the source contract.                                               |
+| `undoLabel`       | `string`          | no       | `'Undo'`                            | The text of the undo button. |
+| `durationMs`      | `number`          | no       | `5000`                              | The auto-dismiss delay in ms; `Infinity` = sticky. Default 5000.               |
+| `canPauseOnHover` | `boolean`         | no       | `true`                              | Holds the clock while the bar is hovered or holds focus. |
+| `position`        | `OverlayPosition` | no       | `OverlayPosition.BottomCenter`      | The corner or centered edge the bar sits in. |
+| `showCountdown`   | `boolean`         | no       | `false`                             | Draws the draining bar that shows the time left. |
 
 ## Emits
 
 | Event         | Signature                         | Meaning                                                                              |
 | ------------- | --------------------------------- | ------------------------------------------------------------------------------------ |
 | `update:open` | `'update:open': [open: boolean];` | Fires when the bar opens or closes — it closes on auto-dismiss and right after Undo. |
-| `undo`        | `undo: [];`                       | Fires when the reader presses Undo; omitting `@undo` omits the button.               |
+| `undo`        | `undo: [];`                       | Fires when the reader presses Undo; without a listener the button is not drawn.               |
 
 ## Slots
 

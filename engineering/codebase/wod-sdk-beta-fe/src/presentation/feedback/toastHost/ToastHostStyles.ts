@@ -27,10 +27,7 @@ export const StackInsets = {
   '--toast-available-height': 'max(0px, calc(100dvh - var(--toast-top-inset) - var(--toast-bottom-inset)))',
 } as const;
 
-/**
- * A card's slot: `--toast-width` wide (20rem unset), within the available width, and spanning it below the
- * tablet breakpoint. Vertical pans stay with the page, so a horizontal drag is the card's own.
- */
+/** A card's slot: `--toast-width` wide, full width below tablet; vertical pans stay with the page. */
 export const ItemClass =
   'relative w-(--toast-width,20rem) max-w-full shrink-0 touch-pan-y rounded-md max-md:w-(--toast-available-width)';
 
@@ -60,11 +57,7 @@ export const VerticalSlideClass =
   'motion-safe:data-[state=closed]:[transition-duration:calc(var(--toast-motion-exit)*var(--toast-motion-speed,1))] ' +
   'motion-safe:data-[state=closed]:ease-in';
 
-/**
- * The full-width overflow control, pinned to the stack's far edge while the list scrolls. On a glass host it takes
- * the menu glass and its hairline (the host adds `SurfaceBlur.Default`); the attribute variant out-ranks the solid
- * fill wherever the classes are ordered.
- */
+/** The overflow control pinned to the stack's far edge; on a glass host it takes the menu glass. */
 export const OverflowButtonClass =
   'pointer-events-auto sticky z-10 h-auto min-h-9 w-0 min-w-full shrink-0 justify-between border-border ' +
   'bg-popover py-1.5 text-start text-popover-foreground pointer-coarse:min-h-11 ' +

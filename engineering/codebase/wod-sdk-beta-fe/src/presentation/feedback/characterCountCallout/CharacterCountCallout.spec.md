@@ -10,6 +10,9 @@ Public import: `import { CharacterCountCallout } from '@wod-sdk-beta/fe/presenta
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- Near the limit and past it a polite region speaks `CharacterCountCallout.left` or `.over` (`{count} characters left`,
+  `{count} characters over the limit`), with `…One` and `…Few` by the number's
+  [plural form](../../../foundation/i18n/Languages.spec.md).
 
 ## Props
 
@@ -17,7 +20,7 @@ Public import: `import { CharacterCountCallout } from '@wod-sdk-beta/fe/presenta
 |---|---|---|---|---|
 | `value` | `number` | yes | — | The current length. |
 | `max` | `number` | yes | — | The maximum allowed length (also flips text to destructive when exceeded). |
-| `isMaxShown` | `boolean` | no | `true` | The display mode — `current / max` (default) or just `current`. |
+| `showMax` | `boolean` | no | `true` | Draws `current / max`; `false` draws the current length alone. |
 
 ## Emits
 

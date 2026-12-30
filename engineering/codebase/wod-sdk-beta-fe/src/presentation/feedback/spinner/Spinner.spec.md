@@ -16,8 +16,8 @@ Public import: `import { Spinner } from '@wod-sdk-beta/fe/presentation/feedback'
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `size` | `Size` | no | — | The diameter step. |
-| `tone` | `SpinnerTone` | no | — | The color tone. |
+| `size` | `Size` | no | `md` | The diameter step. |
+| `tone` | `SpinnerTone` | no | `default` | The color tone. |
 | `label` | `string` | no | `'Loading'` | The accessible label. Default `"Loading"`. Ignored when `isDecorative`. |
 | `isDecorative` | `boolean` | no | `false` | The decoration mode: no `role` and no hidden label, for a spinner inside a region that already says it is loading. |
 

@@ -16,7 +16,7 @@ Public import: `import { TypingIndicator } from '@wod-sdk-beta/fe/presentation/f
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `who` | `string` | no | — | The optional name(s) of who is typing — rendered as a leading label. Rich content → the `who` slot. |
-| `size` | `Size` | no | `SizeToken.Md` | The visual size of the bouncing dots. |
+| `size` | `ControlSize` | no | `Size.Md` | The visual size of the bouncing dots. |
 | `tone` | `TypingTone` | no | `TypingTone.Muted` | The color of the dots; defaults to muted. |
 | `isSubtle` | `boolean` | no | — | The subtle-mode flag — tones down dot opacity at rest (between bounces). |
 

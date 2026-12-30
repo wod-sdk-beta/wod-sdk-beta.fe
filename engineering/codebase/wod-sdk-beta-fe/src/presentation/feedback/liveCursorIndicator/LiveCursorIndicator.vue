@@ -1,8 +1,17 @@
 <script lang="ts">
+import { useRootAttrs } from '../../../foundation/styles';
+
+/** Where the name label sits beside the pointer, in px. */
+const DefaultLabelOffset = { x: 12, y: 16 } as const;
+
+/** Defines props for a remote user's cursor. */
 export interface LiveCursorIndicatorProps {
-  /** The pixel offset from the parent's top-left corner. */
+  /** The pointer's distance from the parent's left edge, in px. */
   readonly x: number;
+
+  /** The pointer's distance from the parent's top edge, in px. */
   readonly y: number;
+
   /** The display name shown beside the pointer. Rich content → the `name` slot. */
   readonly name?: string;
 
@@ -13,7 +22,7 @@ export interface LiveCursorIndicatorProps {
   readonly isSmooth?: boolean;
 
   /** The pixel offset for the label relative to the pointer. */
-  readonly labelOffset?: { x?: number; y?: number };
+  readonly labelOffset?: { readonly x?: number; readonly y?: number };
 
   /** The pointer-only toggle — hides the label and shows only the pointer. */
   readonly isPointerOnly?: boolean;
@@ -21,15 +30,11 @@ export interface LiveCursorIndicatorProps {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, useTemplateRef, type CSSProperties } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, useAttrs, useTemplateRef, type CSSProperties } from 'vue';
+
 import { useReducedMotion } from '../../../foundation/device';
 
-/**
- * Renders a remote user's cursor and name label on a collaborative canvas.
- * Wrap in a `relative` parent; places itself absolutely at `(x, y)`, smoothing movement unless
- * reduced-motion.
- */
+/** Renders a remote user's cursor and name at `(x, y)` in a `relative` parent; still under reduced motion. */
 defineOptions({ name: 'LiveCursorIndicator', inheritAttrs: false });
 
 const props = withDefaults(defineProps<LiveCursorIndicatorProps>(), {
@@ -43,16 +48,13 @@ defineSlots<{
 }>();
 
 const attrs = useAttrs();
-const slots = useSlots();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 const reducedMotion = useReducedMotion();
 const useTransition = computed(() => props.isSmooth && !reducedMotion.value);
 
-const lx = computed(() => props.labelOffset?.x ?? 12);
-const ly = computed(() => props.labelOffset?.y ?? 16);
-
-const hasName = computed(() => Boolean(props.name) || Boolean(slots.name));
+const lx = computed(() => props.labelOffset?.x ?? DefaultLabelOffset.x);
+const ly = computed(() => props.labelOffset?.y ?? DefaultLabelOffset.y);
 
 const wrapperStyle = computed<CSSProperties>(() => ({
   transform: `translate3d(${props.x}px, ${props.y}px, 0)`,
@@ -64,19 +66,11 @@ const labelStyle = computed<CSSProperties>(() => ({
   transform: `translate(${lx.value}px, ${ly.value}px)`,
 }));
 
-const classes = computed(() =>
-  cn('pointer-events-none absolute left-0 top-0 z-tooltip select-none', attrs.class as string | undefined),
+/** `style` is merged by hand in the template, so a caller's wins over the position. */
+const { classes, rest } = useRootAttrs(
+  () => 'pointer-events-none absolute left-0 top-0 z-tooltip select-none',
+  ['style'],
 );
-
-/**
- * Everything but `class` and `style` — both are re-applied by hand. The array
- * `:style` binding reproduces React's `{ ...wrapperStyle, ...style }` merge
- * (caller wins) while tolerating the string form Vue also allows for `style`.
- */
-const rest = computed(() => {
-  const { class: _class, style: _style, ...others } = attrs;
-  return others;
-});
 
 const callerStyle = computed(() => attrs.style as CSSProperties | string | undefined);
 
@@ -95,7 +89,7 @@ defineExpose({ el });
       />
     </svg>
     <span
-      v-if="hasName && !props.isPointerOnly"
+      v-if="($slots.name || props.name) && !props.isPointerOnly"
       class="absolute whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium leading-none text-white shadow-sm"
       :style="labelStyle"
     >

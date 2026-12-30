@@ -9,7 +9,7 @@ Public import: `import { ErrorBoundary } from '@wod-sdk-beta/fe/presentation/fee
 ## Contract
 
 - Captures, through `onErrorCaptured`, what a descendant throws while setting up, rendering, updating, or running a lifecycle hook or watcher; that error swaps the subtree for the fallback and stops propagating.
-- A descendant's event-handler error — sync or a rejected async handler — only emits `error` and keeps propagating to the app handler; the subtree stays rendered, as React boundaries do.
+- A descendant's event-handler error — sync or a rejected async handler — only emits `error` and keeps propagating to the app handler; the subtree stays rendered.
 - Retry clears the error, which remounts the subtree from scratch. A change in any `resetKeys` value clears a caught error the same way.
 - The nearest boundary owns a failure; outer boundaries never see a failure an inner one caught.
 - Route-level failures and navigation errors belong to the router's `AppErrorBoundary`.

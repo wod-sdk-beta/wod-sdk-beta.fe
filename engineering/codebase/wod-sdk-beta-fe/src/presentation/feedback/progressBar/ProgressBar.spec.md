@@ -8,6 +8,7 @@ Public import: `import { ProgressBar } from '@wod-sdk-beta/fe/presentation/feedb
 
 ## Contract
 
+- A value outside 0–`max` is drawn and announced at the nearer end; a `max` of 0 draws an empty scale; `NaN` counts as no value.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -15,10 +16,10 @@ Public import: `import { ProgressBar } from '@wod-sdk-beta/fe/presentation/feedb
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `size` | `Size` | no | — | The track thickness. |
-| `tone` | `ProgressTone` | no | — | The fill tone palette. |
-| `value` | `number` | no | — | The current value 0–100. Pass `undefined` for indeterminate. |
-| `max` | `number` | no | `100` | Declared by the source contract. |
+| `size` | `Exclude<Size, 'xl'>` | no | `'md'` | The track thickness: `xs` 2px · `sm` 4px · `md` 8px · `lg` 12px. |
+| `tone` | `ColorTone` | no | `'primary'` | The fill tone palette. |
+| `value` | `number` | no | — | The current value, from 0 to `max`. Omit for indeterminate. |
+| `max` | `number` | no | `100` | The top of the scale. |
 | `label` | `string` | no | — | The accessible label for the progress. |
 
 ## Emits

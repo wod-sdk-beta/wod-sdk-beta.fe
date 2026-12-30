@@ -1,7 +1,7 @@
 import { nextTick, onScopeDispose, watch, type Ref } from 'vue';
 
 import { animate, type AnimationHandle } from '../../../foundation/animation';
-import type { OverlayPosition } from '../../../foundation/styles';
+import { Side, type OverlayPosition } from '../../../foundation/styles';
 import { comparePriority } from './ToastHostStore';
 import type { VisibleToast } from './UseResolvedToasts';
 
@@ -32,17 +32,13 @@ export interface ToastStackMotionSources {
 /** Defines the host settings stack motion reads. */
 export interface ToastStackMotionSettings {
   /** The time cards take to slide together, in ms; 0 is an instant reflow. */
-  readonly moveDuration: number;
+  readonly moveDurationMs: number;
 
   /** The space between cards, in px. */
   readonly gap: number;
 }
 
-/**
- * Manages the slide of the remaining cards into the slot an exit vacates, and carries a higher-priority arrival
- * past the cards it outranks. Each card's slot is measured apart from its entry and exit transform; an
- * interrupted slide restarts from its current translation, so another dismissal retargets it without a jump.
- */
+/** Manages the slide of cards into a vacated slot and past a lower-priority card, retargeting mid-motion. */
 export function useToastStackMotion(sources: ToastStackMotionSources, settings: ToastStackMotionSettings) {
   const { stack, visible, position, reducedMotion, browsing } = sources;
   const moving = new Map<HTMLElement, AnimationHandle>();
@@ -56,7 +52,7 @@ export function useToastStackMotion(sources: ToastStackMotionSources, settings: 
   /** Measures every present card before Vue patches the stack, then slides them from there. */
   function captureGap(promoted: ReadonlySet<string> = new Set()): void {
     const host = stack.value;
-    if (!host || browsing() || isClosingGap || reducedMotion.value || settings.moveDuration <= 0) return;
+    if (!host || browsing() || isClosingGap || reducedMotion.value || settings.moveDurationMs <= 0) return;
     const placement = position();
     const top = host.getBoundingClientRect().top;
     const positions = new Map<HTMLElement, SlotPosition>();
@@ -73,7 +69,7 @@ export function useToastStackMotion(sources: ToastStackMotionSources, settings: 
     isClosingGap = true;
     void nextTick(() => {
       isClosingGap = false;
-      if (stack.value !== host || position() !== placement || reducedMotion.value || settings.moveDuration <= 0) {
+      if (stack.value !== host || position() !== placement || reducedMotion.value || settings.moveDurationMs <= 0) {
         return;
       }
       slideTogether(host, positions, promoted);
@@ -96,7 +92,7 @@ export function useToastStackMotion(sources: ToastStackMotionSources, settings: 
     if (promoted.size > 0) {
       const previous = [...positions.values()];
       const room = Number.parseFloat(getComputedStyle(host).maxHeight) || window.innerHeight;
-      const bottom = position().startsWith('bottom');
+      const bottom = position().startsWith(Side.Bottom);
       const tail = bottom
         ? Math.min(...previous.map((slot) => slot.top)) - settings.gap
         : Math.max(...previous.map((slot) => slot.top + slot.height)) + settings.gap;
@@ -120,7 +116,7 @@ export function useToastStackMotion(sources: ToastStackMotionSources, settings: 
           { translate: `0 ${offset}px`, ...layer },
           { translate: 'none', ...layer },
         ],
-        { duration: settings.moveDuration },
+        { durationMs: settings.moveDurationMs },
       );
       moving.set(node, animation);
       void animation.finished.then(() => {
@@ -145,7 +141,7 @@ export function useToastStackMotion(sources: ToastStackMotionSources, settings: 
     if (promoted.size > 0 || reprioritized) captureGap(promoted);
   });
 
-  watch([reducedMotion, position, () => settings.moveDuration], stop);
+  watch([reducedMotion, position, () => settings.moveDurationMs], stop);
   onScopeDispose(stop);
 
   return { captureGap };

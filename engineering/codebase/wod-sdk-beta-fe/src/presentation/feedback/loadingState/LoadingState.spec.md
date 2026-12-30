@@ -18,7 +18,7 @@ Public import: `import { LoadingState } from '@wod-sdk-beta/fe/presentation/feed
 |---|---|---|---|---|
 | `title` | `string` | no | `'Loading…'` | The heading copy. Default `"Loading…"`. Rich content → the `title` slot. |
 | `description` | `string` | no | — | The body text below the title. Rich content → the `description` slot. |
-| `size` | `Size` | no | `SizeToken.Lg` | The size of the spinner. Default `lg`. |
+| `size` | `Size` | no | `Size.Lg` | The size of the spinner. Default `lg`. |
 
 ## Emits
 

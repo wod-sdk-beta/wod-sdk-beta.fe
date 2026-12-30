@@ -16,11 +16,7 @@ function formatToastHotkey(chord: string): string {
   return formatChordString(chord).replace(/(^|[^a-z])f(\d{1,2})$/i, '$1F$2');
 }
 
-/**
- * Manages the hotkey that moves focus from anywhere on the page to the card nearest the stack's anchor, and back.
- * The key is ignored while a text field has focus. Escape inside the stack returns focus to where the key was
- * pressed; so does the stack emptying while it holds focus.
- */
+/** Manages the hotkey that focuses the card nearest the anchor; Escape and an emptied stack return focus. */
 export function useToastHotkey(sources: ToastHotkeySources) {
   const { stack, hotkey, hasCards } = sources;
   /** The element focus came from; cleared once focus moves elsewhere on its own. */
@@ -44,7 +40,7 @@ export function useToastHotkey(sources: ToastHotkeySources) {
     card.scrollIntoView?.({ block: 'nearest' });
   }
 
-  useHotkeys(() => hotkey() || [], focusStack, { enabled: () => hotkey() !== false && hasCards() });
+  useHotkeys(() => hotkey() || [], focusStack, { isEnabled: () => hotkey() !== false && hasCards() });
 
   /** Handles Escape inside the stack: focus returns to its origin, if the hotkey brought it here. */
   function returnFocus(event: KeyboardEvent): void {

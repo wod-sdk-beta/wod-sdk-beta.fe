@@ -1,6 +1,7 @@
 import { Text, defineComponent, h, type PropType, type VNode } from 'vue';
+import { HtmlElement } from '../../../foundation/dom';
 import { renderableChildren } from '../../../foundation/primitives';
-import { cn } from '../../../foundation/styles';
+import { cn, CssExtensions, type SizeValue } from '../../../foundation/styles';
 import { skeletonLineClass, type SkeletonStateAnimation } from './SkeletonState.variants';
 import { useSkeletonStateGroup } from './SkeletonStateContext';
 
@@ -28,24 +29,15 @@ function isInlineText(node: VNode): boolean {
   return Array.isArray(node.children) && renderableChildren(node.children).every(isInlineText);
 }
 
-/**
- * @internal Renders its content as-is, or in skeleton mode as an inline bar per line box: the text stays mounted but
- * transparent, so every line keeps its height and the bar takes the text's width. An empty value, or an explicit
- * `width`, draws one bar of that width instead.
- *
- * A render function: whether a component's content is text, empty, or other components is only visible on its vnodes.
- */
+/** @internal Renders its content, or in skeleton mode one bar per line box; a render function reads vnodes. */
 export const SkeletonStateLine = defineComponent({
   name: 'SkeletonStateLine',
   props: {
     /** Whether the content renders as its placeholder. */
     isSkeleton: { type: Boolean, required: true },
-    /** The bar's width, any CSS length; replaces the content's own width. */
-    width: { type: String, default: undefined },
-    /**
-     * Whether the content is text and always becomes one bar. `false` leaves content holding components as it is,
-     * so cells and rows let their badges, buttons and avatars draw their own shapes.
-     */
+    /** The bar's width, any CSS length or a number of px; replaces the content's own width. */
+    width: { type: [String, Number] as PropType<SizeValue>, default: undefined },
+    /** Whether the content always becomes one bar; `false` leaves content holding components as it is. */
     isText: { type: Boolean, default: true },
     /** How the bar moves; defaults to the nearest region's animation. */
     animation: { type: String as PropType<SkeletonStateAnimation>, default: undefined },
@@ -58,11 +50,10 @@ export const SkeletonStateLine = defineComponent({
       const children = renderableChildren(nodes);
       if (!props.isText && children.some(hasComponent)) return nodes;
       const isFixed = props.width !== undefined || children.length === 0;
-      /* An icon is a block box a line bar cannot wrap, so content holding one becomes a single box laid out like the
-         content — a row, centred, with its parent's gap — which keeps the height an icon beside text gives. */
+      /* A line bar cannot wrap an icon, so such content becomes one box laid out like it, keeping its height. */
       const isGlyph = !isFixed && !children.every(isInlineText);
       return h(
-        'span',
+        HtmlElement.Span,
         {
           'aria-hidden': 'true',
           'data-skeleton-line': '',
@@ -70,7 +61,7 @@ export const SkeletonStateLine = defineComponent({
             skeletonLineClass(props.animation ?? group?.animation.value),
             isGlyph && 'inline-flex items-center align-middle [gap:inherit]',
           ),
-          style: isFixed ? { paddingInlineEnd: props.width ?? EmptyLineWidth } : undefined,
+          style: isFixed ? { paddingInlineEnd: CssExtensions.toCss(props.width ?? EmptyLineWidth) } : undefined,
         },
         isFixed ? ' ' : nodes,
       );

@@ -13,12 +13,12 @@ Public import: `import { FabButton } from '@wod-sdk-beta/fe/presentation/actions
 
 ## Props
 
-Inherited contracts: `extends /* @vue-ignore */ FabButtonAttributes, /* @vue-ignore */ Omit<FabButtonVariants, 'variant' | 'size' | 'position'>`. These members remain part of the component surface.
+Inherited contracts: `extends /* @vue-ignore */ FabButtonBase`, the native attributes and a required `aria-label`. These members remain part of the component surface.
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `variant` | `FabButtonVariant` | no | — | The visual surface style. |
-| `size` | `FabButtonSize` | no | — | The button diameter. |
+| `size` | `ControlSize` | no | — | The button diameter. |
 | `position` | `FloatingCorner` | no | `FloatingCorner.BottomEnd` | The anchor position on the viewport, named by the writing direction: `bottom-end`, `bottom-start`, `bottom-center`, `top-end`, `top-start`, `top-center` (the shared `FloatingCornerClass` map). The physical `*-right` and `*-left` values are gone. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button`. |
 

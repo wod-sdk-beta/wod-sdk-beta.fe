@@ -8,12 +8,21 @@ Public import: `import { Button } from '@wod-sdk-beta/fe/presentation/actions';`
 
 Presets only: the size, shape, tone and variant are the whole look. There is no box, colour or radius override; a missing step is added to `Button.variants.ts` in the SDK, and a brand hue is the theme's `--color-primary` set in the app stylesheet.
 
+A transparent or tinted variant colours its text with `text-{tone}-soft-foreground`; `text-{tone}` is picked for the
+solid fill and reads under AA on a page.
+
 ## Contract
 
 - Unmount disposes the subscriptions, listeners or timers registered by this implementation.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- A native attribute bound to `undefined` counts as absent, so the button's own `aria-disabled`, `aria-busy`, `tabindex`
+  or `data-state` stays.
 - Disabled, loading and skeleton states block activation before child or caller handlers, including slotted links.
 - The hold runs on `useLongPress`: becoming inactive cancels a pending long press, and a pointer drifting 10px cancels it. Disabled targets leave the tab order; loading targets retain focus.
+- A hold counts only with a `long-press` listener, `.once` and `v-on` spellings included; without one it swallows no
+  click.
+- `icon` draws the leading glyph at the step's size (`ButtonIconSize`: xs 12, sm 14, md 16, lg 18, xl 20); the
+  `leading` slot wins over it, and `asChild` draws neither.
 - Loading swaps only the leading icon for the spinner and keeps the label; without a leading icon the spinner centers over the transparent label, so the width and the accessible name hold.
 - Unavailable keeps the tab stop and sets `aria-disabled`; the activation guard swallows clicks, Enter, Space and
   presses, and an unavailable link does not navigate. Disabled, loading and skeleton states take precedence.
@@ -48,10 +57,11 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 |---|---|---|---|---|
 | `variant` | `ButtonVariant` | no | — | The visual surface style. |
 | `tone` | `ColorTone` | no | — | The semantic tone palette. |
-| `shape` | `ButtonShape` | no | — | The button silhouette (default · square · circle · pill; `pill` keeps the text width and rounds the ends fully). |
-| `size` | `ButtonSize` | no | `md` | The size step (`xs` `sm` `md` `lg` `xl`), each setting the height, padding, type size, corners and gap together. Presets only. |
+| `shape` | `Shape` | no | — | The button silhouette (default · square · circle · pill; `pill` keeps the text width and rounds the ends fully). |
+| `size` | `Size` | no | `md` | The size step (`xs` `sm` `md` `lg` `xl`), each setting the height, padding, type size, corners and gap together. Presets only. |
+| `icon` | `IconAdapter` | no | — | The leading glyph, drawn at the step's icon size; the `leading` slot wins over it. |
 | `isLoading` | `boolean` | no | `undefined` | The action-loading state — the spinner takes the leading icon's place, the label stays, the button dims, sets aria-busy and blocks clicks. |
-| `loadingText` | `string` | no | — | The text that replaces the label while loading. Omit it to keep the label. No default — consumer supplies (i18n). |
+| `loadingLabel` | `string` | no | — | The text that replaces the label while loading. Omit it to keep the label. No default — consumer supplies (i18n). |
 | `isSkeleton` | `boolean` | no | `undefined` | The content-loading state — keeps size and radius, masks content, pulses under `motion-safe`. Defaults to the nearest `DataRegion` first load. Excludes `isLoading`. |
 | `isDisabled` | `boolean` | no | `undefined` | The disabled state — drops focus order and clicks. Inherited from an enclosing `Field`. |
 | `isUnavailable` | `boolean` | no | `undefined` | The unavailable state — keeps its tab stop with `aria-disabled`, swallows presses, and draws a dashed, dimmed box; `circle` and `square` shapes add a slash over the icon. Disabled, loading and skeleton states win. |
@@ -60,30 +70,30 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 | `isMultiline` | `boolean` | no | `undefined` | The multi-line state — allows label wrap; default truncates to single line. |
 | `asChild` | `boolean` | no | `false` | The as-child flag — renders as the single child element via `Primitive`'s `asChild` merge. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button` — NOT browser-default `'submit'`. |
-| `longPressDelay` | `number` | no | `PressExtensions.longPressDelay.default` | The long-press duration (ms). Default 500. An out-of-range value clamps to the bounds (`clampLongPressDelay`) and triggers a dev warning. |
-| `debounceMs` | `number` | no | — | The click-throttle window (ms) — first wins; subsequent swallowed via `preventDefault()`. |
+| `longPressDelayMs` | `number` | no | `PressExtensions.longPressDelayMs.default` | The long-press duration (ms). Default 500. An out-of-range value clamps to the bounds (`clampLongPressDelay`) and triggers a dev warning. |
+| `throttleMs` | `number` | no | — | The click-throttle window (ms) — first wins; subsequent swallowed via `preventDefault()`. |
 
 ## Listeners
 
 | Listener | Type | Meaning |
 |---|---|---|
-| `onClick` (`@click`) | `(event: MouseEvent) => void` | The native click, typed on the props. It runs after the loading, skeleton, long-press and `debounceMs` gates, so a swallowed click never reaches it. |
+| `onClick` (`@click`) | `(event: MouseEvent) => void` | The native click, typed on the props. It runs after the loading, skeleton, long-press and `throttleMs` gates, so a swallowed click never reaches it. |
 
 ## Emits
 
 | Event | Signature | Meaning |
 |---|---|---|
 | `press-start` | `'press-start': [event: PressEvent<HTMLButtonElement>];` | Fires when the press begins — pointer-down OR Space/Enter keydown (first event in a gesture). |
-| `press-end` | `'press-end': [event: PressEvent<HTMLButtonElement>];` | Fires when the press ends — pointer-up/cancel OR Space/Enter keyup. |
-| `long-press` | `'long-press': [event: PressEvent<HTMLButtonElement>];` | Fires when the pointer is held for `longPressDelay` ms. Suppresses the next click. |
+| `press-end` | `'press-end': [event: PressEvent<HTMLButtonElement>];` | Fires once per press: on its release, on the pointer or the focus leaving, or on the button turning inactive. |
+| `long-press` | `'long-press': [event: PressEvent<HTMLButtonElement>];` | Fires when the pointer is held for `longPressDelayMs`. Suppresses the next click. |
 
 ## Slots
 
 | Slot | Signature | Meaning |
 |---|---|---|
 | `default` | `default?(): unknown;` | The button's own label. Under `asChild`, the single element the button merges onto. |
-| `loading` | `loading?(): unknown;` | The indicator shown while loading. Falls back to the built-in `Spinner`. |
-| `leading` | `leading?(): unknown;` | Rendered before the label, for an icon. |
+| `loading` | `loading?(): unknown;` | The indicator shown while loading. Falls back to the built-in `SpinnerGlyph`. |
+| `leading` | `leading?(): unknown;` | Rendered before the label, for an icon; it wins over the `icon` prop. |
 | `trailing` | `trailing?(): unknown;` | Rendered after the label, for an icon. |
 | `hover` | `hover?(): unknown;` | The content swapped in on hover / focus-visible, overlaying the label. |
 
@@ -94,8 +104,10 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonAttributes`. These members
 ## Verification
 
 - Public render fixture: [ActionsExamples.ts](../../../../apps/playground/src/gallery/fixtures/ActionsExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
-- Focused test references: [Actions.a11y.dom.test.ts](../../../../tests/unit/presentation/actions/Actions.a11y.dom.test.ts), [Focus.browser.test.ts](../../../../tests/unit/presentation/actions/Focus.browser.test.ts), [GoogleSignInButton.dom.test.ts](../../../../tests/unit/presentation/actions/GoogleSignInButton.dom.test.ts), [ButtonUnavailable.dom.test.ts](../../../../tests/unit/presentation/actions/ButtonUnavailable.dom.test.ts), [ButtonUnavailable.browser.test.ts](../../../../tests/unit/presentation/actions/ButtonUnavailable.browser.test.ts), [EditingBehavior.dom.test.ts](../../../../tests/unit/presentation/forms/EditingBehavior.dom.test.ts). Consult the named test assertions for the behavior actually covered.
+- Focused test references: [Actions.a11y.dom.test.ts](../../../../tests/unit/presentation/actions/Actions.a11y.dom.test.ts), [Focus.browser.test.ts](../../../../tests/unit/presentation/actions/Focus.browser.test.ts), [GoogleSignInButton.dom.test.ts](../../../../tests/unit/presentation/actions/GoogleSignInButton.dom.test.ts), [ButtonUnavailable.dom.test.ts](../../../../tests/unit/presentation/actions/ButtonUnavailable.dom.test.ts), [ButtonUnavailable.browser.test.ts](../../../../tests/unit/presentation/actions/ButtonUnavailable.browser.test.ts), [EditingBehavior.dom.test.ts](../../../../tests/unit/presentation/forms/EditingBehavior.dom.test.ts), [ButtonIcon.dom.test.ts](../../../../tests/unit/presentation/actions/ButtonIcon.dom.test.ts), [ButtonLongPress.dom.test.ts](../../../../tests/unit/presentation/actions/ButtonLongPress.dom.test.ts). Consult the named test assertions for the behavior actually covered.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.
 
-A pointer leaving the action ends its owned press, because release may target another element.
+A pointer leaving the action ends its owned press, because release may target another element. A keyboard press ends when
+focus leaves before the key is released, and any press ends when the button turns inactive under it; both report the event
+that opened the press. The caller's `preventDefault()` on a release does not keep a press open.
 Secondary pointer buttons and composing keys cannot start presses. A `pointerdown` the consumer's own listener cancels with `preventDefault()` starts no press and arms no long press; a cancel by an ancestor later in the bubble does not. Non-finite long-press delays use the default; a finite one outside the bounds clamps to the nearest bound.

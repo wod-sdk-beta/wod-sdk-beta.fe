@@ -1,6 +1,8 @@
 <script lang="ts">
+import { cn, useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation, SkeletonStateShape } from './SkeletonState.variants';
 
+/** Defines props for a placeholder shaped by the value it hides. */
 export interface SkeletonStateSlotProps {
   /** Overrides the nearest `SkeletonStateGroup`'s loading flag. */
   readonly isLoading?: boolean;
@@ -15,18 +17,15 @@ export interface SkeletonStateSlotProps {
 
 <script setup lang="ts">
 import { computed, useAttrs, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+
+import { dataAttr, HtmlElement } from '../../../foundation/dom';
 import { skeletonSlotVariants } from './SkeletonState.variants';
 import { useSkeletonStateGroup } from './SkeletonStateContext';
 
-/**
- * Wraps a real value and, while loading, paints a placeholder exactly its size — the content stays
- * mounted but invisible, so labels and layout hold still and only the value turns into a skeleton.
- */
+/** Wraps a value and, while loading, paints a placeholder its size over the mounted, invisible content. */
 defineOptions({ name: 'SkeletonStateSlot', inheritAttrs: false });
 
-/* `isLoading: undefined` is load-bearing: Vue casts an absent `Boolean` prop to `false`, which would
-   override the group's flag. */
+/* `isLoading: undefined` matters: Vue casts an absent boolean to `false`, which would override the group. */
 const props = withDefaults(defineProps<SkeletonStateSlotProps>(), { isLoading: undefined, isBlock: false });
 
 defineSlots<{
@@ -48,23 +47,19 @@ const classes = computed(() =>
   ),
 );
 
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
+const { rest } = useRootAttrs();
 
 defineExpose({ el });
 </script>
 
 <template>
   <component
-    :is="props.isBlock ? 'div' : 'span'"
+    :is="props.isBlock ? HtmlElement.Div : HtmlElement.Span"
     ref="el"
     v-bind="rest"
     :class="classes"
     :aria-hidden="loading || undefined"
-    :data-loading="loading || undefined"
+    :data-loading="dataAttr(loading)"
   >
     <slot />
   </component>

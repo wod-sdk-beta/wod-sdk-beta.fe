@@ -1,9 +1,11 @@
 <script lang="ts">
-import type { SpeedDialGroupDirection, SpeedDialGroupPosition } from './SpeedDialGroupContext';
+import { FloatingCorner, Gap } from '../../../foundation/styles';
+import { SpeedDialGroupDirection } from './SpeedDialGroupContext';
 
+/** Defines props for the speed dial. */
 export interface SpeedDialGroupProps {
   /** The viewport anchor, named by the writing direction. Default `bottom-end`. */
-  readonly position?: SpeedDialGroupPosition;
+  readonly position?: FloatingCorner;
 
   /** The axis the action items fan out along. Defaults to the one implied by `position`. */
   readonly direction?: SpeedDialGroupDirection;
@@ -14,34 +16,42 @@ export interface SpeedDialGroupProps {
   /** The uncontrolled initial state. */
   readonly defaultOpen?: boolean;
 
-  /** The pixel gap between stacked action items. Default 12. */
-  readonly gap?: number;
+  /** The space between stacked action items, as a step of the spacing scale. Default `Gap.Step3` (12px). */
+  readonly gap?: Gap;
 }
+
+/** @internal The direction a dial fans without one of its own: away from the edge it sits on. */
+const PositionToDirection: Readonly<Record<FloatingCorner, SpeedDialGroupDirection>> = {
+  [FloatingCorner.BottomEnd]: SpeedDialGroupDirection.Up,
+  [FloatingCorner.BottomStart]: SpeedDialGroupDirection.Up,
+  [FloatingCorner.BottomCenter]: SpeedDialGroupDirection.Up,
+  [FloatingCorner.TopEnd]: SpeedDialGroupDirection.Down,
+  [FloatingCorner.TopStart]: SpeedDialGroupDirection.Down,
+  [FloatingCorner.TopCenter]: SpeedDialGroupDirection.Down,
+};
+
+/** @internal The action buttons the arrow keys walk. */
+const ActionSelector = '[role="menuitem"]';
 </script>
 
 <script setup lang="ts">
-import { computed, provide, shallowRef, useAttrs, useSlots, useTemplateRef, watch, type VNode } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, FloatingCorner, FloatingCornerClass } from '../../../foundation/styles';
-import { Key } from '../../../foundation/dom';
-import { Presence, renderableChildren } from '../../../foundation/primitives';
-import { useControlled } from '../../../foundation/state';
-import { useEscape } from '../../../foundation/shortcuts';
-import { useOutsideClick } from '../../../foundation/dom';
-import { SpeedDialGroupDirection as SpeedDialGroupDirectionValue, SpeedDialGroupKey } from './SpeedDialGroupContext';
+import { computed, onBeforeUpdate, provide, shallowRef, useSlots, useTemplateRef, watch, type VNode } from 'vue';
+import { FloatingCornerClass, Orientation, useRootAttrs } from '../../../foundation/styles';
+import { isRightToLeft, Key, KeyExtensions, openState, type InlineKeys } from '../../../foundation/dom';
+import { Presence, renderableChildren, useDismissableLayer } from '../../../foundation/primitives';
+import { useOpenState } from '../../../foundation/state';
+import { SpeedDialStackClass } from './SpeedDialGroup.variants';
+import { InactiveActionSelector, SpeedDialGroupKey } from './SpeedDialGroupContext';
 import SpeedDialGroupList from './SpeedDialGroupList.vue';
 import SpeedDialGroupTrigger from './SpeedDialGroupTrigger.vue';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 /** Renders a pinned trigger that fans a stack of action buttons out across the viewport when opened. */
 defineOptions({ name: 'SpeedDialGroup', inheritAttrs: false });
 
-/* `className` is Vue's `class` fallthrough attr; `children` is the default slot. */
 const props = withDefaults(defineProps<SpeedDialGroupProps>(), {
   position: FloatingCorner.BottomEnd,
   direction: undefined,
-  gap: 12,
+  gap: Gap.Step3,
   defaultOpen: false,
   open: undefined,
 });
@@ -51,47 +61,47 @@ const emit = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const attrs = useAttrs();
+defineSlots<{
+  /** The `SpeedDialGroupTrigger` and the `SpeedDialGroupAction` items, in the order they fan out. */
+  default?(): unknown;
+}>();
+
 const slots = useSlots();
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const { open, setOpen } = useOpenState(props, emit);
 
-const PositionToDirection: Record<SpeedDialGroupPosition, SpeedDialGroupDirection> = {
-  [FloatingCorner.BottomEnd]: SpeedDialGroupDirectionValue.Up,
-  [FloatingCorner.BottomStart]: SpeedDialGroupDirectionValue.Up,
-  [FloatingCorner.BottomCenter]: SpeedDialGroupDirectionValue.Up,
-  [FloatingCorner.TopEnd]: SpeedDialGroupDirectionValue.Down,
-  [FloatingCorner.TopStart]: SpeedDialGroupDirectionValue.Down,
-  [FloatingCorner.TopCenter]: SpeedDialGroupDirectionValue.Down,
-};
-
-const DirectionToStack: Record<SpeedDialGroupDirection, string> = {
-  [SpeedDialGroupDirectionValue.Up]: 'flex-col-reverse bottom-full mb-3',
-  [SpeedDialGroupDirectionValue.Down]: 'flex-col top-full mt-3',
-  [SpeedDialGroupDirectionValue.Start]: 'flex-row-reverse top-1/2 -translate-y-1/2 end-full me-3',
-  [SpeedDialGroupDirectionValue.End]: 'flex-row top-1/2 -translate-y-1/2 start-full ms-3',
-};
-
-const { value: open, setValue: setOpen } = useControlled<boolean>({
-  controlled: () => props.open,
-  default: props.defaultOpen,
-  onChange: (next) => emit('update:open', next),
-});
+const { classes: rootClass, rest: passthroughAttrs } = useRootAttrs(() => [
+  'fixed',
+  FloatingCornerClass[props.position],
+]);
 
 const rootEl = useTemplateRef<HTMLDivElement>('rootEl');
 const triggerEl = shallowRef<HTMLElement | null>(null);
 
 const resolvedDirection = computed(() => props.direction ?? PositionToDirection[props.position]);
 
-useEscape((event) => {
-  if (event.defaultPrevented) return;
-  setOpen(false);
-}, open);
+const isHorizontal = computed(
+  () =>
+    resolvedDirection.value === SpeedDialGroupDirection.Start ||
+    resolvedDirection.value === SpeedDialGroupDirection.End,
+);
 
-// Restore only while the closing dial owns focus; never queue a callback that can steal it later.
+/* `Presence` draws the actions in a slot of its own, which a render of the dial alone does not reach. */
+const renderVersion = shallowRef(0);
+onBeforeUpdate(() => {
+  renderVersion.value += 1;
+});
+
+/* One place in the layer stack: Escape closes the dial before the layer around it, an outside press reaches both. */
+useDismissableLayer({
+  node: rootEl,
+  isEnabled: open,
+  isPassthrough: true,
+  onEscape: () => setOpen(false),
+  onOutsidePointerDown: () => setOpen(false),
+});
+
+/** Returns focus to the trigger when a dial that holds it closes. */
 watch(
   open,
   (isOpen) => {
@@ -99,14 +109,6 @@ watch(
     if (!isOpen && root?.contains(root.ownerDocument.activeElement)) triggerEl.value?.focus();
   },
   { flush: 'pre' },
-);
-
-useOutsideClick(
-  rootEl,
-  () => {
-    if (open.value) setOpen(false);
-  },
-  open,
 );
 
 provide(SpeedDialGroupKey, {
@@ -123,61 +125,61 @@ provide(SpeedDialGroupKey, {
   },
 });
 
-/* The trigger renders always (a closed dial must still be openable); only the action items are
-   gated behind `open`. The React original partitioned `Children.toArray` on `child.type`; the
-   same split runs over the slot's vnodes, so the authoring shape is unchanged. */
+/** Splits the slot into the trigger, which always renders, and the actions, which the open state gates. */
 function splitChildren(keepTrigger: boolean): Array<VNode> {
+  void renderVersion.value;
   return renderableChildren(slots.default?.()).filter(
     (child) => (child.type === SpeedDialGroupTrigger) === keepTrigger,
   );
 }
 
-const rootClass = computed(() => cn('fixed', FloatingCornerClass[props.position], attrs.class as ClassValue));
-const stackClass = computed(() => DirectionToStack[resolvedDirection.value]);
+/** Returns the arrow keys that walk the fan: the one that points away from the trigger moves to the next action. */
+function fanKeys(root: HTMLElement): InlineKeys {
+  const { next, previous } = KeyExtensions.inlineKeys(isRightToLeft(root));
+  switch (resolvedDirection.value) {
+    case SpeedDialGroupDirection.Up:
+      return { next: Key.ArrowUp, previous: Key.ArrowDown };
+    case SpeedDialGroupDirection.Down:
+      return { next: Key.ArrowDown, previous: Key.ArrowUp };
+    case SpeedDialGroupDirection.Start:
+      return { next: previous, previous: next };
+    case SpeedDialGroupDirection.End:
+      return { next, previous };
+  }
+}
 
+/** Moves focus over the usable actions with the arrows of the fan's axis, wrapping at both ends. */
 function handleKeydown(event: KeyboardEvent): void {
-  if (
-    event.defaultPrevented ||
-    event.isComposing ||
-    !open.value ||
-    (event.key !== Key.ArrowDown && event.key !== Key.ArrowUp)
-  )
-    return;
   const root = rootEl.value;
-  if (!root) return;
-  const items = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).filter(
-    (item) => !item.matches(':disabled,[aria-disabled="true"],[data-disabled],[hidden]') && !item.closest('[inert]'),
+  if (event.defaultPrevented || KeyExtensions.isComposing(event) || !open.value || !root) return;
+  const keys = fanKeys(root);
+  if (event.key !== keys.next && event.key !== keys.previous) return;
+  const items = Array.from(root.querySelectorAll<HTMLButtonElement>(ActionSelector)).filter(
+    (item) => !item.matches(`${InactiveActionSelector},[hidden]`) && !item.closest('[inert]'),
   );
   if (items.length === 0) return;
   event.preventDefault();
   const currentIndex = items.indexOf(root.ownerDocument.activeElement as HTMLButtonElement);
+  const step = event.key === keys.next ? 1 : -1;
   const nextIndex =
-    currentIndex === -1
-      ? event.key === Key.ArrowDown
-        ? 0
-        : items.length - 1
-      : (currentIndex + (event.key === Key.ArrowDown ? 1 : -1) + items.length) % items.length;
+    currentIndex === -1 ? (step === 1 ? 0 : items.length - 1) : (currentIndex + step + items.length) % items.length;
   items[nextIndex]?.focus();
 }
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: rootEl });
 </script>
 
 <template>
-  <div
-    ref="rootEl"
-    :data-state="open ? 'open' : 'closed'"
-    :class="rootClass"
-    v-bind="passthroughAttrs"
-    @keydown="handleKeydown"
-  >
-    <!-- `Presence` clones `data-state` ("open" | "closed") + a `ref` onto the list and defers
-         unmount until its fade-out ends — keeps the exit from being killed by the hard `!open`
-         unmount. Items pop in/out off the list's `group` state (see `SpeedDialGroupAction`),
-         staggered on enter. -->
+  <div ref="rootEl" :data-state="openState(open)" :class="rootClass" v-bind="passthroughAttrs" @keydown="handleKeydown">
+    <!-- `Presence` hands the list its `data-state` and holds it until the fade-out ends. -->
     <Presence :is-present="open">
-      <SpeedDialGroupList :data-direction="resolvedDirection" :style="{ gap: `${gap}px` }" :class="stackClass">
+      <SpeedDialGroupList
+        :aria-labelledby="triggerEl?.id || undefined"
+        :aria-orientation="isHorizontal ? Orientation.Horizontal : undefined"
+        :data-direction="resolvedDirection"
+        :style="{ gap: `calc(var(--spacing) * ${gap})` }"
+        :class="SpeedDialStackClass[resolvedDirection]"
+      >
         <component :is="node" v-for="(node, index) in splitChildren(false)" :key="node.key ?? index" />
       </SpeedDialGroupList>
     </Presence>

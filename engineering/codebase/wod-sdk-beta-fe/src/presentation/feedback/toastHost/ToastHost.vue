@@ -1,60 +1,10 @@
 <script lang="ts">
-import {
-  computed,
-  defineComponent,
-  shallowRef,
-  useAttrs,
-  useTemplateRef,
-  watch,
-  type PropType,
-  type StyleValue,
-} from 'vue';
-
 import type { NoticePriority } from '../../../feedback';
-import { cn, OverlayPosition, Severity, Side, SurfaceBlur } from '../../../foundation/styles';
+import { cn, OverlayPosition, Severity, Side, Size, SurfaceBlur, useRootAttrs } from '../../../foundation/styles';
 import { ToastSurface } from '../toast/ToastSurface';
-import type { ToastNode } from './ToastNode';
-import type { ToastSeverity } from './ToastSeverity';
-
-/** Defines how a toast shows the time left before it dismisses itself. */
-export const ToastTimer = {
-  /** Refers to no countdown — the toast still expires on time. */
-  None: 'none',
-  /** Refers to a bar draining along the toast's bottom edge. */
-  Bar: 'bar',
-  /** Refers to a ring draining beside the close button. */
-  Ring: 'ring',
-  /** Refers to a ring around the close button, with a dim arc for elapsed time. */
-  CloseRing: 'closeRing',
-  /** Refers to the whole seconds left, counted beside the close button. */
-  Seconds: 'seconds',
-} as const;
-
-export type ToastTimer = (typeof ToastTimer)[keyof typeof ToastTimer];
-
-/** Defines the entry and exit motion of a toast stack. */
-export const ToastMotion = {
-  /** Refers to a horizontal slide in from the side of the selected corner. */
-  SideSlide: 'sideSlide',
-  /** Refers to a short move toward the selected top or bottom edge. */
-  ShortSlide: 'shortSlide',
-  /** Refers to a move by the card's height toward the selected top or bottom edge. */
-  EdgeSlide: 'edgeSlide',
-  /** Refers to a move toward the edge while scaling to full size. */
-  SlideAndSettle: 'slideAndSettle',
-} as const;
-
-export type ToastMotion = (typeof ToastMotion)[keyof typeof ToastMotion];
-
-/** Defines how a group shows a new arrival. */
-export const ToastGroupMotion = {
-  /** Refers to a preview that passes over the stack and merges into its group. */
-  Card: 'card',
-  /** Refers to an in-place update whose count briefly glows. */
-  Highlight: 'highlight',
-} as const;
-
-export type ToastGroupMotion = (typeof ToastGroupMotion)[keyof typeof ToastGroupMotion];
+import { ToastGroupMotion } from './ToastGroupMotion';
+import { ToastMotion } from './ToastMotion';
+import { ToastTimer } from './ToastTimer';
 
 /** Defines props for the toast viewport. */
 export interface ToastHostProps {
@@ -68,25 +18,19 @@ export interface ToastHostProps {
   readonly groupMotion?: ToastGroupMotion;
 
   /** The maximum number of cards shown at rest, subject to viewport height. Default 5. */
-  readonly max?: number;
+  readonly maxVisible?: number;
 
   /** The time cards take to slide together after an exit, in ms. Default 200. Set to 0 for an instant reflow. */
-  readonly moveDuration?: number;
+  readonly moveDurationMs?: number;
 
-  /**
-   * The auto-dismiss delay in ms for a severity missing from `durations`; per-toast `duration` overrides.
-   * Default 5000. `Infinity` to disable.
-   */
-  readonly defaultDuration?: number;
+  /** The auto-dismiss delay in ms for a severity missing from `durationsMs`. Default 5000; `Infinity` disables. */
+  readonly defaultDurationMs?: number;
 
-  /**
-   * The auto-dismiss delay in ms per severity; per-toast `duration` overrides, and a severity left out falls
-   * back to `defaultDuration`. Default `DefaultToastDurations` — errors stay 8 seconds. Replaces, never merges.
-   */
-  readonly durations?: Readonly<Partial<Record<ToastSeverity, number>>>;
+  /** The delay in ms per severity; replaces `DefaultToastDurationsMs`, never merges. Errors stay 8 s by default. */
+  readonly durationsMs?: Readonly<Partial<Record<Severity, number>>>;
 
   /** The display lifetime in ms per priority; unclassified notices count as Normal. */
-  readonly priorityDurations?: Readonly<Partial<Record<NoticePriority, number>>>;
+  readonly priorityDurationsMs?: Readonly<Partial<Record<NoticePriority, number>>>;
 
   /** The switch for holding the expiry clocks while the stack is hovered or focused. Default `true`. */
   readonly canPauseOnHover?: boolean;
@@ -97,11 +41,7 @@ export interface ToastHostProps {
   /** The space between cards, in px. Default 8. */
   readonly gap?: number;
 
-  /**
-   * The display each auto-dismissing toast shows its time left in; a toast's `timer` overrides. Every display
-   * pauses with the expiry timer and restarts on update. Pinned, sticky and running toasts show none. Reduced
-   * motion drops bars and rings. Custom `content` uses a bar for any visible timer. Default `ToastTimer.None`.
-   */
+  /** How each auto-dismissing toast shows its time left; a toast's `timer` overrides. Default `None`. */
   readonly timer?: ToastTimer;
 
   /** The switch for each severity's glyph on toasts given no `icon`; a toast's `showSeverityIcon` overrides. */
@@ -110,10 +50,7 @@ export interface ToastHostProps {
   /** The card material; a toast's `surface` overrides. Default `ToastSurface.Solid`. */
   readonly surface?: ToastSurface;
 
-  /**
-   * The key that moves focus to the card nearest the anchor, or `false` for none; Escape returns it. The stack's
-   * name includes it. Default `'F8'`.
-   */
+  /** The key that moves focus to the card nearest the anchor, or `false` for none. Default `'F8'`. */
   readonly hotkey?: string | false;
 }
 
@@ -141,26 +78,21 @@ const VerticalMotions = {
     easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
   },
 } as const;
-
-/** @internal Renders a `ToastNode` — either a plain string or a caller-built VNode. */
-const ToastNodeView = defineComponent({
-  name: 'ToastNodeView',
-  props: { node: { type: [String, Object] as PropType<ToastNode>, required: true } },
-  setup: (nodeProps) => () => nodeProps.node,
-});
 </script>
 
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
+import { computed, shallowRef, useAttrs, useTemplateRef, watch, type StyleValue } from 'vue';
 
 import { AnimationDefaults } from '../../../foundation/animation';
 import { useReducedMotion } from '../../../foundation/device';
 import { dataAttr, Key } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
+import { translateCount } from '../../../foundation/i18n/TranslateCount';
 import { Icon } from '../../../foundation/icons';
-import { Announce, Portal, Presence } from '../../../foundation/primitives';
-import { Button } from '../../actions/button';
-import ReportAction from '../reportAction/ReportAction.vue';
+import { Announce, NodeContent, Politeness, Portal, Presence } from '../../../foundation/primitives';
+import { Button, ButtonVariant } from '../../actions/button';
+import ReportButton from '../../actions/reportButton/ReportButton.vue';
 import Toast from '../toast/Toast.vue';
 import { compareOrder, toastHost } from './ToastHostStore';
 import {
@@ -179,7 +111,7 @@ import type { ToastOptions } from './ToastOptions';
 import ToastProgress from './ToastProgress.vue';
 import ToastRing from './ToastRing.vue';
 import ToastSeconds from './ToastSeconds.vue';
-import { DefaultToastDurations, useResolvedToasts, type VisibleToast } from './UseResolvedToasts';
+import { DefaultToastDurationsMs, useResolvedToasts, type VisibleToast } from './UseResolvedToasts';
 import { useToastAnnouncer } from './UseToastAnnouncer';
 import { useToastCapacity } from './UseToastCapacity';
 import { useToastClock } from './UseToastClock';
@@ -191,20 +123,17 @@ import { useToastPins } from './UseToastPins';
 import { useToastStackMotion } from './UseToastStackMotion';
 import { useToastSwipe } from './UseToastSwipe';
 
-/**
- * Renders the app's transient notification stack. Mount once per app.
- * A caller's `class` and `style` attrs land on the stack container.
- */
+/** Renders the app's toast stack, mounted once; a caller's attributes land on the container. */
 defineOptions({ name: 'ToastHost', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToastHostProps>(), {
   position: OverlayPosition.TopRight,
   motion: ToastMotion.SideSlide,
   groupMotion: ToastGroupMotion.Highlight,
-  max: 5,
-  moveDuration: AnimationDefaults.duration,
-  defaultDuration: 5000,
-  durations: () => DefaultToastDurations,
+  maxVisible: 5,
+  moveDurationMs: AnimationDefaults.durationMs,
+  defaultDurationMs: 5000,
+  durationsMs: () => DefaultToastDurationsMs,
   canPauseOnHover: true,
   canPin: true,
   gap: 8,
@@ -301,23 +230,31 @@ const regionLabel = computed(() => {
   return key ? locale.t('ToastHost.notificationsHotkey', { label, hotkey: key }, '{label} ({hotkey})') : label;
 });
 
-const overflowLabel = computed(() =>
-  overflowOpen.value
-    ? locale.t('ToastHost.showFewer', undefined, 'Show fewer notifications')
-    : locale.t('ToastHost.showMore', { count: overflowCount.value }, 'Show {count} more notifications'),
-);
+const overflowLabel = computed(() => {
+  if (overflowOpen.value) return locale.t('ToastHost.showFewer', undefined, 'Show fewer notifications');
+  const count = overflowCount.value;
+  return translateCount(
+    locale,
+    count,
+    { count },
+    {
+      one: ['ToastHost.showMoreOne', 'Show {count} more notification'],
+      many: ['ToastHost.showMore', 'Show {count} more notifications'],
+    },
+  );
+});
 
-const stackClasses = computed(() =>
-  cn(
+const { classes: stackClasses, rest } = useRootAttrs(
+  () => [
     StackClass,
     PositionClasses[position.value],
     (overflowOpen.value || needsScroll.value) && 'overflow-y-auto overscroll-contain',
     overflowOpen.value &&
-      (position.value.startsWith('top')
+      (position.value.startsWith(Side.Top)
         ? 'scroll-pb-(--toast-overflow-control-height)'
         : 'scroll-pt-(--toast-overflow-control-height)'),
-    attrs.class as string | undefined,
-  ),
+  ],
+  ['style'],
 );
 
 const itemClasses = computed(() => {
@@ -333,10 +270,10 @@ const itemClasses = computed(() => {
 
 /** The stack's own inline style — insets, gap and group duration, plus the vertical motion's properties. */
 const ownStyle = computed(() => {
-  const base = { ...StackInsets, gap: `${props.gap}px`, '--toast-group-duration': `${props.moveDuration}ms` };
+  const base = { ...StackInsets, gap: `${props.gap}px`, '--toast-group-duration': `${props.moveDurationMs}ms` };
   const slide = verticalMotion.value;
   if (!slide) return base;
-  const bottom = position.value.startsWith('bottom');
+  const bottom = position.value.startsWith(Side.Bottom);
   const offset = bottom ? `calc(-1 * ${slide.offset})` : slide.offset;
   return {
     ...base,
@@ -418,8 +355,8 @@ function timerFor(t: VisibleToast): ToastTimer {
 /** Builds the props a countdown display mirrors from the toast's clock; an exiting card's display holds. */
 function countdownOf(t: VisibleToast & { present: boolean }) {
   return {
-    duration: t.resolvedDuration,
-    elapsed: timerElapsed(t),
+    durationMs: t.resolvedDuration,
+    elapsedMs: timerElapsed(t),
     isPaused: !t.present || pausedIds.value.has(t.id),
     severity: t.severity ?? Severity.Neutral,
   };
@@ -427,13 +364,14 @@ function countdownOf(t: VisibleToast & { present: boolean }) {
 </script>
 
 <template>
-  <Portal>
+  <Portal is-persistent>
     <div
       v-if="rendered.length > 0"
       ref="stack"
       role="region"
       :data-toast-position="position"
       :aria-label="regionLabel"
+      v-bind="rest"
       :style="stackStyle"
       :class="stackClasses"
       :data-toast-expanded="dataAttr(overflowOpen)"
@@ -462,7 +400,7 @@ function countdownOf(t: VisibleToast & { present: boolean }) {
           @vue:unmounted="t.present ? undefined : removeExiting(t.id)"
         >
           <!-- The host announcer is the only speaker: the card drops `ToastSimple`'s `status` live region. -->
-          <ToastNodeView v-if="t.content" :node="t.content" />
+          <NodeContent v-if="t.content" :node="t.content" />
           <Toast
             v-else
             :role="undefined"
@@ -471,28 +409,28 @@ function countdownOf(t: VisibleToast & { present: boolean }) {
             :surface="surfaceOf(t)"
             :progress="t.progress"
             :show-severity-icon="t.showSeverityIcon ?? props.showSeverityIcon"
-            :is-pinned="pins.canPin(t) ? pins.isPinned(t) : undefined"
+            :pinned="pins.canPin(t) ? pins.isPinned(t) : undefined"
             :details-open="expandedDetails.has(t.id)"
             :is-compact="overflowOpen"
             :is-grouped="!!t.group && t.group.count > 1"
-            :on-delete="t.onDelete"
+            v-on="t.onDelete ? { delete: t.onDelete } : {}"
             @close="toastHost.dismiss(t.id)"
-            @toggle-pin="pins.toggle(t.id)"
+            @update:pinned="pins.toggle(t.id)"
             @update:details-open="setDetails(t.id, $event)"
           >
-            <template v-if="t.icon" #icon><ToastNodeView :node="t.icon" /></template>
-            <template v-if="t.copy.title" #title><ToastNodeView :node="t.copy.title" /></template>
+            <template v-if="t.icon" #icon><NodeContent :node="t.icon" /></template>
+            <template v-if="t.copy.title" #title><NodeContent :node="t.copy.title" /></template>
             <template v-if="t.copy.description" #description>
               <span v-if="t.group && t.group.count > 1" data-toast-group-count-highlight :class="GroupCountClass">
-                <ToastNodeView :node="t.copy.description" />
+                <NodeContent :node="t.copy.description" />
               </span>
-              <ToastNodeView v-else :node="t.copy.description" />
+              <NodeContent v-else :node="t.copy.description" />
             </template>
             <template v-if="t.action || t.report" #actions>
-              <ToastNodeView v-if="t.action" :node="t.action" />
-              <ReportAction v-if="t.report" :send="t.report" />
+              <NodeContent v-if="t.action" :node="t.action" />
+              <ReportButton v-if="t.report" :send="t.report" />
             </template>
-            <template v-if="t.details" #details><ToastNodeView :node="t.details" /></template>
+            <template v-if="t.details" #details><NodeContent :node="t.details" /></template>
             <template v-if="timerFor(t) === ToastTimer.Ring" #trailing>
               <ToastRing :key="countdownKey(t)" v-bind="countdownOf(t)" :data-toast-timer="ToastTimer.Ring" />
             </template>
@@ -530,15 +468,15 @@ function countdownOf(t: VisibleToast & { present: boolean }) {
       <Button
         v-if="overflowCount > 0 || overflowOpen"
         ref="overflowButton"
-        variant="outline"
-        size="sm"
+        :variant="ButtonVariant.Outline"
+        :size="Size.Sm"
         data-toast-overflow
         :data-toast-surface="props.surface === ToastSurface.Glass ? ToastSurface.Glass : undefined"
         :aria-expanded="overflowOpen"
         :class="[
           OverflowButtonClass,
           props.surface === ToastSurface.Glass && SurfaceBlur.Default,
-          position.startsWith('top') ? 'bottom-0' : 'top-0',
+          position.startsWith(Side.Top) ? 'bottom-0' : 'top-0',
         ]"
         @click="toggleOverflow"
       >
@@ -548,12 +486,12 @@ function countdownOf(t: VisibleToast & { present: boolean }) {
             :icon="ChevronDown"
             :size="14"
             class="shrink-0"
-            :class="{ 'rotate-180': position.startsWith('bottom') !== overflowOpen }"
+            :class="{ 'rotate-180': position.startsWith(Side.Bottom) !== overflowOpen }"
           />
         </template>
       </Button>
     </div>
-    <Announce politeness="polite" data-toast-announcer="polite">{{ politeMessage }}</Announce>
-    <Announce politeness="assertive" data-toast-announcer="assertive">{{ assertiveMessage }}</Announce>
+    <Announce :politeness="Politeness.Polite" data-toast-announcer="polite">{{ politeMessage }}</Announce>
+    <Announce :politeness="Politeness.Assertive" data-toast-announcer="assertive">{{ assertiveMessage }}</Announce>
   </Portal>
 </template>

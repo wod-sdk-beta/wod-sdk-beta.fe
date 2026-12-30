@@ -1,47 +1,46 @@
 <script lang="ts">
-import type { Severity } from '../../../foundation/styles';
+import type { IconAdapter } from '../../../foundation/icons';
+import { Severity, useRootAttrs } from '../../../foundation/styles';
 
+/** Defines props for the structured banner. */
 export interface BannerProps {
-  /** The semantic severity palette. */
+  /** The semantic severity palette. Default `info`. */
   readonly severity?: Severity;
-  /** The optional leading icon. Rich content → the `icon` slot. */
-  readonly icon?: string;
+
+  /** The leading icon's component. Other content → the `icon` slot. */
+  readonly icon?: IconAdapter;
+
+  /** The switch for the severity's own glyph, shown when no `icon` is given; `neutral` has none. Default `false`. */
+  readonly showSeverityIcon?: boolean;
+
   /** The bold heading line. Rich content → the `title` slot. */
   readonly title?: string;
+
   /** The body text beside the title. Rich content → the `description` slot. */
   readonly description?: string;
-  /** The right-side action area (typically Button(s)). Rich content → the `actions` slot. */
-  readonly actions?: string;
+
   /** The accessible label for the close button. Default `"Dismiss"`. */
   readonly closeLabel?: string;
 }
 </script>
 
 <script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+
+import { useHasListener } from '../../../foundation/dom';
 import { useLocaleDefaults } from '../../../foundation/i18n';
-import { computed, getCurrentInstance, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { X } from 'lucide-vue-next';
-import { cn } from '../../../foundation/styles';
-import { Icon } from '../../../foundation/icons';
+import { Icon, SeverityIcons } from '../../../foundation/icons';
 import BannerSimple from '../bannerSimple/BannerSimple.vue';
+import DismissButton from '../DismissButton.vue';
 
-const CloseIcon = X;
-
-/**
- * Renders a full-width banner with icon, title, description, and action slots.
- * Pair with `BannerSimple` (atomic, free-form children) when the structured slots are unneeded.
- *
- * Each of React's four `ReactNode` props keeps its string form and gains a
- * same-named slot for rich content; the slot wins when both are supplied.
- */
+/** Renders an icon, title, description, actions and a close button laid over the `BannerSimple` atom. */
 defineOptions({ name: 'Banner', inheritAttrs: false });
 
-const componentProps = withDefaults(defineProps<BannerProps>(), {});
+const componentProps = defineProps<BannerProps>();
 const props = useLocaleDefaults(componentProps, 'Banner', { closeLabel: 'Dismiss' });
 
-/** Replaces React's `onClose`; omitting `@close` omits the close button. */
 const emit = defineEmits<{
-  /** Fires when the close button is activated. */
+  /** Fires when the close button is activated; without a listener the button is not drawn. */
   close: [];
 }>();
 
@@ -54,36 +53,18 @@ defineSlots<{
   title?(): unknown;
   /** The body text beside the title. Falls back to the `description` prop. */
   description?(): unknown;
-  /** The trailing action row. Falls back to the `actions` prop. */
+  /** The trailing action row. */
   actions?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
-const instance = getCurrentInstance();
+const canClose = useHasListener('close');
 const inner = useTemplateRef<InstanceType<typeof BannerSimple>>('inner');
+const { classes, rest } = useRootAttrs(() => 'flex items-center gap-4');
 
-/**
- * Mirrors React's `onClose && <button/>` guard — the close button renders only
- * when the consumer bound `@close`. Read through a call, not a cached computed:
- * `instance.vnode` is replaced on every re-render.
- */
-const hasClose = () => Boolean(instance?.vnode.props?.onClose);
+/** The severity's glyph, in the banner's own text colour: the fill is solid. */
+const severityGlyph = computed(() => (props.showSeverityIcon ? SeverityIcons[props.severity ?? Severity.Info] : null));
 
-const hasIcon = computed(() => Boolean(props.icon) || Boolean(slots.icon));
-const hasTitle = computed(() => Boolean(props.title) || Boolean(slots.title));
-const hasDescription = computed(() => Boolean(props.description) || Boolean(slots.description));
-const hasActions = computed(() => Boolean(props.actions) || Boolean(slots.actions));
-
-const classes = computed(() => cn('flex items-center gap-4', attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** Re-exposes the underlying `BannerSimple` root element, matching React's forwarded ref. */
+/** The underlying `BannerSimple` root element. */
 const el = computed(() => inner.value?.el ?? null);
 
 defineExpose({ el });
@@ -91,29 +72,30 @@ defineExpose({ el });
 
 <template>
   <BannerSimple ref="inner" :severity="props.severity" v-bind="rest" :class="classes">
-    <span v-if="hasIcon" class="shrink-0">
-      <slot name="icon">{{ props.icon }}</slot>
+    <span v-if="$slots.icon || props.icon || severityGlyph" class="shrink-0">
+      <slot name="icon">
+        <Icon v-if="props.icon" :icon="props.icon" :size="16" />
+        <Icon v-else-if="severityGlyph" :icon="severityGlyph" :size="16" />
+      </slot>
     </span>
     <div class="flex min-w-0 flex-1 items-baseline gap-3">
-      <span v-if="hasTitle" class="font-medium">
+      <span v-if="$slots.title || props.title" class="font-medium">
         <slot name="title">{{ props.title }}</slot>
       </span>
-      <span v-if="hasDescription" class="opacity-90">
+      <span v-if="$slots.description || props.description" class="opacity-90">
         <slot name="description">{{ props.description }}</slot>
       </span>
       <slot />
     </div>
-    <div v-if="hasActions" class="flex shrink-0 items-center gap-2">
-      <slot name="actions">{{ props.actions }}</slot>
+    <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2">
+      <slot name="actions" />
     </div>
-    <button
-      v-if="hasClose()"
-      type="button"
-      :aria-label="props.closeLabel"
-      class="-mr-2 grid h-7 w-7 shrink-0 place-items-center rounded text-current opacity-70 transition-opacity hover:opacity-100 active:opacity-100 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-current"
+    <DismissButton
+      v-if="canClose"
+      :label="props.closeLabel"
+      :icon-size="16"
+      class="-me-2 h-7 w-7 opacity-70"
       @click="emit('close')"
-    >
-      <Icon :icon="CloseIcon" :size="16" />
-    </button>
+    />
   </BannerSimple>
 </template>

@@ -2,6 +2,7 @@ import { onScopeDispose, shallowRef, watch, type Ref } from 'vue';
 
 import { NoticePriority } from '../../../feedback';
 import type { LocaleContextValue } from '../../../foundation/i18n';
+import { translateCount } from '../../../foundation/i18n/TranslateCount';
 import { Severity } from '../../../foundation/styles';
 import { compareOrder, isRunning } from './ToastHostStore';
 import type { ToastNode } from './ToastNode';
@@ -53,17 +54,8 @@ function afterNextFrame(callback: () => void): () => void {
   return () => window.cancelAnimationFrame(handle);
 }
 
-/**
- * Manages the host's two live regions. A new toast, an in-place change of its title, description or severity, a
- * group's growth and a finished operation each queue the toast's plain text; a progress update alone queues
- * nothing. A danger or urgent toast speaks in the assertive region, the rest in the polite one. Changes within
- * 120 ms read as one message, and more than three arrivals as a count plus the most important one. Each message
- * clears its region first, so the same text read twice is heard twice.
- */
-export function useToastAnnouncer(
-  cards: Readonly<Ref<ReadonlyArray<VisibleToast>>>,
-  locale: Pick<LocaleContextValue, 't'>,
-) {
+/** Manages the two live regions: urgent and danger toasts are assertive, the rest polite, batched. */
+export function useToastAnnouncer(cards: Readonly<Ref<ReadonlyArray<VisibleToast>>>, locale: LocaleContextValue) {
   const polite = shallowRef('');
   const assertive = shallowRef('');
   let pending: Array<Announcement> = [];
@@ -93,7 +85,15 @@ export function useToastAnnouncer(
     if (arrivals.length > ListedArrivals) {
       const [first] = [...arrivals].sort((a, b) => compareOrder(a.toast, b.toast));
       parts = [
-        locale.t('ToastHost.manyArrivals', { count: arrivals.length }, '{count} new notifications'),
+        translateCount(
+          locale,
+          arrivals.length,
+          { count: arrivals.length },
+          {
+            one: ['ToastHost.manyArrivalsOne', '{count} new notification'],
+            many: ['ToastHost.manyArrivals', '{count} new notifications'],
+          },
+        ),
         first?.text ?? '',
         ...queued.filter((entry) => !entry.arrival).map((entry) => entry.text),
       ];
@@ -119,8 +119,24 @@ export function useToastAnnouncer(
     const title = textOf(toast.title);
     const count = toast.group.count;
     const head = title
-      ? locale.t('ToastHost.groupGrowth', { title, count }, '{title}: {count} notifications')
-      : locale.t('ToastHost.groupCount', { count }, '{count} notifications');
+      ? translateCount(
+          locale,
+          count,
+          { title, count },
+          {
+            one: ['ToastHost.groupGrowthOne', '{title}: {count} notification'],
+            many: ['ToastHost.groupGrowth', '{title}: {count} notifications'],
+          },
+        )
+      : translateCount(
+          locale,
+          count,
+          { count },
+          {
+            one: ['ToastHost.groupCountOne', '{count} notification'],
+            many: ['ToastHost.groupCount', '{count} notifications'],
+          },
+        );
     return joinSentences([head, textOf(toast.group.latest.title)]);
   }
 

@@ -12,15 +12,15 @@ Public import: `import { RefreshButton } from '@wod-sdk-beta/fe/presentation/act
   it through `aria-label` and `title`.
 - While `isRefreshing` the `Button` loading state applies: the spinner replaces the icon, the label and the width stay,
   `aria-busy` is set and clicks are swallowed until the refresh settles.
-- Bind `@click` to `useRefresh`'s `refresh` and `isRefreshing` to its `refreshing`; the same flag drives the region's
+- Bind `@click` to `useRefresh`'s `refresh` and `isRefreshing` to its `isRefreshing`; the same flag drives the region's
   placeholders, so a refresh that answers at once still shows for `useRefresh`'s minimum duration.
 - Every other `Button` prop and attribute forwards; `variant` defaults to `outline` and `size` to `sm`.
 - Automatic attribute inheritance is disabled; the source explicitly forwards fallthrough attributes to the `Button`.
 
 ## Props
 
-Inherited contracts: `extends /* @vue-ignore */ RefreshButtonAttributes` — `ButtonProps` minus `isLoading` and
-`shape`.
+Inherited contracts: `extends /* @vue-ignore */ RefreshButtonAttributes` — `ButtonProps` minus `icon`,
+`isLoading` and `shape`, which the preset sets.
 
 | Prop           | Type            | Required | Default          | Meaning                                                       |
 | -------------- | --------------- | -------- | ---------------- | ------------------------------------------------------------- |
@@ -28,7 +28,7 @@ Inherited contracts: `extends /* @vue-ignore */ RefreshButtonAttributes` — `Bu
 | `label`        | `string`        | no       | locale `Refresh` | The visible label, or the icon-only button's accessible name. |
 | `isIconOnly`   | `boolean`       | no       | `false`          | Renders the icon alone, square, named by `label`.             |
 | `variant`      | `ButtonVariant` | no       | `'outline'`      | The surface style; `ghost` inside a panel header.             |
-| `size`         | `ButtonSize`    | no       | `'sm'`           | The size step.                                                |
+| `size`         | `Size`          | no       | `'sm'`           | The size step.                                                |
 
 ## Emits
 
@@ -44,10 +44,10 @@ No explicit exposed handle.
 
 ```vue
 <script setup lang="ts">
-const { refresh, refreshing } = useRefresh(() => query.refetch());
+const { refresh, isRefreshing } = useRefresh(() => query.refetch());
 </script>
 <template>
-  <RefreshButton :is-refreshing="refreshing" @click="refresh" />
+  <RefreshButton :is-refreshing="isRefreshing" @click="refresh" />
 </template>
 ```
 

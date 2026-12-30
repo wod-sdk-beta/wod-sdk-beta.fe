@@ -1,4 +1,5 @@
 import { Severity, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 export const alertSimpleVariants = tv({
   base: 'rounded-md border px-4 py-3 text-sm',
@@ -12,13 +13,10 @@ export const alertSimpleVariants = tv({
     },
   },
   defaultVariants: {
-    severity: 'info',
+    severity: Severity.Info,
   },
 });
 
-export type AlertSimpleVariants = VariantProps<typeof alertSimpleVariants>;
-
 /* Compile-time lock: Severity values ≡ tv severity keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertSeverity: AssertExact<Severity, NonNullable<VariantProps<typeof alertSimpleVariants>['severity']>> = true;
 void _assertSeverity;

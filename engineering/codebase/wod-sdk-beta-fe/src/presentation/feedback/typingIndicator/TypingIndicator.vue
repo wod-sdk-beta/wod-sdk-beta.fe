@@ -1,62 +1,37 @@
 <script lang="ts">
-import type { Size } from '../../../foundation/styles';
+import { cn, Size, useRootAttrs, type ControlSize } from '../../../foundation/styles';
+import { TypingTone } from './TypingTone';
 
-/** Defines the TypingIndicator dot tone. */
-export const TypingTone = {
-  /** Refers to the muted-foreground tone. */
-  Muted: 'muted',
-  /** Refers to the primary / brand tone. */
-  Primary: 'primary',
-  /** Refers to the full-emphasis foreground tone. */
-  Foreground: 'foreground',
-} as const;
+/** The bounce delay of each of the three dots. */
+const DotDelays: ReadonlyArray<string> = ['0ms', '150ms', '300ms'];
 
-export type TypingTone = (typeof TypingTone)[keyof typeof TypingTone];
-
+/** Defines props for the "someone is typing" cue. */
 export interface TypingIndicatorProps {
-  /** The optional name(s) of who is typing — rendered as a leading label. Rich content → the `who` slot. */
+  /** The name of who is typing, drawn as a leading label. Rich content → the `who` slot. */
   readonly who?: string;
 
-  /** The visual size of the bouncing dots. */
-  readonly size?: Size;
+  /** The size of the bouncing dots. Default `md`. */
+  readonly size?: ControlSize;
 
-  /** The color of the dots; defaults to muted. */
+  /** The colour of the dots. Default `muted`. */
   readonly tone?: TypingTone;
 
-  /** The subtle-mode flag — tones down dot opacity at rest (between bounces). */
+  /** The subtle mode, which dims the dots between bounces. */
   readonly isSubtle?: boolean;
 }
 </script>
 
 <script setup lang="ts">
+import { computed, useTemplateRef } from 'vue';
+
 import { useLocale } from '../../../foundation/i18n';
-import { computed, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { cn, Size as SizeToken } from '../../../foundation/styles';
+import { TypingSizeClass, TypingToneClass } from './TypingIndicator.variants';
 
-const locale = useLocale();
-
-/* Only sm/md/lg carry a dot size; other `Size` members fall through to `md`. */
-const SizeDot: Partial<Record<Size, string>> = {
-  sm: 'h-1 w-1',
-  md: 'h-1.5 w-1.5',
-  lg: 'h-2 w-2',
-};
-
-const ToneClass: Record<TypingTone, string> = {
-  muted: 'bg-muted-foreground',
-  primary: 'bg-primary',
-  foreground: 'bg-foreground',
-};
-
-/**
- * Renders an optional "who" label beside three animating dots — the "someone is typing" cue.
- * Honors `prefers-reduced-motion` via Tailwind's `motion-safe:` / `motion-reduce:` modifiers — dots
- * stay visible at full opacity when motion is reduced.
- */
+/** Renders an optional name beside three bouncing dots; under reduced motion the dots stay still. */
 defineOptions({ name: 'TypingIndicator', inheritAttrs: false });
 
 const props = withDefaults(defineProps<TypingIndicatorProps>(), {
-  size: SizeToken.Md,
+  size: Size.Md,
   tone: TypingTone.Muted,
 });
 
@@ -65,17 +40,15 @@ defineSlots<{
   who?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
+const locale = useLocale();
 const el = useTemplateRef<HTMLSpanElement>('el');
-
-const hasWho = computed(() => Boolean(props.who) || Boolean(slots.who));
+const { classes, rest } = useRootAttrs(() => 'inline-flex items-center gap-2 text-xs text-muted-foreground');
 
 const dot = computed(() =>
   cn(
     'inline-block rounded-full motion-safe:animate-bounce',
-    SizeDot[props.size] ?? SizeDot.md,
-    ToneClass[props.tone],
+    TypingSizeClass[props.size],
+    TypingToneClass[props.tone],
     props.isSubtle && 'motion-safe:opacity-60',
   ),
 );
@@ -87,28 +60,16 @@ const ariaLabel = computed(() =>
     : locale.t('TypingIndicator.typing', undefined, 'Typing'),
 );
 
-const classes = computed(() =>
-  cn('inline-flex items-center gap-2 text-xs text-muted-foreground', attrs.class as string | undefined),
-);
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
 defineExpose({ el });
 </script>
 
 <template>
   <span ref="el" role="status" aria-live="polite" :aria-label="ariaLabel" v-bind="rest" :class="classes">
-    <span v-if="hasWho" class="truncate">
+    <span v-if="$slots.who || props.who" class="truncate">
       <slot name="who">{{ props.who }}</slot>
     </span>
     <span class="inline-flex items-end gap-1" aria-hidden="true">
-      <span :class="dot" :style="{ animationDelay: '0ms' }" />
-      <span :class="dot" :style="{ animationDelay: '150ms' }" />
-      <span :class="dot" :style="{ animationDelay: '300ms' }" />
+      <span v-for="delay in DotDelays" :key="delay" :class="dot" :style="{ animationDelay: delay }" />
     </span>
   </span>
 </template>

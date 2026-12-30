@@ -1,6 +1,7 @@
 import { onScopeDispose, shallowRef, type Ref } from 'vue';
 
 import { animate } from '../../../foundation/animation';
+import { DomEvent, PointerKind } from '../../../foundation/dom';
 import {
   acceptsPointerType,
   exceedsThreshold,
@@ -11,7 +12,7 @@ import {
 import { Side, type OverlayPosition } from '../../../foundation/styles';
 
 /** @internal The pointers a card follows — a finger or a stylus; a mouse keeps its text selection. */
-const SwipePointerTypes = ['touch', 'pen'] as const;
+const SwipePointerTypes: ReadonlyArray<PointerKind> = [PointerKind.Touch, PointerKind.Pen];
 
 /** @internal The horizontal travel before a press becomes a swipe (px); below it a tap stays a tap. */
 const SwipeSlop = 8;
@@ -73,8 +74,8 @@ export interface ToastSwipeSources {
 
 /** @internal The sides a card can leave by: toward its anchored side, or either side on a centered stack. */
 function sidesFor(position: OverlayPosition): ReadonlySet<Side> {
-  if (position.endsWith('right')) return new Set<Side>([Side.Right]);
-  if (position.endsWith('left')) return new Set<Side>([Side.Left]);
+  if (position.endsWith(Side.Right)) return new Set<Side>([Side.Right]);
+  if (position.endsWith(Side.Left)) return new Set<Side>([Side.Left]);
   return new Set<Side>([Side.Left, Side.Right]);
 }
 
@@ -90,12 +91,7 @@ function clearDrag(card: HTMLElement): void {
   card.style.transition = '';
 }
 
-/**
- * Manages swiping a present card off the stack with a finger or stylus. The card follows a horizontal drag and
- * fades toward the dismiss point; a release past 40% of its width, or a flick, toward a side it may leave by
- * sends it off that side and dismisses it. Anything short springs back. A press on a control, a mouse, and a
- * vertical pan stay theirs. Reduced motion drops the follow and the spring, never the dismissal.
- */
+/** Manages finger and stylus swipe to dismiss; a short drag springs back, reduced motion drops the follow. */
 export function useToastSwipe(sources: ToastSwipeSources) {
   const { stack, position, reducedMotion, dismiss } = sources;
   /** The id of the card under a recognized drag. */
@@ -108,9 +104,9 @@ export function useToastSwipe(sources: ToastSwipeSources) {
   }
 
   function finish(): void {
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerEnd);
-    window.removeEventListener('pointercancel', onPointerEnd);
+    window.removeEventListener(DomEvent.PointerMove, onPointerMove);
+    window.removeEventListener(DomEvent.PointerUp, onPointerEnd);
+    window.removeEventListener(DomEvent.PointerCancel, onPointerEnd);
     const active = gesture;
     gesture = null;
     if (!active) return;
@@ -140,7 +136,7 @@ export function useToastSwipe(sources: ToastSwipeSources) {
         { translate: `${offset}px 0`, opacity },
         { translate: '0px 0', opacity: 1 },
       ],
-      { duration: SettleMs, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      { durationMs: SettleMs, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
     );
   }
 
@@ -162,7 +158,7 @@ export function useToastSwipe(sources: ToastSwipeSources) {
         { translate: `${offset}px 0`, opacity },
         { translate: `${distance}px 0`, opacity: 0 },
       ],
-      { duration: FlyOffMs, easing: 'ease-out' },
+      { durationMs: FlyOffMs, easing: 'ease-out' },
     );
   }
 
@@ -202,7 +198,7 @@ export function useToastSwipe(sources: ToastSwipeSources) {
   function onPointerEnd(event: PointerEvent): void {
     const active = gesture;
     if (!active || event.pointerId !== active.pointerId) return;
-    const cancelled = event.type === 'pointercancel';
+    const cancelled = event.type === DomEvent.PointerCancel;
     if (!cancelled) sample(active, event);
     finish();
     if (!active.recognized) return;
@@ -247,9 +243,9 @@ export function useToastSwipe(sources: ToastSwipeSources) {
       recognized: false,
       offset: 0,
     };
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerEnd);
-    window.addEventListener('pointercancel', onPointerEnd);
+    window.addEventListener(DomEvent.PointerMove, onPointerMove);
+    window.addEventListener(DomEvent.PointerUp, onPointerEnd);
+    window.addEventListener(DomEvent.PointerCancel, onPointerEnd);
   }
 
   onScopeDispose(finish);

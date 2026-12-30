@@ -22,7 +22,7 @@ Inherited contracts: `extends /* @vue-ignore */ ButtonHTMLAttributes`. These mem
 | `scrollContainer` | `HTMLElement \| null` | no | `null` | The scrollable element to scope to. Defaults to the window. |
 | `position` | `FloatingCorner` | no | `FloatingCorner.BottomEnd` | The anchor position on the viewport, named by the writing direction. Default `bottom-end`. |
 | `focusTarget` | `string` | no | `undefined` | A CSS selector for the element that takes focus after the click, so focus is not lost when the button hides. Falls back to `main`, then the first focusable element. |
-| `label` | `VNodeChild` | no | `undefined` | The visible label. Omit for icon-only. Prefer the `label` named slot. |
+| `label` | `string \| number` | no | `undefined` | The visible label. Omit for icon-only. Prefer the `label` named slot. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button`. |
 
 ## Emits

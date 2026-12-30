@@ -16,7 +16,7 @@ Public import: `import { SkeletonStateText } from '@wod-sdk-beta/fe/presentation
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `lines` | `number` | no | `3` | The number of lines. |
-| `lastLineWidth` | `string` | no | `60%` | The last line's width, so the block reads as a paragraph. |
+| `lastLineWidth` | `SizeValue` | no | `60%` | The last line's width, so the block reads as a paragraph; a number is px. |
 | `animation` | `SkeletonStateAnimation` | no | — | How the lines move; defaults to the nearest `SkeletonStateGroup`'s. |
 
 ## Emits

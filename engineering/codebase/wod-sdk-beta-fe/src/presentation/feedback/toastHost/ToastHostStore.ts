@@ -4,7 +4,6 @@ import type { ToastContent } from './ToastContent';
 import type { ToastEntry } from './ToastEntry';
 import type { ToastOptions } from './ToastOptions';
 import type { ToastPromiseOptions } from './ToastPromiseOptions';
-import type { ToastSeverity } from './ToastSeverity';
 
 /** @internal Receives the live toast list on every change. */
 type ToastListener = (toasts: ReadonlyArray<ToastEntry>) => void;
@@ -58,17 +57,18 @@ export class ToastHostStore {
     return id;
   }
 
-  /** Merges a patch into an existing toast (content + severity + duration), refreshing its timer. */
+  /** Merges a patch into an existing toast and restarts its timer; an unknown id changes nothing. */
   update(id: string, patch: Partial<ToastOptions>): void {
+    if (!this.items.some((t) => t.id === id)) return;
     this.items = this.items.map((t) => (t.id === id ? { ...t, ...patch, nonce: t.nonce + 1 } : t));
     this.emit();
   }
 
   /** Shows a sticky loading toast; returns the full content-update and promise settlement chain. */
   promise<T>(promise: Promise<T>, opts: ToastPromiseOptions<T>): Promise<T> {
-    const id = this.toast({ ...normalizeContent(opts.loading), severity: Severity.Info, duration: Infinity });
-    const settle = (content: ToastContent, severity: ToastSeverity) =>
-      this.update(id, { ...normalizeContent(content), severity, duration: opts.duration });
+    const id = this.toast({ ...normalizeContent(opts.loading), severity: Severity.Info, durationMs: Infinity });
+    const settle = (content: ToastContent, severity: Severity) =>
+      this.update(id, { ...normalizeContent(content), severity, durationMs: opts.durationMs });
     return promise.then(
       (value) => {
         settle(typeof opts.success === 'function' ? opts.success(value) : opts.success, Severity.Success);
@@ -83,24 +83,12 @@ export class ToastHostStore {
 
   /** Removes a toast and fires its `onDismiss`; an unknown id removes nothing. */
   dismiss(id: string): void {
-    const entry = this.items.find((t) => t.id === id);
-    this.items = this.items.filter((t) => t.id !== id);
-    try {
-      entry?.onDismiss?.();
-    } finally {
-      this.emit();
-    }
+    this.remove(this.items.filter((t) => t.id === id));
   }
 
   /** Removes every toast and fires each `onDismiss`. */
   dismissAll(): void {
-    const gone = this.items;
-    this.items = [];
-    try {
-      for (const t of gone) t.onDismiss?.();
-    } finally {
-      this.emit();
-    }
+    this.remove(this.items);
   }
 
   /** Subscribes to the live toast list, receiving the current list at once; returns an unsubscribe. */
@@ -110,6 +98,22 @@ export class ToastHostStore {
     return () => {
       this.listeners.delete(fn);
     };
+  }
+
+  /** Removes toasts, calls every `onDismiss` and tells the listeners, then rethrows the first callback error. */
+  private remove(gone: ReadonlyArray<ToastEntry>): void {
+    if (gone.length === 0) return;
+    this.items = this.items.filter((t) => !gone.includes(t));
+    const errors: Array<unknown> = [];
+    for (const t of gone) {
+      try {
+        t.onDismiss?.();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    this.emit();
+    if (errors.length > 0) throw errors[0];
   }
 
   private emit() {

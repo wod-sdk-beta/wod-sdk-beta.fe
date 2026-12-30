@@ -1,1 +1,2 @@
-export { default as PresenceIndicator, PresenceStatus, type PresenceIndicatorProps } from './PresenceIndicator.vue';
+export { default as PresenceIndicator, type PresenceIndicatorProps } from './PresenceIndicator.vue';
+export { PresenceStatus } from './PresenceStatus';

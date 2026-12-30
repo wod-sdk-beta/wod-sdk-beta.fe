@@ -8,6 +8,7 @@ Public import: `import { ProgressCircleIndicator } from '@wod-sdk-beta/fe/presen
 
 ## Contract
 
+- A value outside 0–`max` is drawn and announced at the nearer end; a `max` of 0 draws an empty scale; `NaN` counts as no value.
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -15,12 +16,12 @@ Public import: `import { ProgressCircleIndicator } from '@wod-sdk-beta/fe/presen
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `value` | `number` | no | — | The current value 0–100. Omit for indeterminate. |
-| `max` | `number` | no | `100` | Declared by the source contract. |
-| `size` | `number` | no | `40` | Declared by the source contract. |
-| `thickness` | `number` | no | `4` | Declared by the source contract. |
-| `tone` | `ProgressTone` | no | `ProgressToneToken.Brand` | The ring tone palette. |
-| `label` | `string` | no | — | Declared by the source contract. |
+| `value` | `number` | no | — | The current value, from 0 to `max`. Omit for indeterminate. |
+| `max` | `number` | no | `100` | The top of the scale. |
+| `size` | `number` | no | `40` | The ring's diameter in px. |
+| `thickness` | `number` | no | `4` | The ring's stroke width in px. |
+| `tone` | `ColorTone` | no | `Tone.Primary` | The ring tone. Default `primary`. |
+| `label` | `string` | no | — | The accessible label for the progress. |
 
 ## Emits
 

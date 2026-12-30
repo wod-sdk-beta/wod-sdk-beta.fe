@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Size, useRootAttrs } from '../../../foundation/styles';
 import type { SkeletonStateAnimation } from '../skeletonState/SkeletonState.variants';
 
 /** A failure the region settled on: a message, or anything carrying one — an `AppError`, an `ApiFailure`. */
@@ -7,7 +8,7 @@ export type DataRegionError = string | { readonly message: string };
 /** Defines which state a `DataRegion` renders, published as its `data-state`. */
 export const DataRegionState = {
   /** Refers to the first load: the content renders as component skeletons. */
-  FirstLoad: 'first-load',
+  FirstLoad: 'firstLoad',
   /** Refers to a failed first load: neutral plain copy, the failure text left to the toast host. */
   Unavailable: 'unavailable',
   /** Refers to a loaded region with nothing in it: the plain empty copy. */
@@ -18,6 +19,7 @@ export const DataRegionState = {
 
 export type DataRegionState = (typeof DataRegionState)[keyof typeof DataRegionState];
 
+/** Defines props for a data region. */
 export interface DataRegionProps {
   /** The first load: nothing to show yet, so the content renders as skeletons — `useAppQuery().isFirstLoad`. */
   readonly isFirstLoad?: boolean;
@@ -45,18 +47,16 @@ export interface DataRegionProps {
 </script>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, provide, useAttrs, useSlots, useTemplateRef } from 'vue';
-import { cn } from '../../../foundation/styles';
+import { computed, provide, useTemplateRef } from 'vue';
+
+import { dataAttr, useHasListener } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
+import { ButtonVariant } from '../../actions/button';
 import Button from '../../actions/button/Button.vue';
 import EmptyState from '../../display/emptyState/EmptyState.vue';
 import { skeletonStateGroupKey, useSkeletonStateGroup } from '../skeletonState/SkeletonStateContext';
 
-/**
- * Renders one data region through its states: on the first load its content draws every SDK component's own
- * skeleton, inert and announced once; a refresh keeps the content; a failed refresh keeps the last good content; a
- * failed first load and an empty load settle into plain centred copy.
- */
+/** Renders one data region through its states: first-load skeletons, content, unavailable and empty copy. */
 defineOptions({ name: 'DataRegion', inheritAttrs: false });
 
 const props = withDefaults(defineProps<DataRegionProps>(), {
@@ -85,10 +85,9 @@ defineSlots<{
   emptyActions?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
+const hasRetryListener = useHasListener('retry');
 const locale = useLocale();
-const instance = getCurrentInstance();
+const { classes, rest } = useRootAttrs();
 const el = useTemplateRef<HTMLDivElement>('el');
 
 /* A region inside a region still on its first load draws its skeleton too, whatever its own query says. */
@@ -115,10 +114,6 @@ const state = computed<DataRegionState>(() => {
   return DataRegionState.Ready;
 });
 
-/* Retry is opt-in — a bound `@retry` or a `retry` slot — because an ordinary collection keeps refresh in its toolbar.
-   Read through a call: the instance's vnode is replaced on every render. */
-const canRetry = () => Boolean(instance?.vnode.props?.onRetry) || Boolean(slots.retry);
-
 function retry(): void {
   emit('retry');
 }
@@ -132,14 +127,6 @@ const emptyTitleText = computed(
   () => props.emptyTitle ?? locale.t('DataRegion.emptyTitle', undefined, 'Nothing here yet'),
 );
 
-const classes = computed(() => cn(attrs.class as string | undefined));
-
-/** Everything but `class`, which is re-applied through `cn` above. */
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
 defineExpose({ el });
 </script>
 
@@ -147,8 +134,8 @@ defineExpose({ el });
   <div
     ref="el"
     :data-state="state"
-    :data-refreshing="(state === DataRegionState.Ready && props.isRefreshing) || undefined"
-    :data-stale="(state === DataRegionState.Ready && hasError) || undefined"
+    :data-refreshing="dataAttr(state === DataRegionState.Ready && props.isRefreshing)"
+    :data-stale="dataAttr(state === DataRegionState.Ready && hasError)"
     :aria-busy="isSkeleton || undefined"
     v-bind="rest"
     :class="classes"
@@ -157,9 +144,10 @@ defineExpose({ el });
     <template v-if="state === DataRegionState.Unavailable">
       <slot name="unavailable" :message="message" :retry="retry">
         <EmptyState :title="unavailableText">
-          <template v-if="canRetry()" #actions>
+          <!-- Retry is opt-in: an ordinary collection keeps refresh in its toolbar. -->
+          <template v-if="hasRetryListener || $slots.retry" #actions>
             <slot name="retry" :retry="retry">
-              <Button size="sm" variant="outline" @click="retry">{{ retryText }}</Button>
+              <Button :size="Size.Sm" :variant="ButtonVariant.Outline" @click="retry">{{ retryText }}</Button>
             </slot>
           </template>
         </EmptyState>

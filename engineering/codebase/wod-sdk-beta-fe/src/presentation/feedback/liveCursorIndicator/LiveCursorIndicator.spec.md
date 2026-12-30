@@ -15,12 +15,12 @@ Public import: `import { LiveCursorIndicator } from '@wod-sdk-beta/fe/presentati
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `x` | `number` | yes | — | The pixel offset from the parent's top-left corner. |
-| `y` | `number` | yes | — | Declared by the source contract. |
+| `x` | `number` | yes | — | The pointer's distance from the parent's left edge, in px. |
+| `y` | `number` | yes | — | The pointer's distance from the parent's top edge, in px. |
 | `name` | `string` | no | — | The display name shown beside the pointer. Rich content → the `name` slot. |
 | `color` | `string` | no | `'var(--color-primary)'` | The CSS color used for the pointer fill and label background. |
 | `isSmooth` | `boolean` | no | `true` | The smooth-movement toggle between updates. Defaults to true; auto-disables with reduced motion. |
-| `labelOffset` | `{ x?: number; y?: number }` | no | — | The pixel offset for the label relative to the pointer. |
+| `labelOffset` | `{ readonly x?: number; readonly y?: number }` | no | `{ x: 12, y: 16 }` | The pixel offset for the label relative to the pointer. |
 | `isPointerOnly` | `boolean` | no | — | The pointer-only toggle — hides the label and shows only the pointer. |
 
 ## Emits

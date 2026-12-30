@@ -3,12 +3,16 @@
 @source './ToastHostStyles.js';
 @source '../feedbackToastHost/FeedbackToastHost*.vue.js';
 @source '../toast/Toast*.vue.js';
+/* Class tables compile to their own modules. */
+@source './Toast*.variants.js';
+@source '../toast/Toast*.variants.js';
+@source '../toast/SeverityFillClass.js';
 @source '../toastSimple/ToastSimple*.vue.js';
 /* The severity glyph colours, and the Report action's button with its busy spinner, compile to their own modules. */
 @source '../../../foundation/icons/SeverityIcons.js';
 @source '../../actions/button/Button*.js';
 @source '../spinner/Spinner*.js';
-@source '../../../foundation/icons/spinner/Spinner*.js';
+@source '../../../foundation/icons/spinnerGlyph/SpinnerGlyph*.js';
 /* The card atom's surface classes live in the shared tone tables, so they are listed rather than scanned. */
 @source inline('pointer-events-auto text-sm outline-hidden transition-colors border rounded-md p-3 shadow-lg border-border bg-popover text-popover-foreground border-info/40 border-success/40 border-warning/40 border-destructive/40');
 

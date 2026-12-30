@@ -17,11 +17,11 @@ Public import: `import { LoadingOverlay } from '@wod-sdk-beta/fe/presentation/fe
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `isOpen` | `boolean` | no | `true` | The mount state. Default `true`. |
-| `label` | `string` | no | `'Loading…'` | The caption under the spinner. Default `"Loading…"`. Rich content → the `label` slot. |
-| `isInline` | `boolean` | no | `false` | The inline-positioning toggle — the scrim sits absolutely inside the parent (must be `position: relative`). |
-| `hasBlur` | `boolean` | no | `false` | The backdrop-blur toggle. |
-| `spinnerSize` | `Size` | no | `SizeToken.Lg` | The spinner diameter step. Default `lg`. |
-| `spinnerTone` | `SpinnerTone` | no | `SpinnerToneToken.Brand` | The spinner color tone. Default `brand`. |
+| `label` | `string` | no | `'Loading…'` | The caption under the spinner. Rich content → the `label` slot. |
+| `isInline` | `boolean` | no | `false` | Scopes the scrim to a `position: relative` parent instead of the viewport. |
+| `isBlurred` | `boolean` | no | `false` | Blurs what the scrim covers. |
+| `spinnerSize` | `Size` | no | `Size.Lg` | The spinner diameter step. |
+| `spinnerTone` | `SpinnerTone` | no | `SpinnerTone.Primary` | The spinner color tone. Default `primary`. |
 
 ## Emits
 
@@ -31,8 +31,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `default` | `default?(): unknown;` | See the declared signature. |
-| `label` | `label?(): unknown` | See the declared signature. |
+| `default` | `default?(): unknown;` | Extra content below the caption. |
+| `label` | `label?(): unknown;` | The caption under the spinner. Falls back to the `label` prop. |
 
 ## Exposed handle
 

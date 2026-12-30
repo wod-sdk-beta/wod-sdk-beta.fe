@@ -8,7 +8,7 @@ Public import: `import { MeterBar } from '@wod-sdk-beta/fe/presentation/feedback
 
 ## Contract
 
-- Without `isLabelVisible` the root is the `role="meter"` bar, named by `label`. With it, the root is a column: a
+- Without `showLabel` the root is the `role="meter"` bar, named by `label`. With it, the root is a column: a
   row with the label (naming the meter) and the readout — `valueLabel`, else the rounded locale percentage — over
   the bar; `class` and attributes land on that column.
 - `isLoading` drops the fill, pulses the track under `motion-safe`, marks the meter `aria-busy` with a loading value
@@ -22,11 +22,11 @@ Public import: `import { MeterBar } from '@wod-sdk-beta/fe/presentation/feedback
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `value` | `number` | yes | — | The current value 0–`max`. |
-| `max` | `number` | no | `100` | Declared by the source contract. |
-| `thresholds` | `[number, number]` | no | — | The threshold values that change the fill tone. Pass `[good, warn]` — `value <= good` → success, `<= warn` → warning, otherwise destructive. Defaults: `[max * 0.7, max * 0.9]`. |
-| `size` | `Size` | no | `SizeToken.Md` | The bar thickness. |
-| `label` | `string` | no | — | The meter's accessible name; drawn above the bar with `isLabelVisible`. |
-| `isLabelVisible` | `boolean` | no | `false` | Draws the label and readout above the bar. |
+| `max` | `number` | no | `100` | The top of the scale. |
+| `thresholds` | `readonly [number, number]` | no | — | `[good, warn]`: up to `good` is success, up to `warn` warning, past it destructive. Defaults to 70% and 90% of `max`. |
+| `size` | `ControlSize` | no | `Size.Md` | The bar thickness. |
+| `label` | `string` | no | — | The meter's accessible name; drawn above the bar with `showLabel`. |
+| `showLabel` | `boolean` | no | `false` | Draws the label and readout above the bar. |
 | `valueLabel` | `string` | no | rounded percentage | The readout beside a visible label. |
 | `isLoading` | `boolean` | no | `undefined` | The value is still loading: no fill, pulsing track, label and readout bars. Defaults to the nearest `DataRegion` first load. |
 

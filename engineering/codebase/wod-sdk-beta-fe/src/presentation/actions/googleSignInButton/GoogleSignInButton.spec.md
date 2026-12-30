@@ -8,6 +8,9 @@ Public import: `import { GoogleSignInButton } from '@wod-sdk-beta/fe/presentatio
 
 ## Contract
 
+- Google draws the button into the host element: the ID-token flow requires its own branding, so `theme`, `size` and
+  `shape` go to GIS as they are. The owner receives a signed JWT ID token; the product's identity endpoint verifies it.
+- A change of any option renders the button again.
 - Call `provideGoogleIdentity` once in an ancestor setup. Buttons inject that owner and never initialize GIS or own credential callbacks.
 - Multiple buttons share one client configuration and deliver credentials exactly once to the owner.
 - Configure client ID, auto-select and credential/error callbacks on the owner. Empty client ID renders no host.

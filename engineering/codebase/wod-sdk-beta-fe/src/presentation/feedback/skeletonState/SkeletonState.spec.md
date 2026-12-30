@@ -34,7 +34,8 @@ None declared.
 
 - `useSkeletonState(override?)` resolves a component's skeleton mode: the `override` getter wins when it returns a
   boolean, else the nearest `DataRegion` first load decides. It returns `isSkeleton`, `animation` and the
-  `paintClass` / `boxClass` / `lineClass` that draw placeholders; each class is empty outside skeleton mode.
+  `paintClass` / `boxClass` / `lineClass` that draw placeholders; each class is empty outside skeleton mode. Inside the
+  package `useIsSkeleton(override?)` answers `isSkeleton` alone and bundles no placeholder class (`Button`).
 - `provideSkeletonState(mode)` hands a container's resolved mode to its children, so one `isSkeleton` on a
   container switches everything inside.
 - `skeletonPaintClass` paints a surface; `skeletonBoxClass` turns a component's own box into its placeholder and

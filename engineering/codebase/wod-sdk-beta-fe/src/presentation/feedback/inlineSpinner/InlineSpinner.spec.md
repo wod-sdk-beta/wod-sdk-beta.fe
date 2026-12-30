@@ -16,8 +16,8 @@ Public import: `import { InlineSpinner } from '@wod-sdk-beta/fe/presentation/fee
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `size` | `SpinnerProps['size']` | no | `'sm'` | Declared by the source contract. |
-| `tone` | `SpinnerProps['tone']` | no | `'default'` | Declared by the source contract. |
+| `size` | `SpinnerProps['size']` | no | `'sm'` | The spinner's diameter step. |
+| `tone` | `SpinnerProps['tone']` | no | `'default'` | The spinner's colour tone. |
 
 ## Emits
 

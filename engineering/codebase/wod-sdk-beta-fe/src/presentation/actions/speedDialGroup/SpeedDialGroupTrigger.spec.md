@@ -8,6 +8,8 @@ Internal implementation: compose through the family’s public exports in [index
 
 ## Contract
 
+- The FAB carries a generated `id`, which names the dial's menu; an `id` from the caller wins. Its name is the caller's
+  `aria-label`, else `Toggle actions` (`SpeedDialGroupTrigger.label`).
 - Mount within the owner supplying `useSpeedDialContext`; a compound part is not an independent root.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
 
@@ -17,10 +19,10 @@ Inherited contracts: `extends /* @vue-ignore */ Omit<ButtonHTMLAttributes, 'chil
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `closedIcon` | `VNodeChild` | no | `undefined` | The glyph shown while closed. Defaults to a `Plus` icon. Prefer the `closed-icon` named slot. |
-| `openIcon` | `VNodeChild` | no | `undefined` | The glyph shown while open. Defaults to an `X` icon. Prefer the `open-icon` named slot. |
-| `variant` | `FabButtonVariant` | no | — | The FabButton surface style. |
-| `size` | `FabButtonSize` | no | — | The FabButton diameter. |
+| `closedIcon` | `IconAdapter` | no | `undefined` | The glyph shown while closed, drawn at 20px; the `closedIcon` slot wins. Without both, `Plus`. |
+| `openIcon` | `IconAdapter` | no | `undefined` | The glyph shown while open, drawn at 20px; the `openIcon` slot wins. Without both, `X`. |
+| `variant` | `FabButtonVariant` | no | `primary` through the variants | The FabButton surface style. |
+| `size` | `ControlSize` | no | `md` through the variants | The FabButton diameter. |
 
 ## Emits
 
@@ -30,8 +32,8 @@ None declared.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `open-icon` | `'open-icon'?(): unknown;` | The glyph shown while the dial is open. Falls back to `openIcon`, then to an `X` icon. |
-| `closed-icon` | `'closed-icon'?(): unknown;` | The glyph shown while the dial is closed. Falls back to `closedIcon`, then to a `Plus` icon. |
+| `openIcon` | `openIcon?(): unknown;` | The glyph shown while the dial is open. Falls back to `openIcon`, then to an `X` icon. |
+| `closedIcon` | `closedIcon?(): unknown;` | The glyph shown while the dial is closed. Falls back to `closedIcon`, then to a `Plus` icon. |
 
 ## Exposed handle
 

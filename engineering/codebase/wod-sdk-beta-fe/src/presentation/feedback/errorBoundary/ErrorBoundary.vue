@@ -1,4 +1,6 @@
 <script lang="ts">
+import { FocusRing, useRootAttrs } from '../../../foundation/styles';
+
 /** Defines props for the subtree error boundary. */
 export interface ErrorBoundaryProps {
   /** Values that clear a caught error when any of them changes — a route id, a record id, a retry count. */
@@ -11,10 +13,7 @@ export interface ErrorBoundaryProps {
   readonly retryLabel?: string;
 }
 
-/**
- * @internal The error-info tags Vue reports for a listener that threw — the development text and the
- * production reference code. A failed handler leaves the subtree rendered, as React boundaries do.
- */
+/** The error-info tags Vue reports for a listener that threw, in development text and production codes. */
 const HandlerErrorInfo = [
   'native event handler',
   'component event handler',
@@ -22,21 +21,18 @@ const HandlerErrorInfo = [
   'https://vuejs.org/error-reference/#runtime-6',
 ] as const;
 
-/** @internal Whether a captured error came from an event handler rather than rendering or a lifecycle. */
+/** Returns whether a captured error came from an event handler rather than rendering or a lifecycle. */
 function isHandlerError(info: string): boolean {
   return (HandlerErrorInfo as ReadonlyArray<string>).includes(info);
 }
 </script>
 
 <script setup lang="ts">
-import { computed, onErrorCaptured, shallowRef, useAttrs, watch } from 'vue';
-import { useLocaleDefaults } from '../../../foundation/i18n';
-import { cn } from '../../../foundation/styles';
+import { computed, onErrorCaptured, shallowRef, watch } from 'vue';
 
-/**
- * Renders its subtree until a descendant throws while rendering, setting up, updating or running a
- * lifecycle hook or watcher, then renders a fallback with a retry that remounts the subtree.
- */
+import { useLocaleDefaults } from '../../../foundation/i18n';
+
+/** Renders its subtree until a descendant throws, then a fallback with a retry that remounts the subtree. */
 defineOptions({ name: 'ErrorBoundary', inheritAttrs: false });
 
 defineSlots<{
@@ -63,26 +59,16 @@ const emit = defineEmits<{
   reset: [];
 }>();
 
-const attrs = useAttrs();
-
 /** The caught error, wrapped so a thrown `null` or `undefined` still counts as caught. */
 const caught = shallowRef<{ readonly error: unknown } | null>(null);
 
 const hasError = computed(() => caught.value !== null);
 
-const rest = computed(() => {
-  const { class: _class, ...others } = attrs;
-  return others;
-});
-
-/** The built-in fallback's classes, with the caller's `class` merged last. */
-const fallbackClass = computed(() =>
-  cn(
-    'space-y-2 rounded-md border border-destructive/40 bg-destructive-soft p-3',
-    'text-sm text-destructive-soft-foreground',
-    attrs.class as string | undefined,
-  ),
-);
+/** The built-in fallback's classes and attributes, with the caller's `class` merged last. */
+const { classes: fallbackClass, rest } = useRootAttrs(() => [
+  'space-y-2 rounded-md border border-destructive/40 bg-destructive-soft p-3',
+  'text-sm text-destructive-soft-foreground',
+]);
 
 /** Clears a caught error when any reset key changes. */
 watch(
@@ -116,7 +102,7 @@ function reset(): void {
       <p class="font-medium">{{ props.title }}</p>
       <button
         type="button"
-        class="rounded-sm font-medium underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        :class="['rounded-sm font-medium underline underline-offset-2', FocusRing.Ring]"
         @click="reset"
       >
         {{ props.retryLabel }}

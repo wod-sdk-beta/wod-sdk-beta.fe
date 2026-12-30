@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
-import type { Orientation } from '../../../foundation/styles';
+import { Orientation } from '../../../foundation/styles';
 
-/* Native div attributes stay in attribute fallthrough rather than becoming runtime props. */
+/** Defines props for the toolbar. */
 export interface ToolbarProps extends /* @vue-ignore */ HTMLAttributes {
   /** The layout axis — drives both the arrow-key navigation and the flex direction. Default `horizontal`. */
   readonly orientation?: Orientation;
@@ -10,19 +10,18 @@ export interface ToolbarProps extends /* @vue-ignore */ HTMLAttributes {
 </script>
 
 <script setup lang="ts">
-import { computed, provide, useAttrs, useTemplateRef, type ComponentPublicInstance } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Orientation as OrientationValue } from '../../../foundation/styles';
+import { computed, provide, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { resolveElement } from '../../../foundation/dom';
 import { RovingFocusGroup } from '../../../foundation/primitives';
+import { useRootAttrs } from '../../../foundation/styles';
+import { ToolbarClass } from './Toolbar.variants';
 import { ToolbarKey } from './ToolbarContext';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 /** Renders a bordered strip of actions that arrow keys walk through as a single tab stop. */
 defineOptions({ name: 'Toolbar', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ToolbarProps>(), {
-  orientation: OrientationValue.Horizontal,
+  orientation: Orientation.Horizontal,
 });
 
 defineSlots<{
@@ -30,35 +29,22 @@ defineSlots<{
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
+const { classes: rootClass, rest: passthroughAttrs } = useRootAttrs(() => [
+  ToolbarClass.Root,
+  props.orientation === Orientation.Vertical && ToolbarClass.Vertical,
+]);
 
-/* Live getter, not a snapshot — `ToolbarSeparator` re-reads it to flip its own axis. */
+/* A live getter: `ToolbarSeparator` re-reads it to turn its own axis. */
 provide(ToolbarKey, {
   get orientation() {
     return props.orientation;
   },
 });
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex items-center gap-1 rounded-md border border-border bg-background p-1',
-    props.orientation === OrientationValue.Vertical && 'flex-col items-stretch',
-    attrs.class as ClassValue,
-  ),
-);
-
 const root = useTemplateRef<ComponentPublicInstance>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
-const el = computed<HTMLElement | null>(() => {
-  const node = root.value?.$el;
-  return node instanceof HTMLElement ? node : null;
-});
+/** The rendered element. */
+const el = computed<HTMLElement | null>(() => resolveElement(root.value));
 
 defineExpose({ el });
 </script>

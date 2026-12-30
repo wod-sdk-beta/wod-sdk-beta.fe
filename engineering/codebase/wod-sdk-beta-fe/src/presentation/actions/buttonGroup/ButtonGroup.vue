@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { HTMLAttributes } from 'vue';
-import type { Orientation } from '../../../foundation/styles';
+import { Orientation } from '../../../foundation/styles';
 
-/* Native div attributes stay in attribute fallthrough rather than becoming runtime props. */
+/** Defines props for the button group. */
 export interface ButtonGroupProps extends /* @vue-ignore */ HTMLAttributes {
   /** The visual orientation. Default `horizontal`. */
   readonly orientation?: Orientation;
@@ -13,17 +13,15 @@ export interface ButtonGroupProps extends /* @vue-ignore */ HTMLAttributes {
 </script>
 
 <script setup lang="ts">
-import { computed, useAttrs, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { cn, Orientation as OrientationValue } from '../../../foundation/styles';
+import { useTemplateRef } from 'vue';
+import { useRootAttrs } from '../../../foundation/styles';
+import { buttonGroupVariants } from './ButtonGroup.variants';
 
-/* `inheritAttrs: false` so `class` folds into the component's own `cn()` call — plain fallthrough
-   appends outside it and loses tailwind-merge conflict resolution. */
 /** Renders a row or column of related buttons, collapsing their inner radii into one connected control. */
 defineOptions({ name: 'ButtonGroup', inheritAttrs: false });
 
 const props = withDefaults(defineProps<ButtonGroupProps>(), {
-  orientation: OrientationValue.Horizontal,
+  orientation: Orientation.Horizontal,
   isAttached: true,
 });
 
@@ -32,38 +30,16 @@ defineSlots<{
   default(): unknown;
 }>();
 
-const attrs = useAttrs();
-
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
-
-const isHorizontal = computed(() => props.orientation === OrientationValue.Horizontal);
-
-const rootClass = computed(() =>
-  cn(
-    'inline-flex',
-    isHorizontal.value ? 'flex-row' : 'flex-col',
-    props.isAttached
-      ? isHorizontal.value
-        ? '[&>*]:rounded-none [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*:not(:first-child)]:-ml-px [--coarse-hit-gap-x:0px]'
-        : '[&>*]:rounded-none [&>*:first-child]:rounded-t-md [&>*:last-child]:rounded-b-md [&>*:not(:first-child)]:-mt-px [--coarse-hit-gap-y:0px]'
-      : isHorizontal.value
-        ? 'gap-2 [--coarse-hit-gap-x:0.5rem]'
-        : 'gap-2 [--coarse-hit-gap-y:0.5rem]',
-    attrs.class as ClassValue,
-  ),
+const { classes: rootClass, rest: passthroughAttrs } = useRootAttrs(() =>
+  buttonGroupVariants({ orientation: props.orientation, isAttached: props.isAttached }),
 );
 
 const root = useTemplateRef<HTMLDivElement>('root');
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <!-- Visually groups action-children — collapses inner radii when `isAttached`. -->
   <div ref="root" role="group" :data-orientation="orientation" :class="rootClass" v-bind="passthroughAttrs">
     <slot />
   </div>

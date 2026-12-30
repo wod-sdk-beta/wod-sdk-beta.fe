@@ -10,6 +10,8 @@ Internal implementation: compose through the family’s public exports in [index
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The root takes every attribute and listener, also one first bound after mount; a caller `class` wins a conflict.
+- The parts are flat named exports beside the root: `ToolbarButton`, `ToolbarLink` and `ToolbarSeparator`.
 
 ## Props
 
@@ -17,7 +19,7 @@ Inherited contracts: `extends /* @vue-ignore */ HTMLAttributes`. These members r
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `orientation` | `Orientation` | no | `OrientationValue.Horizontal` | The layout axis — drives both the arrow-key navigation and the flex direction. Default `horizontal`. |
+| `orientation` | `Orientation` | no | `Orientation.Horizontal` | The layout axis — drives both the arrow-key navigation and the flex direction. Default `horizontal`. |
 
 ## Emits
 

@@ -14,11 +14,7 @@ function neighbourOf(host: HTMLElement, leaving: Element): HTMLElement | null {
   return host.querySelector<HTMLElement>('[data-toast-overflow]');
 }
 
-/**
- * Manages the exit list, retaining each dismissed card in its slot until its exit ends. `removeExiting` runs
- * when the exit's `Presence` unmounts the card; a card that returns to the visible list leaves the list at once.
- * Keyboard focus inside a departing card moves to the nearest card that stays, or to the overflow control.
- */
+/** Manages the exit list, keeping a dismissed card in its slot until its exit ends and moving focus on. */
 export function useToastExits(
   stack: Readonly<Ref<HTMLElement | null>>,
   visible: Readonly<Ref<ReadonlyArray<VisibleToast>>>,

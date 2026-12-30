@@ -1,11 +1,10 @@
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 
+import { MaxTimerMs } from '../../../foundation/async/Sleep';
+import { PointerKind } from '../../../foundation/dom';
 import { hasDeadline } from './ToastHostStore';
 import type { VisibleToast } from './UseResolvedToasts';
 import type { ToastPinControls } from './UseToastPins';
-
-/** @internal The longest delay `setTimeout` keeps (2^31 − 1 ms); a longer one fires at once. */
-const MaxTimerDelay = 2_147_483_647;
 
 /** @internal One toast's expiry clock — its banked time and the timer running the rest. */
 interface ToastClock {
@@ -41,11 +40,7 @@ export interface ToastClockSettings {
   readonly canPauseOnHover: boolean;
 }
 
-/**
- * Manages one expiry clock per timed toast. Hover, descendant focus, open details, the overflow list, a swipe in
- * progress and a toast's `pauseExpiry` bank the remaining time; a toast outside the collapsed window waits with
- * its time banked. A deadline runs through all of them. Pinning discards the clock; unpinning starts a fresh one.
- */
+/** Manages one expiry clock per timed toast, banked while hovered, focused, swiped or out of the window. */
 export function useToastClock(sources: ToastClockSources, settings: ToastClockSettings) {
   const { stack, cards, visible, activeIds, visibleIds, exiting, expandedDetails, pins, browsing, swiping, expire } =
     sources;
@@ -101,8 +96,7 @@ export function useToastClock(sources: ToastClockSources, settings: ToastClockSe
     return !!active && !!stack.value?.contains(active) && !active.closest('[data-toast-exiting]');
   }
 
-  // A focused card that leaves the stack fires no `focusout`, so each change of the rendered cards rechecks where
-  // focus went. Registered before the clocks, so they run on the settled focus in the same flush.
+  // A removed focused card fires no `focusout`; registered before the clocks so they see the settled focus.
   watch(
     [visible, exiting],
     () => {
@@ -113,7 +107,7 @@ export function useToastClock(sources: ToastClockSources, settings: ToastClockSe
 
   /** Runs a clock's remaining time; a delay past the timer limit fires early and re-arms with the rest. */
   function runClock(clock: ToastClock, id: string, now: number): void {
-    const delay = Math.min(clock.remaining, MaxTimerDelay);
+    const delay = Math.min(clock.remaining, MaxTimerMs);
     clock.startedAt = now;
     clock.handle = window.setTimeout(() => {
       if (delay >= clock.remaining) {
@@ -181,7 +175,7 @@ export function useToastClock(sources: ToastClockSources, settings: ToastClockSe
     countdownKey,
     timerElapsed,
     onPointerEnter(event: PointerEvent): void {
-      if (event.pointerType !== 'touch') hovered.value = true;
+      if (event.pointerType !== PointerKind.Touch) hovered.value = true;
     },
     onPointerLeave(): void {
       hovered.value = false;

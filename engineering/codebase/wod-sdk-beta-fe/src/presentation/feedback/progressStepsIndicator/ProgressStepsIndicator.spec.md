@@ -16,8 +16,8 @@ Public import: `import { ProgressStepsIndicator } from '@wod-sdk-beta/fe/present
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `steps` | `ReadonlyArray<string>` | yes | — | The step labels in order. |
-| `current` | `number` | yes | — | The index of the active step (0-based). Steps before are marked complete. |
-| `orientation` | `Orientation` | no | `OrientationToken.Horizontal` | The layout direction. Default `horizontal`. |
+| `currentStep` | `number` | yes | — | The index of the active step (0-based). Steps before are marked complete. |
+| `orientation` | `Orientation` | no | `Orientation.Horizontal` | The layout direction. |
 
 ## Emits
 

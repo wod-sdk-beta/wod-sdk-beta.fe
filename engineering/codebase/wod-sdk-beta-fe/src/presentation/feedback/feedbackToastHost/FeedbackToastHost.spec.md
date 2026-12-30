@@ -14,11 +14,12 @@ Public import: `import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation
 - Retained notices expose Delete and Close icons: Delete calls `bus.remove(id)`; Close and expiration only hide the toast.
 - Bus reset/disposal closes this adapter's toasts without dismissing another publisher's toasts. Swapping the bus and unmounting clean up owned subscriptions and toasts, without deleting retained history.
 - Retained history is replayed by `NotificationCenterGroup`, never replayed as a toast on mount.
-- Each notice becomes one toast. `tone` maps to `severity` and `durationMs` maps to `duration`.
+- Each notice becomes one toast. `tone` maps to `severity`; `durationMs` passes through.
   `title`, `description`, `compact`, `details`, `action`, `priority`, `expiresAtMs`, `canPin` and `report` pass through.
 - Matching `group.key` values share one live card with a disclosure containing each notice and its actions.
+  It counts them with `FeedbackToastHost.groupedCount`, `…One` or `…Few`, by the number's plural form.
   Stable IDs update their rows. The card takes the highest explicit priority of its members, and none when no
-  member sets one, so the host's `durations` and `defaultDuration` time it. Retention
+  member sets one, so the host's `durationsMs` and `defaultDurationMs` time it. Retention
   and removal keep their per-notice identity.
 - Group rows use the notice's optional `compact` copy with its original actions. Buttons can wrap when the
   available width is narrow. Rows without compact copy display the original title and description.
@@ -30,7 +31,7 @@ Public import: `import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation
   urgent notice still appears during a pause while routine ones are held.
 - `progress` maps to the toast's `progress`; republishing the same id without it settles the same card.
   A grouped row with `progress` shows the compact bar under its copy. The group card has none of its own: it
-  stays sticky (`duration: Infinity`) while any member runs and takes its normal duration back when none does.
+  stays sticky (`durationMs: Infinity`) while any member runs and takes its normal duration back when none does.
 - `reminderKey` and a registered scheduler enable Remind later, drawn by
   [RemindLaterButton.vue](RemindLaterButton.vue). A pending request holds the toast while preserving its
   timer. Failure leaves the action available for retry. Success dismisses the targeted live notice and

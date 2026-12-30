@@ -1,4 +1,14 @@
-import { tv, Tones, ColorTone, CoarseHitArea, SurfaceBlur, type VariantProps } from '../../../foundation/styles';
+import {
+  tv,
+  Tones,
+  CoarseHitArea,
+  Shape,
+  SurfaceBlur,
+  type ColorTone,
+  type Size,
+  type VariantProps,
+} from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the Button visual surface style. */
 export const ButtonVariant = {
@@ -19,42 +29,34 @@ export const ButtonVariant = {
   /** Refers to a translucent glass wash + blur. */
   Glass: 'glass',
   /** Refers to a glass surface with a hairline border. */
-  GlassSurface: 'glass-surface',
+  GlassSurface: 'glassSurface',
 } as const;
 
 export type ButtonVariant = (typeof ButtonVariant)[keyof typeof ButtonVariant];
 
-/** Defines the Button silhouette. */
-export const ButtonShape = {
-  /** Refers to the default (text-width) shape. */
-  Default: 'default',
-  /** Refers to a square (1:1) icon shape. */
-  Square: 'square',
-  /** Refers to a circular icon shape. */
-  Circle: 'circle',
-  /** Refers to the text-width shape with fully rounded ends — a pill-shaped action. */
-  Pill: 'pill',
+/** The pixel size of the `icon` glyph at each size step. */
+export const ButtonIconSize: Readonly<Record<Size, number>> = { xs: 12, sm: 14, md: 16, lg: 18, xl: 20 };
+
+/** Contains the classes of the parts inside the button's box. */
+export const ButtonPartClass = {
+  /** A single-line label's clip: it shrinks with the button and lays its children out as the root does. */
+  Label: 'flex min-w-0 overflow-clip [align-items:inherit] [justify-content:inherit] [gap:inherit]',
+  /** The clip of a wrapper that already holds the label in a span of its own. */
+  Clip: 'min-w-0 overflow-clip',
+  /** The box two layers share: the label and what overlays it. */
+  Stack: 'relative inline-flex items-center justify-center',
+  /** The transparent label under a loading spinner. */
+  Masked: 'inline-flex items-center gap-2 opacity-0',
+  /** The centred layer of the loading spinner. */
+  Cover: 'absolute inset-0 inline-flex items-center justify-center',
+  /** The resting content of a hover swap. */
+  Rest: 'inline-flex items-center justify-center group-hover:invisible group-focus-visible:invisible',
+  /** The content a hover or a keyboard focus swaps in. */
+  Hover:
+    'invisible absolute inset-0 inline-flex items-center justify-center group-hover:visible group-focus-visible:visible',
 } as const;
 
-export type ButtonShape = (typeof ButtonShape)[keyof typeof ButtonShape];
-
-/** Defines the Button size steps; each sets the height, padding, type size, corners and gap together. */
-export const ButtonSize = {
-  /** Refers to the extra-small step (24px), the hit-area floor. */
-  Xs: 'xs',
-  /** Refers to the small step. */
-  Sm: 'sm',
-  /** Refers to the medium step. */
-  Md: 'md',
-  /** Refers to the large step. */
-  Lg: 'lg',
-  /** Refers to the extra-large step. */
-  Xl: 'xl',
-} as const;
-
-export type ButtonSize = (typeof ButtonSize)[keyof typeof ButtonSize];
-
-/** Button visual surface — see Button.standard.md + Button.spec.md. */
+/** The Button's surface: one class set per variant, tone, size and shape. */
 export const buttonVariants = tv({
   base: [
     // layout
@@ -69,10 +71,9 @@ export const buttonVariants = tv({
     'motion-reduce:transition-none',
     // focus
     'outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    // disabled (native attr handles click-blocking; pointer-events-none would
-    // suppress the cursor visual, so we don't add it here)
+    // disabled: the native attribute blocks clicks, and `pointer-events-none` would hide the cursor
     'disabled:opacity-50 disabled:cursor-not-allowed',
-    // loading — dimmed and busy, but still focusable (clicks are swallowed in the handler)
+    // loading: dimmed and busy, still focusable; the handler swallows clicks
     'data-[state=loading]:opacity-70 data-[state=loading]:cursor-progress',
     // skeleton state — wins over everything; the box keeps its size and radius, motion only when allowed
     'data-[state=skeleton]:bg-muted! data-[state=skeleton]:bg-none! data-[state=skeleton]:shadow-none! data-[state=skeleton]:text-transparent! data-[state=skeleton]:border-transparent! data-[state=skeleton]:cursor-default! data-[state=skeleton]:!pointer-events-none data-[state=skeleton]:motion-safe:animate-pulse',
@@ -87,18 +88,13 @@ export const buttonVariants = tv({
       surface: '',
       outline: 'bg-transparent',
       ghost: 'bg-transparent',
-      // Borderless + transparent at rest; on hover / focus-visible a bordered pill is
-      // revealed (border + bg + foreground text). Per-tone reveal target set via
-      // compoundVariants below. Pairs with `hoverSlot` for the icon-swap affordance.
+      // borderless at rest; hover and focus-visible reveal a bordered pill, per tone below
       reveal: 'bg-transparent border-transparent',
-      // An inline text link keeps its text height and takes no hit area under a coarse pointer (the touch compounds
-      // below skip it): it sits in a line of prose, which WCAG 2.5.8 exempts from the target size.
+      // an inline link keeps its text height and takes no hit area: WCAG 2.5.8 exempts a target in prose
       link: 'bg-transparent h-auto! p-0! rounded-none! underline-offset-4 hover:underline active:underline focus-visible:ring-offset-0',
-      // Base = neutral/default tone: dark image-overlay wash + blur. Non-neutral tones resolve
-      // through the shared `Tones.glass` palette via compoundVariants below (so tone + color
-      // overrides apply). `SurfaceBlur.Md` stays here for every tone.
+      // the blur of every tone; the washes are in the compound variants below
       glass: SurfaceBlur.Md,
-      'glass-surface': `${SurfaceBlur.Md} border-frost-10`,
+      glassSurface: `${SurfaceBlur.Md} border-frost-10`,
     },
     tone: {
       primary: '',
@@ -108,11 +104,7 @@ export const buttonVariants = tv({
       warning: '',
     },
     size: {
-      // min-h/min-w floor keeps the hit-target ≥ 24×24 (WCAG 2.2 SC 2.5.8) even when
-      // --ui-density-scale < 1 would otherwise shrink it below the floor. Applies to
-      // square/circle xs too (the min-h sets the box height; min-w the width).
-      // Every size reaches 44×44 under a coarse pointer (a finger) through the hit area in compoundVariants below,
-      // leaving the fine-pointer box as is; lg and xl are already taller, so theirs matches the box.
+      // xs keeps a 24px floor under any `--ui-density-scale` (WCAG 2.5.8)
       xs: 'h-[calc(1.5rem*var(--ui-density-scale,1))] min-h-6 min-w-6 px-[calc(0.5rem*var(--ui-density-scale,1))] text-xs rounded-sm gap-1',
       sm: 'h-[calc(2rem*var(--ui-density-scale,1))] px-[calc(0.75rem*var(--ui-density-scale,1))] text-sm rounded-md gap-1.5',
       md: 'h-[calc(2.5rem*var(--ui-density-scale,1))] px-[calc(1rem*var(--ui-density-scale,1))] text-sm rounded-md gap-2',
@@ -130,13 +122,11 @@ export const buttonVariants = tv({
       false: '',
     },
     wrap: {
-      true: 'whitespace-normal text-left',
-      // The root never clips, under either pointer, so the hit area below reaches past it; a single-line label
-      // clips inside its own span (Button.vue) instead.
+      true: 'whitespace-normal text-start',
+      // the root never clips, so the hit area reaches past it; a single-line label clips in its own span
       false: 'whitespace-nowrap',
     },
-    // Unavailable: still a tab stop, but dashed and dimmed. `relative` anchors the slash below and yields to a
-    // consumer's own position class through `cn`.
+    // still a tab stop; `relative` anchors the slash and yields to a caller's position class
     unavailable: {
       true: 'relative border-dashed opacity-60 cursor-not-allowed',
       false: '',
@@ -190,18 +180,7 @@ export const buttonVariants = tv({
       class: 'bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/80 active:bg-warning-soft/85',
     },
 
-    /*
-     * `text-{tone}-soft-foreground`, not `text-{tone}`, everywhere the fill is transparent or
-     * a light tint (surface · outline · ghost · reveal · link below).
-     *
-     * `text-{tone}` is the SOLID-fill accent: it is picked to carry the tone at full strength
-     * against its own opaque background, and on a light surface it is simply too light —
-     * `outline/warning` measured 1.85:1 and `surface/warning` 1.72:1 on this file's own
-     * `theme-smart-qr` card. `--color-{tone}-soft-foreground` is the token minted for exactly
-     * this pairing, and the `soft` rows below have always used it; these rows were the ones
-     * that were missed. Borders stay full-strength `{tone}` so the tone still reads.
-     * Matches `foundation/styles/constants/Tones.ts`, which routes `soft` + `outline` the same way.
-     */
+    // a transparent or tinted fill takes `text-{tone}-soft-foreground`: the solid accent is too light as text
     // === SURFACE × tone (subtle tinted bg + visible tone-colored border) ===
     {
       variant: 'surface',
@@ -280,12 +259,7 @@ export const buttonVariants = tv({
       class: 'text-warning-soft-foreground hover:bg-warning/10 active:bg-warning/15',
     },
 
-    // === REVEAL × tone (idle: muted transparent · hover/focus-visible: bordered pill revealed) ===
-    // Idle text sits at reduced emphasis (muted-foreground / tone-tinted); hover & focus-visible
-    // resolve the border + a surface background + full-emphasis foreground so a bordered pill
-    // "appears". neutral is the common case (borderless icon affordance).
-    /* The `/70` idle alpha is the intended de-emphasis and is kept; only the token under it
-       changes, which is what lifts idle `warning` off 1.56:1. */
+    // === REVEAL × tone: idle text is de-emphasised, hover and focus-visible reveal a bordered pill ===
     {
       variant: 'reveal',
       tone: 'primary',
@@ -324,59 +298,52 @@ export const buttonVariants = tv({
     { variant: 'link', tone: 'success', class: 'text-success-soft-foreground' },
     { variant: 'link', tone: 'warning', class: 'text-warning-soft-foreground' },
 
-    // === GLASS / GLASS-SURFACE × tone ===
-    // neutral = the image-overlay default: fixed dark wash + light text (reads over any imagery).
+    // === GLASS / GLASS SURFACE × tone ===
+    // neutral is the image overlay: a fixed dark wash and light text
     {
-      variant: ['glass', 'glass-surface'],
+      variant: ['glass', 'glassSurface'],
       tone: 'neutral',
       class: 'bg-shade-45 text-frost-70 hover:bg-shade-65 hover:text-white active:text-white active:bg-shade-75',
     },
-    // Every other tone resolves through the shared `Tones.glass` palette (`bg-{tone}/30 text-{tone}-foreground`)
-    // so `tone="success"` and per-instance `color` apply, plus a tone-matched hover / active wash.
+    // every other tone takes the shared `Tones.glass` wash and a matching hover and pressed one
     {
-      variant: ['glass', 'glass-surface'],
+      variant: ['glass', 'glassSurface'],
       tone: 'primary',
       class: `${Tones.glass.primary} hover:bg-primary/45 active:bg-primary/55`,
     },
     {
-      variant: ['glass', 'glass-surface'],
+      variant: ['glass', 'glassSurface'],
       tone: 'danger',
       class: `${Tones.glass.danger} hover:bg-destructive/45 active:bg-destructive/55`,
     },
     {
-      variant: ['glass', 'glass-surface'],
+      variant: ['glass', 'glassSurface'],
       tone: 'success',
       class: `${Tones.glass.success} hover:bg-success/45 active:bg-success/55`,
     },
     {
-      variant: ['glass', 'glass-surface'],
+      variant: ['glass', 'glassSurface'],
       tone: 'warning',
       class: `${Tones.glass.warning} hover:bg-warning/45 active:bg-warning/55`,
     },
-    // glass-surface non-neutral tones swap the white hairline for a tone-accent border (50% alpha).
-    { variant: 'glass-surface', tone: 'primary', class: 'border-primary/50' },
-    { variant: 'glass-surface', tone: 'danger', class: 'border-destructive/50' },
-    { variant: 'glass-surface', tone: 'success', class: 'border-success/50' },
-    { variant: 'glass-surface', tone: 'warning', class: 'border-warning/50' },
+    // `glassSurface` draws a toned hairline instead of the white one
+    { variant: 'glassSurface', tone: 'primary', class: 'border-primary/50' },
+    { variant: 'glassSurface', tone: 'danger', class: 'border-destructive/50' },
+    { variant: 'glassSurface', tone: 'success', class: 'border-success/50' },
+    { variant: 'glassSurface', tone: 'warning', class: 'border-warning/50' },
 
-    // A single-line button shrinks below its label in a tight row, as it did while the root clipped; xs keeps its
-    // 24px floor.
+    // a single-line button shrinks below its label in a tight row; xs keeps its 24px floor
     { wrap: false, size: ['sm', 'md', 'lg', 'xl'], class: 'min-w-0' },
 
-    // === COARSE POINTER === every size reaches 44 x 44px without moving what it shows: an invisible `::before`
-    // (`::after` is the unavailable slash) centred on the box takes the tap, so the box and its icon keep their size
-    // and place, and a container's `--coarse-hit-gap` caps it so neighbours never share a tap. `relative` anchors it
-    // and yields to a caller's own position class through `cn`. The root never clips (see `wrap`), so nothing cuts
-    // the hit area and no overflow differs between the pointers. No shape changes size under touch.
+    // === COARSE POINTER === an invisible 44 x 44px `::before` takes the tap; the box keeps its size
     {
-      variant: ['solid', 'soft', 'surface', 'outline', 'ghost', 'reveal', 'glass', 'glass-surface'],
+      variant: ['solid', 'soft', 'surface', 'outline', 'ghost', 'reveal', 'glass', 'glassSurface'],
       class: `relative ${CoarseHitArea.Before}`,
     },
 
-    // === UNAVAILABLE === last, so the dashed border's colour beats every tone's own border colour.
+    // === UNAVAILABLE === last, so the dashed border's colour beats every tone's
     { unavailable: true, class: 'border-current/40' },
-    // The icon shapes cross the icon with a slash, drawn by `::after` so the markup stays the consumer's; it keeps
-    // the forced text colour, since forced colours would otherwise repaint its fill as `Canvas`.
+    // icon shapes add a `::after` slash that keeps its colour under forced colours
     {
       unavailable: true,
       shape: ['square', 'circle'],
@@ -397,15 +364,14 @@ export const buttonVariants = tv({
 
 export type ButtonVariants = VariantProps<typeof buttonVariants>;
 
-/* Compile-time lock: enum values ≡ tv variant/tone/shape/size value-sets (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+/* Compile-time lock: each enum names exactly the values of its `tv` axis. */
 const _assertButtonVariant: AssertExact<
   ButtonVariant,
   NonNullable<VariantProps<typeof buttonVariants>['variant']>
 > = true;
 const _assertButtonTone: AssertExact<ColorTone, NonNullable<VariantProps<typeof buttonVariants>['tone']>> = true;
-const _assertButtonShape: AssertExact<ButtonShape, NonNullable<VariantProps<typeof buttonVariants>['shape']>> = true;
-const _assertButtonSize: AssertExact<ButtonSize, NonNullable<VariantProps<typeof buttonVariants>['size']>> = true;
+const _assertButtonShape: AssertExact<Shape, NonNullable<VariantProps<typeof buttonVariants>['shape']>> = true;
+const _assertButtonSize: AssertExact<Size, NonNullable<VariantProps<typeof buttonVariants>['size']>> = true;
 void _assertButtonVariant;
 void _assertButtonTone;
 void _assertButtonShape;

@@ -25,7 +25,7 @@ Public import: `import { SplashScreen } from '@wod-sdk-beta/fe/presentation/feed
 | `isOverlay` | `boolean` | no | `false` | The overlay toggle — the screen covers the viewport above the app instead of filling its parent as a page. |
 | `value` | `number` | no | — | The load progress, 0–`max`. Omit for indeterminate. |
 | `max` | `number` | no | `100` | The value that completes the progress. Default `100`. |
-| `tone` | `ProgressTone` | no | `ProgressToneToken.Brand` | The progress fill tone. Default `brand`. |
+| `tone` | `ColorTone` | no | `Tone.Primary` | The progress fill tone. Default `primary`. |
 | `label` | `string` | no | `'Loading…'` | The accessible name of the progress. Default `"Loading…"`. |
 
 ## Emits

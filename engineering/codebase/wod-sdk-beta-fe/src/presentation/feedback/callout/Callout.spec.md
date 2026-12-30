@@ -1,6 +1,6 @@
 # Callout
 
-Renders an inline doc-style note — colored left rule, no fill, quieter than `Alert`.
+Renders an inline doc-style note with a colored rule at its start and no fill, quieter than `Alert`.
 
 Source: [Callout.vue](Callout.vue).
 
@@ -15,8 +15,9 @@ Public import: `import { Callout } from '@wod-sdk-beta/fe/presentation/feedback'
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `severity` | `Severity` | no | `SeverityToken.Info` | The semantic severity palette. |
-| `icon` | `string` | no | — | The optional leading icon. Rich content → the `icon` slot. |
+| `severity` | `Severity` | no | `info` | The semantic severity palette. |
+| `icon` | `IconAdapter` | no | — | The leading icon's component, drawn at 16px. Other content → the `icon` slot. |
+| `showSeverityIcon` | `boolean` | no | `false` | Draws the severity's own glyph, in its tone, when no `icon` is given; `neutral` has none. |
 | `title` | `string` | no | — | The bold heading line. Rich content → the `title` slot. |
 
 ## Emits

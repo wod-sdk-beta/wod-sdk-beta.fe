@@ -10,12 +10,13 @@ Public import: `import { StatusIndicator } from '@wod-sdk-beta/fe/presentation/f
 
 - Compose using the props, slots and events below. Preserve the rendered element’s native semantics and provide the required content/data.
 - Automatic attribute inheritance is disabled; the source explicitly forwards and merges supported fallthrough attributes.
+- The dot and its pulse are the ones `Status` draws; forced colors paint them `CanvasText`.
 
 ## Props
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `tone` | `StatusTone` | no | `StatusToneToken.Success` | The semantic status tone. |
+| `tone` | `Severity` | no | `Severity.Success` | The semantic status tone. |
 | `label` | `string` | no | — | The bold first-line label (e.g. "All systems normal"). Rich content → the `label` slot. Optional so the slot form is usable — supply one or the other. |
 | `description` | `string` | no | — | The smaller secondary line (e.g. "Updated 2m ago"). Rich content → the `description` slot. |
 | `hasPulse` | `boolean` | no | — | The optional pulsing ring for "live" indication. |
@@ -37,5 +38,6 @@ None declared.
 
 ## Verification
 
+- Forced-colors test: [SmallDisplayForcedColors.browser.test.ts](../../../../tests/unit/presentation/display/SmallDisplayForcedColors.browser.test.ts).
 - Public render fixture: [FeedbackExamples.ts](../../../../apps/playground/src/gallery/fixtures/FeedbackExamples.ts). This covers render/SSR compatibility, not all interaction behavior.
 - Required follow-through for changes: verify the affected state, keyboard, focus, composition and cleanup paths; the existence of this specification is not a passing-test claim.

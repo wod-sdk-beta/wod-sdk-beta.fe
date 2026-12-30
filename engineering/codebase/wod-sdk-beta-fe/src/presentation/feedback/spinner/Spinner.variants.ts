@@ -1,11 +1,12 @@
 import { Size, tv, type VariantProps } from '../../../foundation/styles';
+import type { AssertExact } from '../../../foundation/styles/Tv';
 
 /** Defines the Spinner color tone. */
 export const SpinnerTone = {
   /** Refers to the default muted-foreground tone. */
   Default: 'default',
-  /** Refers to the brand / primary tone. */
-  Brand: 'brand',
+  /** Refers to the primary brand tone. */
+  Primary: 'primary',
   /** Refers to the low-emphasis border tone. */
   Muted: 'muted',
   /** Refers to inheriting the current text color. */
@@ -26,21 +27,18 @@ export const spinnerVariants = tv({
     },
     tone: {
       default: 'text-muted-foreground',
-      brand: 'text-primary',
+      primary: 'text-primary',
       muted: 'text-border',
       current: '',
     },
   },
   defaultVariants: {
-    size: 'md',
-    tone: 'default',
+    size: Size.Md,
+    tone: SpinnerTone.Default,
   },
 });
 
-export type SpinnerVariants = VariantProps<typeof spinnerVariants>;
-
 /* Compile-time lock: adopted/local enum values ≡ tv axis keys (drift = type error). */
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 const _assertSpinnerSize: AssertExact<Size, NonNullable<VariantProps<typeof spinnerVariants>['size']>> = true;
 void _assertSpinnerSize;
 const _assertSpinnerTone: AssertExact<SpinnerTone, NonNullable<VariantProps<typeof spinnerVariants>['tone']>> = true;

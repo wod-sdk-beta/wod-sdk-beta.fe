@@ -18,7 +18,10 @@ export interface FeedbackToastHostProps extends /* @vue-ignore */ ToastHostProps
   readonly bus?: FeedbackBus;
 }
 
-/** @internal A live toast and the notices it stands for. */
+/** A toast's options while they are being composed. */
+type ToastOptionsDraft = { -readonly [K in keyof ToastOptions]: ToastOptions[K] };
+
+/** A live toast and the notices it stands for. */
 interface LiveToast {
   id?: string;
   readonly groupKey?: string;
@@ -26,7 +29,7 @@ interface LiveToast {
   readonly pending: ShallowRef<number>;
 }
 
-/** @internal Maps a bus notice onto the toast payload. */
+/** Maps a bus notice onto the toast payload. */
 function toToastOptions(notice: PublishedNotice): ToastOptions {
   return {
     title: notice.title,
@@ -35,7 +38,7 @@ function toToastOptions(notice: PublishedNotice): ToastOptions {
     details: notice.details,
     severity: notice.tone,
     priority: notice.priority,
-    duration: notice.durationMs,
+    durationMs: notice.durationMs,
     expiresAtMs: notice.expiresAtMs,
     canPin: notice.canPin,
     action: notice.action,
@@ -46,18 +49,16 @@ function toToastOptions(notice: PublishedNotice): ToastOptions {
 </script>
 
 <script setup lang="ts">
-import { ElementTag } from '../../../foundation/dom';
+import { HtmlElement } from '../../../foundation/dom';
 import { useLocale } from '../../../foundation/i18n';
-import ReportAction from '../reportAction/ReportAction.vue';
+import { translateCount } from '../../../foundation/i18n/TranslateCount';
+import ReportButton from '../../actions/reportButton/ReportButton.vue';
 import ToastContent from '../toast/ToastContent.vue';
 import ToastRunningProgress from '../toast/ToastRunningProgress.vue';
 import ToastHost from '../toastHost/ToastHost.vue';
 import RemindLaterButton from './RemindLaterButton.vue';
 
-/**
- * Renders the app's transient notification stack from the feedback bus; every `ToastHostProps` prop passes through.
- * Mount once per app at the root, in place of a bare `<ToastHost/>`; notices published before mount are dropped.
- */
+/** Renders the toast stack fed by the feedback bus; mount once per app, in place of a bare `<ToastHost/>`. */
 defineOptions({ name: 'FeedbackToastHost', inheritAttrs: false });
 
 const props = defineProps<FeedbackToastHostProps>();
@@ -113,7 +114,7 @@ watch(
       return h(
         TransitionGroup,
         {
-          tag: ElementTag.Ul,
+          tag: HtmlElement.Ul,
           class: 'divide-y divide-border px-3',
           enterActiveClass:
             'motion-safe:transition-[opacity,translate] motion-safe:duration-(--toast-group-duration) ease-out',
@@ -123,11 +124,11 @@ watch(
           default: () =>
             [...rows].reverse().map((notice) => {
               const reminder = reminderFor(entry, notice);
-              const report = notice.report ? h(ReportAction, { send: notice.report }) : undefined;
+              const report = notice.report ? h(ReportButton, { send: notice.report }) : undefined;
               const copy = notice.compact ?? notice;
               const running = notice.progress;
               const titleId = `${rowIdBase}-title-${notice.id}`;
-              return h(ElementTag.Li, { key: notice.id, 'data-toast-group-row': notice.id, class: 'py-1.5' }, [
+              return h(HtmlElement.Li, { key: notice.id, 'data-toast-group-row': notice.id, class: 'py-1.5' }, [
                 h(
                   ToastContent,
                   { isCompact: true, titleId },
@@ -161,7 +162,7 @@ watch(
         if (entry.id) toastHost.dismiss(entry.id);
         return;
       }
-      const options: ToastOptions = {
+      const options: ToastOptionsDraft = {
         ...toToastOptions(first),
         pauseExpiry: () => entry.pending.value > 0,
         onDismiss: () => forget(entry),
@@ -183,10 +184,14 @@ watch(
         options.onDelete = first.category === NoticeCategory.Retained ? () => current.remove(first.id) : undefined;
       } else {
         options.title = first.group?.title ?? first.title;
-        options.description = locale.t(
-          'FeedbackToastHost.groupedCount',
+        options.description = translateCount(
+          locale,
+          rows.length,
           { count: rows.length },
-          '{count} notifications',
+          {
+            one: ['FeedbackToastHost.groupedCountOne', '{count} notification'],
+            many: ['FeedbackToastHost.groupedCount', '{count} notifications'],
+          },
         );
         options.details = renderGroup(entry, rows);
         options.compact = undefined;
@@ -203,7 +208,7 @@ watch(
         options.progress = undefined;
         options.onDelete = undefined;
         // Rows own their progress; the card stays up while any member runs and takes its duration back after.
-        if (rows.some((notice) => notice.progress)) options.duration = Infinity;
+        if (rows.some((notice) => notice.progress)) options.durationMs = Infinity;
       }
       if (entry.id) toastHost.update(entry.id, options);
       else entry.id = toastHost.toast(options);

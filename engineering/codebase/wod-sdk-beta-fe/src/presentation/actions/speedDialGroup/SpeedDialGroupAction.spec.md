@@ -19,8 +19,8 @@ Inherited contracts: `extends /* @vue-ignore */ SpeedDialGroupActionAttributes`.
 
 | Prop | Type | Required | Default | Meaning |
 |---|---|---|---|---|
-| `icon` | `VNodeChild` | no | `undefined` | The action's glyph. Prefer the `icon` named slot; the optional glyph prop is also supported. |
-| `tooltip` | `VNodeChild` | no | `undefined` | The label pill rendered beside the button. Prefer the `tooltip` named slot. |
+| `icon` | `IconAdapter` | no | `undefined` | The action's glyph as an icon component, drawn at 16px. The `icon` slot and plain children win. |
+| `tooltip` | `string` | no | `undefined` | The label pill rendered beside the button. Prefer the `tooltip` named slot. |
 | `type` | `ButtonType` | no | `ButtonType.Button` | The button type. Default `ButtonType.Button`. |
 
 ## Emits
@@ -33,7 +33,7 @@ Inherited contracts: `extends /* @vue-ignore */ SpeedDialGroupActionAttributes`.
 
 | Slot | Signature | Meaning |
 |---|---|---|
-| `icon` | `icon?(): unknown;` | The action's glyph. Preferred over the `icon` prop. |
+| `icon` | `icon?(): unknown;` | The action's glyph. Wins over plain children and the `icon` prop. |
 | `default` | `default?(): unknown;` | The glyph, in the plain-children shape a Vue caller reaches for. Same slot as `icon`. |
 | `tooltip` | `tooltip?(): unknown;` | The label pill beside the button. Preferred over the `tooltip` prop. |
 

@@ -1,48 +1,55 @@
 <script lang="ts">
-import type { ButtonHTMLAttributes, VNodeChild } from 'vue';
-import { AriaAttribute } from '../../../foundation/dom';
+import type { ButtonHTMLAttributes } from 'vue';
+import { AriaAttribute, ButtonType } from '../../../foundation/dom';
+import type { IconAdapter } from '../../../foundation/icons';
+import { Align, Side, Size, type InlineSide } from '../../../foundation/styles';
+import { ButtonIconSize } from '../button/Button.variants';
+import { SpeedDialGroupDirection } from './SpeedDialGroupContext';
 
 /** @internal An attribute name this component derives or requires. */
 type RequiredAttribute = typeof AriaAttribute.Label;
 
-/* The required accessible label rides on the ignored heritage rather than the body — action items
-   are icon-only, so the name is mandatory, but it must reach the DOM as an attribute. */
+/** @internal The native attributes, with the name an icon-only button must carry. */
 type SpeedDialGroupActionAttributes = Omit<ButtonHTMLAttributes, 'children'> & Record<RequiredAttribute, string>;
 
-/* Native button attributes stay in attribute fallthrough rather than becoming runtime props. */
+/** Defines props for one speed-dial action. */
 export interface SpeedDialGroupActionProps extends /* @vue-ignore */ SpeedDialGroupActionAttributes {
-  /** The action's glyph. Prefer the `icon` named slot; this prop stays for parity with the React API. */
-  readonly icon?: VNodeChild;
+  /** The action's glyph as an icon component; the `icon` slot and plain children win. */
+  readonly icon?: IconAdapter;
 
-  /** The label pill rendered beside the button. Prefer the `tooltip` named slot. */
-  readonly tooltip?: VNodeChild;
+  /** The label pill rendered beside the button. Prefer the `tooltip` slot. */
+  readonly tooltip?: string;
 
   /** The button type. Default `ButtonType.Button`. */
   readonly type?: ButtonType;
 }
+
+/** @internal The inline side of its button the label pill sits on: the start only when the dial fans to the end. */
+const DirectionLabelEdge: Readonly<Record<SpeedDialGroupDirection, InlineSide>> = {
+  [SpeedDialGroupDirection.Up]: Align.End,
+  [SpeedDialGroupDirection.Down]: Align.End,
+  [SpeedDialGroupDirection.Start]: Align.End,
+  [SpeedDialGroupDirection.End]: Align.Start,
+};
+
+/** @internal The size of the `icon` glyph: the one a 40px `Button` draws. */
+const IconSize = ButtonIconSize[Size.Md];
 </script>
 
 <script setup lang="ts">
-import { computed, defineComponent, useAttrs, useSlots, useTemplateRef } from 'vue';
-import type { ClassValue } from 'clsx';
-import { ButtonType } from '../../../foundation/dom';
+import { computed, useTemplateRef } from 'vue';
+import { useHasSlot } from '../../../foundation/dom';
+import { Icon } from '../../../foundation/icons';
 import { Direction, useDirection } from '../../../foundation/primitives';
-import { cn, Side } from '../../../foundation/styles';
-import { SpeedDialGroupDirection, useSpeedDialContext } from './SpeedDialGroupContext';
+import { useRootAttrs } from '../../../foundation/styles';
+import { SpeedDialActionClass } from './SpeedDialGroup.variants';
+import { InactiveActionSelector, useSpeedDialContext } from './SpeedDialGroupContext';
 
-/* `aria-label` is deliberately NOT a declared prop: Vue camelizes prop keys, so a declared
-   `'aria-label'` would arrive as `props.ariaLabel` and never render. It stays a fallthrough attr;
-   the interface keeps the requirement through the `@vue-ignore`d heritage. */
 /** Renders one icon button of an open speed dial, with an optional label pill beside it. */
 defineOptions({ name: 'SpeedDialGroupAction', inheritAttrs: false });
 
 const props = withDefaults(defineProps<SpeedDialGroupActionProps>(), {
   type: ButtonType.Button,
-  /* `VNodeChild` includes `boolean`, so Vue's boolean casting turns an absent node-valued prop
-     into `false` rather than `undefined` — which reads as "supplied" at every `!== undefined`
-     check. An explicit `undefined` default suppresses the cast. */
-  icon: undefined,
-  tooltip: undefined,
 });
 
 const emit = defineEmits<{
@@ -53,101 +60,55 @@ const emit = defineEmits<{
 defineSlots<{
   /** The action's glyph. Preferred over the `icon` prop. */
   icon?(): unknown;
-  /** The glyph, in the plain-children shape a Vue caller reaches for. Same slot as `icon`. */
+  /** The glyph as plain children; the `icon` slot wins. */
   default?(): unknown;
   /** The label pill beside the button. Preferred over the `tooltip` prop. */
   tooltip?(): unknown;
 }>();
 
-const attrs = useAttrs();
-const slots = useSlots();
 const context = useSpeedDialContext();
-
-/* The pill sits on an inline side of its button: the end side while the dial fans up, down or toward the start, the
-   start side when it fans toward the end. The flex row mirrors that placement in RTL by itself, so the DOM keeps
-   "before" and "after" and only the published `data-side` is resolved to a physical side. */
-const LabelEdge = { Start: 'start', End: 'end' } as const;
-type LabelEdge = (typeof LabelEdge)[keyof typeof LabelEdge];
-
-const DirectionLabelEdge: Record<SpeedDialGroupDirection, LabelEdge> = {
-  [SpeedDialGroupDirection.Up]: LabelEdge.End,
-  [SpeedDialGroupDirection.Down]: LabelEdge.End,
-  [SpeedDialGroupDirection.Start]: LabelEdge.End,
-  [SpeedDialGroupDirection.End]: LabelEdge.Start,
-};
-
 const direction = useDirection();
+const { classes: buttonClass, rest: passthroughAttrs } = useRootAttrs(() => SpeedDialActionClass.Button);
 
-/* Stable render-only wrappers for the node-valued props, so each can render as the fallback of its
-   named-slot twin. */
-const IconProp = defineComponent({ render: () => props.icon });
-const TooltipProp = defineComponent({ render: () => props.tooltip });
+const root = useTemplateRef<HTMLButtonElement>('root');
 
 const labelEdge = computed(() => DirectionLabelEdge[context.direction]);
 
 /** The physical side the pill lands on: the inline start is the left in LTR and the right in RTL. */
 const labelSide = computed<Side>(() => {
-  const isStart = labelEdge.value === LabelEdge.Start;
+  const isStart = labelEdge.value === Align.Start;
   return isStart === (direction.value === Direction.Ltr) ? Side.Left : Side.Right;
 });
-const hasTooltip = computed(() => props.tooltip !== undefined || slots.tooltip !== undefined);
 
-const OwnedAttributes: ReadonlySet<string> = new Set(['class']);
-const passthroughAttrs = computed(() =>
-  Object.fromEntries(Object.entries(attrs).filter(([key]) => !OwnedAttributes.has(key))),
-);
+const hasTooltipSlot = useHasSlot('tooltip');
+const hasTooltip = computed(() => props.tooltip !== undefined || hasTooltipSlot.value);
 
-const buttonClass = computed(() =>
-  cn(
-    'inline-flex h-10 w-10 items-center justify-center rounded-full bg-card text-card-foreground shadow-md transition-all hover:shadow-lg active:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-    attrs.class as ClassValue,
-  ),
-);
+/** Whether the action takes a press: its dial is open and nothing marks it inactive. */
+function isUsable(): boolean {
+  return context.open && !root.value?.matches(InactiveActionSelector);
+}
 
-/* Chained after the consumer's own click (attribute fallthrough puts theirs first) and skipped
-   when they called `preventDefault()` — the original's `onClick?.(e); if (e.defaultPrevented) return`. */
+/** Chooses the action, unless the caller's own click cancelled it. */
 function handleClick(event: MouseEvent): void {
-  if (
-    event.defaultPrevented ||
-    !context.open ||
-    root.value?.matches(':disabled,[aria-disabled="true"],[data-disabled]')
-  )
-    return;
+  if (event.defaultPrevented || !isUsable()) return;
   emit('select');
   context.setOpen(false);
 }
 
-const root = useTemplateRef<HTMLButtonElement>('root');
+/** Stops a press on an unusable action before any listener, the caller's included. */
 function handleClickCapture(event: MouseEvent): void {
-  if (context.open && !root.value?.matches(':disabled,[aria-disabled="true"],[data-disabled]')) return;
+  if (isUsable()) return;
   event.preventDefault();
   event.stopImmediatePropagation();
 }
 
-/** The rendered element — the Vue stand-in for the React original's forwarded ref. */
 defineExpose({ el: root });
 </script>
 
 <template>
-  <li
-    role="none"
-    :data-side="labelSide"
-    :class="
-      cn(
-        'flex items-center gap-2',
-        /* fade+scale each action off the list's `group` state; motion-safe so
-           reduced-motion users get no movement (delay ramp lives on the list). */
-        'motion-safe:group-data-[state=open]:animate-(--animate-pop-in)',
-        'motion-safe:group-data-[state=closed]:animate-(--animate-pop-out)',
-        'motion-reduce:animate-none',
-      )
-    "
-  >
-    <span
-      v-if="hasTooltip && labelEdge === LabelEdge.Start"
-      class="rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow"
-    >
-      <slot name="tooltip"><TooltipProp v-if="tooltip !== undefined" /></slot>
+  <li role="none" :data-side="labelSide" :class="SpeedDialActionClass.Item">
+    <span v-if="hasTooltip && labelEdge === Align.Start" :class="SpeedDialActionClass.Label">
+      <slot name="tooltip">{{ tooltip }}</slot>
     </span>
     <button
       ref="root"
@@ -158,19 +119,13 @@ defineExpose({ el: root });
       @click.capture="handleClickCapture"
       @click="handleClick"
     >
-      <!-- The default slot is the fallback, not a second API: React typed `children` away,
-           so a Vue caller writing `<SpeedDialGroupAction><Pencil /></SpeedDialGroupAction>` — the
-           idiomatic shape — got a silently empty button. Precedence stays `icon` slot →
-           default slot → `icon` prop. -->
+      <!-- Precedence: the `icon` slot, then plain children, then the `icon` prop. -->
       <slot name="icon">
-        <slot><IconProp v-if="icon !== undefined" /></slot>
+        <slot><Icon v-if="icon !== undefined" :icon="icon" :size="IconSize" /></slot>
       </slot>
     </button>
-    <span
-      v-if="hasTooltip && labelEdge === LabelEdge.End"
-      class="rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow"
-    >
-      <slot name="tooltip"><TooltipProp v-if="tooltip !== undefined" /></slot>
+    <span v-if="hasTooltip && labelEdge === Align.End" :class="SpeedDialActionClass.Label">
+      <slot name="tooltip">{{ tooltip }}</slot>
     </span>
   </li>
 </template>
